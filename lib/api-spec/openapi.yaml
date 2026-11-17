@@ -1,0 +1,1668 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Sales System API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: auth
+    description: Authentication
+  - name: dashboard
+    description: Dashboard stats
+  - name: products
+    description: Product management
+  - name: categories
+    description: Category management
+  - name: customers
+    description: Customer management
+  - name: suppliers
+    description: Supplier management
+  - name: invoices
+    description: Sales invoices
+  - name: purchases
+    description: Purchase orders
+  - name: finance
+    description: Finance & expenses
+  - name: users
+    description: User management
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard statistics
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/recent-invoices:
+    get:
+      operationId: getRecentInvoices
+      tags: [dashboard]
+      summary: Get recent invoices
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Recent invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvoiceSummary"
+
+  /dashboard/top-products:
+    get:
+      operationId: getTopProducts
+      tags: [dashboard]
+      summary: Get top selling products
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Top products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopProduct"
+
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all products
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Products list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create product
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductBody"
+      responses:
+        "201":
+          description: Product created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get product by id
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    put:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductBody"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List categories
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Create category
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryBody"
+      responses:
+        "201":
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /categories/{id}:
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Delete category
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /customers:
+    get:
+      operationId: listCustomers
+      tags: [customers]
+      summary: List customers
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Customers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Customer"
+    post:
+      operationId: createCustomer
+      tags: [customers]
+      summary: Create customer
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomerBody"
+      responses:
+        "201":
+          description: Customer created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+
+  /customers/{id}:
+    get:
+      operationId: getCustomer
+      tags: [customers]
+      summary: Get customer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Customer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+    put:
+      operationId: updateCustomer
+      tags: [customers]
+      summary: Update customer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomerBody"
+      responses:
+        "200":
+          description: Updated customer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+    delete:
+      operationId: deleteCustomer
+      tags: [customers]
+      summary: Delete customer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /customers/{id}/payments:
+    post:
+      operationId: addCustomerPayment
+      tags: [customers]
+      summary: Add customer payment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomerPaymentBody"
+      responses:
+        "201":
+          description: Payment added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPayment"
+
+  /suppliers:
+    get:
+      operationId: listSuppliers
+      tags: [suppliers]
+      summary: List suppliers
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Suppliers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Supplier"
+    post:
+      operationId: createSupplier
+      tags: [suppliers]
+      summary: Create supplier
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupplierBody"
+      responses:
+        "201":
+          description: Supplier created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+
+  /suppliers/{id}:
+    put:
+      operationId: updateSupplier
+      tags: [suppliers]
+      summary: Update supplier
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupplierBody"
+      responses:
+        "200":
+          description: Updated supplier
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Supplier"
+    delete:
+      operationId: deleteSupplier
+      tags: [suppliers]
+      summary: Delete supplier
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /suppliers/{id}/payments:
+    post:
+      operationId: addSupplierPayment
+      tags: [suppliers]
+      summary: Add supplier payment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSupplierPaymentBody"
+      responses:
+        "201":
+          description: Payment added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierPayment"
+
+  /invoices:
+    get:
+      operationId: listInvoices
+      tags: [invoices]
+      summary: List invoices
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: customerId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Invoice"
+    post:
+      operationId: createInvoice
+      tags: [invoices]
+      summary: Create invoice
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceBody"
+      responses:
+        "201":
+          description: Invoice created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+
+  /invoices/{id}:
+    get:
+      operationId: getInvoice
+      tags: [invoices]
+      summary: Get invoice details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Invoice details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceDetail"
+    delete:
+      operationId: deleteInvoice
+      tags: [invoices]
+      summary: Delete invoice
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /purchases:
+    get:
+      operationId: listPurchases
+      tags: [purchases]
+      summary: List purchases
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Purchases
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Purchase"
+    post:
+      operationId: createPurchase
+      tags: [purchases]
+      summary: Create purchase
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePurchaseBody"
+      responses:
+        "201":
+          description: Purchase created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Purchase"
+
+  /purchases/{id}:
+    get:
+      operationId: getPurchase
+      tags: [purchases]
+      summary: Get purchase details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Purchase details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PurchaseDetail"
+    delete:
+      operationId: deletePurchase
+      tags: [purchases]
+      summary: Delete purchase
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /finance/expenses:
+    get:
+      operationId: listExpenses
+      tags: [finance]
+      summary: List expenses
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Expenses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Expense"
+    post:
+      operationId: createExpense
+      tags: [finance]
+      summary: Create expense
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExpenseBody"
+      responses:
+        "201":
+          description: Expense created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+
+  /finance/expenses/{id}:
+    delete:
+      operationId: deleteExpense
+      tags: [finance]
+      summary: Delete expense
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /finance/transactions:
+    get:
+      operationId: listTransactions
+      tags: [finance]
+      summary: List cash transactions
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+    post:
+      operationId: createTransaction
+      tags: [finance]
+      summary: Create transaction
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransactionBody"
+      responses:
+        "201":
+          description: Transaction created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /finance/register-closures:
+    get:
+      operationId: listRegisterClosures
+      tags: [finance]
+      summary: List register closures
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Register closures
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RegisterClosure"
+    post:
+      operationId: createRegisterClosure
+      tags: [finance]
+      summary: Close register
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRegisterClosureBody"
+      responses:
+        "201":
+          description: Register closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterClosure"
+
+  /finance/summary:
+    get:
+      operationId: getFinanceSummary
+      tags: [finance]
+      summary: Get finance summary
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Finance summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceSummary"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List users
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserBody"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    put:
+      operationId: updateUser
+      tags: [users]
+      summary: Update user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required: [status]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required: [success]
+
+    LoginBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required: [username, password]
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserProfile"
+      required: [token, user]
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        role:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+      required: [id, username, role, permissions]
+
+    DashboardStats:
+      type: object
+      properties:
+        productsCount:
+          type: integer
+        totalSalesLyd:
+          type: number
+        totalPurchasesUsd:
+          type: number
+        totalCustomers:
+          type: integer
+        totalExpensesLyd:
+          type: number
+        netCashLyd:
+          type: number
+        lowStockCount:
+          type: integer
+      required:
+        [
+          productsCount,
+          totalSalesLyd,
+          totalPurchasesUsd,
+          totalCustomers,
+          totalExpensesLyd,
+          netCashLyd,
+          lowStockCount,
+        ]
+
+    InvoiceSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        createdAt:
+          type: string
+        customerName:
+          type: string
+        totalLyd:
+          type: number
+        status:
+          type: string
+        type:
+          type: string
+          default: "Standard"
+      required: [id, createdAt, customerName, totalLyd, status]
+
+    TopProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        totalSold:
+          type: integer
+        revenue:
+          type: number
+      required: [id, name, totalSold, revenue]
+
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        category:
+          type: string
+        barcode:
+          type: string
+          nullable: true
+        costUsd:
+          type: number
+        costLyd:
+          type: number
+        costCurrency:
+          type: string
+        sellPriceLyd:
+          type: number
+        sellPriceUsd:
+          type: number
+        minSellPriceLyd:
+          type: number
+        stock:
+          type: integer
+      required:
+        [
+          id,
+          name,
+          category,
+          costUsd,
+          costLyd,
+          costCurrency,
+          sellPriceLyd,
+          sellPriceUsd,
+          minSellPriceLyd,
+          stock,
+        ]
+
+    CreateProductBody:
+      type: object
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        barcode:
+          type: string
+          nullable: true
+        costUsd:
+          type: number
+        costLyd:
+          type: number
+        costCurrency:
+          type: string
+        sellPriceLyd:
+          type: number
+        sellPriceUsd:
+          type: number
+        minSellPriceLyd:
+          type: number
+        stock:
+          type: integer
+      required:
+        [name, category, costCurrency, sellPriceLyd, sellPriceUsd, stock]
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required: [id, name]
+
+    CreateCategoryBody:
+      type: object
+      properties:
+        name:
+          type: string
+      required: [name]
+
+    Customer:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+        isGeneral:
+          type: boolean
+        totalDebt:
+          type: number
+      required: [id, name, isGeneral, totalDebt]
+
+    CreateCustomerBody:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        address:
+          type: string
+          nullable: true
+      required: [name]
+
+    CustomerPayment:
+      type: object
+      properties:
+        id:
+          type: integer
+        customerId:
+          type: integer
+        amountLyd:
+          type: number
+        paymentMethod:
+          type: string
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required: [id, customerId, amountLyd, paymentMethod, createdAt]
+
+    CreateCustomerPaymentBody:
+      type: object
+      properties:
+        amountLyd:
+          type: number
+        paymentMethod:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required: [amountLyd, paymentMethod]
+
+    Supplier:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        contact:
+          type: string
+          nullable: true
+        totalDebt:
+          type: number
+      required: [id, name, totalDebt]
+
+    CreateSupplierBody:
+      type: object
+      properties:
+        name:
+          type: string
+        contact:
+          type: string
+          nullable: true
+      required: [name]
+
+    SupplierPayment:
+      type: object
+      properties:
+        id:
+          type: integer
+        supplierId:
+          type: integer
+        amountLyd:
+          type: number
+        amountUsd:
+          type: number
+        paymentMethod:
+          type: string
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+      required: [id, supplierId, amountLyd, amountUsd, paymentMethod, createdAt]
+
+    CreateSupplierPaymentBody:
+      type: object
+      properties:
+        amountLyd:
+          type: number
+        amountUsd:
+          type: number
+        paymentMethod:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required: [amountLyd, amountUsd, paymentMethod]
+
+    InvoiceItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        quantity:
+          type: integer
+        unitPriceLyd:
+          type: number
+        unitCostLyd:
+          type: number
+        returnedQuantity:
+          type: integer
+      required:
+        [
+          id,
+          productId,
+          productName,
+          quantity,
+          unitPriceLyd,
+          unitCostLyd,
+          returnedQuantity,
+        ]
+
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: integer
+        createdAt:
+          type: string
+        customerId:
+          type: integer
+        customerName:
+          type: string
+        totalLyd:
+          type: number
+        paidLyd:
+          type: number
+        exchangeRate:
+          type: number
+        paymentMethod:
+          type: string
+        status:
+          type: string
+        type:
+          type: string
+          default: "Standard"
+      required:
+        [
+          id,
+          createdAt,
+          customerId,
+          customerName,
+          totalLyd,
+          paidLyd,
+          exchangeRate,
+          paymentMethod,
+          status,
+          type,
+        ]
+
+    InvoiceDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        createdAt:
+          type: string
+        customerId:
+          type: integer
+        customerName:
+          type: string
+        totalLyd:
+          type: number
+        paidLyd:
+          type: number
+        exchangeRate:
+          type: number
+        paymentMethod:
+          type: string
+        status:
+          type: string
+        type:
+          type: string
+          default: "Standard"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceItem"
+      required:
+        [
+          id,
+          createdAt,
+          customerId,
+          customerName,
+          totalLyd,
+          paidLyd,
+          exchangeRate,
+          paymentMethod,
+          status,
+          type,
+          items,
+        ]
+
+    CreateInvoiceItemBody:
+      type: object
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: integer
+        unitPriceLyd:
+          type: number
+      required: [productId, quantity, unitPriceLyd]
+
+    CreateInvoiceBody:
+      type: object
+      properties:
+        customerId:
+          type: integer
+        paidLyd:
+          type: number
+        exchangeRate:
+          type: number
+        paymentMethod:
+          type: string
+        type:
+          type: string
+          default: "Standard"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateInvoiceItemBody"
+      required: [customerId, paidLyd, exchangeRate, paymentMethod, items]
+
+    PurchaseItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        quantity:
+          type: integer
+        unitCost:
+          type: number
+        costCurrency:
+          type: string
+      required: [id, productId, productName, quantity, unitCost, costCurrency]
+
+    Purchase:
+      type: object
+      properties:
+        id:
+          type: integer
+        createdAt:
+          type: string
+        supplierId:
+          type: integer
+        supplierName:
+          type: string
+        totalUsd:
+          type: number
+        totalLyd:
+          type: number
+        paidUsd:
+          type: number
+        paidLyd:
+          type: number
+      required:
+        [
+          id,
+          createdAt,
+          supplierId,
+          supplierName,
+          totalUsd,
+          totalLyd,
+          paidUsd,
+          paidLyd,
+        ]
+
+    PurchaseDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        createdAt:
+          type: string
+        supplierId:
+          type: integer
+        supplierName:
+          type: string
+        totalUsd:
+          type: number
+        totalLyd:
+          type: number
+        paidUsd:
+          type: number
+        paidLyd:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PurchaseItem"
+      required:
+        [
+          id,
+          createdAt,
+          supplierId,
+          supplierName,
+          totalUsd,
+          totalLyd,
+          paidUsd,
+          paidLyd,
+          items,
+        ]
+
+    CreatePurchaseItemBody:
+      type: object
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: integer
+        unitCost:
+          type: number
+        costCurrency:
+          type: string
+      required: [productId, quantity, unitCost, costCurrency]
+
+    CreatePurchaseBody:
+      type: object
+      properties:
+        supplierId:
+          type: integer
+        paidUsd:
+          type: number
+        paidLyd:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreatePurchaseItemBody"
+      required: [supplierId, paidUsd, paidLyd, items]
+
+    Expense:
+      type: object
+      properties:
+        id:
+          type: integer
+        createdAt:
+          type: string
+        description:
+          type: string
+        amountLyd:
+          type: number
+        category:
+          type: string
+      required: [id, createdAt, description, amountLyd, category]
+
+    CreateExpenseBody:
+      type: object
+      properties:
+        description:
+          type: string
+        amountLyd:
+          type: number
+        category:
+          type: string
+      required: [description, amountLyd, category]
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        createdAt:
+          type: string
+        type:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required: [id, createdAt, type, amount, currency]
+
+    CreateTransactionBody:
+      type: object
+      properties:
+        type:
+          type: string
+        amount:
+          type: number
+        currency:
+          type: string
+        description:
+          type: string
+          nullable: true
+      required: [type, amount, currency]
+
+    RegisterClosure:
+      type: object
+      properties:
+        id:
+          type: integer
+        closedAt:
+          type: string
+        totalSales:
+          type: number
+        totalExpenses:
+          type: number
+        netCash:
+          type: number
+        notes:
+          type: string
+          nullable: true
+      required: [id, closedAt, totalSales, totalExpenses, netCash]
+
+    CreateRegisterClosureBody:
+      type: object
+      properties:
+        totalSales:
+          type: number
+        totalExpenses:
+          type: number
+        netCash:
+          type: number
+        notes:
+          type: string
+          nullable: true
+      required: [totalSales, totalExpenses, netCash]
+
+    FinanceSummary:
+      type: object
+      properties:
+        totalSalesLyd:
+          type: number
+        totalExpensesLyd:
+          type: number
+        totalInLyd:
+          type: number
+        totalOutLyd:
+          type: number
+        netLyd:
+          type: number
+        totalInUsd:
+          type: number
+        totalOutUsd:
+          type: number
+        netUsd:
+          type: number
+      required:
+        [
+          totalSalesLyd,
+          totalExpensesLyd,
+          totalInLyd,
+          totalOutLyd,
+          netLyd,
+          totalInUsd,
+          totalOutUsd,
+          netUsd,
+        ]
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        role:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+      required: [id, username, role, permissions]
+
+    CreateUserBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+      required: [username, password, role]
+
+    UpdateUserBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          nullable: true
+        role:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+      required: [username, role]

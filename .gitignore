@@ -1,0 +1,71 @@
+# See https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# compiled output
+dist
+tmp
+out-tsc
+*.tsbuildinfo
+.expo
+.expo-shared
+
+# dependencies
+node_modules
+
+# IDEs and editors
+/.idea
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# misc
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+
+# System Files
+.DS_Store
+Thumbs.db
+
+.cursor/rules/nx-rules.mdc
+.github/instructions/nx.instructions.md
+
+# Replit
+.cache/
+.local/
+testsprite_tests/tmp/
+testsprite_tests/tmp/config.json
+
+# Desktop build output and offline packs
+Amjaad Sales System-win32-x64/
+offline_staging/
+artifacts/desktop-app/
+*.zip
+
+# Local secrets and live shop data (keep on disk, never commit)
+.env
+desktop-app/bundled/.env
+local_database.sqlite
+local_database.sqlite-shm
+local_database.sqlite-wal
+local_database.sqlite.bak
+test_database.sqlite*
+test_scratch_database.sqlite*
+artifacts/scratch_inspect.ts
+
+# Automatic database backups (contain shop data)
+backups/

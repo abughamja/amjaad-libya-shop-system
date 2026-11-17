@@ -1,0 +1,877 @@
+import React, { useState, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NumericInput } from "@/components/numeric-input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Plus,
+  Trash2,
+  Printer,
+  ClipboardList,
+  Eye,
+  Pencil,
+  X,
+  Check,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+
+async function apiFetch<T = unknown>(
+  path: string,
+  options?: RequestInit,
+): Promise<T> {
+  const token = localStorage.getItem("token");
+  const res = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options?.headers ?? {}),
+    },
+  });
+  const data = await res.json();
+  if (!res.ok) throw { data, status: res.status };
+  return data as T;
+}
+
+type Requisition = {
+  id: number;
+  title: string;
+  notes: string;
+  createdAt: string;
+};
+type RequisitionItem = {
+  id: number;
+  requisitionId: number;
+  name: string;
+  quantity: number;
+  unit: string;
+  notes: string;
+};
+type RequisitionFull = Requisition & { items: RequisitionItem[] };
+
+const UNITS = [
+  "قطعة",
+  "كيلو جرام",
+  "علبة",
+  "لتر",
+  "حبة",
+  "كرتون",
+  "كيس",
+  "متر",
+];
+
+function PrintView({ req }: { req: RequisitionFull }) {
+  return (
+    <div
+      id="print-requisition"
+      style={{
+        fontFamily: "Cairo, Arial, sans-serif",
+        direction: "rtl",
+        padding: "20mm",
+        maxWidth: "210mm",
+        margin: "0 auto",
+        color: "#000",
+      }}
+    >
+      <div
+        style={{
+          textAlign: "center",
+          borderBottom: "2px solid #000",
+          paddingBottom: "12px",
+          marginBottom: "16px",
+        }}
+      >
+        <h1 style={{ fontSize: "22px", fontWeight: "bold", margin: "0 0 4px" }}>
+          قائمة المطلوبات
+        </h1>
+        <h2 style={{ fontSize: "16px", fontWeight: "600", margin: "0 0 4px" }}>
+          {req.title}
+        </h2>
+        <p style={{ fontSize: "12px", color: "#555", margin: 0 }}>
+          التاريخ: {new Date(req.createdAt).toLocaleDateString("ar-LY")}
+        </p>
+      </div>
+
+      {req.notes && (
+        <div
+          style={{
+            marginBottom: "14px",
+            padding: "8px 12px",
+            border: "1px solid #ccc",
+            borderRadius: "6px",
+            fontSize: "13px",
+            color: "#333",
+          }}
+        >
+          <strong>ملاحظات:</strong> {req.notes}
+        </div>
+      )}
+
+      <table
+        style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}
+      >
+        <thead>
+          <tr style={{ backgroundColor: "#f0f0f0" }}>
+            <th
+              style={{
+                border: "1px solid #ccc",
+                padding: "8px 10px",
+                textAlign: "right",
+                fontWeight: "bold",
+              }}
+            >
+              #
+            </th>
+            <th
+              style={{
+                border: "1px solid #ccc",
+                padding: "8px 10px",
+                textAlign: "right",
+                fontWeight: "bold",
+              }}
+            >
+              الصنف
+            </th>
+            <th
+              style={{
+                border: "1px solid #ccc",
+                padding: "8px 10px",
+                textAlign: "center",
+                fontWeight: "bold",
+              }}
+            >
+              الكمية
+            </th>
+            <th
+              style={{
+                border: "1px solid #ccc",
+                padding: "8px 10px",
+                textAlign: "right",
+                fontWeight: "bold",
+              }}
+            >
+              الوحدة
+            </th>
+            <th
+              style={{
+                border: "1px solid #ccc",
+                padding: "8px 10px",
+                textAlign: "right",
+                fontWeight: "bold",
+              }}
+            >
+              ملاحظات
+            </th>
+            <th
+              style={{
+                border: "1px solid #ccc",
+                padding: "8px 10px",
+                textAlign: "center",
+                fontWeight: "bold",
+              }}
+            >
+              ✓
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {req.items.map((item, i) => (
+            <tr
+              key={item.id}
+              style={{ backgroundColor: i % 2 === 0 ? "#fff" : "#fafafa" }}
+            >
+              <td
+                style={{
+                  border: "1px solid #ccc",
+                  padding: "8px 10px",
+                  textAlign: "right",
+                  color: "#888",
+                }}
+              >
+                {i + 1}
+              </td>
+              <td
+                style={{
+                  border: "1px solid #ccc",
+                  padding: "8px 10px",
+                  textAlign: "right",
+                  fontWeight: "500",
+                }}
+              >
+                {item.name}
+              </td>
+              <td
+                style={{
+                  border: "1px solid #ccc",
+                  padding: "8px 10px",
+                  textAlign: "center",
+                }}
+              >
+                {item.quantity}
+              </td>
+              <td
+                style={{
+                  border: "1px solid #ccc",
+                  padding: "8px 10px",
+                  textAlign: "right",
+                }}
+              >
+                {item.unit}
+              </td>
+              <td
+                style={{
+                  border: "1px solid #ccc",
+                  padding: "8px 10px",
+                  textAlign: "right",
+                  color: "#555",
+                  fontSize: "12px",
+                }}
+              >
+                {item.notes}
+              </td>
+              <td
+                style={{
+                  border: "1px solid #ccc",
+                  padding: "8px 10px",
+                  textAlign: "center",
+                  width: "30px",
+                }}
+              ></td>
+            </tr>
+          ))}
+          {req.items.length === 0 && (
+            <tr>
+              <td
+                colSpan={6}
+                style={{
+                  border: "1px solid #ccc",
+                  padding: "16px",
+                  textAlign: "center",
+                  color: "#999",
+                }}
+              >
+                لا توجد أصناف
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+
+      <div
+        style={{
+          marginTop: "32px",
+          display: "flex",
+          justifyContent: "space-between",
+          fontSize: "12px",
+          color: "#555",
+        }}
+      >
+        <span>
+          إجمالي الأصناف: <strong>{req.items.length}</strong>
+        </span>
+        <div
+          style={{
+            borderTop: "1px solid #000",
+            paddingTop: "4px",
+            width: "160px",
+            textAlign: "center",
+          }}
+        >
+          التوقيع
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Requisitions() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newNotes, setNewNotes] = useState("");
+  const [openReqId, setOpenReqId] = useState<number | null>(null);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [printReqId, setPrintReqId] = useState<number | null>(null);
+  const [deleteReqId, setDeleteReqId] = useState<number | null>(null);
+
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemQty, setNewItemQty] = useState<number>(1);
+  const [newItemUnit, setNewItemUnit] = useState("قطعة");
+  const [newItemNotes, setNewItemNotes] = useState("");
+  const [editingItem, setEditingItem] = useState<RequisitionItem | null>(null);
+
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  const { data: requisitions = [], isLoading } = useQuery<Requisition[]>({
+    queryKey: ["requisitions"],
+    queryFn: () => apiFetch("/api/requisitions"),
+  });
+
+  const { data: openReq } = useQuery<RequisitionFull>({
+    queryKey: ["requisition", openReqId],
+    queryFn: () => apiFetch(`/api/requisitions/${openReqId}`),
+    enabled: openReqId !== null,
+  });
+
+  const { data: printReq } = useQuery<RequisitionFull>({
+    queryKey: ["requisition", printReqId],
+    queryFn: () => apiFetch(`/api/requisitions/${printReqId}`),
+    enabled: printReqId !== null,
+  });
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["requisitions"] });
+    if (openReqId)
+      queryClient.invalidateQueries({ queryKey: ["requisition", openReqId] });
+    if (printReqId)
+      queryClient.invalidateQueries({ queryKey: ["requisition", printReqId] });
+  };
+
+  const createRequisition = async () => {
+    if (!newTitle.trim()) {
+      toast({ variant: "destructive", title: "أدخل عنوان القائمة" });
+      return;
+    }
+    try {
+      await apiFetch("/api/requisitions", {
+        method: "POST",
+        body: JSON.stringify({ title: newTitle, notes: newNotes }),
+      });
+      toast({ title: "تم إنشاء القائمة" });
+      setIsCreateOpen(false);
+      setNewTitle("");
+      setNewNotes("");
+      invalidate();
+    } catch {
+      toast({ variant: "destructive", title: "خطأ في الإنشاء" });
+    }
+  };
+
+  const confirmDeleteRequisition = async () => {
+    if (!deleteReqId) return;
+    try {
+      await apiFetch(`/api/requisitions/${deleteReqId}`, { method: "DELETE" });
+      toast({ title: "تم الحذف" });
+      if (openReqId === deleteReqId) setOpenReqId(null);
+      invalidate();
+    } catch {
+      toast({ variant: "destructive", title: "خطأ في الحذف" });
+    } finally {
+      setDeleteReqId(null);
+    }
+  };
+
+  const addItem = async () => {
+    if (!newItemName.trim()) {
+      nameRef.current?.focus();
+      return;
+    }
+    try {
+      await apiFetch(`/api/requisitions/${openReqId}/items`, {
+        method: "POST",
+        body: JSON.stringify({
+          name: newItemName,
+          quantity: newItemQty,
+          unit: newItemUnit,
+          notes: newItemNotes,
+        }),
+      });
+      setNewItemName("");
+      setNewItemQty(1);
+      setNewItemUnit("قطعة");
+      setNewItemNotes("");
+      nameRef.current?.focus();
+      invalidate();
+    } catch {
+      toast({ variant: "destructive", title: "خطأ في إضافة الصنف" });
+    }
+  };
+
+  const saveEditItem = async () => {
+    if (!editingItem) return;
+    try {
+      await apiFetch(`/api/requisitions/items/${editingItem.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: editingItem.name,
+          quantity: editingItem.quantity,
+          unit: editingItem.unit,
+          notes: editingItem.notes,
+        }),
+      });
+      setEditingItem(null);
+      invalidate();
+    } catch {
+      toast({ variant: "destructive", title: "خطأ في التعديل" });
+    }
+  };
+
+  const deleteItem = async (itemId: number) => {
+    try {
+      await apiFetch(`/api/requisitions/items/${itemId}`, { method: "DELETE" });
+      invalidate();
+    } catch {
+      toast({ variant: "destructive", title: "خطأ في الحذف" });
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const openForPrint = (id: number) => {
+    setPrintReqId(id);
+    setIsPrintOpen(true);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Print-only view */}
+      {isPrintOpen && printReq && (
+        <div className="print-only">
+          <PrintView req={printReq} />
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex items-center justify-between no-print">
+        <div className="flex items-center gap-3">
+          <ClipboardList className="h-7 w-7 text-primary" />
+          <div>
+            <h1 className="text-2xl font-bold">المطلوبات</h1>
+            <p className="text-sm text-muted-foreground">
+              قوائم الأصناف المطلوبة من السوق
+            </p>
+          </div>
+        </div>
+        <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+          <Plus className="h-4 w-4" />
+          قائمة جديدة
+        </Button>
+      </div>
+
+      {/* List of requisitions */}
+      <div className="no-print">
+        {isLoading ? (
+          <div className="text-center py-16 text-muted-foreground">
+            جاري التحميل...
+          </div>
+        ) : requisitions.length === 0 ? (
+          <div className="text-center py-20 text-muted-foreground flex flex-col items-center gap-3">
+            <ClipboardList className="h-14 w-14 opacity-20" />
+            <p className="text-base">لا توجد قوائم مطلوبات بعد</p>
+            <Button
+              variant="outline"
+              onClick={() => setIsCreateOpen(true)}
+              className="gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              أنشئ أول قائمة
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {requisitions.map((req) => (
+              <div
+                key={req.id}
+                className="border rounded-xl bg-card p-4 flex flex-col gap-3 shadow-sm hover:shadow-md transition-shadow"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-base truncate">
+                      {req.title}
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {new Date(req.createdAt).toLocaleDateString("ar-LY")}
+                    </p>
+                    {req.notes && (
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                        {req.notes}
+                      </p>
+                    )}
+                  </div>
+                  <Badge variant="secondary" className="shrink-0 text-xs">
+                    #{req.id}
+                  </Badge>
+                </div>
+                <div className="flex gap-2 mt-auto">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 gap-1.5"
+                    onClick={() => setOpenReqId(req.id)}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    فتح
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={() => openForPrint(req.id)}
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    طباعة
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                    onClick={() => setDeleteReqId(req.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* CREATE DIALOG */}
+      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList className="h-5 w-5 text-primary" />
+              قائمة مطلوبات جديدة
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 pt-1">
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                عنوان القائمة <span className="text-destructive">*</span>
+              </label>
+              <Input
+                placeholder="مثال: مشتريات الأسبوع..."
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && createRequisition()}
+                autoFocus
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-1.5 block">
+                ملاحظات
+              </label>
+              <Input
+                placeholder="ملاحظات اختيارية..."
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-2 pt-1">
+              <Button className="flex-1" onClick={createRequisition}>
+                إنشاء
+              </Button>
+              <Button variant="outline" onClick={() => setIsCreateOpen(false)}>
+                إلغاء
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* OPEN/EDIT REQUISITION DIALOG */}
+      <Dialog
+        open={openReqId !== null}
+        onOpenChange={(v) => {
+          if (!v) setOpenReqId(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[680px] max-h-[90vh] flex flex-col no-print">
+          <DialogHeader className="shrink-0">
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList className="h-5 w-5 text-primary" />
+              {openReq?.title ?? "..."}
+              {openReq && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mr-auto gap-1.5"
+                  onClick={() => openForPrint(openReq.id)}
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  طباعة
+                </Button>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto space-y-4 px-1">
+            {/* Add item row */}
+            <div className="bg-muted/50 border rounded-lg p-3 space-y-2">
+              <p className="text-sm font-semibold text-muted-foreground">
+                إضافة صنف جديد
+              </p>
+              <div className="flex gap-2 flex-wrap">
+                <Input
+                  ref={nameRef}
+                  placeholder="اسم الصنف *"
+                  value={newItemName}
+                  onChange={(e) => setNewItemName(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && addItem()}
+                  className="flex-1 min-w-[150px]"
+                />
+                <NumericInput
+                  min={0}
+                  value={newItemQty}
+                  onChange={setNewItemQty}
+                  className="w-20 text-center font-mono font-bold"
+                  placeholder="الكمية"
+                />
+                <select
+                  value={newItemUnit}
+                  onChange={(e) => setNewItemUnit(e.target.value)}
+                  className="border rounded-md px-2 py-1.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  {UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
+                </select>
+                <Input
+                  placeholder="ملاحظة (اختياري)"
+                  value={newItemNotes}
+                  onChange={(e) => setNewItemNotes(e.target.value)}
+                  className="flex-1 min-w-[120px]"
+                />
+                <Button onClick={addItem} className="gap-1.5 shrink-0">
+                  <Plus className="h-4 w-4" />
+                  إضافة
+                </Button>
+              </div>
+            </div>
+
+            {/* Items table */}
+            {openReq &&
+              (openReq.items.length === 0 ? (
+                <div className="text-center py-10 text-muted-foreground text-sm">
+                  لا توجد أصناف بعد — أضف أول صنف أعلاه
+                </div>
+              ) : (
+                <div className="border rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead className="text-right">#</TableHead>
+                        <TableHead className="text-right">الصنف</TableHead>
+                        <TableHead className="text-right w-20">
+                          الكمية
+                        </TableHead>
+                        <TableHead className="text-right w-24">
+                          الوحدة
+                        </TableHead>
+                        <TableHead className="text-right">ملاحظات</TableHead>
+                        <TableHead className="w-20"></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {openReq.items.map((item, idx) => (
+                        <TableRow key={item.id}>
+                          <TableCell className="text-muted-foreground text-sm">
+                            {idx + 1}
+                          </TableCell>
+                          {editingItem?.id === item.id ? (
+                            <>
+                              <TableCell>
+                                <Input
+                                  value={editingItem.name}
+                                  onChange={(e) =>
+                                    setEditingItem({
+                                      ...editingItem,
+                                      name: e.target.value,
+                                    })
+                                  }
+                                  className="h-7 text-sm"
+                                  autoFocus
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  type="number"
+                                  value={editingItem.quantity}
+                                  onChange={(e) =>
+                                    setEditingItem({
+                                      ...editingItem,
+                                      quantity: Number(e.target.value),
+                                    })
+                                  }
+                                  className="h-7 text-sm w-16 text-center"
+                                  step="any"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <select
+                                  value={editingItem.unit}
+                                  onChange={(e) =>
+                                    setEditingItem({
+                                      ...editingItem,
+                                      unit: e.target.value,
+                                    })
+                                  }
+                                  className="border rounded px-1 py-0.5 text-xs bg-background w-full"
+                                >
+                                  {UNITS.map((u) => (
+                                    <option key={u} value={u}>
+                                      {u}
+                                    </option>
+                                  ))}
+                                </select>
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  value={editingItem.notes}
+                                  onChange={(e) =>
+                                    setEditingItem({
+                                      ...editingItem,
+                                      notes: e.target.value,
+                                    })
+                                  }
+                                  className="h-7 text-sm"
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-7 w-7 text-green-600"
+                                    onClick={saveEditItem}
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-7 w-7"
+                                    onClick={() => setEditingItem(null)}
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </>
+                          ) : (
+                            <>
+                              <TableCell className="font-medium">
+                                {item.name}
+                              </TableCell>
+                              <TableCell className="text-center font-semibold text-primary">
+                                {item.quantity}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground text-sm">
+                                {item.unit}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground text-sm">
+                                {item.notes || "—"}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex gap-1">
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-7 w-7"
+                                    onClick={() => setEditingItem(item)}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-7 w-7 text-destructive hover:text-destructive"
+                                    onClick={() => deleteItem(item.id)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              </TableCell>
+                            </>
+                          )}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  <div className="bg-muted/30 px-4 py-2 border-t flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">
+                      إجمالي الأصناف
+                    </span>
+                    <Badge variant="secondary">
+                      {openReq.items.length} صنف
+                    </Badge>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* PRINT PREVIEW DIALOG */}
+      <Dialog
+        open={isPrintOpen}
+        onOpenChange={(v) => {
+          if (!v) {
+            setIsPrintOpen(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[700px] max-h-[90vh] flex flex-col no-print">
+          <DialogHeader className="shrink-0">
+            <DialogTitle className="flex items-center gap-2">
+              <Printer className="h-5 w-5 text-primary" />
+              معاينة الطباعة — {printReq?.title}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto">
+            {printReq ? (
+              <div className="border rounded-lg overflow-hidden bg-white text-black">
+                <PrintView req={printReq} />
+              </div>
+            ) : (
+              <div className="py-16 text-center text-muted-foreground">
+                جاري التحميل...
+              </div>
+            )}
+          </div>
+          <div className="flex gap-2 pt-3 shrink-0 border-t">
+            <Button className="flex-1 gap-2" onClick={handlePrint}>
+              <Printer className="h-4 w-4" />
+              طباعة
+            </Button>
+            <Button variant="outline" onClick={() => setIsPrintOpen(false)}>
+              إغلاق
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={deleteReqId !== null}
+        onOpenChange={(open) => !open && setDeleteReqId(null)}
+        title="تأكيد حذف قائمة النواقص"
+        description="هل أنت متأكد من حذف هذه القائمة؟ لا يمكن التراجع عن هذه العملية."
+        confirmText="حذف القائمة"
+        variant="destructive"
+        onConfirm={confirmDeleteRequisition}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,46 @@
+import { Router, type IRouter } from "express";
+import healthRouter from "./health.js";
+import authRouter from "./auth.js";
+import dashboardRouter from "./dashboard.js";
+import productsRouter from "./products.js";
+import customersRouter from "./customers.js";
+import suppliersRouter from "./suppliers.js";
+import invoicesRouter from "./invoices.js";
+import purchasesRouter from "./purchases.js";
+import financeRouter from "./finance.js";
+import usersRouter from "./users.js";
+import registerRouter from "./register.js";
+import salariesRouter from "./salaries.js";
+import auditRouter from "./audit.js";
+import settingsRouter from "./settings.js";
+import backupRouter from "./backup.js";
+import requisitionsRouter from "./requisitions.js";
+import hardwareRouter from "./hardware.js";
+import stocktakingRouter from "./stocktaking.js";
+import posRouter from "./pos.js";
+import insightsRouter from "./insights.js";
+
+const router: IRouter = Router();
+
+router.use(healthRouter);
+router.use(authRouter);
+router.use(dashboardRouter);
+router.use(productsRouter);
+router.use(customersRouter);
+router.use(suppliersRouter);
+router.use(invoicesRouter);
+router.use(purchasesRouter);
+router.use(financeRouter);
+router.use(usersRouter);
+router.use(registerRouter);
+router.use(salariesRouter);
+router.use(auditRouter);
+router.use(settingsRouter);
+router.use(backupRouter);
+router.use(requisitionsRouter);
+router.use(hardwareRouter);
+router.use(stocktakingRouter);
+router.use(posRouter);
+router.use(insightsRouter);
+
+export default router;

@@ -1,0 +1,147 @@
+import type { Request, Response, NextFunction } from "express";
+import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import { db, usersTable, sqliteClient } from "@workspace/db";
+import { eq } from "drizzle-orm";
+
+export interface AuthPayload {
+  userId: number;
+  username: string;
+  role: string;
+  permissions: string[];
+}
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: AuthPayload;
+    }
+  }
+}
+
+// Secrets that have shipped in source code; treat them as "not set" since anyone can read them
+const PUBLIC_SECRETS = new Set([
+  "",
+  "fallback_secret",
+  "change_me_in_production",
+  "amjaad_sales_system_offline_jwt_secret_key_2026",
+]);
+
+let JWT_SECRET = process.env.JWT_SECRET ?? "";
+
+/**
+ * Resolve the JWT signing secret before the server starts accepting requests.
+ * Uses JWT_SECRET when it is a private value; otherwise generates a random
+ * secret once and keeps it in the local database so logins survive restarts.
+ */
+export async function initAuthSecret(): Promise<void> {
+  if (!PUBLIC_SECRETS.has(JWT_SECRET)) return;
+  await sqliteClient.execute(
+    "CREATE TABLE IF NOT EXISTS app_secrets (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+  );
+  const existing = await sqliteClient.execute({
+    sql: "SELECT value FROM app_secrets WHERE key = ?",
+    args: ["jwt_secret"],
+  });
+  const stored = existing.rows[0]?.value;
+  if (typeof stored === "string" && stored.length > 0) {
+    JWT_SECRET = stored;
+    return;
+  }
+  const generated = crypto.randomBytes(48).toString("hex");
+  await sqliteClient.execute({
+    sql: "INSERT OR IGNORE INTO app_secrets (key, value) VALUES (?, ?)",
+    args: ["jwt_secret", generated],
+  });
+  JWT_SECRET = generated;
+}
+
+export function signToken(payload: AuthPayload): string {
+  return jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+}
+
+function parsePermissions(raw: string | null | undefined): string[] {
+  try {
+    const parsed = JSON.parse(raw || "[]");
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function requireAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith("Bearer ")) {
+    res.status(401).json({ error: "يجب تسجيل الدخول" });
+    return;
+  }
+  let payload: AuthPayload;
+  try {
+    payload = jwt.verify(authHeader.slice(7), JWT_SECRET) as AuthPayload;
+  } catch {
+    res.status(401).json({ error: "انتهت الجلسة، يرجى تسجيل الدخول مجدداً" });
+    return;
+  }
+  try {
+    // Load the account on every request so role/permission changes and deleted
+    // users take effect immediately instead of when the 7-day token expires.
+    const [user] = await db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.id, Number(payload.userId)));
+    if (!user) {
+      res.status(401).json({ error: "الحساب غير موجود" });
+      return;
+    }
+    req.user = {
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      permissions: parsePermissions(user.permissions),
+    };
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function hasPermission(user: AuthPayload | undefined, permission: string): boolean {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  return user.permissions.includes(permission);
+}
+
+export function requireAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (!req.user) {
+    res.status(401).json({ error: "يجب تسجيل الدخول" });
+    return;
+  }
+  if (req.user.role !== "admin") {
+    res.status(403).json({ error: "هذه العملية متاحة للمسؤول فقط" });
+    return;
+  }
+  next();
+}
+
+/** Allows admins, or users holding at least one of the given permissions. */
+export function requirePermission(...permissions: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: "يجب تسجيل الدخول" });
+      return;
+    }
+    if (permissions.some((p) => hasPermission(req.user, p))) {
+      next();
+      return;
+    }
+    res.status(403).json({ error: "ليس لديك صلاحية لهذه العملية" });
+  };
+}

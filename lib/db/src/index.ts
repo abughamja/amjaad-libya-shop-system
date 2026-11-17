@@ -1,0 +1,720 @@
+import { drizzle as drizzleSqlite } from "drizzle-orm/libsql";
+import { createClient } from "@libsql/client";
+import * as sqliteSchema from "./sqlite-schema";
+import path from "path";
+import fs from "fs";
+import { fileURLToPath } from "url";
+
+// Local DB Connection (SQLite)
+let baseDir = process.cwd();
+let searchDir = process.cwd();
+while (searchDir !== path.parse(searchDir).root) {
+  if (fs.existsSync(path.join(searchDir, "pnpm-workspace.yaml"))) {
+    baseDir = searchDir;
+    break;
+  }
+  searchDir = path.dirname(searchDir);
+}
+
+const envUrl = process.env.DATABASE_URL;
+let localDbPath = path.resolve(baseDir, "local_database.sqlite");
+
+if (envUrl && envUrl.startsWith("file:")) {
+  if (envUrl.startsWith("file://")) {
+    try {
+      localDbPath = fileURLToPath(envUrl);
+    } catch {
+      localDbPath = path.resolve(baseDir, envUrl.slice(5));
+    }
+  } else {
+    localDbPath = path.resolve(baseDir, envUrl.slice(5));
+  }
+} else {
+  let currentDir = baseDir;
+  while (currentDir !== path.parse(currentDir).root) {
+    const checkPath = path.join(currentDir, "local_database.sqlite");
+    if (fs.existsSync(checkPath) && fs.statSync(checkPath).size > 0) {
+      localDbPath = checkPath;
+      break;
+    }
+    currentDir = path.dirname(currentDir);
+  }
+}
+
+const localDbDir = path.dirname(localDbPath);
+if (!fs.existsSync(localDbDir)) {
+  fs.mkdirSync(localDbDir, { recursive: true });
+}
+
+console.log("USING DB PATH:", localDbPath);
+const sqliteClient = createClient({ url: `file:${localDbPath}` });
+
+// Schema changes applied on every start. Each statement is idempotent or fails
+// harmlessly (e.g. "duplicate column"), so they run one by one and errors are ignored.
+const MIGRATIONS: string[] = [
+  "PRAGMA journal_mode = WAL;",
+  "PRAGMA busy_timeout = 5000;",
+  "PRAGMA foreign_keys = ON;",
+
+  // Core base tables (self-bootstrapping on fresh installs without template_database.sqlite)
+  `CREATE TABLE IF NOT EXISTS app_secrets (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );`,
+  `CREATE TABLE IF NOT EXISTS company_settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    phone TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    tax_number TEXT NOT NULL DEFAULT '',
+    logo_url TEXT NOT NULL DEFAULT '',
+    logo_width INTEGER NOT NULL DEFAULT 100,
+    logo_position TEXT NOT NULL DEFAULT 'center',
+    footer_note TEXT NOT NULL DEFAULT '',
+    receipt_printer TEXT NOT NULL DEFAULT '',
+    barcode_printer TEXT NOT NULL DEFAULT '',
+    a4_printer TEXT NOT NULL DEFAULT '',
+    auto_cash_drawer INTEGER NOT NULL DEFAULT 1,
+    auto_cut_paper INTEGER NOT NULL DEFAULT 1,
+    print_copies INTEGER NOT NULL DEFAULT 1,
+    scale_barcode_prefix TEXT NOT NULL DEFAULT '99',
+    customer_display_enabled INTEGER NOT NULL DEFAULT 0,
+    customer_display_message TEXT NOT NULL DEFAULT 'أهلاً بكم في متجرنا',
+    usd_exchange_rate REAL NOT NULL DEFAULT 7.00,
+    owner_phone TEXT NOT NULL DEFAULT '',
+    tax_rate REAL NOT NULL DEFAULT 0,
+    backup_dir TEXT NOT NULL DEFAULT '',
+    backup_keep_days INTEGER NOT NULL DEFAULT 30,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user',
+    permissions TEXT NOT NULL DEFAULT '[]',
+    max_discount_pct REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+  );`,
+  `CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    phone TEXT,
+    address TEXT,
+    is_general INTEGER NOT NULL DEFAULT 0,
+    credit_limit_lyd REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS customer_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    customer_id INTEGER NOT NULL,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    amount_usd REAL NOT NULL DEFAULT 0,
+    exchange_rate REAL NOT NULL DEFAULT 7.0,
+    payment_method TEXT NOT NULL DEFAULT 'Cash',
+    description TEXT
+  );`,
+  `CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    unit TEXT NOT NULL DEFAULT 'قطعة',
+    barcode TEXT UNIQUE,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    cost_lyd REAL NOT NULL DEFAULT 0,
+    cost_currency TEXT NOT NULL DEFAULT 'USD',
+    sell_price_lyd REAL NOT NULL DEFAULT 0,
+    sell_price_usd REAL NOT NULL DEFAULT 0,
+    min_sell_price_lyd REAL NOT NULL DEFAULT 0,
+    min_sell_price_usd REAL NOT NULL DEFAULT 0,
+    stock REAL NOT NULL DEFAULT 0,
+    min_stock REAL NOT NULL DEFAULT 5,
+    parent_product_id INTEGER,
+    package_size REAL
+  );`,
+  `CREATE TABLE IF NOT EXISTS invoices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    customer_id INTEGER NOT NULL,
+    total_lyd REAL NOT NULL DEFAULT 0,
+    total_usd REAL NOT NULL DEFAULT 0,
+    paid_lyd REAL NOT NULL DEFAULT 0,
+    paid_usd REAL NOT NULL DEFAULT 0,
+    exchange_rate REAL NOT NULL DEFAULT 7.0,
+    payment_method TEXT NOT NULL DEFAULT 'Cash',
+    status TEXT NOT NULL DEFAULT 'Completed',
+    type TEXT NOT NULL DEFAULT 'Standard',
+    created_by_user_id INTEGER,
+    created_by TEXT NOT NULL DEFAULT '',
+    discount_lyd REAL NOT NULL DEFAULT 0,
+    quoted_at TEXT,
+    returned_lyd REAL NOT NULL DEFAULT 0,
+    returned_usd REAL NOT NULL DEFAULT 0,
+    refunded_lyd REAL NOT NULL DEFAULT 0,
+    refunded_usd REAL NOT NULL DEFAULT 0,
+    tax_lyd REAL NOT NULL DEFAULT 0,
+    due_date TEXT
+  );`,
+  `CREATE TABLE IF NOT EXISTS invoice_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    quantity REAL NOT NULL DEFAULT 1,
+    unit_price_lyd REAL NOT NULL DEFAULT 0,
+    unit_price_usd REAL NOT NULL DEFAULT 0,
+    unit_cost_lyd REAL NOT NULL DEFAULT 0,
+    unit_cost_usd REAL NOT NULL DEFAULT 0,
+    returned_quantity REAL NOT NULL DEFAULT 0,
+    exchange_rate REAL NOT NULL DEFAULT 0,
+    list_price_lyd REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS suppliers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    contact TEXT,
+    credit_lyd REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS supplier_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    supplier_id INTEGER NOT NULL,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    amount_usd REAL NOT NULL DEFAULT 0,
+    payment_method TEXT NOT NULL DEFAULT 'Cash',
+    description TEXT
+  );`,
+  `CREATE TABLE IF NOT EXISTS purchases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    supplier_id INTEGER NOT NULL,
+    total_usd REAL NOT NULL DEFAULT 0,
+    total_lyd REAL NOT NULL DEFAULT 0,
+    paid_usd REAL NOT NULL DEFAULT 0,
+    paid_lyd REAL NOT NULL DEFAULT 0,
+    exchange_rate REAL NOT NULL DEFAULT 7.0,
+    returned_lyd REAL NOT NULL DEFAULT 0,
+    returned_usd REAL NOT NULL DEFAULT 0,
+    tax_lyd REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS purchase_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    quantity REAL NOT NULL DEFAULT 1,
+    unit_cost REAL NOT NULL DEFAULT 0,
+    cost_currency TEXT NOT NULL DEFAULT 'USD',
+    unit_cost_lyd REAL NOT NULL DEFAULT 0,
+    unit_cost_usd REAL NOT NULL DEFAULT 0,
+    returned_quantity REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    description TEXT NOT NULL,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    amount_usd REAL NOT NULL DEFAULT 0,
+    exchange_rate REAL NOT NULL DEFAULT 7.0,
+    category TEXT NOT NULL
+  );`,
+  `CREATE TABLE IF NOT EXISTS transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    type TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'LYD',
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    amount_usd REAL NOT NULL DEFAULT 0,
+    exchange_rate REAL NOT NULL DEFAULT 7.0,
+    description TEXT
+  );`,
+  `CREATE TABLE IF NOT EXISTS register_closures (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    closed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    total_sales REAL NOT NULL DEFAULT 0,
+    total_expenses REAL NOT NULL DEFAULT 0,
+    net_cash REAL NOT NULL DEFAULT 0,
+    actual_cash REAL NOT NULL DEFAULT 0,
+    difference REAL NOT NULL DEFAULT 0,
+    notes TEXT,
+    linked_expense_id INTEGER,
+    linked_transaction_id INTEGER,
+    shift_name TEXT NOT NULL DEFAULT 'كامل اليوم',
+    cashier_name TEXT NOT NULL DEFAULT 'admin',
+    denominations TEXT NOT NULL DEFAULT '{}',
+    card_total REAL NOT NULL DEFAULT 0,
+    transfer_total REAL NOT NULL DEFAULT 0,
+    check_total REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS employees (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    position TEXT NOT NULL DEFAULT 'موظف',
+    phone TEXT,
+    monthly_salary_lyd REAL NOT NULL DEFAULT 0,
+    hire_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    linked_user_id INTEGER,
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS salary_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    basic_salary_lyd REAL NOT NULL DEFAULT 0,
+    advances_deducted_lyd REAL NOT NULL DEFAULT 0,
+    deductions_lyd REAL NOT NULL DEFAULT 0,
+    bonuses_lyd REAL NOT NULL DEFAULT 0,
+    net_paid_lyd REAL NOT NULL DEFAULT 0,
+    vault_id INTEGER,
+    payment_month TEXT NOT NULL,
+    payment_date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    notes TEXT,
+    linked_expense_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS requisitions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    title TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT ''
+  );`,
+  `CREATE TABLE IF NOT EXISTS requisition_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    requisition_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    quantity REAL NOT NULL DEFAULT 1,
+    unit TEXT NOT NULL DEFAULT 'قطعة',
+    notes TEXT NOT NULL DEFAULT ''
+  );`,
+  `CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    username TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id INTEGER,
+    description TEXT NOT NULL,
+    metadata TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS offline_sync_queue (
+    id INTEGER PRIMARY KEY,
+    table_name TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    record_id INTEGER NOT NULL,
+    timestamp INTEGER DEFAULT (unixepoch())
+  );`,
+
+  // Upgrade alterations for pre-existing databases
+  "ALTER TABLE employees ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE employees ADD COLUMN created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP;",
+  "ALTER TABLE salary_payments ADD COLUMN created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP;",
+  "ALTER TABLE company_settings ADD COLUMN receipt_printer TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN barcode_printer TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN a4_printer TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN auto_cash_drawer INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE company_settings ADD COLUMN auto_cut_paper INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE company_settings ADD COLUMN print_copies INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE company_settings ADD COLUMN scale_barcode_prefix TEXT NOT NULL DEFAULT '99';",
+  "ALTER TABLE company_settings ADD COLUMN customer_display_enabled INTEGER NOT NULL DEFAULT 0;",
+  "ALTER TABLE company_settings ADD COLUMN customer_display_message TEXT NOT NULL DEFAULT 'أهلاً بكم في متجرنا';",
+  "ALTER TABLE company_settings ADD COLUMN usd_exchange_rate REAL NOT NULL DEFAULT 7.00;",
+  "ALTER TABLE invoices ADD COLUMN type TEXT NOT NULL DEFAULT 'Standard';",
+  "ALTER TABLE invoices ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 7.00;",
+  "ALTER TABLE invoices ADD COLUMN total_usd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoices ADD COLUMN paid_usd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoice_items ADD COLUMN unit_price_usd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoice_items ADD COLUMN unit_cost_usd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE purchases ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 7.00;",
+  "ALTER TABLE purchase_items ADD COLUMN unit_cost_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE purchase_items ADD COLUMN unit_cost_usd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE transactions ADD COLUMN amount_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE transactions ADD COLUMN amount_usd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE transactions ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 7.00;",
+  "ALTER TABLE customer_payments ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 7.00;",
+  "ALTER TABLE customer_payments ADD COLUMN amount_usd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE expenses ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 7.00;",
+  "ALTER TABLE expenses ADD COLUMN amount_usd REAL NOT NULL DEFAULT 0;",
+  "UPDATE customer_payments SET exchange_rate = 7.00 WHERE exchange_rate IS NULL OR exchange_rate <= 0;",
+  "UPDATE customer_payments SET amount_usd = ROUND(amount_lyd / exchange_rate, 2) WHERE (amount_usd IS NULL OR amount_usd = 0) AND amount_lyd > 0;",
+  "UPDATE expenses SET exchange_rate = 7.00 WHERE exchange_rate IS NULL OR exchange_rate <= 0;",
+  "UPDATE expenses SET amount_usd = ROUND(amount_lyd / exchange_rate, 2) WHERE (amount_usd IS NULL OR amount_usd = 0) AND amount_lyd > 0;",
+  "ALTER TABLE products ADD COLUMN min_sell_price_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE products ADD COLUMN min_sell_price_usd REAL NOT NULL DEFAULT 0;",
+  "UPDATE invoices SET exchange_rate = 7.00 WHERE exchange_rate IS NULL OR exchange_rate <= 0;",
+  "UPDATE invoices SET total_usd = ROUND(total_lyd / exchange_rate, 2) WHERE (total_usd IS NULL OR total_usd = 0) AND total_lyd > 0;",
+  "UPDATE invoices SET paid_usd = ROUND(paid_lyd / exchange_rate, 2) WHERE (paid_usd IS NULL OR paid_usd = 0) AND paid_lyd > 0;",
+  "UPDATE invoice_items SET unit_price_usd = ROUND(unit_price_lyd / (SELECT COALESCE(NULLIF(invoices.exchange_rate, 0), 7.0) FROM invoices WHERE invoices.id = invoice_items.invoice_id), 2) WHERE (unit_price_usd IS NULL OR unit_price_usd = 0) AND unit_price_lyd > 0;",
+  `CREATE TABLE IF NOT EXISTS stocktaking_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_number TEXT NOT NULL,
+    title TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'periodic',
+    category TEXT NOT NULL DEFAULT 'all',
+    status TEXT NOT NULL DEFAULT 'in_progress',
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT 'admin',
+    applied_by TEXT,
+    total_items_count INTEGER NOT NULL DEFAULT 0,
+    counted_items_count INTEGER NOT NULL DEFAULT 0,
+    matched_items_count INTEGER NOT NULL DEFAULT 0,
+    surplus_items_count INTEGER NOT NULL DEFAULT 0,
+    shortage_items_count INTEGER NOT NULL DEFAULT 0,
+    total_shortage_lyd REAL NOT NULL DEFAULT 0,
+    total_surplus_lyd REAL NOT NULL DEFAULT 0,
+    net_variance_lyd REAL NOT NULL DEFAULT 0,
+    total_shortage_usd REAL NOT NULL DEFAULT 0,
+    total_surplus_usd REAL NOT NULL DEFAULT 0,
+    net_variance_usd REAL NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TEXT
+  );`,
+  `CREATE TABLE IF NOT EXISTS stocktaking_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    product_name TEXT NOT NULL,
+    barcode TEXT,
+    category TEXT NOT NULL DEFAULT '',
+    unit TEXT NOT NULL DEFAULT 'قطعة',
+    cost_lyd REAL NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    sell_price_lyd REAL NOT NULL DEFAULT 0,
+    sell_price_usd REAL NOT NULL DEFAULT 0,
+    system_stock REAL NOT NULL DEFAULT 0,
+    counted_stock REAL,
+    difference REAL NOT NULL DEFAULT 0,
+    variance_cost_lyd REAL NOT NULL DEFAULT 0,
+    variance_cost_usd REAL NOT NULL DEFAULT 0,
+    is_counted INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+
+  // Sale price snapshot: every sold line keeps its own USD price, rate and LYD price
+  "ALTER TABLE invoice_items ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoice_items ADD COLUMN list_price_lyd REAL NOT NULL DEFAULT 0;",
+  "UPDATE invoice_items SET exchange_rate = (SELECT COALESCE(NULLIF(invoices.exchange_rate, 0), 7.0) FROM invoices WHERE invoices.id = invoice_items.invoice_id) WHERE exchange_rate = 0;",
+  "UPDATE invoice_items SET list_price_lyd = unit_price_lyd WHERE list_price_lyd = 0;",
+
+  // Who sold it, discounts, quotes converted to sales, cumulative returns
+  "ALTER TABLE invoices ADD COLUMN created_by_user_id INTEGER;",
+  "ALTER TABLE invoices ADD COLUMN created_by TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE invoices ADD COLUMN discount_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoices ADD COLUMN quoted_at TEXT;",
+  "ALTER TABLE invoices ADD COLUMN returned_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoices ADD COLUMN returned_usd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoices ADD COLUMN refunded_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoices ADD COLUMN refunded_usd REAL NOT NULL DEFAULT 0;",
+
+  // Credit limits, discount limits, owner phone, backups
+  "ALTER TABLE customers ADD COLUMN credit_limit_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE users ADD COLUMN max_discount_pct REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE company_settings ADD COLUMN owner_phone TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN backup_dir TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN backup_keep_days INTEGER NOT NULL DEFAULT 30;",
+
+  `CREATE TABLE IF NOT EXISTS invoice_returns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    invoice_id INTEGER NOT NULL,
+    customer_id INTEGER NOT NULL,
+    payment_method TEXT NOT NULL DEFAULT 'CASH',
+    exchange_rate REAL NOT NULL DEFAULT 7.0,
+    value_lyd REAL NOT NULL DEFAULT 0,
+    value_usd REAL NOT NULL DEFAULT 0,
+    cost_lyd REAL NOT NULL DEFAULT 0,
+    cost_usd REAL NOT NULL DEFAULT 0,
+    refund_lyd REAL NOT NULL DEFAULT 0,
+    refund_usd REAL NOT NULL DEFAULT 0,
+    created_by_user_id INTEGER,
+    created_by TEXT NOT NULL DEFAULT ''
+  );`,
+  `CREATE TABLE IF NOT EXISTS invoice_return_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    return_id INTEGER NOT NULL,
+    invoice_item_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    quantity REAL NOT NULL DEFAULT 0,
+    unit_price_lyd REAL NOT NULL DEFAULT 0,
+    unit_price_usd REAL NOT NULL DEFAULT 0,
+    unit_cost_lyd REAL NOT NULL DEFAULT 0,
+    unit_cost_usd REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS product_price_tiers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL,
+    min_qty REAL NOT NULL,
+    price_usd REAL NOT NULL DEFAULT 0,
+    price_lyd REAL NOT NULL DEFAULT 0
+  );`,
+  `CREATE TABLE IF NOT EXISTS parked_sales (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by_user_id INTEGER,
+    created_by TEXT NOT NULL DEFAULT '',
+    label TEXT NOT NULL DEFAULT '',
+    customer_id INTEGER,
+    cart_json TEXT NOT NULL DEFAULT '[]'
+  );`,
+  `CREATE TABLE IF NOT EXISTS exchange_rate_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    rate REAL NOT NULL,
+    changed_by TEXT NOT NULL DEFAULT ''
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_invoices_created_at ON invoices(created_at);",
+  "CREATE INDEX IF NOT EXISTS idx_invoices_customer ON invoices(customer_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice ON invoice_items(invoice_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_items_product ON invoice_items(product_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_returns_created_at ON invoice_returns(created_at);",
+  "CREATE INDEX IF NOT EXISTS idx_price_tiers_product ON product_price_tiers(product_id);",
+
+  // Stock movement history: one row per change to a product's stock
+  `CREATE TABLE IF NOT EXISTS stock_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    product_id INTEGER NOT NULL,
+    change REAL NOT NULL DEFAULT 0,
+    stock_after REAL NOT NULL DEFAULT 0,
+    reason TEXT NOT NULL,
+    ref_type TEXT,
+    ref_id INTEGER,
+    created_by TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT ''
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_stock_movements_product ON stock_movements(product_id, id);",
+
+  // Returns to supplier
+  "ALTER TABLE purchase_items ADD COLUMN returned_quantity REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE purchases ADD COLUMN returned_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE purchases ADD COLUMN returned_usd REAL NOT NULL DEFAULT 0;",
+  `CREATE TABLE IF NOT EXISTS purchase_returns (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    purchase_id INTEGER NOT NULL,
+    supplier_id INTEGER NOT NULL,
+    exchange_rate REAL NOT NULL DEFAULT 7.0,
+    value_lyd REAL NOT NULL DEFAULT 0,
+    value_usd REAL NOT NULL DEFAULT 0,
+    credit_lyd REAL NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT ''
+  );`,
+  `CREATE TABLE IF NOT EXISTS purchase_return_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    return_id INTEGER NOT NULL,
+    purchase_item_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    quantity REAL NOT NULL DEFAULT 0,
+    unit_cost_lyd REAL NOT NULL DEFAULT 0,
+    unit_cost_usd REAL NOT NULL DEFAULT 0
+  );`,
+
+  // Supplier credit: money paid to a supplier beyond what is owed
+  "ALTER TABLE suppliers ADD COLUMN credit_lyd REAL NOT NULL DEFAULT 0;",
+
+  // Multi-Vaults and Bank Accounts
+  `CREATE TABLE IF NOT EXISTS vaults (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'MAIN_VAULT',
+    currency TEXT NOT NULL DEFAULT 'LYD',
+    balance REAL NOT NULL DEFAULT 0,
+    is_default INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS vault_transfers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    transfer_number TEXT NOT NULL,
+    from_vault_id INTEGER NOT NULL,
+    to_vault_id INTEGER NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    currency TEXT NOT NULL DEFAULT 'LYD',
+    exchange_rate REAL NOT NULL DEFAULT 7.0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT 'admin',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+
+  // Shift and Cash Denominations on Register Closures
+  "ALTER TABLE register_closures ADD COLUMN shift_name TEXT NOT NULL DEFAULT 'كامل اليوم';",
+  "ALTER TABLE register_closures ADD COLUMN cashier_name TEXT NOT NULL DEFAULT 'admin';",
+  "ALTER TABLE register_closures ADD COLUMN denominations TEXT NOT NULL DEFAULT '{}';",
+  "ALTER TABLE register_closures ADD COLUMN card_total REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE register_closures ADD COLUMN transfer_total REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE register_closures ADD COLUMN check_total REAL NOT NULL DEFAULT 0;",
+
+  // Budgets & Cash Flow Planning
+  `CREATE TABLE IF NOT EXISTS budgets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    month TEXT NOT NULL,
+    category TEXT NOT NULL,
+    budget_lyd REAL NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_budgets_month ON budgets(month);",
+
+  // Tax and Due Date tracking
+  "ALTER TABLE invoices ADD COLUMN tax_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE invoices ADD COLUMN due_date TEXT;",
+  "ALTER TABLE company_settings ADD COLUMN tax_rate REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE purchases ADD COLUMN tax_lyd REAL NOT NULL DEFAULT 0;",
+
+  // Open package / break bulk: link unpacked pieces to parent package
+  "ALTER TABLE products ADD COLUMN parent_product_id INTEGER;",
+  "ALTER TABLE products ADD COLUMN package_size REAL;",
+  "CREATE INDEX IF NOT EXISTS idx_products_parent ON products(parent_product_id);",
+
+  // Salary advances, deductions, bonuses and detailed payroll breakdown
+  `CREATE TABLE IF NOT EXISTS salary_advances (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    type TEXT NOT NULL DEFAULT 'advance',
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payroll_month TEXT NOT NULL,
+    vault_id INTEGER,
+    status TEXT NOT NULL DEFAULT 'pending',
+    settled_in_payment_id INTEGER,
+    notes TEXT DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_advances_employee ON salary_advances(employee_id);",
+  "CREATE INDEX IF NOT EXISTS idx_advances_month ON salary_advances(payroll_month);",
+  "ALTER TABLE salary_payments ADD COLUMN basic_salary_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE salary_payments ADD COLUMN advances_deducted_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE salary_payments ADD COLUMN deductions_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE salary_payments ADD COLUMN bonuses_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE salary_payments ADD COLUMN net_paid_lyd REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE salary_payments ADD COLUMN vault_id INTEGER;",
+
+  // Logo customization for invoices and receipts (width and alignment)
+  "ALTER TABLE company_settings ADD COLUMN logo_width INTEGER NOT NULL DEFAULT 100;",
+  "ALTER TABLE company_settings ADD COLUMN logo_position TEXT NOT NULL DEFAULT 'center';",
+
+  // Performance indexes for payments, purchases, payroll & audit queries
+  "CREATE INDEX IF NOT EXISTS idx_customer_payments_customer ON customer_payments(customer_id, created_at);",
+  "CREATE INDEX IF NOT EXISTS idx_supplier_payments_supplier ON supplier_payments(supplier_id, created_at);",
+  "CREATE INDEX IF NOT EXISTS idx_purchases_supplier ON purchases(supplier_id, created_at);",
+  "CREATE INDEX IF NOT EXISTS idx_purchase_items_purchase ON purchase_items(purchase_id);",
+  "CREATE INDEX IF NOT EXISTS idx_salary_payments_employee ON salary_payments(employee_id, payment_month);",
+  "CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);",
+];
+
+/**
+ * Returns recorded before the returns ledger existed only changed the invoice.
+ * Give each of them a ledger entry dated on the invoice's own day so historical
+ * daily reports keep showing the same net figures as before.
+ */
+async function backfillLegacyReturns() {
+  const legacy = await sqliteClient.execute(`
+    SELECT i.id, i.created_at, i.customer_id, i.payment_method, i.paid_lyd,
+           COALESCE(NULLIF(i.exchange_rate, 0), 7.0) AS rate,
+           SUM(ii.returned_quantity * ii.unit_price_lyd) AS value_lyd,
+           SUM(ii.returned_quantity * ii.unit_cost_lyd) AS cost_lyd
+    FROM invoices i
+    JOIN invoice_items ii ON ii.invoice_id = i.id
+    WHERE i.returned_lyd = 0
+      AND NOT EXISTS (SELECT 1 FROM invoice_returns r WHERE r.invoice_id = i.id)
+    GROUP BY i.id
+    HAVING SUM(ii.returned_quantity) > 0
+  `);
+  for (const r of legacy.rows as any[]) {
+    const rate = Number(r.rate) || 7;
+    const value = Number(r.value_lyd) || 0;
+    const cost = Number(r.cost_lyd) || 0;
+    // The old code took returns off the amount paid while anything was left to take
+    const refund = Number(r.paid_lyd) > 0 ? value : 0;
+    await sqliteClient.batch(
+      [
+        {
+          sql: `INSERT INTO invoice_returns (created_at, invoice_id, customer_id, payment_method, exchange_rate,
+                  value_lyd, value_usd, cost_lyd, cost_usd, refund_lyd, refund_usd, created_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'legacy')`,
+          args: [r.created_at, r.id, r.customer_id, r.payment_method ?? "CASH", rate, value, value / rate, cost, cost / rate, refund, refund / rate],
+        },
+        {
+          sql: "UPDATE invoices SET returned_lyd = ?, returned_usd = ?, refunded_lyd = ?, refunded_usd = ? WHERE id = ?",
+          args: [value, value / rate, refund, refund / rate, r.id],
+        },
+      ],
+      "write",
+    );
+  }
+}
+
+/** Bring the database schema up to date. Call once at startup before serving requests. */
+export async function migrateDatabase(): Promise<void> {
+  for (const stmt of MIGRATIONS) {
+    try {
+      await sqliteClient.execute(stmt);
+    } catch {
+      // Already applied
+    }
+  }
+  try {
+    // Drop legacy cloud-sync triggers that bloated offline_sync_queue on older databases
+    const legacyTriggers = await sqliteClient.execute(
+      "SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'sync_%'",
+    );
+    for (const row of legacyTriggers.rows as any[]) {
+      const trigName = String(row.name || "").replace(/"/g, '""');
+      if (trigName) {
+        await sqliteClient.execute(`DROP TRIGGER IF EXISTS "${trigName}"`);
+      }
+    }
+  } catch (err) {
+    console.error("Legacy trigger cleanup failed:", err);
+  }
+  try {
+    await backfillLegacyReturns();
+  } catch (err) {
+    console.error("Legacy returns backfill failed:", err);
+  }
+  try {
+    // Products that existed before the movement history start from an "opening" row
+    // holding their current stock, so the running balance always matches the stock.
+    await sqliteClient.execute(`
+      INSERT INTO stock_movements (created_at, product_id, change, stock_after, reason, created_by, note)
+      SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), p.id, p.stock, p.stock, 'opening', 'system', 'الرصيد عند بدء تسجيل الحركات'
+      FROM products p
+      WHERE NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.product_id = p.id)
+    `);
+  } catch (err) {
+    console.error("Opening stock movements failed:", err);
+  }
+  try {
+    // Seed default vaults if vaults table is empty
+    const vCountRes = await sqliteClient.execute("SELECT COUNT(*) as count FROM vaults");
+    const vCount = Number((vCountRes.rows[0] as any)?.count || 0);
+    if (vCount === 0) {
+      await sqliteClient.execute(`
+        INSERT INTO vaults (id, name, type, currency, balance, is_default, notes) VALUES 
+          (1, 'الخزينة الرئيسية (Main Safe)', 'MAIN_VAULT', 'LYD', 0, 1, 'الخزينة النقدية الرئيسية للمتجر'),
+          (2, 'درج نقطة البيع (POS Cashier Till)', 'CASH_TILL', 'LYD', 0, 0, 'درج الكاشير للعمليات اليومية'),
+          (3, 'حساب البطاقات المصرفية (Bank Cards / POS)', 'BANK', 'LYD', 0, 0, 'حساب عمليات نقاط البيع الإلكترونية'),
+          (4, 'حساب الحوالات المصرفية (Bank Transfers)', 'BANK', 'LYD', 0, 0, 'حساب التحويلات البنكية والصكوك'),
+          (5, 'خزينة الدولار النقدي (USD Cash Vault)', 'USD_VAULT', 'USD', 0, 0, 'خزينة النقد الأجنبي بالدولار')
+      `);
+    }
+  } catch (err) {
+    console.error("Vaults seeding failed:", err);
+  }
+}
+
+export const db = drizzleSqlite(sqliteClient, { schema: sqliteSchema });
+export { sqliteClient, localDbPath };
+
+// Export the SQLite schema as default so that all API code uses local DB types
+export * from "./sqlite-schema";
+export * as sqliteSchema from "./sqlite-schema";

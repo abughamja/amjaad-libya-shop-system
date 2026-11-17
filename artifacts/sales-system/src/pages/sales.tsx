@@ -1,0 +1,3349 @@
+import React, {
+  useState,
+  useMemo,
+  useRef,
+  useEffect,
+  useCallback,
+} from "react";
+import {
+  useListInvoices,
+  useCreateInvoice,
+  useGetInvoice,
+  useDeleteInvoice,
+  useListProducts,
+  useListCustomers,
+  useListCategories,
+  getListInvoicesQueryKey,
+  getListCustomersQueryKey,
+  getListProductsQueryKey,
+  getGetInvoiceQueryKey,
+  Product,
+} from "@workspace/api-client-react";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Plus,
+  Eye,
+  Trash2,
+  RotateCcw,
+  Search,
+  ShoppingCart,
+  Package,
+  X,
+  Minus,
+  Printer,
+  History,
+  LayoutGrid,
+  ScanLine,
+  Coins,
+  Info,
+  Loader2,
+  PauseCircle,
+  PlayCircle,
+  FileCheck2,
+  Keyboard,
+  Send,
+  MessageSquare,
+  ShieldAlert,
+  ShieldCheck,
+  AlertTriangle,
+  UserCheck,
+} from "lucide-react";
+import { openWhatsApp, posInvoiceMessage } from "@/lib/whatsapp";
+import { useIsAdmin } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+import { PaidVia, SettlementList } from "@/components/paid-via";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { getGetInvoiceQueryKey as _k } from "@workspace/api-client-react";
+import ReactBarcode from "react-barcode";
+import { NumericInput, normalizeNumerals } from "@/components/numeric-input";
+
+async function apiFetch<T = unknown>(
+  path: string,
+  options?: RequestInit,
+): Promise<T> {
+  const token = localStorage.getItem("token");
+  const res = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options?.headers ?? {}),
+    },
+  });
+  const data = await res.json();
+  if (!res.ok) throw { data, status: res.status };
+  return data as T;
+}
+
+const invoiceSchema = z.object({
+  customerId: z.coerce.number().min(1, "اختر العميل"),
+  paymentMethod: z.string().min(1, "اختر طريقة الدفع"),
+  paidLyd: z.coerce.number().min(0),
+  dueDate: z.string().optional(),
+});
+
+// manualPrice: the cashier typed a price, so quantity changes must not re-price the line
+type CartItem = { product: Product; quantity: number; unitPriceLyd: number; manualPrice?: boolean };
+type PriceTier = { id: number; productId: number; minQty: number; priceUsd: number; priceLyd: number };
+type ParkedSale = {
+  id: number;
+  createdAt: string;
+  createdBy: string;
+  label: string;
+  customerId: number | null;
+  customerName: string | null;
+  cart: { productId: number; quantity: number; unitPriceLyd: number }[];
+  totalLyd: number;
+};
+
+const paymentLabel = (m: string) =>
+  ({
+    CASH: "نقدي",
+    BANK_TRANSFER: "حوالة مصرفية",
+    BANK_CARD: "بطاقة مصرفية",
+    CERTIFIED_CHECK: "صك مصدق",
+  })[m] ?? m;
+const statusLabel = (s: string) =>
+  ({
+    PAID: "مدفوعة",
+    PARTIAL: "جزئي",
+    UNPAID: "غير مدفوعة",
+    Completed: "مدفوعة",
+  })[s] ?? "مدفوعة";
+const statusVariant = (
+  s: string,
+): "default" | "secondary" | "destructive" | "outline" =>
+  s === "PAID" || s === "Completed"
+    ? "default"
+    : s === "PARTIAL"
+      ? "secondary"
+      : s === "UNPAID"
+        ? "destructive"
+        : "outline";
+
+interface CompanySettings {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  logo_url: string;
+  logo_width?: number;
+  logo_position?: "right" | "center" | "left";
+  footer_note: string;
+}
+
+function CustomerCreditIndicator({
+  customer,
+  pendingDebt,
+}: {
+  customer?: any;
+  pendingDebt: number;
+}) {
+  if (!customer) return null;
+
+  if (customer.isGeneral) {
+    return (
+      <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded-lg p-2 text-xs flex items-center justify-between text-blue-800 dark:text-blue-300">
+        <span className="font-semibold flex items-center gap-1.5">
+          <UserCheck className="h-3.5 w-3.5 text-blue-600" />
+          زبون عام (Walk-in)
+        </span>
+        <span className="text-[11px] opacity-80">سداد كامل إلزامي نقداً/مصرفياً</span>
+      </div>
+    );
+  }
+
+  const currentDebt = Number(customer.totalDebt || 0);
+  const limit = Number(customer.creditLimitLyd || 0);
+  const projectedDebt = currentDebt + pendingDebt;
+
+  if (limit > 0) {
+    const pctUsed = Math.min(100, Math.round((projectedDebt / limit) * 100));
+    const isExceeded = projectedDebt > limit + 0.005;
+    const isWarning = pctUsed >= 75 && !isExceeded;
+
+    const toneClass = isExceeded
+      ? "border-red-300 dark:border-red-900/70 bg-red-50/90 dark:bg-red-950/40 text-red-800 dark:text-red-300"
+      : isWarning
+      ? "border-amber-300 dark:border-amber-900/70 bg-amber-50/90 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300"
+      : "border-emerald-300 dark:border-emerald-900/70 bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300";
+
+    const barColor = isExceeded
+      ? "bg-red-600"
+      : isWarning
+      ? "bg-amber-500"
+      : "bg-emerald-600";
+
+    return (
+      <div className={cn("border rounded-lg p-2.5 text-xs space-y-1.5 transition-all", toneClass)}>
+        <div className="flex items-center justify-between font-medium">
+          <span className="flex items-center gap-1">
+            {isExceeded ? (
+              <ShieldAlert className="h-3.5 w-3.5 text-red-600" />
+            ) : (
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+            )}
+            سقف الائتمان: {limit.toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل
+          </span>
+          <span className="font-mono font-bold">
+            {pctUsed}%
+          </span>
+        </div>
+
+        {/* Custom Progress Bar */}
+        <div className="h-2 w-full bg-black/10 dark:bg-white/10 rounded-full overflow-hidden">
+          <div
+            className={cn("h-full transition-all duration-300 rounded-full", barColor)}
+            style={{ width: `${pctUsed}%` }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between text-[11px] opacity-90">
+          <span>
+            المديونية الحالية: {currentDebt.toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل
+          </span>
+          {pendingDebt > 0.005 && (
+            <span className="font-semibold">
+              + الفاتورة: {pendingDebt.toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل
+            </span>
+          )}
+        </div>
+
+        {isExceeded && (
+          <div className="pt-1 text-[11px] font-bold text-red-700 dark:text-red-400 flex items-center gap-1 border-t border-red-200 dark:border-red-900/50">
+            <AlertTriangle className="h-3 w-3 shrink-0" />
+            تجاوز السقف بـ {(projectedDebt - limit).toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (currentDebt > 0) {
+    return (
+      <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-lg p-2 text-xs flex items-center justify-between text-amber-800 dark:text-amber-300">
+        <span className="flex items-center gap-1">
+          <Coins className="h-3.5 w-3.5 text-amber-600" />
+          ديون سابقة مستحقة على العميل:
+        </span>
+        <span className="font-mono font-bold">
+          {currentDebt.toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل
+        </span>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function CartQtyInput({
+  item,
+  onUpdateQty,
+}: {
+  item: CartItem;
+  onUpdateQty: (id: number, qty: number) => void;
+}) {
+  const isDecimal =
+    (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر";
+
+  const [val, setVal] = useState<string>(() => String(item.quantity));
+
+  useEffect(() => {
+    setVal(String(item.quantity));
+  }, [item.quantity]);
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={val}
+      onChange={(e) => {
+        const raw = normalizeNumerals(e.target.value);
+        let sanitized = "";
+        let hasDot = false;
+        for (let i = 0; i < raw.length; i++) {
+          const ch = raw[i];
+          if (ch >= "0" && ch <= "9") sanitized += ch;
+          else if (ch === "." && isDecimal && !hasDot) {
+            sanitized += ".";
+            hasDot = true;
+          }
+        }
+        setVal(sanitized);
+        const parsed = parseFloat(sanitized);
+        if (!isNaN(parsed) && parsed > 0) {
+          onUpdateQty(item.product.id, parsed);
+        }
+      }}
+      onBlur={() => {
+        const parsed = parseFloat(normalizeNumerals(val));
+        if (isNaN(parsed) || parsed <= 0) {
+          const fallback = isDecimal ? 0.1 : 1;
+          setVal(String(fallback));
+          onUpdateQty(item.product.id, fallback);
+        } else {
+          setVal(String(parsed));
+          onUpdateQty(item.product.id, parsed);
+        }
+      }}
+      className="w-14 text-center text-xs border-x py-0.5 focus:outline-none pointer-events-auto font-mono font-bold"
+    />
+  );
+}
+
+function CartPriceInput({
+  item,
+  isProForma,
+  onUpdatePrice,
+  toast,
+}: {
+  item: CartItem;
+  isProForma: boolean;
+  onUpdatePrice: (id: number, price: number) => void;
+  toast: any;
+}) {
+  const [val, setVal] = useState<string>(() => String(item.unitPriceLyd));
+
+  useEffect(() => {
+    setVal(String(item.unitPriceLyd));
+  }, [item.unitPriceLyd]);
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={val}
+      onChange={(e) => {
+        const raw = normalizeNumerals(e.target.value);
+        let sanitized = "";
+        let hasDot = false;
+        for (let i = 0; i < raw.length; i++) {
+          const ch = raw[i];
+          if (ch >= "0" && ch <= "9") sanitized += ch;
+          else if (ch === "." && !hasDot) {
+            sanitized += ".";
+            hasDot = true;
+          }
+        }
+        setVal(sanitized);
+        const parsed = parseFloat(sanitized);
+        if (!isNaN(parsed) && parsed >= 0) {
+          onUpdatePrice(item.product.id, parsed);
+        }
+      }}
+      onBlur={() => {
+        const parsed = parseFloat(normalizeNumerals(val));
+        const minSell = Number((item.product as any).minSellPriceLyd || 0);
+        if (isNaN(parsed) || parsed < 0) {
+          const defaultPrice = Number(item.product.sellPriceLyd) || 0;
+          setVal(String(defaultPrice));
+          onUpdatePrice(item.product.id, defaultPrice);
+        } else if (!isProForma && minSell > 0 && parsed < minSell) {
+          toast({
+            variant: "destructive",
+            title: "تجاوز الحد الأدنى للبيع",
+            description: `سعر بيع "${item.product.name}" لا يمكن أن يقل عن الحد الأدنى المحدد (${minSell.toLocaleString("en-US")} د.ل)`,
+          });
+          setVal(String(minSell));
+          onUpdatePrice(item.product.id, minSell);
+        } else {
+          setVal(String(parsed));
+          onUpdatePrice(item.product.id, parsed);
+        }
+      }}
+      className="w-16 text-center text-xs border rounded py-0.5 focus:outline-none focus:ring-1 focus:ring-primary font-mono font-bold pointer-events-auto"
+    />
+  );
+}
+
+export default function Sales() {
+  const [tab, setTab] = useState<"pos" | "history">("pos");
+
+  const { data: companySettings } = useQuery<CompanySettings>({
+    queryKey: ["company-settings"],
+    queryFn: () => apiFetch("/api/settings"),
+    staleTime: 1000 * 60 * 10,
+  });
+  const usdRate = Number((companySettings as any)?.usd_exchange_rate || 7.0);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [productSearch, setProductSearch] = useState("");
+  const [invoiceSearch, setInvoiceSearch] = useState("");
+  const [lastInvoiceId, setLastInvoiceId] = useState<number | null>(null);
+  const [isProForma, setIsProForma] = useState(false);
+
+  const [isReturnOpen, setIsReturnOpen] = useState(false);
+  const [isPrintOpen, setIsPrintOpen] = useState(false);
+  const [isViewOpen, setIsViewOpen] = useState(false);
+  const [viewInvoiceId, setViewInvoiceId] = useState<number | null>(null);
+  const [printFormat, setPrintFormat] = useState<"a4" | "receipt">("receipt");
+  const [returnInvoiceId, setReturnInvoiceId] = useState("");
+  const [returnInvoiceInfo, setReturnInvoiceInfo] = useState<{
+    customerName: string;
+    createdAt: string;
+  } | null>(null);
+  const [returnItems, setReturnItems] = useState<
+    {
+      itemId: number;
+      returnQty: number;
+      max: number;
+      name: string;
+      price: number;
+      unit: string;
+    }[]
+  >([]);
+
+  // USD exchange rate management in Sales page
+  const [isUsdRateOpen, setIsUsdRateOpen] = useState(false);
+  const [newUsdRate, setNewUsdRate] = useState(String((companySettings as any)?.usd_exchange_rate || 7.0));
+  const [syncProductsOnRateChange, setSyncProductsOnRateChange] = useState(true);
+  const [isSavingRate, setIsSavingRate] = useState(false);
+
+  // Non-blocking confirmation states
+  const [deleteInvoiceId, setDeleteInvoiceId] = useState<number | null>(null);
+  const [deleteParkedId, setDeleteParkedId] = useState<number | null>(null);
+  const [pendingRecall, setPendingRecall] = useState<ParkedSale | null>(null);
+  const [creditOverrideDialog, setCreditOverrideDialog] = useState<{
+    isOpen: boolean;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+
+  useEffect(() => {
+    if (companySettings && (companySettings as any).usd_exchange_rate) {
+      setNewUsdRate(String((companySettings as any).usd_exchange_rate));
+    }
+  }, [companySettings]);
+
+  const activeSaleRate = usdRate || 7.0;
+
+  const handleSaveUsdRate = async () => {
+    const rateVal = parseFloat(newUsdRate);
+    if (isNaN(rateVal) || rateVal <= 0) {
+      toast({
+        variant: "destructive",
+        title: "سعر غير صالح",
+        description: "يرجى إدخال سعر صرف صحيح أكبر من 0",
+      });
+      return;
+    }
+
+    setIsSavingRate(true);
+    try {
+      const res = await apiFetch<{ success: boolean; message: string; updatedCount: number }>("/api/settings/exchange-rate", {
+        method: "POST",
+        body: JSON.stringify({
+          rate: rateVal,
+          syncProducts: syncProductsOnRateChange,
+        }),
+      });
+
+      toast({
+        title: "تم تحديث سعر صرف الدولار",
+        description: res.message || `تم ضبط سعر الدولار على ${rateVal} د.ل بنجاح`,
+      });
+
+      setIsUsdRateOpen(false);
+
+      // Instant optimistic/direct cache update for immediate UI reactivity
+      queryClient.setQueryData(["company-settings"], (old: any) => ({
+        ...old,
+        usd_exchange_rate: rateVal,
+      }));
+
+      queryClient.invalidateQueries({ queryKey: ["company-settings"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["finance-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["daily-report"] });
+      queryClient.invalidateQueries({ queryKey: ["reports-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["reports-daily"] });
+      queryClient.invalidateQueries({ queryKey: ["reports-profit"] });
+      queryClient.invalidateQueries({ queryKey: ["reports-monthly"] });
+      queryClient.invalidateQueries({ queryKey: ["reports-yearly"] });
+      queryClient.invalidateQueries({ queryKey: ["reports-customer-debts"] });
+      queryClient.invalidateQueries({ queryKey: ["reports-inventory-analysis"] });
+      queryClient.invalidateQueries({ queryKey: ["inventory-valuation"] });
+      queryClient.invalidateQueries({ queryKey: ["register-preview"] });
+      queryClient.invalidateQueries({ queryKey: ["register-closures"] });
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "خطأ في التحديث",
+        description: err?.error || err?.data?.error || "فشل حفظ سعر صرف الدولار",
+      });
+    } finally {
+      setIsSavingRate(false);
+    }
+  };
+
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [scanFlash, setScanFlash] = useState<string | null>(null);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const invalidateDebtQueries = (customerId?: number) => {
+    queryClient.invalidateQueries({ queryKey: getListInvoicesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListCustomersQueryKey() });
+    if (customerId && customerId !== 0) {
+      queryClient.invalidateQueries({ queryKey: ["customer", customerId] });
+      queryClient.invalidateQueries({ queryKey: ["customer-invoices", customerId] });
+      queryClient.invalidateQueries({ queryKey: ["customer-payments", customerId] });
+    }
+  };
+
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+
+  const { data: invoices, isLoading: invoicesLoading } = useListInvoices(
+    {},
+    { query: { queryKey: getListInvoicesQueryKey({}) } },
+  );
+  const { data: customers } = useListCustomers();
+  const { data: products } = useListProducts();
+  const { data: categories } = useListCategories();
+  const { data: viewInvoice } = useGetInvoice(viewInvoiceId!, {
+    query: {
+      enabled: viewInvoiceId !== null,
+      queryKey: getGetInvoiceQueryKey(viewInvoiceId!),
+    },
+  });
+  const { data: printInvoice } = useGetInvoice(lastInvoiceId!, {
+    query: {
+      enabled: lastInvoiceId !== null,
+      queryKey: getGetInvoiceQueryKey(lastInvoiceId!),
+    },
+  });
+  const createMutation = useCreateInvoice();
+  const deleteMutation = useDeleteInvoice();
+  const isAdmin = useIsAdmin();
+
+  const { data: priceTiers } = useQuery<PriceTier[]>({
+    queryKey: ["price-tiers"],
+    queryFn: () => apiFetch("/api/price-tiers"),
+    staleTime: 1000 * 60,
+  });
+  const tiersByProduct = useMemo(() => {
+    const map = new Map<number, PriceTier[]>();
+    for (const t of priceTiers ?? []) {
+      const list = map.get(t.productId) ?? [];
+      list.push(t);
+      map.set(t.productId, list);
+    }
+    return map;
+  }, [priceTiers]);
+  // Shop's price for a quantity: the product price, or a cheaper quantity tier once reached
+  const listPriceFor = useCallback(
+    (product: Product, qty: number) => {
+      let price = Number(product.sellPriceLyd) || 0;
+      for (const t of tiersByProduct.get(product.id) ?? []) {
+        if (qty >= t.minQty && t.priceLyd > 0 && t.priceLyd < price) price = t.priceLyd;
+      }
+      return price;
+    },
+    [tiersByProduct],
+  );
+
+  const { data: parkedSales } = useQuery<ParkedSale[]>({
+    queryKey: ["parked-sales"],
+    queryFn: () => apiFetch("/api/parked-sales"),
+  });
+  const [isParkedOpen, setIsParkedOpen] = useState(false);
+  const [convertQuote, setConvertQuote] = useState<{ id: number; totalLyd: number } | null>(null);
+  const [convertPaid, setConvertPaid] = useState(0);
+  const [convertMethod, setConvertMethod] = useState("CASH");
+  const [convertPricing, setConvertPricing] = useState<"quoted" | "current">("quoted");
+  const [isConverting, setIsConverting] = useState(false);
+
+  const form = useForm<z.infer<typeof invoiceSchema>>({
+    resolver: zodResolver(invoiceSchema),
+    defaultValues: { customerId: 0, paymentMethod: "CASH", paidLyd: 0 },
+  });
+
+  useEffect(() => {
+    if (tab === "pos") setTimeout(() => searchRef.current?.focus(), 100);
+  }, [tab]);
+
+  const filteredProducts = useMemo(() => {
+    if (!products) return [];
+    let result = products;
+    if (categoryFilter !== "all")
+      result = result.filter((p) => p.category === categoryFilter);
+    const q = productSearch.trim().toLowerCase();
+    if (q)
+      result = result.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.barcode && p.barcode.toLowerCase().includes(q)),
+      );
+    return result;
+  }, [products, productSearch, categoryFilter]);
+
+  const filteredInvoices = useMemo(() => {
+    if (!invoices) return [];
+    const q = invoiceSearch.trim().toLowerCase();
+    if (!q) return invoices;
+    const cleanQ = q.replace(/^inv0*/i, "");
+    return invoices.filter((inv) => {
+      const idStr = String(inv.id);
+      const barcodeStr = `inv${idStr.padStart(8, "0")}`;
+      return (
+        idStr.includes(q) ||
+        barcodeStr.includes(q) ||
+        (cleanQ && idStr === cleanQ) ||
+        (inv.customerName ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [invoices, invoiceSearch]);
+
+  const totalLyd = cart.reduce((s, i) => s + i.quantity * i.unitPriceLyd, 0);
+
+  // Auto-select walk-in customer and keep paidLyd synced with totalLyd for walk-ins
+  useEffect(() => {
+    if (customers && customers.length > 0) {
+      const currentCustId = Number(form.getValues("customerId"));
+      if (!currentCustId) {
+        const general = customers.find((c) => c.isGeneral) || customers[0];
+        if (general) {
+          form.setValue("customerId", general.id);
+          if (general.isGeneral) {
+            form.setValue("paidLyd", Number(totalLyd.toFixed(2)));
+          }
+        }
+      } else {
+        const isWalkIn = customers.find((c) => c.id === currentCustId)?.isGeneral;
+        if (isWalkIn) {
+          form.setValue("paidLyd", Number(totalLyd.toFixed(2)));
+        }
+      }
+    }
+  }, [customers, totalLyd, form]);
+
+  const addToCart = useCallback(
+      (product: Product, customQty?: number) => {
+        const addAmount = customQty !== undefined ? customQty : 1;
+        if (product.stock <= 0) {
+          toast({
+            variant: "destructive",
+            title: "نفد المخزون",
+            description: `"${product.name}" غير متوفر`,
+          });
+          return;
+        }
+        setCart((prev) => {
+          const ex = prev.find((i) => i.product.id === product.id);
+          if (ex) {
+              if (ex.quantity + addAmount > product.stock) {
+                toast({ variant: "destructive", title: "لا يوجد مخزون كافٍ" });
+                return prev;
+              }
+              return prev.map((i) =>
+                i.product.id === product.id
+                  ? {
+                    ...i,
+                    quantity: Number((i.quantity + addAmount).toFixed(3)),
+                    unitPriceLyd: i.manualPrice ? i.unitPriceLyd : listPriceFor(product, i.quantity + addAmount),
+                  }
+                  : i,
+              );
+            }
+            return [
+              ...prev,
+              { product, quantity: addAmount, unitPriceLyd: listPriceFor(product, addAmount) },
+            ];
+          });
+      },
+        [toast, listPriceFor],
+  );
+
+  const handleSearchKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== "Enter" || !products || !productSearch.trim()) return;
+      const q = productSearch.trim().toLowerCase();
+
+      // Check if the scanned barcode is an invoice barcode (e.g., INV00000001)
+      if (q.startsWith("inv") && invoices) {
+        const cleanId = q.replace(/^inv0*/i, "");
+        const foundInv = invoices.find(
+          (inv) =>
+            String(inv.id) === cleanId ||
+            `inv${String(inv.id).padStart(8, "0")}` === q
+        );
+        if (foundInv) {
+          setViewInvoiceId(foundInv.id);
+          setIsViewOpen(true);
+          setProductSearch("");
+          toast({
+            title: "تم فتح الفاتورة",
+            description: `فاتورة رقم #${foundInv.id} — الإجمالي: ${Number(foundInv.totalLyd).toLocaleString("en-US")} د.ل`,
+          });
+          return;
+        }
+      }
+
+      // Check if weight scale barcode (e.g. 9900012015004 -> prefix 99, item 12, weight 1.500kg)
+      const scalePrefix = (localStorage.getItem("scale_barcode_prefix") || "99").toLowerCase();
+      if (q.startsWith(scalePrefix) && q.length >= 12 && /^\d+$/.test(q)) {
+        const itemCode = q.substring(scalePrefix.length, scalePrefix.length + 5).replace(/^0+/, "") || "0";
+        const weightRaw = q.substring(scalePrefix.length + 5, scalePrefix.length + 10);
+        const weightKg = Number(weightRaw) / 1000;
+        const scaleMatch = products.find(
+          (p) =>
+            (p.barcode && p.barcode.toLowerCase() === itemCode.toLowerCase()) ||
+            ((p as any).sku && String((p as any).sku).toLowerCase() === itemCode.toLowerCase()) ||
+            String(p.id) === itemCode
+        );
+        if (scaleMatch && weightKg > 0) {
+          addToCart(scaleMatch, weightKg);
+          setProductSearch("");
+          setTimeout(() => searchRef.current?.focus(), 0);
+          setScanFlash(`${scaleMatch.name} (${weightKg} كجم)`);
+          setTimeout(() => setScanFlash(null), 1500);
+          toast({
+            title: `تمت قراءة وزن الميزان: ${scaleMatch.name}`,
+            description: `الوزن المقروء: ${weightKg} كجم — الإجمالي: ${(Number(scaleMatch.sellPriceLyd || 0) * weightKg).toFixed(2)} د.ل`,
+          });
+          return;
+        }
+      }
+
+      const exactBarcode = products.find(
+        (p) => p.barcode && p.barcode.toLowerCase() === q,
+      );
+      const match =
+        exactBarcode ??
+        (filteredProducts.length === 1 ? filteredProducts[0] : null);
+      if (match) {
+        addToCart(match);
+        setProductSearch("");
+        setTimeout(() => searchRef.current?.focus(), 0);
+        setScanFlash(match.name);
+        setTimeout(() => setScanFlash(null), 1200);
+      } else {
+        toast({
+          variant: "destructive",
+          title: "لم يُعثر على المنتج أو الفاتورة",
+          description: `لا توجد نتيجة مطابقة للباركود: ${productSearch.trim()}`,
+        });
+      }
+    },
+    [products, invoices, productSearch, filteredProducts, addToCart, toast],
+  );
+
+  const updateQty = (id: number, qty: number) => {
+    if (isNaN(qty) || qty <= 0) return;
+    setCart((p) =>
+      p.map((i) =>
+        i.product.id === id
+          ? { ...i, quantity: qty, unitPriceLyd: i.manualPrice ? i.unitPriceLyd : listPriceFor(i.product, qty) }
+          : i,
+      ),
+    );
+  };
+  const updatePrice = (id: number, price: number) => {
+    if (isNaN(price) || price < 0) return;
+    setCart((p) =>
+      p.map((i) => (i.product.id === id ? { ...i, unitPriceLyd: price, manualPrice: true } : i)),
+    );
+  };
+  const removeFromCart = (id: number) =>
+    setCart((p) => p.filter((i) => i.product.id !== id));
+
+  const onSubmit = (data: z.infer<typeof invoiceSchema>, isProformaSubmit: boolean = false) => {
+    if (cart.length === 0) {
+      toast({ variant: "destructive", title: "يجب إضافة منتج واحد على الأقل" });
+      return;
+    }
+
+    if (!isProformaSubmit) {
+      const walkIn = customers?.find((c) => c.id === Number(data.customerId))?.isGeneral;
+      if (walkIn && totalLyd - Number(data.paidLyd || 0) > 0.005) {
+        toast({
+          variant: "destructive",
+          title: "الزبون العام لم يدفع كامل المبلغ",
+          description: `المطلوب ${totalLyd.toLocaleString("en-US")} د.ل — المدفوع ${Number(data.paidLyd || 0).toLocaleString("en-US")} د.ل. اضغط F8 للتسديد الكامل، أو اختر عميلاً مسجلاً للبيع بالآجل.`,
+        });
+        return;
+      }
+      for (const item of cart) {
+        const minSell = Number((item.product as any).minSellPriceLyd || 0);
+        if (minSell > 0 && item.unitPriceLyd < minSell) {
+          toast({
+            variant: "destructive",
+            title: "تجاوز الحد الأدنى للبيع",
+            description: `سعر بيع "${item.product.name}" (${item.unitPriceLyd.toLocaleString("en-US")} د.ل) أقل من الحد الأدنى (${minSell.toLocaleString("en-US")} د.ل)`,
+          });
+          return;
+        }
+      }
+    }
+
+    setIsProForma(isProformaSubmit);
+    submitInvoice(data, isProformaSubmit, false);
+  };
+
+  const submitInvoice = (
+    data: z.infer<typeof invoiceSchema>,
+    isProformaSubmit: boolean,
+    overrideCreditLimit: boolean,
+  ) => {
+    createMutation.mutate(
+      {
+        data: {
+          ...data,
+          exchangeRate: activeSaleRate,
+          type: isProformaSubmit ? "Proforma" : "Standard",
+          overrideCreditLimit,
+          items: cart.map((i) => ({
+            productId: i.product.id,
+            quantity: i.quantity,
+            unitPriceLyd: i.unitPriceLyd,
+          })),
+        } as any,
+      },
+      {
+        onSuccess: (inv: any) => {
+          toast({
+            title: isProformaSubmit ? "تم إصدار عرض السعر" : "تم إصدار الفاتورة بنجاح",
+            description: `الفاتورة رقم #${inv.id}${Number(inv.discountLyd) > 0 ? ` — خصم ${Number(inv.discountLyd).toLocaleString("en-US")} د.ل` : ""}`,
+          });
+          setLastInvoiceId(inv.id);
+          setCart([]);
+          setProductSearch("");
+          form.reset();
+          invalidateDebtQueries(inv?.customerId ?? Number(form.getValues("customerId")));
+          queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+          setIsPrintOpen(true);
+        },
+        onError: (err: any) => {
+          const code = err?.data?.code;
+          if (code === "CREDIT_LIMIT" && isAdmin) {
+            setCreditOverrideDialog({
+              isOpen: true,
+              message: `${err.data.error}\n\nهل تريد تجاوز حد الائتمان وإتمام البيع؟`,
+              onConfirm: () => {
+                setCreditOverrideDialog(null);
+                submitInvoice(data, isProformaSubmit, true);
+              },
+            });
+            return;
+          }
+          if (code === "DISCOUNT_NOT_ALLOWED" || code === "INSUFFICIENT_STOCK") {
+            // Prices/stock may have changed (e.g. a new dollar rate): refresh them
+            queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+            queryClient.invalidateQueries({ queryKey: ["price-tiers"] });
+          }
+          toast({
+            variant: "destructive",
+            title: code === "CREDIT_LIMIT" ? "تجاوز حد الائتمان" : "خطأ",
+            description: err?.data?.error || "تعذر إنشاء الفاتورة",
+          });
+        },
+      },
+    );
+  };
+
+  /* ── Park / recall ── */
+  const parkSale = async () => {
+    if (cart.length === 0) {
+      toast({ variant: "destructive", title: "السلة فارغة" });
+      return;
+    }
+    const customerId = Number(form.getValues("customerId")) || null;
+    const customerName = customers?.find((c) => c.id === customerId)?.name;
+    try {
+      await apiFetch("/api/parked-sales", {
+        method: "POST",
+        body: JSON.stringify({
+          label: customerName ?? `بيع معلق ${new Date().toLocaleTimeString("ar-LY", { hour: "2-digit", minute: "2-digit" })}`,
+          customerId,
+          cart: cart.map((i) => ({ productId: i.product.id, quantity: i.quantity, unitPriceLyd: i.unitPriceLyd })),
+        }),
+      });
+      setCart([]);
+      form.reset();
+      queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
+      toast({ title: "تم تعليق البيع", description: "يمكنك استرجاعه لاحقاً (F6)" });
+      setTimeout(() => searchRef.current?.focus(), 50);
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "خطأ", description: err?.data?.error ?? "تعذر تعليق البيع" });
+    }
+  };
+
+  const doRecallSale = async (parked: ParkedSale) => {
+    const restored: CartItem[] = [];
+    let missing = 0;
+    for (const line of parked.cart) {
+      const product = products?.find((p) => p.id === line.productId);
+      if (!product) {
+        missing++;
+        continue;
+      }
+      const list = listPriceFor(product, line.quantity);
+      restored.push({
+        product,
+        quantity: line.quantity,
+        unitPriceLyd: line.unitPriceLyd,
+        manualPrice: Math.abs(line.unitPriceLyd - list) > 0.005,
+      });
+    }
+    setCart(restored);
+    form.reset({ customerId: parked.customerId ?? 0, paymentMethod: "CASH", paidLyd: 0 });
+    try {
+      await apiFetch(`/api/parked-sales/${parked.id}`, { method: "DELETE" });
+    } catch {
+      // Already recalled elsewhere: the cart is restored anyway
+    }
+    queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
+    setIsParkedOpen(false);
+    setTab("pos");
+    if (missing) {
+      toast({ variant: "destructive", title: "بعض الأصناف لم تعد موجودة", description: `تم تجاهل ${missing} صنف` });
+    }
+    setTimeout(() => searchRef.current?.focus(), 50);
+  };
+
+  const recallSale = async (parked: ParkedSale) => {
+    if (cart.length > 0) {
+      setPendingRecall(parked);
+      return;
+    }
+    await doRecallSale(parked);
+  };
+
+  const deleteParked = async (id: number) => {
+    setDeleteParkedId(id);
+  };
+
+  const confirmDeleteParked = async () => {
+    if (!deleteParkedId) return;
+    await apiFetch(`/api/parked-sales/${deleteParkedId}`, { method: "DELETE" }).catch(() => { });
+    queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
+    setDeleteParkedId(null);
+  };
+
+  /* ── Quote → sale ── */
+  const submitConvert = async (override = false): Promise<void> => {
+    if (!convertQuote) return;
+    setIsConverting(true);
+    try {
+      const res: any = await apiFetch(`/api/invoices/${convertQuote.id}/convert`, {
+        method: "POST",
+        body: JSON.stringify({
+          paidLyd: convertPaid,
+          paymentMethod: convertMethod,
+          pricing: convertPricing,
+          overrideCreditLimit: override,
+        }),
+      });
+      toast({ title: "تم تحويل عرض السعر إلى فاتورة بيع", description: `الفاتورة #${res.id} — ${Number(res.totalLyd).toLocaleString("en-US")} د.ل` });
+      setConvertQuote(null);
+      setIsViewOpen(false);
+      invalidateDebtQueries();
+      queryClient.invalidateQueries({ queryKey: getGetInvoiceQueryKey(res.id) });
+      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      setLastInvoiceId(res.id);
+      setIsPrintOpen(true);
+    } catch (err: any) {
+      if (err?.data?.code === "CREDIT_LIMIT" && isAdmin && !override) {
+        setCreditOverrideDialog({
+          isOpen: true,
+          message: `${err.data.error}\n\nهل تريد تجاوز حد الائتمان؟`,
+          onConfirm: () => {
+            setCreditOverrideDialog(null);
+            void submitConvert(true);
+          },
+        });
+      } else {
+        toast({ variant: "destructive", title: "تعذر التحويل", description: err?.data?.error });
+      }
+    } finally {
+      setIsConverting(false);
+    }
+  };
+  const openConvert = (inv: { id: number; totalLyd: number }) => {
+    setConvertQuote({ id: inv.id, totalLyd: Number(inv.totalLyd) });
+    setConvertPaid(Number(inv.totalLyd));
+    setConvertMethod("CASH");
+    setConvertPricing("quoted");
+  };
+
+  const handleManualKickDrawer = async () => {
+    const printerName = localStorage.getItem("receipt_printer") || "";
+    if (typeof window !== "undefined" && (window as any).require) {
+      try {
+        const { ipcRenderer } = (window as any).require("electron");
+        const res = await ipcRenderer.invoke("kick-cash-drawer", { printerName });
+        if (res && res.success) {
+          toast({ title: "تم فتح درج النقدية ⚡" });
+          return;
+        }
+      } catch (err) {
+        console.warn("Manual kick-cash-drawer error", err);
+      }
+    }
+    toast({ title: "نبضة فتح درج النقدية ⚡", description: `تم إرسال إشارة الفتح إلى ${printerName}` });
+  };
+
+  /* ── Keyboard shortcuts (POS) ── */
+  const shortcutsRef = useRef<{ [k: string]: () => void }>({});
+  shortcutsRef.current = {
+    F2: () => searchRef.current?.focus(),
+    F4: () => void parkSale(),
+    F6: () => setIsParkedOpen(true),
+    F8: () => form.setValue("paidLyd", totalLyd),
+    F9: () => void form.handleSubmit((data) => onSubmit(data, false))(),
+    F10: () => void handleManualKickDrawer(),
+  };
+  useEffect(() => {
+    if (tab !== "pos") return;
+    const onKey = (e: KeyboardEvent) => {
+      const fn = shortcutsRef.current[e.key];
+      if (fn) {
+        e.preventDefault();
+        fn();
+      } else if (e.key === "Escape" && document.activeElement === searchRef.current) {
+        setProductSearch("");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tab]);
+
+  const handleDelete = (id: number) => {
+    setDeleteInvoiceId(id);
+  };
+
+  const confirmDeleteInvoice = () => {
+    if (!deleteInvoiceId) return;
+    const targetInv = invoices?.find((x: any) => x.id === deleteInvoiceId);
+    deleteMutation.mutate(
+      { id: deleteInvoiceId },
+      {
+        onSuccess: () => {
+          toast({ title: "تم حذف الفاتورة" });
+          invalidateDebtQueries(targetInv?.customerId);
+          setDeleteInvoiceId(null);
+        },
+        onError: () => {
+          setDeleteInvoiceId(null);
+        },
+      },
+    );
+  };
+
+  const loadReturnItems = async () => {
+    const idNum = parseInt(returnInvoiceId);
+    if (isNaN(idNum)) return;
+    try {
+      const inv: any = await apiFetch(`/api/invoices/${idNum}`);
+      const items = (inv.items || [])
+        .map((item: any) => ({
+          itemId: item.id,
+          returnQty: 0,
+          max:
+            Math.round((item.quantity - item.returnedQuantity) * 1000) / 1000,
+          name: item.productName,
+          price: item.unitPriceLyd,
+          unit: item.productUnit ?? "قطعة",
+        }))
+        .filter((i: any) => i.max > 0);
+      if (!items.length) {
+        toast({
+          variant: "destructive",
+          title: "لا توجد منتجات قابلة للإرجاع",
+        });
+        return;
+      }
+      setReturnInvoiceInfo({
+        customerName: inv.customerName,
+        createdAt: inv.createdAt,
+      });
+      setReturnItems(items);
+    } catch {
+      toast({ variant: "destructive", title: "فاتورة غير موجودة" });
+    }
+  };
+
+  const submitReturn = async () => {
+    const toReturn = returnItems.filter((i) => i.returnQty > 0);
+    if (!toReturn.length) {
+      toast({ variant: "destructive", title: "لم تحدد أي كمية للإرجاع" });
+      return;
+    }
+    try {
+      const res: any = await apiFetch(
+        `/api/invoices/${returnInvoiceId}/returns`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            items: toReturn.map((i) => ({
+              itemId: i.itemId,
+              returnQty: i.returnQty,
+            })),
+          }),
+        },
+      );
+      toast({
+        title: "تم تسجيل المرتجعات",
+        description: `قيمة المرتجع ${Number(res.returnedValueLyd ?? res.refundedLyd).toLocaleString("en-US")} د.ل — المبلغ المسترد نقداً ${Number(res.refundedLyd).toLocaleString("en-US")} د.ل`,
+      });
+      setIsReturnOpen(false);
+      setReturnInvoiceId("");
+      setReturnItems([]);
+      setReturnInvoiceInfo(null);
+      invalidateDebtQueries();
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "خطأ",
+        description: err?.data?.error,
+      });
+    }
+  };
+
+  const handlePrintInvoice = (format: "a4" | "receipt") => {
+    setPrintFormat(format);
+    setTimeout(async () => {
+      const printerName =
+        format === "receipt"
+          ? (localStorage.getItem("receipt_printer") || (companySettings as any)?.receipt_printer || "")
+          : (localStorage.getItem("a4_printer") || (companySettings as any)?.a4_printer || "Microsoft Print to PDF");
+
+      if (typeof window !== "undefined" && (window as any).require) {
+        try {
+          const { ipcRenderer } = (window as any).require("electron");
+          const printEl = document.getElementById("print-invoice");
+          if (printEl) {
+            const htmlContent = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>طباعة فاتورة</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;margin:0 auto;padding:0;${format === "receipt" ? "width:70mm;max-width:70mm;text-align:center;overflow:hidden;" : ""}}hr{border:none;border-top:1px dashed #000;margin:6px 0;}table{width:100%;border-collapse:collapse;table-layout:fixed;}th,td{padding:3px 2px;text-align:right;font-size:11px;word-wrap:break-word;overflow-wrap:break-word;}</style></head><body>${printEl.innerHTML}</body></html>`;
+            const copies = Math.max(1, Number(localStorage.getItem("print_copies") || (companySettings as any)?.print_copies || 1));
+            const autoCut = localStorage.getItem("auto_cut_paper") !== "0" && (companySettings as any)?.auto_cut_paper !== 0;
+
+            const lastRes = await ipcRenderer.invoke("print-silent", {
+              printerName,
+              htmlContent,
+              format,
+              copies,
+              autoCut,
+            });
+
+            const isProformaInv = printInvoiceData?.type === "Proforma" || isProForma;
+            const autoDrawerEnabled = localStorage.getItem("auto_cash_drawer") !== "0" && (companySettings as any)?.auto_cash_drawer !== 0;
+            if (format === "receipt" && !isProformaInv && autoDrawerEnabled) {
+              try {
+                await ipcRenderer.invoke("kick-cash-drawer", { printerName });
+              } catch (kickErr) {
+                console.warn("Auto kick-cash-drawer failed:", kickErr);
+              }
+            }
+
+              if (lastRes && lastRes.success) {
+                toast({
+                  title: format === "receipt" ? "تمت طباعة الفاتورة 80مم تلقائياً" : "تمت طباعة فاتورة A4 بنجاح",
+                  description: `عبر الطابعة المحددة في الأجهزة الطرفية: ${printerName}${copies > 1 ? ` (${copies} نسخ)` : ""}`,
+                });
+                return;
+              } else if (lastRes && !lastRes.success && lastRes.needsDriver) {
+                toast({
+                  variant: "destructive",
+                  title: "تنبيه طابعة POS-80 عبر USB",
+                  description: lastRes.message,
+                });
+              }
+            }
+          } catch (e) {
+            console.warn("Electron print failed, falling back to browser print", e);
+          }
+        }
+
+      window.print();
+      }, 180);
+  };
+
+  const printInvoiceData = printInvoice as any;
+  const viewInvoiceData = viewInvoice as any;
+
+  return (
+    <div className="flex flex-col h-[calc(100dvh-3.5rem)] md:h-[calc(100dvh)] -mx-4 -mt-4 md:-mx-8 md:-mt-8 md:-mb-8 overflow-hidden">
+      {/* Print-only invoice — hidden on screen */}
+      {printInvoiceData && (
+        <div className={`print-only ${printFormat === "receipt" ? "print-receipt-mode" : "print-a4-mode"}`} id="print-invoice">
+          {printFormat === "receipt" ? (
+            /* 80mm RECEIPT LAYOUT */
+            <div
+              style={{
+                fontFamily: "Cairo, sans-serif",
+                direction: "rtl",
+                padding: "1mm 3mm",
+                maxWidth: "70mm",
+                width: "70mm",
+                margin: "0 auto",
+                color: "#000",
+                boxSizing: "border-box",
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  textAlign: "center",
+                  borderBottom: "1px dashed #000",
+                  paddingBottom: "8px",
+                  marginBottom: "8px",
+                }}
+              >
+                {companySettings?.logo_url && (
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent:
+                        companySettings.logo_position === "right"
+                          ? "flex-start"
+                          : companySettings.logo_position === "left"
+                          ? "flex-end"
+                          : "center",
+                      marginBottom: "6px",
+                      width: "100%",
+                    }}
+                  >
+                    <img
+                      src={companySettings.logo_url}
+                      alt="logo"
+                      style={{
+                        width: companySettings.logo_width ? `${Math.min(companySettings.logo_width, 240)}px` : "100px",
+                        maxWidth: "100%",
+                        maxHeight: "80px",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </div>
+                )}
+                {companySettings?.name && (
+                  <h2
+                    style={{
+                      margin: "0 0 2px 0",
+                      fontSize: "16px",
+                      fontWeight: "bold",
+                    }}
+                  >
+                    {companySettings.name}
+                  </h2>
+                )}
+                {companySettings?.address && (
+                  <p style={{ margin: "2px 0", fontSize: "11px" }}>
+                    {companySettings.address}
+                  </p>
+                )}
+                {companySettings?.phone && (
+                  <p style={{ margin: "2px 0", fontSize: "11px" }}>
+                    {companySettings.phone}
+                  </p>
+                )}
+                <div
+                  style={{
+                    borderTop: "1px dashed #000",
+                    marginTop: "6px",
+                    paddingTop: "6px",
+                  }}
+                >
+                  <p
+                    style={{
+                      margin: "2px 0",
+                      fontSize: "14px",
+                      fontWeight: "bold",
+                    }}
+                  >
+                    {printInvoiceData?.type === "Proforma" ? "فاتورة مبدئية" : "فاتورة مبيعات"}
+                  </p>
+                  <p style={{ margin: "2px 0", fontSize: "11px" }}>
+                    رقم الفاتورة: #{printInvoiceData.id}
+                  </p>
+                  <p style={{ margin: "2px 0", fontSize: "11px" }}>
+                    {new Date(printInvoiceData.createdAt).toLocaleString(
+                      "ar-LY",
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div style={{ fontSize: "12px", marginBottom: "8px" }}>
+                <p style={{ margin: "2px 0" }}>
+                  <strong>العميل:</strong> {printInvoiceData.customerName}
+                </p>
+                <p style={{ margin: "2px 0" }}>
+                  <strong>الدفع:</strong>{" "}
+                  {paymentLabel(printInvoiceData.paymentMethod)}
+                </p>
+              </div>
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  fontSize: "12px",
+                  marginBottom: "8px",
+                }}
+              >
+                <thead>
+                  <tr style={{ borderBottom: "1px solid #000" }}>
+                    <th
+                      style={{
+                        textAlign: "right",
+                        padding: "2px 0",
+                        width: "45%",
+                      }}
+                    >
+                      المنتج
+                    </th>
+                    <th
+                      style={{
+                        textAlign: "center",
+                        padding: "2px 0",
+                        width: "15%",
+                      }}
+                    >
+                      كمية
+                    </th>
+                    <th
+                      style={{
+                        textAlign: "left",
+                        padding: "2px 0",
+                        width: "40%",
+                      }}
+                    >
+                      السعر
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(printInvoiceData.items || []).map((item: any) => (
+                    <tr key={item.id}>
+                      <td style={{ padding: "4px 0", verticalAlign: "top" }}>
+                        {item.productName}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "center",
+                          padding: "4px 0",
+                          verticalAlign: "top",
+                        }}
+                      >
+                        {item.quantity}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "left",
+                          padding: "4px 0",
+                          verticalAlign: "top",
+                        }}
+                      >
+                        {(item.quantity * item.unitPriceLyd).toLocaleString(
+                          "ar-LY",
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div
+                style={{
+                  borderTop: "1px dashed #000",
+                  paddingTop: "6px",
+                  fontSize: "14px",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontWeight: "bold",
+                    marginBottom: "2px",
+                  }}
+                >
+                  <span>الإجمالي:</span>
+                  <span>
+                    {Number(printInvoiceData.totalLyd).toLocaleString("en-US")}{" "}
+                    د.ل
+                  </span>
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    fontSize: "12px",
+                  }}
+                >
+                  <span>المدفوع:</span>
+                  <span>
+                    {Number(printInvoiceData.paidLyd).toLocaleString("en-US")}{" "}
+                    د.ل
+                  </span>
+                </div>
+                {Number(printInvoiceData.totalLyd) -
+                  Number(printInvoiceData.paidLyd) >
+                  0 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontWeight: "bold",
+                        marginTop: "2px",
+                      }}
+                    >
+                      <span>المتبقي:</span>
+                      <span>
+                        {(
+                          Number(printInvoiceData.totalLyd) -
+                          Number(printInvoiceData.paidLyd)
+                        ).toLocaleString("en-US")}{" "}
+                        د.ل
+                      </span>
+                    </div>
+                  )}
+              </div>
+              <div
+                style={{
+                  textAlign: "center",
+                  marginTop: "12px",
+                  paddingTop: "8px",
+                  borderTop: "1px dashed #000",
+                }}
+              >
+                <ReactBarcode
+                  value={`INV${String(printInvoiceData.id).padStart(8, "0")}`}
+                  width={1.4}
+                  height={32}
+                  fontSize={10}
+                  margin={0}
+                  displayValue={true}
+                />
+                <div style={{ fontSize: "12px", marginTop: "6px" }}>
+                  {companySettings?.footer_note || "شكراً لتعاملكم معنا"}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* A4 INVOICE LAYOUT */
+            <div
+              style={{
+                fontFamily: "Cairo, sans-serif",
+                direction: "rtl",
+                padding: "0",
+                width: "100%",
+                margin: "0 auto",
+                color: "#000",
+                boxSizing: "border-box",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  borderBottom: "2px solid #000",
+                  paddingBottom: "10px",
+                  marginBottom: "10px",
+                  gap: "12px",
+                }}
+              >
+                <div style={{ flex: "1", textAlign: "right" }}>
+                  {companySettings?.logo_url && companySettings.logo_position === "right" && (
+                    <div style={{ display: "flex", justifyContent: "flex-start", marginBottom: "6px" }}>
+                      <img
+                        src={companySettings.logo_url}
+                        alt="logo"
+                        style={{
+                          width: companySettings.logo_width ? `${companySettings.logo_width}px` : "120px",
+                          maxWidth: "280px",
+                          maxHeight: "90px",
+                          objectFit: "contain",
+                        }}
+                      />
+                    </div>
+                  )}
+                  {companySettings?.name && (
+                    <h2
+                      style={{
+                        margin: "0 0 2px 0",
+                        fontSize: "16px",
+                        fontWeight: "bold",
+                      }}
+                    >
+                      {companySettings.name}
+                    </h2>
+                  )}
+                  {companySettings?.address && (
+                    <p
+                      style={{
+                        margin: "1px 0",
+                        fontSize: "14px",
+                        color: "#555",
+                      }}
+                    >
+                      {companySettings.address}
+                    </p>
+                  )}
+                  {companySettings?.phone && (
+                    <p
+                      style={{
+                        margin: "1px 0",
+                        fontSize: "14px",
+                        color: "#555",
+                      }}
+                    >
+                      {companySettings.phone}
+                    </p>
+                  )}
+                  {companySettings?.email && (
+                    <p
+                      style={{
+                        margin: "1px 0",
+                        fontSize: "14px",
+                        color: "#555",
+                      }}
+                    >
+                      {companySettings.email}
+                    </p>
+                  )}
+                </div>
+
+                {companySettings?.logo_url && (companySettings.logo_position === "center" || !companySettings.logo_position) && (
+                  <div style={{ flex: "1", display: "flex", justifyContent: "center", alignItems: "center" }}>
+                    <img
+                      src={companySettings.logo_url}
+                      alt="logo"
+                      style={{
+                        width: companySettings.logo_width ? `${companySettings.logo_width}px` : "120px",
+                        maxWidth: "280px",
+                        maxHeight: "90px",
+                        objectFit: "contain",
+                      }}
+                    />
+                  </div>
+                )}
+
+                <div style={{ textAlign: "left", flex: "1" }}>
+                  {companySettings?.logo_url && companySettings.logo_position === "left" && (
+                    <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "6px" }}>
+                      <img
+                        src={companySettings.logo_url}
+                        alt="logo"
+                        style={{
+                          width: companySettings.logo_width ? `${companySettings.logo_width}px` : "120px",
+                          maxWidth: "280px",
+                          maxHeight: "90px",
+                          objectFit: "contain",
+                        }}
+                      />
+                    </div>
+                  )}
+                  <h1
+                    style={{
+                      margin: "0 0 4px 0",
+                      fontSize: "16px",
+                      fontWeight: "bold",
+                      color: "#111",
+                    }}
+                  >
+                    {printInvoiceData?.type === "Proforma" ? "فاتورة مبدئية" : "فاتورة مبيعات"}
+                  </h1>
+                  <p style={{ margin: "1px 0", fontSize: "14px" }}>
+                    <strong>رقم الفاتورة:</strong> #{printInvoiceData.id}
+                  </p>
+                  <p style={{ margin: "1px 0", fontSize: "14px" }}>
+                    <strong>التاريخ:</strong>{" "}
+                    {new Date(printInvoiceData.createdAt).toLocaleDateString(
+                      "ar-LY",
+                    )}
+                  </p>
+                  <p style={{ margin: "1px 0", fontSize: "14px" }}>
+                    <strong>الوقت:</strong>{" "}
+                    {new Date(printInvoiceData.createdAt).toLocaleTimeString(
+                      "ar-LY",
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div
+                style={{ display: "flex", gap: "10px", marginBottom: "10px" }}
+              >
+                <div
+                  style={{
+                    flex: 1,
+                    backgroundColor: "#f9f9f9",
+                    padding: "6px",
+                    borderRadius: "4px",
+                    border: "1px solid #ddd",
+                  }}
+                >
+                  <h3
+                    style={{
+                      margin: "0 0 4px 0",
+                      fontSize: "14px",
+                      fontWeight: "bold",
+                      borderBottom: "1px solid #ccc",
+                      paddingBottom: "2px",
+                    }}
+                  >
+                    بيانات العميل
+                  </h3>
+                  <p style={{ margin: "2px 0", fontSize: "14px" }}>
+                    <strong>الاسم:</strong> {printInvoiceData.customerName}
+                  </p>
+                </div>
+                <div
+                  style={{
+                    flex: 1,
+                    backgroundColor: "#f9f9f9",
+                    padding: "6px",
+                    borderRadius: "4px",
+                    border: "1px solid #ddd",
+                  }}
+                >
+                  <h3
+                    style={{
+                      margin: "0 0 4px 0",
+                      fontSize: "14px",
+                      fontWeight: "bold",
+                      borderBottom: "1px solid #ccc",
+                      paddingBottom: "2px",
+                    }}
+                  >
+                    تفاصيل الدفع
+                  </h3>
+                  <p style={{ margin: "2px 0", fontSize: "14px" }}>
+                    <strong>طريقة الدفع:</strong>{" "}
+                    {paymentLabel(printInvoiceData.paymentMethod)}
+                  </p>
+                  <p style={{ margin: "2px 0", fontSize: "14px" }}>
+                    <strong>حالة الفاتورة:</strong>{" "}
+                    {statusLabel(printInvoiceData.status ?? "")}
+                  </p>
+                </div>
+              </div>
+
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse: "collapse",
+                  fontSize: "14px",
+                  marginBottom: "10px",
+                }}
+              >
+                <thead>
+                  <tr
+                    style={{
+                      backgroundColor: "#f0f0f0",
+                      borderBottom: "2px solid #000",
+                    }}
+                  >
+                    <th
+                      style={{
+                        textAlign: "right",
+                        padding: "4px",
+                        border: "1px solid #ddd",
+                      }}
+                    >
+                      المنتج
+                    </th>
+                    <th
+                      style={{
+                        textAlign: "center",
+                        padding: "4px",
+                        border: "1px solid #ddd",
+                        width: "80px",
+                      }}
+                    >
+                      الكمية
+                    </th>
+                    <th
+                      style={{
+                        textAlign: "left",
+                        padding: "4px",
+                        border: "1px solid #ddd",
+                        width: "100px",
+                      }}
+                    >
+                      سعر الوحدة
+                    </th>
+                    <th
+                      style={{
+                        textAlign: "left",
+                        padding: "4px",
+                        border: "1px solid #ddd",
+                        width: "110px",
+                      }}
+                    >
+                      الإجمالي
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(printInvoiceData.items || []).map((item: any) => (
+                    <tr key={item.id}>
+                      <td style={{ padding: "4px", border: "1px solid #ddd" }}>
+                        {item.productName}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "center",
+                          padding: "4px",
+                          border: "1px solid #ddd",
+                        }}
+                      >
+                        {item.quantity}
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "left",
+                          padding: "4px",
+                          border: "1px solid #ddd",
+                        }}
+                      >
+                        {Number(item.unitPriceLyd).toLocaleString("en-US")} د.ل
+                      </td>
+                      <td
+                        style={{
+                          textAlign: "left",
+                          padding: "4px",
+                          border: "1px solid #ddd",
+                        }}
+                      >
+                        {(item.quantity * item.unitPriceLyd).toLocaleString(
+                          "ar-LY",
+                        )}{" "}
+                        د.ل
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <div style={{ width: "260px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      padding: "4px 6px",
+                      fontSize: "14px",
+                      borderBottom: "1px solid #eee",
+                    }}
+                  >
+                    <span>المجموع الفرعي:</span>
+                    <span>
+                      {Number(printInvoiceData.totalLyd).toLocaleString(
+                        "ar-LY",
+                      )}{" "}
+                      د.ل
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      padding: "6px",
+                      fontSize: "16px",
+                      fontWeight: "bold",
+                      backgroundColor: "#f9f9f9",
+                      border: "1px solid #ddd",
+                      marginTop: "2px",
+                    }}
+                  >
+                    <span>الإجمالي:</span>
+                    <span>
+                      {Number(printInvoiceData.totalLyd).toLocaleString(
+                        "ar-LY",
+                      )}{" "}
+                      د.ل
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      padding: "4px 6px",
+                      fontSize: "14px",
+                      color: "#555",
+                    }}
+                  >
+                    <span>المدفوع:</span>
+                    <span>
+                      {Number(printInvoiceData.paidLyd).toLocaleString("en-US")}{" "}
+                      د.ل
+                    </span>
+                  </div>
+                  {Number(printInvoiceData.totalLyd) -
+                    Number(printInvoiceData.paidLyd) >
+                    0 && (
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          padding: "4px 6px",
+                          fontSize: "14px",
+                          color: "#c00",
+                          fontWeight: "bold",
+                        }}
+                      >
+                        <span>المتبقي:</span>
+                        <span>
+                          {(
+                            Number(printInvoiceData.totalLyd) -
+                            Number(printInvoiceData.paidLyd)
+                          ).toLocaleString("en-US")}{" "}
+                          د.ل
+                        </span>
+                      </div>
+                    )}
+                </div>
+              </div>
+
+              <div
+                style={{
+                  marginTop: "15px",
+                  paddingTop: "10px",
+                  borderTop: "2px solid #000",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-end",
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "14px", color: "#444" }}>
+                    {companySettings?.footer_note || "شكراً لتعاملكم معنا"}
+                  </div>
+                </div>
+                <div style={{ textAlign: "left" }}>
+                  <ReactBarcode
+                    value={`INV${String(printInvoiceData.id).padStart(8, "0")}`}
+                    width={2}
+                    height={30}
+                    fontSize={12}
+                    margin={0}
+                    displayValue={true}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab Bar */}
+      <div className="flex items-center gap-2 px-6 py-3 border-b bg-card no-print shrink-0">
+        <h1 className="text-xl font-bold text-foreground ml-4">المبيعات</h1>
+        <button
+          onClick={() => setTab("pos")}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === "pos" ? "bg-primary text-white" : "text-muted-foreground hover:bg-muted"}`}
+        >
+          <LayoutGrid className="h-4 w-4" />
+          نقطة البيع
+        </button>
+        <button
+          onClick={() => setTab("history")}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === "history" ? "bg-primary text-white" : "text-muted-foreground hover:bg-muted"}`}
+        >
+          <History className="h-4 w-4" />
+          سجل الفواتير
+          {invoices && invoices.length > 0 && (
+            <Badge variant="secondary" className="text-xs py-0 px-1.5">
+              {invoices.length}
+            </Badge>
+          )}
+        </button>
+        <div className="mr-auto flex items-center gap-2">
+          {/* USD Exchange Rate Quick Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setNewUsdRate(String((companySettings as any)?.usd_exchange_rate || usdRate || 7.0));
+              setIsUsdRateOpen(true);
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 transition-all font-medium text-xs shadow-sm hover:shadow active:scale-95 cursor-pointer group"
+            title="انقر لتعديل سعر صرف الدولار وتحديث أسعار المنتجات"
+          >
+            <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
+            <span className="font-bold hidden sm:inline">سعر الدولار:</span>
+            <span className="font-mono font-black text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 rounded border border-amber-300/60 dark:border-amber-700/60 text-xs">
+              1 $ = {usdRate} د.ل
+            </span>
+            <span className="text-[10px] bg-amber-200/80 dark:bg-amber-900/80 text-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded font-bold">
+              تعديل
+            </span>
+          </button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => void parkSale()}
+            disabled={cart.length === 0}
+            title="تعليق البيع الحالي (F4)"
+          >
+            <PauseCircle className="h-4 w-4" />
+            تعليق
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => setIsParkedOpen(true)}
+            title="المبيعات المعلقة (F6)"
+          >
+            <PlayCircle className="h-4 w-4" />
+            المعلقة
+            {(parkedSales?.length ?? 0) > 0 && (
+              <Badge variant="secondary" className="text-xs py-0 px-1.5">{parkedSales!.length}</Badge>
+            )}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => {
+              setIsReturnOpen(true);
+              setReturnItems([]);
+              setReturnInvoiceId("");
+            }}
+          >
+            <RotateCcw className="h-4 w-4" />
+            إرجاع
+          </Button>
+          {lastInvoiceId && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setIsPrintOpen(true)}
+            >
+              <Printer className="h-4 w-4" />
+              طباعة آخر فاتورة
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* POS TAB */}
+      {tab === "pos" && (
+        <div className="flex flex-col md:flex-row flex-1 overflow-hidden no-print">
+          {/* TOP/LEFT: Product Grid */}
+          <div className="flex flex-col flex-1 overflow-hidden bg-muted/50 md:border-l min-h-0">
+            <div className="p-3 bg-card border-b shrink-0 space-y-2">
+              {scanFlash && (
+                <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-300 text-emerald-700 text-xs font-medium px-3 py-1.5 rounded-lg animate-pulse">
+                  <ScanLine className="h-3.5 w-3.5 shrink-0" />
+                  <span>تمت الإضافة: {scanFlash}</span>
+                </div>
+              )}
+              <div className="relative">
+                <ScanLine className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  ref={searchRef}
+                  placeholder="بحث أو مسح باركود ثم Enter..."
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  className="pr-9"
+                  dir="auto"
+                />
+              </div>
+              <div className="flex items-center gap-2 text-[10px] text-muted-foreground flex-wrap">
+                <Keyboard className="h-3 w-3" />
+                <span><kbd className="font-mono">F2</kbd> البحث</span>
+                <span><kbd className="font-mono">F4</kbd> تعليق</span>
+                <span><kbd className="font-mono">F6</kbd> المعلقة</span>
+                <span><kbd className="font-mono">F8</kbd> تسديد كامل</span>
+                <span><kbd className="font-mono">F9</kbd> إصدار</span>
+                <button
+                  type="button"
+                  onClick={handleManualKickDrawer}
+                  className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors"
+                >
+                  <kbd className="font-mono">F10</kbd> فتح الدرج
+                </button>
+              </div>
+              {categories && categories.length > 0 && (
+                <div className="flex gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setCategoryFilter("all")}
+                    className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border ${categoryFilter === "all" ? "bg-primary text-white border-primary" : "bg-muted text-muted-foreground border-border hover:border-primary hover:text-primary"}`}
+                  >
+                    الكل
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() =>
+                        setCategoryFilter((prev) =>
+                          prev === cat.name ? "all" : cat.name,
+                        )
+                      }
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border ${categoryFilter === cat.name ? "bg-primary text-white border-primary" : "bg-muted text-muted-foreground border-border hover:border-primary hover:text-primary"}`}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex-1 overflow-y-auto p-3">
+              {!products ? (
+                <div className="text-center py-12 text-muted-foreground">
+                  جاري التحميل...
+                </div>
+              ) : filteredProducts.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground flex flex-col items-center gap-2">
+                  <Package className="h-10 w-10 opacity-30" />
+                  <span>لا توجد منتجات مطابقة</span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 xl:grid-cols-3 gap-2">
+                  {filteredProducts.map((product) => (
+                    <button
+                      key={product.id}
+                      type="button"
+                      onClick={() => addToCart(product)}
+                      disabled={product.stock <= 0}
+                      className={`text-right p-3 rounded-xl border transition-all select-none
+                        ${product.stock <= 0
+                          ? "opacity-40 cursor-not-allowed bg-muted border-border"
+                          : "bg-card hover:bg-primary/5 hover:border-primary/50 hover:shadow-md cursor-pointer border-border active:scale-[.98]"
+                        }`}
+                    >
+                      <div className="flex items-start justify-between gap-1 mb-2">
+                        <span className="font-semibold text-foreground text-sm leading-tight line-clamp-2">
+                          {product.name}
+                        </span>
+                        <span
+                          className={`text-xs font-bold px-1.5 py-0.5 rounded-full shrink-0 ${product.stock <= 5 ? "bg-red-100 text-red-700" : "bg-emerald-500/15 text-emerald-700"}`}
+                        >
+                          {Number(product.stock).toLocaleString("en-US")}{" "}
+                          {(product as any).unit === "كيلو جرام" ? "كغ" : (product as any).unit === "متر" ? "م" : ""}
+                        </span>
+                      </div>
+                      {product.barcode && (
+                        <div className="text-xs text-muted-foreground font-mono mb-1 truncate">
+                          {product.barcode}
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between mt-1">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                            {product.category}
+                          </span>
+                          {(product as any).unit &&
+                            (product as any).unit !== "قطعة" && (
+                              <span className="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full font-medium">
+                                {(product as any).unit === "كيلو جرام"
+                                  ? "كغ"
+                                  : (product as any).unit}
+                              </span>
+                            )}
+                        </div>
+                        <div className="flex flex-col items-end">
+                          <span className="text-sm font-bold text-primary">
+                            {product.sellPriceLyd.toLocaleString("en-US")}{" "}
+                            <span className="text-xs font-normal">د.ل</span>
+                          </span>
+                          {Number((product as any).sellPriceUsd || 0) > 0 ? (
+                            <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                              (${Number((product as any).sellPriceUsd).toFixed(2)})
+                            </span>
+                          ) : usdRate > 0 && product.sellPriceLyd > 0 ? (
+                            <span className="text-[10px] font-mono font-bold text-muted-foreground">
+                              (≈ ${(product.sellPriceLyd / usdRate).toFixed(2)})
+                            </span>
+                          ) : null}
+                          {Number((product as any).minSellPriceLyd || 0) > 0 && (
+                            <span className="text-[10px] text-amber-600 dark:text-amber-400">
+                              الحد الأدنى: {Number((product as any).minSellPriceLyd).toLocaleString("en-US")} د.ل
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* BOTTOM/RIGHT: Cart + Form */}
+          <div className="md:w-80 xl:w-96 flex flex-col bg-card overflow-hidden shrink-0 border-t md:border-t-0 max-h-[45vh] md:max-h-none">
+            {/* Cart Items */}
+            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+              <div className="flex items-center gap-2 mb-2">
+                <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">
+                  الفاتورة
+                </span>
+                {cart.length > 0 && (
+                  <Badge variant="secondary" className="text-xs">
+                    {cart.length}
+                  </Badge>
+                )}
+                {usdRate > 0 && (
+                  <span className="text-[11px] font-mono text-amber-800 dark:text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-300/40 font-semibold">
+                    1 $ = {usdRate.toFixed(2)} د.ل
+                  </span>
+                )}
+                {cart.length > 0 && (
+                  <button
+                    onClick={() => setCart([])}
+                    className="text-xs text-red-400 hover:text-red-600 mr-auto"
+                  >
+                    مسح الكل
+                  </button>
+                )}
+              </div>
+
+              {cart.length === 0 ? (
+                <div className="text-center py-10 text-muted-foreground text-sm flex flex-col items-center gap-2">
+                  <ShoppingCart className="h-10 w-10 opacity-20" />
+                  <span>اضغط على منتج لإضافته</span>
+                </div>
+              ) : (
+                cart.map((item) => (
+                  <div
+                    key={item.product.id}
+                    className="border rounded-lg p-2.5 space-y-2 bg-muted/50"
+                  >
+                    <div className="flex items-start justify-between">
+                      <span className="text-sm font-medium text-foreground leading-tight flex-1 ml-1">
+                        {item.product.name}
+                      </span>
+                      <button
+                        onClick={() => removeFromCart(item.product.id)}
+                        className="text-red-400 hover:text-red-600 shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex items-center border rounded overflow-hidden">
+                        <button
+                          type="button"
+                          className="px-1.5 py-0.5 bg-gray-200 hover:bg-gray-300 text-foreground"
+                          onClick={() => {
+                            const step =
+                              (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر"
+                                ? 0.1
+                                : 1;
+                            const newQty = Math.round((item.quantity - step) * 1000) / 1000;
+                            if (newQty <= 0) {
+                              removeFromCart(item.product.id);
+                            } else {
+                              updateQty(item.product.id, newQty);
+                            }
+                          }}
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <CartQtyInput item={item} onUpdateQty={updateQty} />
+                        <button
+                          type="button"
+                          className="px-1.5 py-0.5 bg-gray-200 hover:bg-gray-300 text-foreground"
+                          onClick={() => {
+                            const step =
+                              (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر"
+                                ? 0.1
+                                : 1;
+                            updateQty(
+                              item.product.id,
+                              Math.round((item.quantity + step) * 1000) / 1000,
+                            );
+                          }}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {(item.product as any).unit === "كيلو جرام"
+                          ? "كغ ×"
+                          : (item.product as any).unit === "متر"
+                          ? "م ×"
+                          : "×"}
+                      </span>
+                      <CartPriceInput
+                        item={item}
+                        isProForma={isProForma}
+                        onUpdatePrice={updatePrice}
+                        toast={toast}
+                      />
+                      <div className="flex flex-col items-end flex-1">
+                        <span className="text-xs font-bold text-primary font-mono">
+                          {(item.quantity * item.unitPriceLyd).toLocaleString("en-US")} د.ل
+                        </span>
+                        {usdRate > 0 && (
+                          <span className="text-[10px] text-muted-foreground font-mono font-semibold">
+                            ≈ ${((item.quantity * item.unitPriceLyd) / usdRate).toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {(() => {
+                      const list = listPriceFor(item.product, item.quantity);
+                      const base = Number(item.product.sellPriceLyd) || 0;
+                      const next = (tiersByProduct.get(item.product.id) ?? []).find((t) => t.minQty > item.quantity);
+                      return (
+                        <>
+                          {list < base - 0.005 && (
+                            <div className="text-[10px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">
+                              سعر الكمية مطبق: {list.toLocaleString("en-US")} د.ل بدلاً من {base.toLocaleString("en-US")}
+                            </div>
+                          )}
+                          {next && (
+                            <div className="text-[10px] text-sky-700 dark:text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded">
+                              اشترِ {next.minQty} بسعر {next.priceLyd.toLocaleString("en-US")} د.ل للقطعة
+                            </div>
+                          )}
+                          {item.manualPrice && list > 0 && item.unitPriceLyd < list - 0.005 && (
+                            <div className="text-[10px] text-rose-700 dark:text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded">
+                              خصم {(((list - item.unitPriceLyd) / list) * 100).toFixed(1)}% عن السعر المعتمد
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                    {Number((item.product as any).minSellPriceLyd || 0) > 0 && (
+                      <div className="flex justify-between items-center text-[10px] text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-200/40">
+                        <span>الحد الأدنى للبيع:</span>
+                        <span className="font-semibold">{Number((item.product as any).minSellPriceLyd).toLocaleString("en-US")} د.ل</span>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Total */}
+            {cart.length > 0 && (
+              <div className="px-3 py-2.5 bg-primary/5 border-t border-b space-y-2">
+                <div className="flex justify-between items-center">
+                  <div className="flex flex-col">
+                    <span className="text-sm font-semibold text-foreground">
+                      الإجمالي النهائي
+                    </span>
+                    {usdRate > 0 && (
+                      <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                        المعادل: ${(totalLyd / usdRate).toFixed(2)} USD
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-col items-end">
+                    <span className="text-lg font-black text-primary font-mono">
+                      {totalLyd.toLocaleString("en-US")}{" "}
+                      <span className="text-xs font-normal">د.ل</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Invoice Form */}
+            <div className="p-3 border-t shrink-0">
+              <Form {...form}>
+                <form
+                  className="space-y-2"
+                >
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField
+                      control={form.control}
+                      name="customerId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs">العميل</FormLabel>
+                          <Select
+                            onValueChange={(val) => {
+                              field.onChange(Number(val));
+                              const cust = customers?.find((c) => c.id === Number(val));
+                              if (cust?.isGeneral) {
+                                form.setValue("paidLyd", Number(totalLyd.toFixed(2)));
+                              }
+                            }}
+                            value={field.value.toString()}
+                          >
+                            <FormControl>
+                              <SelectTrigger className="h-8 text-xs">
+                                <SelectValue placeholder="اختر" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {customers?.map((c) => (
+                                <SelectItem key={c.id} value={c.id.toString()}>
+                                  {c.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="paymentMethod"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs">طريقة الدفع</FormLabel>
+                          <Select
+                            onValueChange={field.onChange}
+                            value={field.value}
+                          >
+                            <FormControl>
+                              <SelectTrigger className="h-8 text-xs">
+                                <SelectValue placeholder="اختر" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="CASH">نقدي</SelectItem>
+                              <SelectItem value="BANK_TRANSFER">
+                                حوالة مصرفية
+                              </SelectItem>
+                              <SelectItem value="BANK_CARD">
+                                بطاقة مصرفية
+                              </SelectItem>
+                              <SelectItem value="CERTIFIED_CHECK">
+                                صك مصدق
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  <CustomerCreditIndicator
+                    customer={customers?.find((c) => c.id === Number(form.watch("customerId")))}
+                    pendingDebt={Math.max(0, totalLyd - Number(form.watch("paidLyd") || 0))}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="paidLyd"
+                    render={({ field }) => (
+                      <FormItem>
+                        <div className="flex items-center justify-between">
+                          <FormLabel className="text-xs">
+                            المدفوع (د.ل)
+                          </FormLabel>
+                          <div className="flex items-center gap-2">
+                            {usdRate > 0 && Number(field.value) > 0 && (
+                              <span className="text-[11px] font-mono font-bold text-amber-700 dark:text-amber-300">
+                                ≈ ${(Number(field.value) / usdRate).toFixed(2)} USD
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => form.setValue("paidLyd", totalLyd)}
+                              className="text-xs text-primary hover:underline font-medium"
+                            >
+                              تسديد كامل
+                            </button>
+                          </div>
+                        </div>
+                        <FormControl>
+                          <NumericInput
+                            className="h-8 text-xs font-mono font-bold"
+                            value={field.value}
+                            onChange={field.onChange}
+                            placeholder="0.00"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  {totalLyd - Number(form.watch("paidLyd") || 0) > 0.005 && (
+                    <FormField
+                      control={form.control}
+                      name="dueDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs text-amber-700 dark:text-amber-400 font-semibold">
+                            تاريخ استحقاق الآجل (اختياري)
+                          </FormLabel>
+                          <FormControl>
+                            <Input
+                              type="date"
+                              className="h-8 text-xs font-mono"
+                              value={field.value || ""}
+                              onChange={field.onChange}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                  <div className="flex gap-2 pt-1">
+                    <Button
+                      type="button"
+                      onClick={form.handleSubmit((data) => onSubmit(data, false))}
+                      className="flex-1 gap-2"
+                      disabled={createMutation.isPending || cart.length === 0}
+                    >
+                      <Printer className="h-4 w-4" />
+                      {createMutation.isPending
+                        ? "جاري الإصدار..."
+                        : `إصدار المبيعات${cart.length > 0 ? ` (${cart.length})` : ""}`}
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={form.handleSubmit((data) => onSubmit(data, true))}
+                      variant="outline"
+                      className="flex-1 gap-2 text-orange-600 border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+                      disabled={createMutation.isPending || cart.length === 0}
+                    >
+                      <Printer className="h-4 w-4" />
+                      فاتورة مبدئية
+                    </Button>
+                  </div>
+                </form>
+              </Form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* HISTORY TAB */}
+      {tab === "history" && (
+        <div className="flex-1 overflow-auto p-4 md:p-6 no-print">
+          <div className="flex items-center justify-between mb-4">
+            <div className="relative w-full max-w-xs">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="بحث برقم الفاتورة أو العميل..."
+                value={invoiceSearch}
+                onChange={(e) => setInvoiceSearch(e.target.value)}
+                className="pr-9"
+              />
+            </div>
+          </div>
+          <div className="bg-card rounded-lg border shadow-sm overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-right">رقم الفاتورة</TableHead>
+                  <TableHead className="text-right">التاريخ</TableHead>
+                  <TableHead className="text-right">العميل</TableHead>
+                  <TableHead className="text-right">الإجمالي</TableHead>
+                  <TableHead className="text-right">المدفوع</TableHead>
+                  <TableHead className="text-right">طريقة الدفع</TableHead>
+                  <TableHead className="text-right">الحالة</TableHead>
+                  <TableHead className="w-[90px]"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invoicesLoading ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="text-center py-10 text-muted-foreground"
+                    >
+                      جاري التحميل...
+                    </TableCell>
+                  </TableRow>
+                ) : filteredInvoices.length === 0 ? (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="text-center py-10 text-muted-foreground"
+                    >
+                      لا توجد فواتير
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredInvoices.map((inv: any) => {
+                    const invTotalLyd = Number(inv.totalLyd || 0);
+                    const invPaidLyd = Number(inv.paidLyd || 0);
+                    const invRate = Number(inv.exchangeRate && Number(inv.exchangeRate) > 0 ? inv.exchangeRate : 7.0);
+                    const invTotalUsd = Number(inv.totalUsd != null && Number(inv.totalUsd) > 0 ? inv.totalUsd : (invRate > 0 ? invTotalLyd / invRate : 0));
+                    const invPaidUsd = Number(inv.paidUsd != null && Number(inv.paidUsd) > 0 ? inv.paidUsd : (invRate > 0 ? invPaidLyd / invRate : 0));
+
+                    return (
+                      <TableRow key={inv.id} className="hover:bg-muted/50">
+                        <TableCell className="font-bold text-primary">
+                          #{inv.id}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {new Date(inv.createdAt).toLocaleDateString("ar-LY")}
+                        </TableCell>
+                        <TableCell className="font-medium">{inv.customerName}</TableCell>
+                        <TableCell>
+                          <div className="font-semibold text-foreground font-mono">{invTotalLyd.toLocaleString("en-US")} د.ل</div>
+                          <div className="text-[10px] text-muted-foreground font-mono">
+                            {invTotalUsd.toFixed(2)} $
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="text-emerald-600 font-medium font-mono">{invPaidLyd.toLocaleString("en-US")} د.ل</div>
+                          <div className="text-[10px] text-muted-foreground font-mono">
+                            {invPaidUsd.toFixed(2)} $
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <PaidVia
+                            paidMethods={(inv as any).paidMethods}
+                            settlements={(inv as any).settlements}
+                            fallbackMethod={inv.paymentMethod}
+                            type={inv.type}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1 items-start">
+                            <Badge variant={statusVariant(inv.status ?? "")}>
+                              {statusLabel(inv.status ?? "")}
+                            </Badge>
+                            {inv.type === "Proforma" && (
+                              <Badge variant="outline" className="text-xs bg-orange-50 text-orange-600 border-orange-200 hover:bg-orange-100">
+                                مبدئية
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex gap-1 justify-end">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7"
+                              title="عرض"
+                              onClick={() => {
+                                setViewInvoiceId(inv.id);
+                                setIsViewOpen(true);
+                              }}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7"
+                              title="طباعة"
+                              onClick={() => {
+                                setLastInvoiceId(inv.id);
+                                setIsPrintOpen(true);
+                              }}
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </Button>
+                            {inv.type === "Proforma" && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
+                                title="تحويل إلى فاتورة بيع"
+                                onClick={() => openConvert(inv)}
+                              >
+                                <FileCheck2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-500/10"
+                              title="حذف"
+                              onClick={() => handleDelete(inv.id)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+
+      {/* PRINT PREVIEW DIALOG */}
+      <Dialog open={isPrintOpen} onOpenChange={setIsPrintOpen}>
+        <DialogContent className="sm:max-w-[420px] no-print">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Printer className="h-5 w-5 text-primary" />
+              معاينة الفاتورة #{printInvoiceData?.id}
+            </DialogTitle>
+          </DialogHeader>
+          {printInvoiceData ? (
+            <div className="space-y-4">
+              <div className="bg-amber-50 border border-amber-200 rounded-md p-2 mb-2 text-center text-xs text-amber-800">
+                هذه مجرد معاينة للبيانات. شكل الفاتورة النهائي سيعتمد على خيار
+                الطباعة الذي تحدده أدناه (إيصال أو A4).
+              </div>
+              <div
+                className="border rounded-lg p-4 bg-muted/50 font-sans"
+                style={{ direction: "rtl" }}
+              >
+                <div className="text-center border-b pb-3 mb-3">
+                  <h3 className="font-bold text-base">ملخص الفاتورة</h3>
+                  <p className="text-xs text-muted-foreground">
+                    رقم: #{printInvoiceData.id} —{" "}
+                    {new Date(printInvoiceData.createdAt).toLocaleString(
+                      "ar-LY",
+                    )}
+                  </p>
+                </div>
+                <div className="text-sm space-y-1 mb-3">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">العميل:</span>
+                    <span className="font-medium">
+                      {printInvoiceData.customerName}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">طريقة الدفع:</span>
+                    <span>{paymentLabel(printInvoiceData.paymentMethod)}</span>
+                  </div>
+                </div>
+                <table className="w-full text-xs mb-3">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-right py-1">المنتج</th>
+                      <th className="text-center py-1">الكمية</th>
+                      <th className="text-left py-1">الإجمالي</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(printInvoiceData.items || []).map((item: any) => (
+                      <tr key={item.id} className="border-b border-dashed">
+                        <td className="py-1">{item.productName}</td>
+                        <td className="text-center py-1">{item.quantity}</td>
+                        <td className="text-left py-1 font-medium">
+                          {(item.quantity * item.unitPriceLyd).toLocaleString(
+                            "ar-LY",
+                          )}{" "}
+                          د.ل
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="border-t pt-2 space-y-1 text-sm">
+                  <div className="flex justify-between font-bold text-base">
+                    <span>الإجمالي:</span>
+                    <span className="text-primary">
+                      {Number(printInvoiceData.totalLyd).toLocaleString(
+                        "ar-LY",
+                      )}{" "}
+                      د.ل
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>المدفوع:</span>
+                    <span>
+                      {Number(printInvoiceData.paidLyd).toLocaleString("en-US")}{" "}
+                      د.ل
+                    </span>
+                  </div>
+                  {Number(printInvoiceData.totalLyd) -
+                    Number(printInvoiceData.paidLyd) >
+                    0 && (
+                      <div className="flex justify-between text-red-600 font-semibold">
+                        <span>المتبقي:</span>
+                        <span>
+                          {(
+                            Number(printInvoiceData.totalLyd) -
+                            Number(printInvoiceData.paidLyd)
+                          ).toLocaleString("en-US")}{" "}
+                          د.ل
+                        </span>
+                      </div>
+                    )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 mt-4 justify-center">
+                <input
+                  type="checkbox"
+                  id="proforma-new"
+                  checked={isProForma}
+                  onChange={(e) => setIsProForma(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300"
+                />
+                <label htmlFor="proforma-new" className="text-sm font-medium">
+                  طباعة كفاتورة مبدئية
+                </label>
+              </div>
+              <div className="flex flex-col gap-2 mt-3">
+                <Button
+                  className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  onClick={() => {
+                    const cust = customers?.find((c) => c.id === printInvoiceData.customerId);
+                    const phone = cust?.phone || "";
+                    if (!phone) {
+                      toast({ title: "تنبيه", description: "لا يوجد رقم هاتف مسجل للعميل، سيتم فتح واتساب لاختيار جهة الاتصال يدوياً" });
+                    }
+                    const msg = posInvoiceMessage({
+                      shopName: companySettings?.name || "متجرنا",
+                      invoiceId: printInvoiceData.id,
+                      date: printInvoiceData.createdAt,
+                      customerName: printInvoiceData.customerName,
+                      items: (printInvoiceData.items || []).map((it: any) => ({
+                        name: it.productName,
+                        quantity: it.quantity,
+                        unitPriceLyd: it.unitPriceLyd,
+                        totalLyd: it.quantity * it.unitPriceLyd,
+                      })),
+                      totalLyd: Number(printInvoiceData.totalLyd),
+                      taxLyd: Number(printInvoiceData.taxLyd || 0),
+                      paidLyd: Number(printInvoiceData.paidLyd),
+                      debtLyd: Math.max(0, Number(printInvoiceData.totalLyd) - Number(printInvoiceData.paidLyd)),
+                      paymentMethod: paymentLabel(printInvoiceData.paymentMethod),
+                      shopPhone: companySettings?.phone,
+                      taxNumber: (companySettings as any)?.tax_number,
+                      dueDate: printInvoiceData.dueDate,
+                    });
+                    openWhatsApp(phone || "", msg);
+                  }}
+                >
+                  <Send className="h-4 w-4" />
+                  مشاركة الفاتورة عبر واتساب
+                </Button>
+                <Button
+                  className="w-full gap-2 bg-slate-800 hover:bg-slate-900 text-white"
+                  onClick={() => handlePrintInvoice("receipt")}
+                >
+                  <Printer className="h-4 w-4" />
+                  طباعة كإيصال حراري (80mm)
+                </Button>
+                <Button
+                  className="w-full gap-2"
+                  variant="outline"
+                  onClick={() => handlePrintInvoice("a4")}
+                >
+                  <Printer className="h-4 w-4" />
+                  طباعة ورقة كاملة (A4)
+                </Button>
+                <Button variant="ghost" onClick={() => setIsPrintOpen(false)}>
+                  إغلاق
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="py-8 text-center text-muted-foreground">
+              جاري التحميل...
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* PARKED SALES DIALOG */}
+      <Dialog open={isParkedOpen} onOpenChange={setIsParkedOpen}>
+        <DialogContent className="sm:max-w-[560px] no-print">
+          <DialogHeader>
+            <DialogTitle>المبيعات المعلقة</DialogTitle>
+          </DialogHeader>
+          {!parkedSales || parkedSales.length === 0 ? (
+            <div className="py-8 text-center text-muted-foreground text-sm">لا توجد مبيعات معلقة</div>
+          ) : (
+            <div className="space-y-2 max-h-[60vh] overflow-auto">
+              {parkedSales.map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-2 border rounded-lg p-3">
+                  <div className="min-w-0">
+                    <div className="font-medium truncate">{p.label || p.customerName || `#${p.id}`}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {p.cart.length} صنف — {new Date(p.createdAt).toLocaleTimeString("ar-LY", { hour: "2-digit", minute: "2-digit" })}
+                      {p.createdBy ? ` — ${p.createdBy}` : ""}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono font-bold text-primary">{p.totalLyd.toLocaleString("en-US")} د.ل</span>
+                    <Button size="sm" onClick={() => void recallSale(p)}>استرجاع</Button>
+                    <Button size="icon" variant="ghost" className="h-8 w-8 text-red-500" onClick={() => void deleteParked(p.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* CONVERT QUOTE DIALOG */}
+      <Dialog open={convertQuote !== null} onOpenChange={(o) => !o && setConvertQuote(null)}>
+        <DialogContent className="sm:max-w-[440px] no-print">
+          <DialogHeader>
+            <DialogTitle>تحويل عرض السعر #{convertQuote?.id} إلى فاتورة بيع</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 text-sm">
+            <div className="space-y-1">
+              <div className="font-medium">التسعير</div>
+              <Select value={convertPricing} onValueChange={(v) => setConvertPricing(v as "quoted" | "current")}>
+                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="quoted">بالأسعار المعروضة في العرض ({convertQuote?.totalLyd.toLocaleString("en-US")} د.ل)</SelectItem>
+                  <SelectItem value="current">إعادة التسعير بسعر الدولار الحالي ({usdRate} د.ل)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <div className="font-medium">طريقة الدفع</div>
+                <Select value={convertMethod} onValueChange={setConvertMethod}>
+                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="CASH">نقدي</SelectItem>
+                    <SelectItem value="BANK_TRANSFER">حوالة مصرفية</SelectItem>
+                    <SelectItem value="BANK_CARD">بطاقة مصرفية</SelectItem>
+                    <SelectItem value="CERTIFIED_CHECK">صك مصدق</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <div className="font-medium">المدفوع (د.ل)</div>
+                <NumericInput className="h-9 font-mono" value={convertPaid} onChange={setConvertPaid} placeholder="0.00" />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              ستُخصم الكميات من المخزون وتُسجل الفاتورة بتاريخ اليوم وبسعر الصرف الحالي، مع حفظ تاريخ عرض السعر الأصلي.
+            </p>
+            <Button className="w-full gap-2" disabled={isConverting} onClick={() => void submitConvert(false)}>
+              {isConverting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileCheck2 className="h-4 w-4" />}
+              تأكيد التحويل
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* VIEW DIALOG */}
+      <Dialog open={isViewOpen} onOpenChange={setIsViewOpen}>
+        <DialogContent className="sm:max-w-[560px] no-print">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              تفاصيل الفاتورة #{viewInvoiceId}
+              {viewInvoiceData?.type === "Proforma" && (
+                <>
+                  <Badge variant="outline" className="text-xs bg-orange-50 text-orange-600 border-orange-200">
+                    مبدئية
+                  </Badge>
+                  <Button
+                    size="sm"
+                    className="h-7 gap-1 mr-auto"
+                    onClick={() => openConvert({ id: viewInvoiceData.id, totalLyd: viewInvoiceData.totalLyd })}
+                  >
+                    <FileCheck2 className="h-3.5 w-3.5" />
+                    تحويل إلى فاتورة بيع
+                  </Button>
+                </>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          {viewInvoiceData ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-2 text-sm bg-muted/50 rounded-lg p-3">
+                <div>
+                  <span className="text-muted-foreground">العميل: </span>
+                  <span className="font-medium">
+                    {viewInvoiceData.customerName}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">التاريخ: </span>
+                  <span className="font-medium">
+                    {new Date(viewInvoiceData.createdAt).toLocaleDateString(
+                      "ar-LY",
+                    )}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">طريقة الدفع: </span>
+                  <span className="font-medium">
+                    <PaidVia
+                      paidMethods={(viewInvoiceData as any).paidMethods}
+                      settlements={(viewInvoiceData as any).settlements}
+                      fallbackMethod={viewInvoiceData.paymentMethod}
+                      type={viewInvoiceData.type}
+                    />
+                  </span>
+                </div>
+                {((viewInvoiceData as any).settlements?.length ?? 0) > 0 && (
+                  <div className="col-span-2 border-t pt-2">
+                    <div className="text-muted-foreground text-xs mb-1">تفاصيل السداد:</div>
+                    <SettlementList settlements={(viewInvoiceData as any).settlements} />
+                  </div>
+                )}
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-right">المنتج</TableHead>
+                    <TableHead className="text-right">الكمية</TableHead>
+                    <TableHead className="text-right">المرتجع</TableHead>
+                    <TableHead className="text-right">السعر (د.ل / $)</TableHead>
+                    <TableHead className="text-right">الإجمالي</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(viewInvoiceData.items || []).map((item: any) => {
+                    const lineLyd = (item.quantity - item.returnedQuantity) * item.unitPriceLyd;
+                    return (
+                      <TableRow key={item.id}>
+                        <TableCell className="text-sm">
+                          {item.productName}
+                        </TableCell>
+                        <TableCell>{item.quantity}</TableCell>
+                        <TableCell
+                          className={
+                            item.returnedQuantity > 0
+                              ? "text-orange-600 font-medium"
+                              : "text-muted-foreground"
+                          }
+                        >
+                          {item.returnedQuantity || "—"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-mono">{item.unitPriceLyd} د.ل</div>
+                          {Number(item.unitPriceUsd) > 0 && (
+                            <div className="text-[10px] text-muted-foreground font-mono">
+                              (${Number(item.unitPriceUsd).toFixed(2)})
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-bold">{lineLyd.toLocaleString("en-US")} د.ل</div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              <div className="flex justify-between items-center border-t pt-3">
+                <div className="flex flex-col">
+                  <span className="text-xs text-muted-foreground">المدفوع</span>
+                  <span className="font-bold text-emerald-600">
+                    {Number(viewInvoiceData.paidLyd).toLocaleString("en-US")} د.ل
+                  </span>
+                </div>
+                <div className="flex flex-col items-end">
+                  <span className="text-xs text-muted-foreground">الإجمالي الكلي</span>
+                  <span className="font-black text-primary text-base font-mono">
+                    {Number(viewInvoiceData.totalLyd).toLocaleString("en-US")} د.ل
+                  </span>
+                  <span className="text-xs font-mono font-bold text-amber-700 dark:text-amber-300">
+                    {(() => {
+                      const viewInvRate = Number(viewInvoiceData.exchangeRate && Number(viewInvoiceData.exchangeRate) > 0 ? viewInvoiceData.exchangeRate : 7.0);
+                      const viewInvTotalUsd = Number(viewInvoiceData.totalUsd != null && Number(viewInvoiceData.totalUsd) > 0 ? viewInvoiceData.totalUsd : (viewInvRate > 0 ? Number(viewInvoiceData.totalLyd) / viewInvRate : 0));
+                      return `≈ $${viewInvTotalUsd.toFixed(2)} USD`;
+                    })()}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 mt-4 pt-2 border-t">
+                <input
+                  type="checkbox"
+                  id="proforma-view"
+                  checked={isProForma}
+                  onChange={(e) => setIsProForma(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300"
+                />
+                <label htmlFor="proforma-view" className="text-sm font-medium">
+                  طباعة كفاتورة مبدئية
+                </label>
+              </div>
+              <div className="flex flex-col gap-2 pt-2 mt-2">
+                <Button
+                  className="w-full gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                  onClick={() => {
+                    const cust = customers?.find((c) => c.id === viewInvoiceData.customerId);
+                    const phone = cust?.phone || "";
+                    if (!phone) {
+                      toast({ title: "تنبيه", description: "لا يوجد رقم هاتف مسجل للعميل، سيتم فتح واتساب لاختيار جهة الاتصال يدوياً" });
+                    }
+                    const msg = posInvoiceMessage({
+                      shopName: companySettings?.name || "متجرنا",
+                      invoiceId: viewInvoiceData.id,
+                      date: viewInvoiceData.createdAt,
+                      customerName: viewInvoiceData.customerName,
+                      items: (viewInvoiceData.items || []).map((it: any) => ({
+                        name: it.productName,
+                        quantity: it.quantity,
+                        unitPriceLyd: it.unitPriceLyd,
+                        totalLyd: it.quantity * it.unitPriceLyd,
+                      })),
+                      totalLyd: Number(viewInvoiceData.totalLyd),
+                      taxLyd: Number(viewInvoiceData.taxLyd || 0),
+                      paidLyd: Number(viewInvoiceData.paidLyd),
+                      debtLyd: Math.max(0, Number(viewInvoiceData.totalLyd) - Number(viewInvoiceData.paidLyd)),
+                      paymentMethod: paymentLabel(viewInvoiceData.paymentMethod),
+                      shopPhone: companySettings?.phone,
+                      taxNumber: (companySettings as any)?.tax_number,
+                      dueDate: viewInvoiceData.dueDate,
+                    });
+                    openWhatsApp(phone || "", msg);
+                  }}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  مشاركة الفاتورة عبر واتساب
+                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    className="flex-1 gap-1 bg-slate-800 hover:bg-slate-900 text-white text-xs"
+                    onClick={() => {
+                      setLastInvoiceId(viewInvoiceData.id);
+                      setIsViewOpen(false);
+                      handlePrintInvoice("receipt");
+                    }}
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    طباعة إيصال (80mm)
+                  </Button>
+                  <Button
+                    className="flex-1 gap-1 text-xs"
+                    variant="outline"
+                    onClick={() => {
+                      setLastInvoiceId(viewInvoiceData.id);
+                      setIsViewOpen(false);
+                      handlePrintInvoice("a4");
+                    }}
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    طباعة A4
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="py-8 text-center text-muted-foreground">
+              جاري التحميل...
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* RETURN DIALOG */}
+      <Dialog
+        open={isReturnOpen}
+        onOpenChange={(v) => {
+          setIsReturnOpen(v);
+          if (!v) {
+            setReturnInvoiceId("");
+            setReturnItems([]);
+            setReturnInvoiceInfo(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[540px] no-print">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5 text-orange-500" />
+              إرجاع مبيعات
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-medium">
+                  #
+                </span>
+                <Input
+                  placeholder="رقم الفاتورة..."
+                  value={returnInvoiceId}
+                  onChange={(e) => {
+                    setReturnInvoiceId(normalizeNumerals(e.target.value).replace(/\D/g, ""));
+                    setReturnItems([]);
+                    setReturnInvoiceInfo(null);
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && loadReturnItems()}
+                  dir="ltr"
+                  className="pr-7"
+                />
+              </div>
+              <Button
+                variant="outline"
+                onClick={loadReturnItems}
+                disabled={!returnInvoiceId}
+              >
+                بحث
+              </Button>
+            </div>
+
+            {returnInvoiceInfo && (
+              <div className="flex items-center gap-3 bg-orange-50 border border-orange-200 rounded-lg px-3 py-2 text-sm">
+                <RotateCcw className="h-4 w-4 text-orange-500 shrink-0" />
+                <div>
+                  <span className="font-semibold text-orange-700">
+                    فاتورة #{returnInvoiceId}
+                  </span>
+                  <span className="text-muted-foreground mx-2">—</span>
+                  <span className="text-foreground">
+                    {returnInvoiceInfo.customerName}
+                  </span>
+                  <span className="text-muted-foreground text-xs mr-2">
+                    {new Date(returnInvoiceInfo.createdAt).toLocaleDateString(
+                      "ar-LY",
+                    )}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {returnItems.length > 0 && (
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50">
+                      <TableHead className="text-right">المنتج</TableHead>
+                      <TableHead className="text-right">السعر</TableHead>
+                      <TableHead className="text-right">الحد الأقصى</TableHead>
+                      <TableHead className="text-right">كمية الإرجاع</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {returnItems.map((item, idx) => (
+                      <TableRow key={item.itemId}>
+                        <TableCell className="text-sm font-medium">
+                          {item.name}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {Number(item.price).toLocaleString("en-US")} د.ل
+                        </TableCell>
+                        <TableCell className="text-orange-600 font-medium text-sm">
+                          {item.max} {item.unit === "كيلو جرام" ? "كغ" : item.unit === "متر" ? "متر" : ""}
+                        </TableCell>
+                        <TableCell>
+                          <NumericInput
+                            value={item.returnQty}
+                            max={item.max}
+                            onChange={(val) =>
+                              setReturnItems((p) =>
+                                p.map((r, i) =>
+                                  i === idx
+                                    ? {
+                                        ...r,
+                                        returnQty: Math.min(val, r.max),
+                                      }
+                                    : r,
+                                ),
+                              )
+                            }
+                            className="h-7 w-20 text-center font-mono"
+                            placeholder="0"
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div className="flex items-center justify-between p-3 bg-orange-50 border-t">
+                  <span className="text-sm font-bold text-orange-600">
+                    المسترد:{" "}
+                    {returnItems
+                      .reduce((s, i) => s + i.returnQty * i.price, 0)
+                      .toLocaleString("en-US")}{" "}
+                    د.ل
+                  </span>
+                  <Button
+                    size="sm"
+                    className="bg-orange-500 hover:bg-orange-600 gap-1.5"
+                    onClick={submitReturn}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    تأكيد الإرجاع
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {!returnItems.length && (
+              <div className="text-center py-6 text-muted-foreground text-sm flex flex-col items-center gap-2">
+                <RotateCcw className="h-8 w-8 opacity-20" />
+                <span>
+                  {returnInvoiceId
+                    ? "لا توجد منتجات قابلة للإرجاع في هذه الفاتورة"
+                    : "أدخل رقم الفاتورة ثم اضغط بحث أو Enter"}
+                </span>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dollar Exchange Rate Dialog */}
+      <Dialog open={isUsdRateOpen} onOpenChange={setIsUsdRateOpen}>
+        <DialogContent className="max-w-md" dir="rtl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-bold text-base">
+              <Coins className="h-5 w-5 text-amber-600" />
+              <span>تعديل سعر صرف الدولار ($)</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="bg-amber-500/10 border border-amber-200 dark:border-amber-900/50 rounded-lg p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+              <p className="font-bold flex items-center gap-1.5">
+                <Info className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>تغيير سعر الدولار وتأثيره على نقطة البيع والمخزون:</span>
+              </p>
+              <p className="text-muted-foreground">
+                تعديل سعر الصرف هنا يقوم بتحديث سعر بيع وتكلفة كافة المنتجات المسعرة بالدولار في نقطة البيع والمخزون فوراً.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-foreground block">
+                سعر صرف الدولار مقابل الدينار الليبي (د.ل):
+              </label>
+              <div className="relative">
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0.1"
+                  value={newUsdRate}
+                  onChange={(e) => setNewUsdRate(normalizeNumerals(e.target.value))}
+                  placeholder="7.00"
+                  className="font-bold text-lg text-primary pl-14 text-center font-mono"
+                  dir="ltr"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSaveUsdRate();
+                    }
+                  }}
+                />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                  د.ل / $
+                </span>
+              </div>
+            </div>
+
+            {/* Live calculation preview */}
+            {parseFloat(newUsdRate) > 0 && (
+              <div className="bg-muted/50 rounded-lg p-2.5 border text-xs space-y-1 text-muted-foreground font-mono">
+                <div className="flex justify-between">
+                  <span>منتج بقيمة 10 $ سيباع بـ:</span>
+                  <span className="font-bold text-foreground">{(10 * parseFloat(newUsdRate)).toFixed(2)} د.ل</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>منتج بقيمة 100 $ سيباع بـ:</span>
+                  <span className="font-bold text-foreground">{(100 * parseFloat(newUsdRate)).toFixed(2)} د.ل</span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 bg-muted/40 p-2.5 rounded-lg border text-xs">
+              <input
+                type="checkbox"
+                id="sync-products-checkbox"
+                checked={syncProductsOnRateChange}
+                onChange={(e) => setSyncProductsOnRateChange(e.target.checked)}
+                className="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
+              />
+              <label htmlFor="sync-products-checkbox" className="cursor-pointer select-none font-medium text-foreground">
+                تحديث أسعار بيع وتكلفة المنتجات المرتبطة بالدولار في المخزون فوراً
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t">
+              <Button
+                variant="outline"
+                onClick={() => setIsUsdRateOpen(false)}
+                disabled={isSavingRate}
+              >
+                إلغاء
+              </Button>
+              <Button
+                onClick={handleSaveUsdRate}
+                disabled={isSavingRate}
+                className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold"
+              >
+                {isSavingRate ? <Loader2 className="h-4 w-4 animate-spin" /> : <Coins className="h-4 w-4" />}
+                حفظ وتحديث الأسعار
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Invoice Confirmation */}
+      <ConfirmDialog
+        open={deleteInvoiceId !== null}
+        onOpenChange={(open) => !open && setDeleteInvoiceId(null)}
+        title="تأكيد حذف الفاتورة"
+        description="هل أنت متأكد من حذف هذه الفاتورة؟ سيتم إلغاء حركاتها المالية والمخزنية."
+        confirmText="حذف الفاتورة"
+        variant="destructive"
+        onConfirm={confirmDeleteInvoice}
+      />
+
+      {/* Delete Parked Sale Confirmation */}
+      <ConfirmDialog
+        open={deleteParkedId !== null}
+        onOpenChange={(open) => !open && setDeleteParkedId(null)}
+        title="حذف البيع المعلق"
+        description="هل تريد حذف هذا البيع المعلق؟ لا يمكن التراجع عن هذه العملية."
+        confirmText="حذف البيع المعلق"
+        variant="destructive"
+        onConfirm={confirmDeleteParked}
+      />
+
+      {/* Recall Sale Overwrite Cart Confirmation */}
+      <ConfirmDialog
+        open={pendingRecall !== null}
+        onOpenChange={(open) => !open && setPendingRecall(null)}
+        title="استبدال السلة الحالية"
+        description="السلة الحالية ليست فارغة وسيتم استبدال محتوياتها بالبيع المعلق المسترجع. هل تريد المتابعة؟"
+        confirmText="استبدال السلة واسترجاع البيع"
+        onConfirm={() => {
+          if (pendingRecall) {
+            const p = pendingRecall;
+            setPendingRecall(null);
+            void doRecallSale(p);
+          }
+        }}
+      />
+
+      {/* Credit Limit Override Confirmation */}
+      <ConfirmDialog
+        open={creditOverrideDialog?.isOpen ?? false}
+        onOpenChange={(open) => !open && setCreditOverrideDialog(null)}
+        title="تجاوز حد الائتمان"
+        description={creditOverrideDialog?.message ?? ""}
+        confirmText="موافق، تجاوز الحد وإتمام البيع"
+        onConfirm={() => creditOverrideDialog?.onConfirm()}
+      />
+    </div>
+  );
+}

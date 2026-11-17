@@ -1,0 +1,48 @@
+import { db, stockMovementsTable } from "@workspace/db";
+import { sql, type SQL } from "drizzle-orm";
+
+export type StockReason =
+  | "opening"
+  | "sale"
+  | "sale_return"
+  | "quote_converted"
+  | "invoice_deleted"
+  | "purchase"
+  | "purchase_deleted"
+  | "purchase_return"
+  | "stocktake"
+  | "unpack"
+  | "manual_edit";
+
+/**
+ * A stock movement row for a batch. Place it right after the statement that
+ * changes the product's stock, in the same db.batch: stock_after then reads the
+ * new stock, and the change and the history are saved together or not at all.
+ *
+ * The recorded change is what actually happened (new stock minus the previous
+ * balance in the history), not the requested amount — stock never goes below
+ * zero, so e.g. deleting a purchase of 10 when only 7 are left moves 7. This
+ * keeps the running balance equal to the product's stock.
+ */
+export function stockMovement(opts: {
+  productId: number | SQL;
+  /** Requested change; kept for readability at call sites, the stored value is the actual change */
+  change: number;
+  reason: StockReason;
+  refType?: "invoice" | "purchase" | "stocktake" | "product";
+  refId?: number | SQL | null;
+  createdBy?: string;
+  note?: string;
+}) {
+  return db.insert(stockMovementsTable).values({
+    createdAt: new Date().toISOString(),
+    productId: opts.productId as number,
+    change: sql`(SELECT stock FROM products WHERE id = ${opts.productId}) - COALESCE((SELECT stock_after FROM stock_movements WHERE product_id = ${opts.productId} ORDER BY id DESC LIMIT 1), 0)` as unknown as number,
+    stockAfter: sql`(SELECT stock FROM products WHERE id = ${opts.productId})` as unknown as number,
+    reason: opts.reason,
+    refType: opts.refType ?? null,
+    refId: (opts.refId ?? null) as number | null,
+    createdBy: opts.createdBy ?? "",
+    note: opts.note ?? "",
+  });
+}

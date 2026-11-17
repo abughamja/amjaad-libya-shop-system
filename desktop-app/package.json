@@ -1,0 +1,40 @@
+{
+  "name": "@workspace/desktop-app",
+  "version": "1.0.0",
+  "description": "Amjaad Sales System Desktop App",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "prebuild": "node copy-artifacts.js",
+    "build": "electron-packager . \"Amjaad Sales System\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/dist/\" --ignore=\"node_modules/@workspace\" --prune=false"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.17.3",
+    "libsql": "^0.5.29",
+    "@libsql/win32-x64-msvc": "^0.5.29",
+    "@workspace/api-server": "workspace:*",
+    "@workspace/sales-system": "workspace:*",
+    "electron-is-dev": "^2.0.0",
+    "electron-serve": "^1.3.0",
+    "electron-updater": "^6.1.8",
+    "fastify": "^4.26.2",
+    "http-proxy": "^1.18.1"
+  },
+  "devDependencies": {
+    "electron": "^42.4.0",
+    "electron-builder": "^24.9.1",
+    "electron-packager": "^17.1.2"
+  },
+  "build": {
+    "appId": "com.amjaad.salessystem",
+    "productName": "Amjaad Sales System",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "workspace",
+  "version": "0.0.0",
+  "license": "MIT",
+  "scripts": {
+    "build": "pnpm -r --if-present run build",
+    "dev:frontend": "dotenv -- cross-env PORT=18391 BASE_PATH=/ pnpm --filter @workspace/sales-system run dev",
+    "dev:backend": "dotenv -- cross-env PORT=38491 pnpm --filter @workspace/api-server run dev",
+    "seed": "dotenv -- pnpm --filter scripts run seed",
+    "reset": "dotenv -- pnpm --filter scripts run reset",
+    "typecheck:libs": "tsc --build",
+    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
+    "test:system": "node ./scripts/full-system-test.mjs",
+    "dev:desktop": "dotenv -- pnpm --filter @workspace/desktop-app run start",
+    "build:desktop": "pnpm --filter @workspace/desktop-app run build"
+  },
+  "private": true,
+  "devDependencies": {
+    "cross-env": "^10.1.0",
+    "dotenv-cli": "^11.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "electron"
+    ]
+  }
+}

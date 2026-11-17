@@ -1,0 +1,133 @@
+# Amjaad Sales System — منظومة أمجاد للمبيعات
+
+An Arabic (right-to-left), 100% offline point-of-sale and shop management system for Libyan retail shops. It runs as a Windows desktop application (Electron) with a self-bootstrapping local SQLite database, pricing everything in **Libyan dinars (LYD)** while internally tracking **US dollar (USD)** costs, pricing tiers, and historical exchange rates.
+
+---
+
+## What it does
+
+| Area | Highlights |
+|---|---|
+| **Point of sale (المبيعات)** | Barcode-first fast checkout with full keyboard shortcuts (**F2** search, **F4** park, **F6** parked sales, **F8** pay in full, **F9** issue, **F10** kick cash drawer). Auto-fills walk-in payment (`زبون نقدي (عام)`), supports park & recall baskets, quantity price tiers, cashier discount limits, fractional decimal sales for metric items (**متر** و**كيلو جرام**), quotes (فاتورة مبدئية) that convert to sales, returns, credit invoice due dates (**تاريخ الاستحقاق**), direct **WhatsApp electronic invoice sharing**, and silent LYD receipt / A4 printing. |
+| **Electronic Weight Scale (ميزان الباركود)** | Directly reads EAN-13 barcodes from commercial weight scales (Dibal, CAS, Rongta, Bizerba). Automatically decomposes prefix (`99` or `21`), 5-digit PLU, and net weight in grams, adding the exact fractional weight and total line price to the cart. |
+| **Dollar pricing & Historical Freezing (نظام الدولار وتجميد الصرف)** | Products and quantity tiers can be priced in USD; changing the dollar rate re-prices the active catalog. Every completed transaction permanently freezes its **USD price, exchange rate, LYD price, and unit cost** in the database while customer receipts print cleanly in LYD. |
+| **Peripherals & Hardware (الأجهزة الطرفية)** | Comprehensive POS hardware management in **الإعدادات ← الأجهزة الطرفية**: <br>• **80mm Receipt Printer**: Real-time Windows Spooler & USB/COM PnP detection, silent printing, configurable Auto-Cut, auto drawer kick, configurable copies (1, 2, or 3), and automatic keyboard/scanner focus restoration. <br>• **`v4` 203-DPI Direct 1-Bit Monochrome Barcode Engine (طباعة ملصقات الباركود)**: Unified bit-exact `8 dots/mm` monochrome label rasterizer (`renderBarcodeLabelMono` + `buildBarcodeRawPayload`) across Electron spooler, Web Browser (`/api/hardware/print-raw`), and Web Bluetooth BLE (`PT-260`, Rongta, Goojprt, TSC, Xprinter, Zebra): <br>&nbsp;&nbsp;- **EAN-13 & Code 128 Auto/C**: GS1 95-module EAN-13 with dropped guard bars (and 12-digit firmware slicing) plus paired-digit Code 128C compression, selectable `2`-dot or extra-wide `3`-dot (`35.6mm`) bar widths. <br>&nbsp;&nbsp;- **Trailing-Edge Bar Width Reduction (BWR)**: Shaves only the trailing bar edge when `moduleWidth >= 2`, preserving exact `1:2:3:4` ISO/IEC 15420 & 15417 edge-to-similar-edge pitch under thermal head dot-gain. <br>&nbsp;&nbsp;- **PT-260 `384`-Dot Printhead & Vertical Stack Centering**: Automatically centers `40mm` (`320`-dot) rolls on `48mm` (`384`-dot) portable mechanisms (`+4mm` / `32` dots + fine mm offset nudge) and vertically centers active label elements (`40×30`, `38×25`, `50×25`, `50×30`). <br>&nbsp;&nbsp;- **Jet-Black Contrast & Dual Polarity**: `SPEED 2` + `TONE +8` (`DENSITY 9`) thermal burn calibration with native CPCL `EG` (`1=black`), TSPL2 `BITMAP` bit-inversion (`0=black`), and ESC/POS `GS v 0` support. <br>• **RJ-11 Cash Drawer**: Native ESC/POS kick pulse (`0x1B 0x70`) via Windows spooler routing, manual test button, and auto-kick on real sales (skipped on Proforma quotes). <br>• **Live Barcode Scanner, Scale & VFD 2×20 Pole Simulators**: Built-in diagnostic stations in Settings. |
+| **Customers & Tax (العملاء والضرائب)** | Credit (آجل) sales, configurable credit limits via non-blocking dialogs, credit invoice due dates (`due_date`) with overdue warnings in ageing reports, oldest-first FIFO debt settlements with printable / WhatsApp receipts, and account statements. Walk-in customer must pay in full (`WALKIN_MUST_PAY`). |
+| **Inventory (المخزون)** | Products, categories, barcodes, custom price tiers, complete **stock movement ledger** per product, immutable-once-completed atomic stocktaking (جرد), and **Open Package / Break Bulk (فتح علبة وتجزئة المخزون)** for splitting wholesale packages into retail items with automatic GS1 EAN-13 barcode generation. Supports units: **قطعة، متر، كيلو جرام، علبة، لتر، كرتون**. |
+| **Purchases & suppliers (المشتريات والموردون)** | Purchases in LYD/USD, purchase tax tracking, supplier payments, **returns to supplier**, automatic **supplier overpayment credit (`credit_lyd`)** consumed on subsequent purchases, supplier statements, and purchase requisitions. |
+| **Finance (المالية المتقدمة)** | • **الميزانية التقديرية والمصروف الفعلي (Budget vs Actuals)**: Monthly budgets compared against deduplicated expenses, purchases, and payroll.<br>• **قائمة الدخل والأرباح الشاملة (P&L Income Statement)**: Gross sales, returns on return day, net revenue, COGS, gross profit, categorized operating expenses, and net profit.<br>• **الخزائن المتعددة والحسابات المصرفية (Multi-Vaults)**: 5 default vaults (Main Safe, POS Till, Bank Cards, Bank Transfers, USD Vault) with atomic transfers.<br>• **كشف التدفقات النقدية (Cash Flow Statement)**: Deduplicated inflows and outflows (including `CASH_IN` / `CASH_OUT` advances and FIFO supplier settlements).<br>• **حاسبة عد النقدية وقفل الورديات**: Libyan dinar denomination counter (`50, 20, 10, 5, 1` LYD) matched against live daily `salesByMethod` totals with atomic surplus/shortage posting and WhatsApp owner reporting. |
+| **Salaries & Advances (الرواتب والسلفيات)** | • **صرف السلف النقدية (Cash Advances)**: Atomic vault disbursement + `CASH_OUT` ledger entry (and full vault refund + `CASH_IN` if cancelled before settlement).<br>• **الخصومات والمكافآت ومسير الرواتب الآلي**: Computes `basic + bonuses - advances - deductions = net`, atomically disburses `net` from the vault, links payroll expense, locks settled advances, and reverses cleanly on payment deletion.<br>• **كشف حساب الموظف وتصدير Excel / واتساب**. |
+| **Reports (التقارير التحليلية)** | Inventory valuation (**FIFO vs AVCO**), **Tax Register** (Output vs Input tax), **Customer & Category Profitability**, **Customer & Supplier Ageing**, item profitability, cashier & peak-hour analytics, reorder suggestions, dead stock, and universal **UTF-8 BOM Excel (`.csv`)** + print exports. |
+| **Users, Security & Backups** | Mandatory JWT authentication (`app_secrets`); granular role-aware permissions (`getFirstPermittedRoute`) mirrored on the server; non-blocking Radix UI dialogs everywhere; full audit log; automatic daily `VACUUM INTO` database snapshots plus FK-safe 34-table JSON backup export and restore. |
+
+---
+
+## For shop staff
+
+### Starting the app
+- Double-click **`Start Amjaad Sales System (Offline).bat`**, or launch `Amjaad Sales System-win32-x64\Amjaad Sales System.exe`.
+- First login on a new database: **`admin` / `admin123`** — update the password immediately under **المستخدمين**.
+
+### POS Keyboard Shortcuts
+| Key | Function |
+|---|---|
+| **F2** | Focus barcode & product search bar |
+| **F4** | Park current sale (تعليق الفاتورة) |
+| **F6** | Open parked sales list (الفواتير المعلقة) |
+| **F8** | Fill received cash with exact total (تسديد كامل) |
+| **F9** | Complete and issue invoice (إصدار الفاتورة) |
+| **F10** | Open cash drawer manually (فتح درج النقدية) |
+| **Esc** | Clear search input |
+
+### Where the data lives
+- The database is `local_database.sqlite` (automatically created and migrated on first startup).
+- Automatic daily backups are stored in `backups/` alongside the database, or in the custom folder configured under **الإعدادات ← النسخ الاحتياطي التلقائي اليومي**.
+
+### After an update
+Close the application **completely** (verify in Windows Task Manager that no background "Amjaad Sales System" process remains), then relaunch it.
+
+---
+
+## For developers
+
+### Requirements
+- Windows (`win32-x64`)
+- Node.js 24+ and pnpm 10+ (use `pnpm.cmd` / `npx.cmd` in Windows PowerShell)
+
+### Repository layout
+```text
+.agents/skills/      Workspace AI skills (including RFC 9106 `argon` / Argon2id, Drizzle, accounting, React, Electron)
+artifacts/
+  api-server/        Express 5 API (TypeScript, bundled with esbuild) — core business logic
+  sales-system/      React 19 + Vite frontend (Arabic RTL, Tailwind 4, shadcn/ui, TanStack Query)
+  mockup-sandbox/    UI component sandbox (dev only)
+desktop-app/         Electron shell: starts the bundled API, loads the bundled frontend, handles native IPC
+  bundled/           Built API + frontend synced here before packaging (never contains .sqlite or .env)
+lib/
+  db/                Drizzle SQLite schema (`sqlite-schema/*`) + 36-table self-bootstrapping `MIGRATIONS`
+  api-spec/          OpenAPI spec + Orval codegen config
+  api-client-react/  Generated React Query hooks + fetch client
+  api-zod/           Generated Zod validation schemas
+scripts/             `reset.ts` (`CONFIRM_RESET=YES` guard), `seed.ts`, `build-offline-pack.mjs`, `full-system-test.mjs`
+Amjaad Sales System-win32-x64/   Packaged desktop app directory (git-ignored)
+```
+
+### Install & Development mode
+```bash
+pnpm.cmd install
+```
+Create `.env` from `.env.example`, then run in separate terminals:
+```bash
+pnpm.cmd run dev:backend
+pnpm.cmd run dev:frontend
+```
+- API listens on `127.0.0.1:38491` and frontend on `18391` (proxying `/api` to `38491`).
+- Launch Electron against dev servers with `pnpm.cmd run dev:desktop`.
+
+### Verification, Testing & Clean Day-1 Reset
+1. **Typecheck across all workspace packages**:
+   ```bash
+   pnpm.cmd run typecheck
+   ```
+2. **Automated 16-step live HTTP + SQLite integration test**:
+   ```bash
+   pnpm.cmd run test:system
+   ```
+   *Boots the built API server on an ephemeral free port against an isolated 0-byte SQLite file in `os.tmpdir()`, verifying 36-table self-bootstrapping, JWT auth, GS1 EAN-13 check digits, package unpack, stock movement ledger integrity, metric decimal sales (`متر`), USD price tiers, `WALKIN_MUST_PAY`, `CREDIT_LIMIT`, Proforma non-deduction, FIFO debt settlements, rate repricing vs historical freezing, fractional returns, supplier overpayment `credit_lyd`, vault transfers, salary advances/payroll/settled locks, cash-flow & budget reports, JSON backup roundtrip, `reset.ts`, and deterministic temp-file cleanup.*
+3. **Resetting to a clean Day-1 shop database** (protected by `CONFIRM_RESET=YES`):
+   ```bash
+   cross-env CONFIRM_RESET=YES pnpm.cmd run reset
+   ```
+   *Truncates all 36 tables, resets `sqlite_sequence`, runs `VACUUM`, and seeds only `admin` (`admin123`), walk-in customer (`زبون نقدي (عام)`), default `company_settings`, and the 5 zero-balance `vaults`.*
+
+### Building and updating the desktop app
+```bash
+pnpm.cmd --filter @workspace/api-server run build
+pnpm.cmd --filter @workspace/sales-system run build
+node desktop-app/copy-artifacts.js
+node desktop-app/sync-dist.js
+```
+To build a clean standalone offline ZIP installer (automatically excluding any `*.sqlite*`, `backups/`, logs, and `.env`):
+```bash
+node scripts/build-offline-pack.mjs
+```
+
+### Database resolution & self-bootstrapping
+`lib/db/src/index.ts` resolves the SQLite file in this order:
+1. `DATABASE_URL=file:<path>` (or `file:///...`)
+2. First existing non-empty `local_database.sqlite` walking up from the working directory (stopping at workspace root in dev).
+3. New `local_database.sqlite` in the application directory — automatically initialized from 0 bytes by `migrateDatabase()` (all 36 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
+
+### Environment variables
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | `file:` path of the SQLite database |
+| `PORT` | API port (`38491` by default) |
+| `JWT_SECRET` | Auth secret. If unset, a 48-byte cryptographic secret is generated once and persisted in `app_secrets` |
+| `ADMIN_INITIAL_PASSWORD` | Initial password for `admin` on a fresh/reset DB (`admin123` by default) |
+| `CONFIRM_RESET` | Must be set to `YES` to allow `scripts/src/reset.ts` to wipe the root `local_database.sqlite` |
+
+---
+
+## Licence
+Private project. All rights reserved.

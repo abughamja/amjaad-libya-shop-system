@@ -1,0 +1,991 @@
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const path = require("path");
+const { spawn, execFile } = require("child_process");
+const util = require("util");
+const execFileAsync = util.promisify(execFile);
+const http = require("http");
+const fs = require("fs");
+const os = require("os");
+
+let mainWindow;
+let backendProcess;
+
+const isDev = process.env.NODE_ENV !== "production" && !app.isPackaged;
+
+// Ensure only a single instance of the desktop application runs
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+}
+
+// Helper to locate raw-printer.ps1 portably across dev and packaged distributions
+function getRawPrinterScriptPath() {
+  const candidates = [
+    path.join(__dirname, "raw-printer.ps1"),
+    path.join(__dirname, "bundled", "raw-printer.ps1"),
+    path.join(app.getAppPath(), "raw-printer.ps1"),
+    path.join(process.resourcesPath || "", "app", "raw-printer.ps1"),
+    path.resolve(process.cwd(), "desktop-app/raw-printer.ps1"),
+    path.resolve(process.cwd(), "resources/app/raw-printer.ps1"),
+    path.join(path.dirname(app.getPath("exe")), "resources", "app", "raw-printer.ps1"),
+  ];
+  for (const c of candidates) {
+    if (c && fs.existsSync(c)) return c;
+  }
+  return path.join(__dirname, "raw-printer.ps1");
+}
+
+async function sendRawPrint(printerName, base64Data, docName = "Amjaad Raw Print") {
+  if (!printerName || !base64Data) return { success: false, error: "Printer name and data required" };
+  const scriptPath = getRawPrinterScriptPath();
+  let tempFilePath = null;
+  try {
+    const psArgs = [
+      "-NoProfile",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-File",
+      scriptPath,
+      "-PrinterName",
+      printerName,
+      "-DocName",
+      docName,
+    ];
+
+    if (String(base64Data).length > 4000) {
+      tempFilePath = path.join(os.tmpdir(), `amjaad_raw_${Date.now()}_${Math.random().toString(36).slice(2)}.b64`);
+      fs.writeFileSync(tempFilePath, base64Data, "utf8");
+      psArgs.push("-Base64File", tempFilePath);
+    } else {
+      psArgs.push("-Base64Data", base64Data);
+    }
+
+    const { stdout } = await execFileAsync("powershell.exe", psArgs, { timeout: 10000 });
+    try {
+      return JSON.parse(stdout.trim());
+    } catch (e) {
+      return { success: true };
+    }
+  } catch (err) {
+    return { success: false, error: err.message };
+  } finally {
+    if (tempFilePath) {
+      try { fs.unlinkSync(tempFilePath); } catch (e) { }
+    }
+  }
+}
+
+// Convert BGRA buffer from capturePage to 1-bit packed monochrome buffer
+// Handles Windows display scaling (DPI stride protection) and threshold tuning (anti-bleed)
+function bgraToMono(bgra, width, height, threshold = 96) {
+  const widthBytes = Math.ceil(width / 8);
+  const mono = Buffer.alloc(widthBytes * height, 0);
+
+  // Calculate actual row stride in bytes to prevent diagonal skew from Windows display scaling
+  let actualStride = width * 4;
+  if (bgra.length >= width * height * 4) {
+    actualStride = Math.floor(bgra.length / height);
+    actualStride = Math.floor(actualStride / 4) * 4;
+  }
+
+  for (let y = 0; y < height; y++) {
+    const rowOffset = y * actualStride;
+    for (let x = 0; x < width; x++) {
+      const idx = rowOffset + x * 4;
+      if (idx + 3 >= bgra.length) break;
+      const b = bgra[idx], g = bgra[idx + 1], r = bgra[idx + 2], a = bgra[idx + 3];
+      // Only pixels with high opacity and dark luminance count as black
+      const lum = a < 128 ? 255 : (0.299 * r + 0.587 * g + 0.114 * b);
+      if (lum < threshold) {
+        const byteIdx = y * widthBytes + Math.floor(x / 8);
+        mono[byteIdx] |= (1 << (7 - (x % 8)));
+      }
+    }
+  }
+  return mono;
+}
+
+// Setup IPC handlers for printer discovery and silent printing
+ipcMain.handle("get-printers", async (event) => {
+  try {
+    // 1. Get native Chromium printers first
+    const sender = event?.sender || (mainWindow && mainWindow.webContents);
+    let nativePrinters = [];
+    if (sender && typeof sender.getPrintersAsync === "function") {
+      try {
+        nativePrinters = await sender.getPrintersAsync();
+      } catch (e) {
+        console.warn("sender.getPrintersAsync failed:", e);
+      }
+    }
+
+    // 2. Query Windows CIM for detailed ports, drivers, and status
+    let cimDetails = {};
+    try {
+      const psScript = `Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Select-Object Name, PortName, DriverName, Default, WorkOffline | ConvertTo-Json -Depth 2`;
+      const { stdout } = await execFileAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript], { timeout: 4000 });
+      if (stdout && stdout.trim()) {
+        const parsed = JSON.parse(stdout.trim());
+        const arr = Array.isArray(parsed) ? parsed : [parsed];
+        for (const item of arr) {
+          if (item && item.Name) {
+            cimDetails[item.Name.toLowerCase()] = item;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn("CIM query optional error:", e.message);
+    }
+
+    // 3. Merge native printers with CIM details
+    let combined = [];
+    if (nativePrinters.length > 0) {
+      combined = nativePrinters.map((p) => {
+        const cim = cimDetails[p.name.toLowerCase()] || {};
+        const port = cim.PortName || "";
+        const driver = cim.DriverName || p.displayName || p.name;
+        const isUsb = port.toUpperCase().startsWith("USB");
+        const isVirtual = port.includes("PORTPROMPT") || port.includes("nul:") || /pdf|onenote|xps/i.test(driver);
+        const isOffline = cim.WorkOffline === true;
+
+        const nameAndDriver = `${p.name} ${driver}`.toLowerCase();
+        const isBarcodeCandidate = /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|cpcl|mpt|rongta|goojprt|hm-/i.test(nameAndDriver);
+        const isReceiptCandidate = /pos|80|receipt|thermal|xp|xprinter|epson|bixolon/i.test(nameAndDriver);
+
+        return {
+          id: p.name,
+          name: p.name,
+          port,
+          driver,
+          isDefault: Boolean(p.isDefault || cim.Default),
+          isUsb,
+          isVirtual,
+          connected: !isOffline,
+          status: isOffline ? "غير متصل (وضع عدم الاتصال Offline)" : "جاهز للطباعة",
+          statusCode: isOffline ? "offline" : "ready",
+          description: isVirtual ? `طابعة افتراضية (${driver})` : `طابعة Windows (${driver} • ${port || "نظام"})`,
+          isBarcodeCandidate,
+          isReceiptCandidate,
+        };
+      });
+    } else {
+      // Fallback: If nativePrinters was empty, construct from CIM details directly
+      combined = Object.values(cimDetails).map((item) => {
+        const port = item.PortName || "";
+        const driver = item.DriverName || item.Name;
+        const isUsb = port.toUpperCase().startsWith("USB");
+        const isVirtual = port.includes("PORTPROMPT") || port.includes("nul:") || /pdf|onenote|xps/i.test(driver);
+        const isOffline = item.WorkOffline === true;
+        const nameAndDriver = `${item.Name} ${driver}`.toLowerCase();
+        const isBarcodeCandidate = /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|cpcl|mpt|rongta|goojprt|hm-/i.test(nameAndDriver);
+        const isReceiptCandidate = /pos|80|receipt|thermal|xp|xprinter|epson|bixolon/i.test(nameAndDriver);
+
+        return {
+          id: item.Name,
+          name: item.Name,
+          port,
+          driver,
+          isDefault: Boolean(item.Default),
+          isUsb,
+          isVirtual,
+          connected: !isOffline,
+          status: isOffline ? "غير متصل (وضع عدم الاتصال Offline)" : "جاهز للطباعة",
+          statusCode: isOffline ? "offline" : "ready",
+          description: isVirtual ? `طابعة افتراضية (${driver})` : `طابعة Windows (${driver} • ${port || "نظام"})`,
+          isBarcodeCandidate,
+          isReceiptCandidate,
+        };
+      });
+    }
+
+    return { success: true, printers: combined };
+  } catch (err) {
+    console.error("get-printers handler error:", err);
+    return { success: false, printers: [], error: err.message };
+  }
+});
+
+  ipcMain.handle("print-silent", async (event, args = {}) => {
+    const {
+      printerName,
+      htmlContent,
+      format,
+      labelWidth,
+      labelHeight,
+      copies,
+      protocol,
+      barcode,
+      barcodeType,
+      symbology,
+      productName,
+      priceText,
+      storeName,
+      mode,
+      printMode,
+      moduleWidth,
+      tone,
+      density,
+      speed,
+      thermalHeat,
+      paperAlignment,
+      offsetMm,
+      bwr,
+      autoCut,
+    } = args || {};
+    return new Promise(async (resolve) => {
+      let win = null;
+      const restoreMainFocus = () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          try {
+            mainWindow.focus();
+            if (mainWindow.webContents) {
+              mainWindow.webContents.focus();
+            }
+          } catch (e) { }
+        }
+      };
+
+      try {
+        const numCopies = Math.max(1, Number(copies || 1));
+        const lw = Number(labelWidth) || 40;
+        const lh = Number(labelHeight) || 30;
+
+        // 1. Resolve matching printer
+        const sender = event?.sender || (mainWindow && mainWindow.webContents);
+        let sysPrinters = [];
+        if (sender && typeof sender.getPrintersAsync === "function") {
+          try {
+            sysPrinters = await sender.getPrintersAsync();
+          } catch (e) { }
+        }
+
+        let matched = null;
+        if (printerName) {
+          matched = sysPrinters.find(
+            (p) =>
+              p.name.toLowerCase() === printerName.toLowerCase() ||
+              p.name.toLowerCase().includes(printerName.toLowerCase()) ||
+              printerName.toLowerCase().includes(p.name.toLowerCase())
+          );
+        }
+
+        // If no matching printer specified or found, auto-target candidate printer for this format
+        if (!matched) {
+          if (format === "barcode") {
+            matched = sysPrinters.find((p) =>
+              /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|cpcl|mpt|rongta|goojprt|hm-/i.test(p.name)
+            );
+          } else if (format === "receipt") {
+            matched =
+              sysPrinters.find((p) => /xp-80|pos-80|receipt|thermal|80mm/i.test(p.name)) ||
+              sysPrinters.find((p) => p.isDefault);
+          }
+        }
+
+        const targetDevice = matched ? matched.name : (printerName || undefined);
+        const targetDriverOrName = ((matched ? matched.name : "") + " " + (printerName || "")).toLowerCase();
+        const isBarcodeDevice = /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|cpcl|mpt|rongta|goojprt|hm-/i.test(targetDriverOrName);
+        const isReceiptDevice = /pos|80|receipt|thermal|xp-80|pos-80/i.test(targetDriverOrName);
+
+        // Protocol resolution: "cpcl" | "tspl" | "escpos" | "gdi" | "auto"
+        const selectedProtocol = String(protocol || "auto").trim().toLowerCase();
+        let effectiveProtocol = selectedProtocol;
+
+        if (effectiveProtocol === "auto") {
+          if (format === "barcode") {
+            if (/pt-?260|cpcl|mpt|rongta|goojprt|hm-|zebra/i.test(targetDriverOrName)) {
+              effectiveProtocol = "cpcl";
+            } else if (/tsc|gprinter|argox|godex/i.test(targetDriverOrName)) {
+              effectiveProtocol = "tspl";
+            } else if (/pos|80|receipt|thermal|xp-80|pos-80/i.test(targetDriverOrName)) {
+              effectiveProtocol = "escpos";
+            } else {
+              // Default to CPCL as requested for barcode label printers
+              effectiveProtocol = "cpcl";
+            }
+          } else {
+            effectiveProtocol = "gdi";
+          }
+        }
+
+        const effectivePrintMode = String(printMode || mode || "auto").trim().toLowerCase();
+        const isHardwareMode = effectivePrintMode === "hardware" || effectivePrintMode === "firmware";
+        const cleanBarcode = String(barcode || "").trim();
+        const effectiveSymbology = String(symbology || barcodeType || "auto").trim().toLowerCase();
+        const isEan13 = effectiveSymbology === "ean13" || (effectiveSymbology === "auto" && cleanBarcode.length === 13 && /^\d+$/.test(cleanBarcode));
+        const bWidth = Number(moduleWidth) === 1 ? 1 : (Number(moduleWidth) === 3 ? 3 : 2);
+        const isBwr = Boolean(bwr);
+        // Anti-bleed threshold: if 1-dot narrow or BWR enabled, reduce threshold to 75 to shave blurred borders
+        const bThreshold = (bWidth === 1 || isBwr) ? 75 : 90;
+
+        // Thermal feed speed: default 2 (slower feed = deep, rich jet-black thermal contrast)
+        const effSpeed = (Number(speed) === 3) ? 3 : (Number(speed) === 1 ? 1 : 2);
+
+        // Thermal head burn / darkness control (TONE for CPCL, DENSITY for TSPL)
+        let effTone = 8;
+        if (tone !== undefined && tone !== null && !isNaN(Number(tone))) {
+          effTone = Number(tone);
+        } else if (thermalHeat === "low") {
+          effTone = -5;
+        } else if (thermalHeat === "high") {
+          effTone = 18;
+        } else {
+          // default "normal" in v4
+          effTone = 8;
+        }
+        effTone = Math.max(-99, Math.min(99, effTone));
+
+        let effDensity = 9;
+        if (density !== undefined && density !== null && !isNaN(Number(density))) {
+          effDensity = Number(density);
+        } else if (thermalHeat === "low") {
+          effDensity = 6;
+        } else if (thermalHeat === "high") {
+          effDensity = 12;
+        } else {
+          // default "normal" in v4
+          effDensity = 9;
+        }
+        effDensity = Math.max(1, Math.min(15, effDensity));
+
+        // 2. High-precision CPCL RAW printing (for PT260, Zebra, Rongta, and mobile/label printers)
+        if (format === "barcode" && effectiveProtocol === "cpcl" && targetDevice) {
+          const wDots = Math.round(lw * 8); // 203 DPI = 8 dots/mm
+          const hDots = Math.round(lh * 8);
+
+          // Paper alignment & horizontal offset for CPCL (PT-260 48mm/384-dot head vs 40mm/320-dot label)
+          let cpclXOffset = 0;
+          let cpclPageWidth = wDots;
+          const effAlignment = String(paperAlignment || "center").trim().toLowerCase();
+          const effOffsetMm = Number(offsetMm) || 0;
+          const headDots = 384; // Standard 48mm / 2-inch thermal printhead (PT-260, Rongta, Zebra mobile)
+
+          if (wDots < headDots && effAlignment === "center") {
+            const baseCenter = Math.floor((headDots - wDots) / 2);
+            cpclXOffset = Math.max(0, baseCenter + Math.round(effOffsetMm * 8));
+            cpclPageWidth = Math.max(headDots, wDots + cpclXOffset);
+          } else if (effAlignment === "right" && wDots < headDots) {
+            const baseRight = headDots - wDots;
+            cpclXOffset = Math.max(0, baseRight + Math.round(effOffsetMm * 8));
+            cpclPageWidth = Math.max(headDots, wDots + cpclXOffset);
+          } else if (effOffsetMm !== 0) {
+            cpclXOffset = Math.max(0, Math.round(effOffsetMm * 8));
+            cpclPageWidth = Math.max(wDots, wDots + cpclXOffset);
+          }
+
+          // Pure hardware barcode CPCL command if requested or if no HTML content provided
+          if ((isHardwareMode || !htmlContent) && cleanBarcode) {
+            const bHeight = Math.min(100, Math.max(50, hDots - 70));
+            const symbolDots = isEan13 ? (95 * bWidth) : (cleanBarcode.length * 8 * bWidth);
+            const bX = Math.max(16, Math.floor((wDots - symbolDots) / 2)) + cpclXOffset;
+            const bY = 25;
+            const bType = isEan13 ? "EAN13" : "128";
+            // For CPCL hardware EAN-13, pass 12 data digits per CPCL spec so printer computes check digit without double-appending
+            const cpclBarcodeData = (bType === "EAN13" && cleanBarcode.length === 13) ? cleanBarcode.slice(0, 12) : cleanBarcode;
+            const cpclString =
+              `! 0 200 200 ${hDots} ${numCopies}\r\n` +
+              `PAGE-WIDTH ${cpclPageWidth}\r\n` +
+              `PW ${cpclPageWidth}\r\n` +
+              `SPEED ${effSpeed}\r\n` +
+              `TONE ${effTone}\r\n` +
+              `BARCODE-TEXT 7 0 5\r\n` +
+              `BARCODE ${bType} ${bWidth} 1 ${bHeight} ${bX} ${bY} ${cpclBarcodeData}\r\n` +
+              `FORM\r\n` +
+              `PRINT\r\n`;
+
+            const payload = Buffer.from(cpclString, "ascii");
+            const res = await sendRawPrint(targetDevice, payload.toString("base64"), "Barcode CPCL HW");
+            restoreMainFocus();
+            return resolve({ success: res.success !== false, deviceName: targetDevice, native: "cpcl" });
+          }
+
+          if (htmlContent) {
+            win = new BrowserWindow({
+              show: false,
+              width: wDots,
+              height: hDots,
+              backgroundColor: "#ffffff",
+              useContentSize: true,
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true,
+                zoomFactor: 1.0,
+              },
+            });
+
+            const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`;
+            await win.loadURL(dataUrl);
+            try {
+              await win.webContents.insertCSS(`
+                html, body { margin: 0 !important; padding: 0 !important; width: ${wDots}px !important; height: ${hDots}px !important; overflow: hidden !important; background: #fff !important; }
+                .barcode-svg svg { width: auto !important; max-width: 90% !important; margin: 0 auto !important; shape-rendering: crispEdges !important; }
+              `);
+            } catch (e) { }
+            await new Promise((r) => setTimeout(r, 120));
+
+            // Force exact 1:1 scale factor and capture
+            win.webContents.setZoomFactor(1.0);
+            const rawImage = await win.webContents.capturePage({ x: 0, y: 0, width: wDots, height: hDots });
+            const image = (rawImage.getSize().width === wDots && rawImage.getSize().height === hDots)
+              ? rawImage
+              : rawImage.resize({ width: wDots, height: hDots, quality: "best" });
+
+            const bitmapBuf = image.toBitmap();
+            const monoBytes = bgraToMono(bitmapBuf, wDots, hDots, bThreshold);
+            const widthBytes = Math.ceil(wDots / 8);
+            const hexData = monoBytes.toString("hex").toUpperCase();
+
+            const cpclString =
+              `! 0 200 200 ${hDots} ${numCopies}\r\n` +
+              `PAGE-WIDTH ${cpclPageWidth}\r\n` +
+              `PW ${cpclPageWidth}\r\n` +
+              `SPEED ${effSpeed}\r\n` +
+              `TONE ${effTone}\r\n` +
+              `EG ${widthBytes} ${hDots} ${cpclXOffset} 0 ${hexData}\r\n` +
+              `FORM\r\n` +
+              `PRINT\r\n`;
+
+            const payload = Buffer.from(cpclString, "ascii");
+            const res = await sendRawPrint(targetDevice, payload.toString("base64"), "Barcode CPCL");
+
+            try { if (win) win.close(); } catch (e) { }
+            restoreMainFocus();
+            return resolve({ success: res.success !== false, deviceName: targetDevice, native: "cpcl" });
+          }
+        }
+
+        // 3. High-precision TSPL RAW printing for dedicated barcode label printers (TSC, Xprinter)
+        if (format === "barcode" && effectiveProtocol === "tspl" && targetDevice) {
+          const wDots = Math.round(lw * 8); // 203 DPI = 8 dots/mm
+          const hDots = Math.round(lh * 8);
+
+          // Pure hardware barcode TSPL command if requested or if no HTML content provided
+          if ((isHardwareMode || !htmlContent) && cleanBarcode) {
+            const bHeight = Math.min(100, Math.max(50, hDots - 70));
+            const symbolDots = isEan13 ? (95 * bWidth) : (cleanBarcode.length * 8 * bWidth);
+            const bX = Math.max(16, Math.floor((wDots - symbolDots) / 2));
+            const bY = 25;
+            const bType = isEan13 ? "EAN13" : "128";
+            // For TSPL hardware EAN-13, pass 12 data digits per TSPL2 spec so printer computes check digit automatically
+            const tsplBarcodeData = (bType === "EAN13" && cleanBarcode.length === 13) ? cleanBarcode.slice(0, 12) : cleanBarcode;
+            const tsplCmd =
+              `SIZE ${lw} mm, ${lh} mm\r\n` +
+              `GAP 2 mm, 0 mm\r\n` +
+              `SPEED ${effSpeed}\r\n` +
+              `DENSITY ${effDensity}\r\n` +
+              `DIRECTION 1\r\n` +
+              `REFERENCE 0,0\r\n` +
+              `CLS\r\n` +
+              `BARCODE ${bX},${bY},"${bType}",${bHeight},1,0,${bWidth},${bWidth},"${tsplBarcodeData}"\r\n` +
+              `PRINT ${numCopies},1\r\n`;
+
+            const payload = Buffer.from(tsplCmd, "ascii");
+            const res = await sendRawPrint(targetDevice, payload.toString("base64"), "Barcode TSPL HW");
+            restoreMainFocus();
+            return resolve({ success: res.success !== false, deviceName: targetDevice, native: "tspl" });
+          }
+
+          if (htmlContent) {
+            win = new BrowserWindow({
+              show: false,
+              width: wDots,
+              height: hDots,
+              backgroundColor: "#ffffff",
+              useContentSize: true,
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true,
+                zoomFactor: 1.0,
+              },
+            });
+
+            const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`;
+            await win.loadURL(dataUrl);
+            try {
+              await win.webContents.insertCSS(`
+                html, body { margin: 0 !important; padding: 0 !important; width: ${wDots}px !important; height: ${hDots}px !important; overflow: hidden !important; background: #fff !important; }
+                .barcode-svg svg { width: auto !important; max-width: 90% !important; margin: 0 auto !important; shape-rendering: crispEdges !important; }
+              `);
+            } catch (e) { }
+            await new Promise((r) => setTimeout(r, 120));
+
+            // Force exact 1:1 scale factor and capture
+            win.webContents.setZoomFactor(1.0);
+            const rawImage = await win.webContents.capturePage({ x: 0, y: 0, width: wDots, height: hDots });
+            const image = (rawImage.getSize().width === wDots && rawImage.getSize().height === hDots)
+              ? rawImage
+              : rawImage.resize({ width: wDots, height: hDots, quality: "best" });
+
+            const bitmapBuf = image.toBitmap();
+            const monoBytes = bgraToMono(bitmapBuf, wDots, hDots, bThreshold);
+            const widthBytes = Math.ceil(wDots / 8);
+
+            // Invert bits for TSPL BITMAP (In TSPL2, 0 = black printed dot, 1 = white unprinted space)
+            const tsplMonoBytes = Buffer.allocUnsafe(monoBytes.length);
+            for (let i = 0; i < monoBytes.length; i++) {
+              tsplMonoBytes[i] = ~monoBytes[i] & 0xFF;
+            }
+
+            const tsplHeader = Buffer.from(
+              `SIZE ${lw} mm, ${lh} mm\r\n` +
+              `GAP 2 mm, 0 mm\r\n` +
+              `SPEED ${effSpeed}\r\n` +
+              `DENSITY ${effDensity}\r\n` +
+              `DIRECTION 1\r\n` +
+              `REFERENCE 0,0\r\n` +
+              `CLS\r\n` +
+              `BITMAP 0,0,${widthBytes},${hDots},0,`,
+              "ascii"
+            );
+            const tsplFooter = Buffer.from(`\r\nPRINT ${numCopies},1\r\n`, "ascii");
+            const payload = Buffer.concat([tsplHeader, tsplMonoBytes, tsplFooter]);
+            const res = await sendRawPrint(targetDevice, payload.toString("base64"), "Barcode TSPL");
+
+            try { if (win) win.close(); } catch (e) { }
+            restoreMainFocus();
+            return resolve({ success: res.success !== false, deviceName: targetDevice, native: "tspl" });
+          }
+        }
+
+        // 4. High-precision ESC/POS RAW printing for 80mm thermal receipt printers
+        if (format === "barcode" && effectiveProtocol === "escpos" && targetDevice) {
+          const wDots = 576; // 80mm standard width @ 203 DPI
+          const hDots = Math.max(160, Math.round(lh * 8));
+
+          win = new BrowserWindow({
+            show: false,
+            width: wDots,
+            height: hDots,
+            backgroundColor: "#ffffff",
+            useContentSize: true,
+            webPreferences: {
+              nodeIntegration: false,
+              contextIsolation: true,
+              zoomFactor: 1.0,
+            },
+          });
+
+          const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`;
+          await win.loadURL(dataUrl);
+          try {
+            await win.webContents.insertCSS(`
+              html, body { margin: 0 !important; padding: 0 !important; width: ${wDots}px !important; height: ${hDots}px !important; overflow: hidden !important; background: #fff !important; }
+              .barcode-svg svg { width: auto !important; max-width: 90% !important; margin: 0 auto !important; shape-rendering: crispEdges !important; }
+            `);
+          } catch (e) { }
+          await new Promise((r) => setTimeout(r, 120));
+
+          // Force exact 1:1 scale factor and capture
+          win.webContents.setZoomFactor(1.0);
+          const rawImage = await win.webContents.capturePage({ x: 0, y: 0, width: wDots, height: hDots });
+          const image = (rawImage.getSize().width === wDots && rawImage.getSize().height === hDots)
+            ? rawImage
+            : rawImage.resize({ width: wDots, height: hDots, quality: "best" });
+
+          const bitmapBuf = image.toBitmap();
+          const monoBytes = bgraToMono(bitmapBuf, wDots, hDots, bThreshold);
+          const widthBytes = Math.ceil(wDots / 8);
+
+          const xL = widthBytes & 0xFF;
+          const xH = (widthBytes >> 8) & 0xFF;
+          const yL = hDots & 0xFF;
+          const yH = (hDots >> 8) & 0xFF;
+
+          const escposHeader = Buffer.from([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, xL, xH, yL, yH]);
+          const escposFooter = Buffer.from([0x1B, 0x64, 0x03, 0x1D, 0x56, 0x42, 0x00]); // Feed 3 lines & cut
+          const singleCopy = Buffer.concat([escposHeader, monoBytes, escposFooter]);
+
+          let payload = singleCopy;
+          if (numCopies > 1) {
+            const parts = [];
+            for (let i = 0; i < numCopies; i++) parts.push(singleCopy);
+            payload = Buffer.concat(parts);
+          }
+
+          const res = await sendRawPrint(targetDevice, payload.toString("base64"), "Barcode 80mm ESCPOS");
+          try { if (win) win.close(); } catch (e) { }
+          restoreMainFocus();
+          return resolve({ success: res.success !== false, deviceName: targetDevice, native: "escpos" });
+        }
+
+        // 5. Fallback for receipt or A4 / standard printers (Chromium GDI print)
+        win = new BrowserWindow({
+          show: false,
+          webPreferences: {
+            nodeIntegration: false,
+            contextIsolation: true,
+          },
+        });
+
+        const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(htmlContent)}`;
+        await win.loadURL(dataUrl);
+        await new Promise((r) => setTimeout(r, 120));
+
+        const options = {
+          silent: true,
+          printBackground: true,
+          deviceName: targetDevice,
+          copies: numCopies,
+        };
+
+        if (format === "receipt") {
+          options.margins = { marginType: "none" };
+          options.pageSize = { width: 80000, height: 297000 };
+        } else if (format === "barcode") {
+          options.margins = { marginType: "none" };
+          options.pageSize = { width: lw * 1000, height: lh * 1000 };
+        }
+
+          win.webContents.print(options, async (success, errorType) => {
+            const shouldCut = autoCut !== false && autoCut !== 0 && autoCut !== "0";
+            if (format === "receipt" && success && options.deviceName && shouldCut) {
+              try {
+                await sendRawPrint(options.deviceName, Buffer.from([0x1B, 0x64, 0x04, 0x1D, 0x56, 0x42, 0x00]).toString("base64"), "Auto Cut");
+              } catch (e) {
+                console.error("Cut error:", e);
+              }
+            }
+            try { if (win) win.close(); } catch (e) { }
+            restoreMainFocus();
+            resolve({ success, errorType: errorType || null, deviceName: options.deviceName });
+          });
+        } catch (err) {
+          if (win) {
+            try { win.close(); } catch (e) { }
+          }
+          restoreMainFocus();
+          resolve({ success: false, error: err.message });
+        }
+      });
+  });
+
+  ipcMain.handle("print-raw", async (event, args = {}) => {
+    try {
+      const { printerName, base64Data, docName, isBarcode, format } = args || {};
+      if (!base64Data || typeof base64Data !== "string") {
+        return { success: false, error: "بيانات الطباعة مطلوبة" };
+      }
+
+      const sender = event?.sender || (mainWindow && mainWindow.webContents);
+      let sysPrinters = [];
+      if (sender && typeof sender.getPrintersAsync === "function") {
+        try {
+          sysPrinters = await sender.getPrintersAsync();
+        } catch (e) { }
+      }
+
+      let matched = null;
+      if (printerName && typeof printerName === "string") {
+        matched = sysPrinters.find(
+          (p) =>
+            p.name.toLowerCase() === printerName.toLowerCase() ||
+            p.name.toLowerCase().includes(printerName.toLowerCase()) ||
+            printerName.toLowerCase().includes(p.name.toLowerCase())
+        );
+      }
+
+      if (!matched) {
+        const isReceiptJob = format === "receipt" || isBarcode === false;
+        if (isReceiptJob) {
+          matched =
+            sysPrinters.find((p) => /xp-?80|pos-?80|receipt|thermal|80mm/i.test(`${p.name} ${p.displayName || ""} ${p.description || ""}`)) ||
+            sysPrinters.find((p) => p.isDefault) ||
+            sysPrinters[0];
+        } else {
+          matched =
+            sysPrinters.find((p) =>
+              /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|cpcl|mpt|rongta|goojprt|hm-/i.test(
+                `${p.name} ${p.displayName || ""} ${p.description || ""}`
+              )
+            ) ||
+            sysPrinters.find((p) => p.isDefault) ||
+            sysPrinters[0];
+        }
+      }
+
+      const targetDevice = matched ? matched.name : (printerName || undefined);
+      if (!targetDevice) {
+        return { success: false, error: "لم يتم العثور على طابعة متصلة للطباعة المباشرة" };
+      }
+
+      const safeDoc = typeof docName === "string" && docName.length < 100 ? docName.trim() : "Amjaad Raw Print";
+      const res = await sendRawPrint(targetDevice, base64Data.trim(), safeDoc);
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        try {
+          mainWindow.focus();
+          if (mainWindow.webContents) mainWindow.webContents.focus();
+        } catch (e) { }
+      }
+      return { success: res.success !== false, deviceName: targetDevice, ...res };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  });
+
+  ipcMain.handle("kick-cash-drawer", async (event, args = {}) => {
+    try {
+      const { printerName } = args || {};
+      let target = typeof printerName === "string" ? printerName.trim() : "";
+      if (mainWindow && mainWindow.webContents) {
+        const sysPrinters = await mainWindow.webContents.getPrintersAsync();
+        const matched = sysPrinters.find(
+          (p) =>
+            p.name.toLowerCase() === target.toLowerCase() ||
+            (target && p.name.toLowerCase().includes(target.toLowerCase())) ||
+            (target && target.toLowerCase().includes(p.name.toLowerCase()))
+        );
+        if (matched) {
+          target = matched.name;
+        } else if (!target) {
+          const def = sysPrinters.find((p) => p.isDefault) || sysPrinters[0];
+          if (def) target = def.name;
+        }
+      }
+
+      if (!target) {
+        return { success: false, error: "لم يتم العثور على طابعة صالحة لفتح الدرج" };
+      }
+
+      const kickBytes = Buffer.from([0x1B, 0x70, 0x00, 0x19, 0xFA]).toString("base64");
+      const res = await sendRawPrint(target, kickBytes, "Open Drawer");
+      return { success: res.success !== false, message: "تم إرسال إشارة فتح الدرج (ESC/POS RJ-11 Kick Pulse) بنجاح" };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  });
+
+  async function waitForServer(url, timeout = 30000) {
+    const start = Date.now();
+    return new Promise((resolve, reject) => {
+      const check = () => {
+        http
+          .get(url, (res) => {
+            resolve();
+          })
+          .on("error", () => {
+            if (Date.now() - start > timeout) {
+              reject(new Error("Server timeout"));
+            } else {
+              setTimeout(check, 500);
+            }
+          });
+      };
+      check();
+    });
+  }
+
+  async function createWindow() {
+    mainWindow = new BrowserWindow({
+      width: 1200,
+      height: 800,
+      webPreferences: {
+        nodeIntegration: true,
+        contextIsolation: false,
+      },
+      title: "Amjaad Sales System",
+    });
+
+    // External links (e.g. WhatsApp wa.me messages) open in the system browser / WhatsApp app
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(url)) {
+        shell.openExternal(url);
+        return { action: "deny" };
+      }
+      return { action: "allow" };
+    });
+
+    // Guard against remote in-window navigation / redirection
+    mainWindow.webContents.on("will-navigate", (event, navigationUrl) => {
+      try {
+        const parsed = new URL(navigationUrl);
+        if (parsed.protocol === "file:" || parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+          return;
+        }
+      } catch (e) { }
+      event.preventDefault();
+      shell.openExternal(navigationUrl);
+    });
+
+    // Forward console messages to terminal
+    mainWindow.webContents.on("console-message", (event, level, message, line, sourceId) => {
+      console.log(`[Browser Console]: ${message} (line ${line} in ${sourceId})`);
+    });
+
+    // Enable Web Bluetooth
+    mainWindow.webContents.session.setPermissionCheckHandler(
+      (webContents, permission) => {
+        return true;
+      },
+    );
+    mainWindow.webContents.session.setDevicePermissionHandler((details) => {
+      return true;
+    });
+
+    // Handle Bluetooth Device Selection
+    let isBluetoothSelecting = false;
+    mainWindow.webContents.on(
+      "select-bluetooth-device",
+      (event, deviceList, callback) => {
+        event.preventDefault(); // Prevent default cancellation
+
+        if (isBluetoothSelecting) return;
+
+        if (deviceList && deviceList.length > 0) {
+          isBluetoothSelecting = true;
+
+          try {
+            // Prioritize thermal label / receipt printers (PT-260, MPT, POS, Barcode, etc.)
+            const prioritized =
+              deviceList.find((d) =>
+                /pt-?260|printer|mpt|pos|bluetooth|rpp|label|tsc/i.test(d.deviceName || "")
+              ) || deviceList[0];
+
+            console.log(`[Bluetooth] Auto-selected prioritized device: ${prioritized.deviceName} (${prioritized.deviceId})`);
+            callback(prioritized.deviceId);
+          } catch (err) {
+            console.error("Bluetooth callback error:", err);
+          }
+
+          setTimeout(() => {
+            isBluetoothSelecting = false;
+          }, 4000);
+        }
+      },
+    );
+
+    if (isDev) {
+      try {
+        await waitForServer("http://localhost:18391");
+        mainWindow.loadURL("http://localhost:18391");
+        mainWindow.webContents.openDevTools();
+      } catch (err) {
+        console.error("Failed to wait for dev server", err);
+      }
+    } else {
+      mainWindow.loadFile(
+        path.join(__dirname, "bundled/sales-system/index.html"),
+      );
+    }
+
+    mainWindow.on("closed", () => {
+      mainWindow = null;
+    });
+  }
+
+  function checkServerActive(url) {
+    return new Promise((resolve) => {
+      http.get(url, (res) => {
+        resolve(res.statusCode < 500);
+      }).on("error", () => {
+        resolve(false);
+      });
+    });
+  }
+
+  async function startBackend() {
+    if (isDev) {
+      console.log("Running backend via pnpm dev...");
+    } else {
+      const active = await checkServerActive("http://127.0.0.1:38491/api/healthz");
+      const logFile = path.join(
+        path.dirname(app.getPath("exe")),
+        "backend-debug.log",
+      );
+      if (active) {
+        fs.appendFileSync(logFile, "Backend already running and responding on port 38491. Using active server.\n");
+        return;
+      }
+
+      // Parse bundled .env manually
+      let envVars = {};
+      try {
+        const envContent = fs.readFileSync(
+          path.join(__dirname, "bundled/.env"),
+          "utf-8",
+        );
+        envContent.split("\n").forEach((line) => {
+          const match = line.match(/^([^#=]+)=(.*)$/);
+          if (match) {
+            envVars[match[1].trim()] = match[2].trim();
+          }
+        });
+      } catch (e) { }
+
+      const backendPath = path.join(__dirname, "bundled/api-server/index.mjs");
+
+      fs.appendFileSync(logFile, `Starting production backend: ${backendPath}\n`);
+
+      global.backendLastError = "";
+
+      try {
+        backendProcess = spawn(process.execPath, [backendPath], {
+          cwd: path.dirname(app.getPath("exe")),
+          env: {
+            ...process.env,
+            ...envVars,
+            ELECTRON_RUN_AS_NODE: "1",
+            NODE_ENV: "production",
+            PORT: "38491",
+            DATABASE_URL: process.env.DATABASE_URL || "file:local_database.sqlite",
+            JWT_SECRET: envVars.JWT_SECRET || process.env.JWT_SECRET || "amjaad_sales_system_offline_jwt_secret_key_2026",
+            SESSION_SECRET: envVars.SESSION_SECRET || process.env.SESSION_SECRET || "amjaad_sales_system_session_secret_2026",
+          },
+        });
+
+        backendProcess.stdout.on("data", (data) =>
+          fs.appendFileSync(logFile, `Backend: ${data}`),
+        );
+        backendProcess.stderr.on("data", (data) => {
+          const msg = data.toString();
+          global.backendLastError += msg;
+          fs.appendFileSync(logFile, `Backend Err: ${msg}`);
+        });
+        backendProcess.on("error", (err) => {
+          global.backendLastError += `Spawn Error: ${err.message}\n`;
+          fs.appendFileSync(logFile, `Backend Spawn Error: ${err.message}\n`);
+        });
+        backendProcess.on("exit", (code, signal) => {
+          global.backendLastError += `\nBackend exited with code ${code} and signal ${signal}\n`;
+          fs.appendFileSync(
+            logFile,
+            `Backend exited with code ${code} and signal ${signal}\n`,
+          );
+        });
+
+        // Wait for backend to be fully online and ready
+        try {
+          await waitForServer("http://127.0.0.1:38491/api/healthz", 15000);
+          fs.appendFileSync(logFile, "Backend server is online and accepting requests.\n");
+        } catch (e) {
+          fs.appendFileSync(logFile, `Backend wait timeout: ${e.message}\n`);
+        }
+      } catch (err) {
+        global.backendLastError += `Try Catch Error: ${err.message}\n`;
+        fs.appendFileSync(logFile, `Try Catch Error: ${err.message}\n`);
+      }
+    }
+  }
+
+  app.on("ready", async () => {
+    await startBackend();
+    createWindow();
+  });
+
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") {
+      app.quit();
+    }
+  });
+
+  app.on("quit", () => {
+    if (backendProcess) {
+      backendProcess.kill();
+    }
+  });

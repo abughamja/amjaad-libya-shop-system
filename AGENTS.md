@@ -1,0 +1,85 @@
+# AGENTS.md — working on the Amjaad Sales System
+
+Guide for coding agents and developers. Read this before changing code. `README.md` covers what the system does and how to run it; this file covers how the code is built and the rules that keep the money correct.
+
+## Stack at a glance
+- **pnpm workspace**, TypeScript everywhere, Node 24.
+- **API**: `artifacts/api-server` — Express 5, bundled by esbuild (`build.mjs`) into `dist/index.mjs`. Entry `src/index.ts`: `migrateDatabase()` → `bootstrapDatabase()` → `initAuthSecret()` → `startBackupScheduler()` → listen on `127.0.0.1:38491`.
+- **DB**: `lib/db` — Drizzle ORM over `@libsql/client` (local SQLite file). Schema lives in `lib/db/src/sqlite-schema/*`. `MIGRATIONS` in `lib/db/src/index.ts` self-bootstraps all **36 SQLite tables** directly from a 0-byte SQLite file (no template DB required) and drops legacy cloud-sync triggers.
+- **Frontend**: `artifacts/sales-system` — React 19, Vite 7, Tailwind 4, shadcn/ui, TanStack Query, wouter (hash routing). Arabic UI, `dir="rtl"`. Non-blocking Radix `<Dialog>` / `<ConfirmDialog>` modals everywhere (zero native `window.alert`, `window.confirm`, or `window.prompt` so Electron never loses input focus), with role-aware entry routing (`getFirstPermittedRoute`).
+- **Desktop**: `desktop-app/main.js` — Electron; spawns `bundled/api-server/index.mjs`, loads `bundled/sales-system/index.html`, enforces in-window navigation guards, restores main-window keyboard/scanner focus after offscreen printing, and handles native spooler/raw thermal printing.
+- **Generated API client**: `lib/api-spec/openapi.yaml` → Orval → `lib/api-client-react` (hooks) and `lib/api-zod` (schemas). Newer endpoints are called directly via local `apiFetch` helpers.
+- **Agent Skills**: `.agents/skills/*` — workspace skills including `argon` (`.agents/skills/argon/SKILL.md` + RFC 9106 `Argon2id` Node.js/TypeScript, Electron `esbuild` externalization, zero-downtime `bcrypt` → `Argon2id` migration, and Python `argon2-cffi` reference guides), Drizzle ORM, accounting registers, React/Tailwind, and Electron development.
+
+## Where things are
+| Concern | File |
+|---|---|
+| Self-bootstrapping startup migrations (all 36 tables) | `lib/db/src/index.ts` → `MIGRATIONS` array + `migrateDatabase()` |
+| Drizzle SQLite tables (34 domain tables) | `lib/db/src/sqlite-schema/*.ts` |
+| Auth, JWT secret (`app_secrets`), permissions | `artifacts/api-server/src/middlewares/auth.ts` (`requireAuth`, `requirePermission`, `requireAdmin`) |
+| Pricing, rate, discounts, credit limit | `artifacts/api-server/src/lib/pricing.ts` |
+| Sales, quotes→sale, returns, delete | `artifacts/api-server/src/routes/invoices.ts` |
+| Purchases, returns to supplier, supplier credit use | `artifacts/api-server/src/routes/purchases.ts` |
+| Which payments settled each invoice (FIFO) | `artifacts/api-server/src/lib/settlements.ts` |
+| Returns ledger helpers for date-based reports | `artifacts/api-server/src/lib/returnsLedger.ts` |
+| Stock movement history helper | `artifacts/api-server/src/lib/stockLedger.ts` |
+| Local-date SQL helpers | `artifacts/api-server/src/lib/sqlDates.ts` |
+| Reports (ageing, reorder, dead stock, profit, tax register, FIFO vs AVCO valuation) | `artifacts/api-server/src/routes/insights.ts` |
+| Daily/period finance reports, multi-vaults, cash flow, budget, till | `artifacts/api-server/src/routes/finance.ts`, `routes/register.ts` (positional `$N` expansion in `query()`, `CASH_IN`/`CASH_OUT` inclusion, deduplicated supplier payments & payroll) |
+| Salaries, advances, deductions & atomic payroll | `artifacts/api-server/src/routes/salaries.ts`, `artifacts/sales-system/src/pages/salaries.tsx`, `lib/db/src/sqlite-schema/employees.ts` |
+| Automatic snapshots & FK-safe `ALLOWED_TABLES` JSON backup/restore | `artifacts/api-server/src/lib/backups.ts`, `artifacts/api-server/src/routes/backup.ts` |
+| Audit log | `artifacts/api-server/src/audit.ts` (`logAudit`) |
+| POS screen | `artifacts/sales-system/src/pages/sales.tsx` |
+| Non-blocking confirmation & numeric input primitives | `artifacts/sales-system/src/components/confirm-dialog.tsx`, `components/numeric-input.tsx` |
+| Open package / Break bulk (تجزئة العلب) | `artifacts/api-server/src/routes/products.ts` (`/products/:id/unpack`, `/unpack-info`), `artifacts/sales-system/src/components/unpack-dialog.tsx` |
+| Barcode generation & GS1 EAN-13 uniqueness | `artifacts/api-server/src/routes/products.ts` (`generateBarcode`, `getUniqueBarcode`, `GET /products/generate-barcode`) |
+| `v4` 203-DPI Direct 1-Bit Monochrome Barcode Engine & Raw Payloads | `artifacts/sales-system/src/lib/barcode-svg.ts` (`renderBarcodeLabelMono`, `buildBarcodeRawPayload`, `generateBarcodeSvg`), `lib/bluetooth-printer.ts` |
+| Silent printing, CPCL/TSPL/ESCPOS raw spooling & focus restoration | `desktop-app/main.js` (`print-silent`, `print-raw`, `bgraToMono`, `restoreMainFocus`), `desktop-app/raw-printer.ps1`, `artifacts/api-server/src/routes/hardware.ts` |
+| Finance & Report tabs | `artifacts/sales-system/src/components/finance-tabs.tsx`, `components/insight-tabs.tsx` |
+| Excel UTF-8 BOM export & WhatsApp helpers | `artifacts/sales-system/src/lib/export.ts`, `lib/whatsapp.ts`, `lib/supplier-statement.ts` |
+| Role-aware route guards (UI) | `artifacts/sales-system/src/App.tsx` (`ProtectedRoute`, `getFirstPermittedRoute`) |
+| Live HTTP + SQLite 16-step E2E test suite | `scripts/full-system-test.mjs` (`pnpm run test:system`) |
+| Day-1 reset & seed scripts | `scripts/src/reset.ts` (`CONFIRM_RESET=YES` guard), `scripts/src/seed.ts` |
+| Offline ZIP packager (excludes live DB/logs/env) | `scripts/build-offline-pack.mjs` |
+
+## Rules that keep the money correct (do not break these)
+1. **Writes that belong together go in one `db.batch([...])` / `sqliteClient.batch([...], "write")`.** A sale = invoice + lines + stock updates + stock movements. Use `sql\`(SELECT MAX(id) FROM <table>)\`` to reference the row inserted earlier in the same batch. Do **not** use `db.transaction()`: libsql hands the transaction its own connection with no busy timeout, so other writes fail with "database is busy".
+2. **Stock updates are relative**: `sql\`${productsTable.stock} + ${qty}\`` or `MAX(0, stock - qty)` — never read-modify-write.
+3. **Every stock change writes a movement** with `stockMovement({...})` placed *right after* the stock update in the same batch. The recorded change is computed from the previous ledger balance, so the history always sums to `products.stock`.
+4. **Sold lines are frozen.** Each `invoice_items` row stores `unit_price_lyd`, `unit_price_usd`, `exchange_rate`, `list_price_lyd`, `unit_cost_*`. Never recompute past sales from current product prices or the current rate. Customer-facing receipts and A4 invoices print strictly in LYD without exposing internal USD exchange rates.
+5. **Rate changes** go through `repriceProductsForRate()` and `recordRateChange()` in `lib/pricing.ts`.
+6. **Returns**: `invoices.total_lyd/paid_lyd` are **net** (after returns); `returned_lyd/refunded_lyd` hold the cumulative returns. Every return is also a dated row in `invoice_returns` (+ items). **Date-based reports** count invoices at gross value on the sale day — `(total_lyd + returned_lyd)`, `(paid_lyd + refunded_lyd)` — and subtract returns on the return day via `returnsByDay` / `sumReturns`. **Debt and balances** use the net columns.
+7. **Customer payments settle the oldest invoices first** (excluding `type = 'Proforma'`). Use `settlementsByInvoice()` / `reconcileCustomerInvoices()`; don't invent another allocation.
+8. **Supplier payments are written into `purchases.paid_lyd`** when recorded. Supplier debt = `SUM(total_lyd - paid_lyd)` over purchases; never subtract `supplier_payments` again in debt or `/finance/cash-flow`. Overpayment goes to `suppliers.credit_lyd`, which the next purchase consumes.
+9. **Proforma** (quotes) never move stock, never kick the cash drawer, and never count as debt or sales.
+10. **Walk-in customer** (`customers.is_general = 1`) sales must be fully paid (`WALKIN_MUST_PAY`).
+11. Server-side checks are the real ones (stock, min price, discount limit, credit limit, walk-in, completed stocktaking immutability); UI checks are convenience only. Error responses carry a `code` (`CREDIT_LIMIT`, `DISCOUNT_NOT_ALLOWED`, `INSUFFICIENT_STOCK`, `WALKIN_MUST_PAY`).
+12. **Open package / Break bulk (تجزئة العلب)**: Unpacking wholesale packages (`parent`) into retail items (`child`) runs in a single `db.batch([...])`: deducts `packagesCount` from parent, increments `packagesCount * piecesPerPackage` on child, auto-generates a unique GS1 EAN-13 barcode for child if missing, and records symmetric `stock_movements` rows with `reason = 'unpack'`.
+13. **Units and decimals**: Products with unit `"متر"` or `"كيلو جرام"` allow fractional decimal quantities in cart checkout and returns (`step = "any"`).
+14. **Salaries, Advances & Deductions (الرواتب والسلفيات)**: Advances (`type = 'advance'`) atomically deduct cash from the chosen vault (`vaults.balance - amount`) and record a `CASH_OUT` transaction (included across all finance/register cash reports; cancelling an unsettled advance refunds the vault and logs `CASH_IN`). Paying monthly payroll calculates `net = basic + bonuses - advances - deductions`, atomically disburses `net` from the vault, links an expense in `expenses` (deduplicated in `/finance/budget`), marks advances `'settled'`, and locks settled advances. Deleting a salary payment atomically refunds `net_paid_lyd` to the vault, unlocks linked advances back to `'pending'`, and removes the linked expense.
+15. **Barcode Stickers & `v4` 203-DPI Direct 1-Bit Monochrome Thermal Engine**:
+    - Unified bit-exact 203-DPI (`8 dots/mm`) monochrome rasterizer (`renderBarcodeLabelMono` + `buildBarcodeRawPayload` in `barcode-svg.ts`) shared across Electron `print-raw`, Browser `/api/hardware/print-raw`, and Web Bluetooth BLE (`bluetooth-printer.ts`, chunked GATT writes).
+    - Symbology: 12/13-digit numeric barcodes encode as **EAN-13** (95 modules, +6-dot guard bar drop; firmware CPCL/TSPL slices 12 base digits so printer firmware computes digit 13 cleanly); other numeric pairs use **Code 128 Subset C**.
+    - Trailing-edge Bar Width Reduction (`effectiveBwr = moduleWidth >= 2 ? Math.min(bwr, moduleWidth - 1) : 0` — never shave `moduleWidth === 1`!) preserves exact `1:2:3:4` ISO/IEC 15420 & 15417 edge-to-similar-edge module pitch (`2` or `3` dots/module).
+    - Centering & Contrast: Centers `40mm` (`320`-dot) labels on `48mm` (`384`-dot) PT-260 portable printheads (`xOffset = 32` dots + fine `offsetMm`), vertically centers the active element stack on every label height, inverts bits (`0 = black`) solely for TSPL2 `BITMAP`, and defaults to `SPEED 2` / `TONE +8` (`DENSITY 9`) for jet-black contrast.
+
+## Conventions
+- **Schema change** = add idempotent `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE` SQL to `MIGRATIONS` in `lib/db/src/index.ts` **and** update `lib/db/src/sqlite-schema/*.ts`. Run `npx.cmd tsc --build` at root so the API sees updated types, and add any new domain table to `ALLOWED_TABLES` + export/import in `routes/backup.ts` and `scripts/src/reset.ts`.
+- **Permissions**: new routes use `requireAuth` plus `requirePermission(<page permission>)`. Admins pass everything. Backup restore is `requireAdmin`.
+- **Dates**: stored as UTC ISO text; group by the shop's day with `localDate(col)` / `localHour(col)`. Older SQL in `finance.ts` and `salaries.ts` translates `$1..$N` positional placeholders dynamically in `query()`.
+- **UI dialogs**: NEVER use `window.alert`, `window.confirm`, or `window.prompt` (unsupported or focus-locking in Electron). Always use Radix `<Dialog>` or `<ConfirmDialog>`.
+- **Windows CLI**: invoke `pnpm.cmd` and `npx.cmd` on Windows PowerShell.
+
+## Verify before you finish
+```bash
+pnpm.cmd run typecheck
+pnpm.cmd run test:system
+```
+- `pnpm.cmd run test:system` automatically boots `artifacts/api-server/dist/index.mjs` on an ephemeral free localhost port against an isolated 0-byte SQLite file in `os.tmpdir()` and deterministically deletes all temp files on exit.
+- **Never test against the shop's real `local_database.sqlite`.** `scripts/src/reset.ts` enforces a `CONFIRM_RESET=YES` safety guard when targeting the root database.
+- Ship to the desktop app with the rebuild + `node desktop-app/copy-artifacts.js` + `node desktop-app/sync-dist.js` steps in `README.md` (`copy-artifacts.js` and `build-offline-pack.mjs` strictly exclude `*.sqlite*`, `backups/`, `backend-debug.log`, and `.env`).
+
+## Do not
+- Commit `.env`, `local_database.sqlite`, `backups/`, build output (`dist/`, `Amjaad Sales System-win32-x64/`, `offline_staging/`) or `*.zip` — all git-ignored.
+- Run `CONFIRM_RESET=YES pnpm.cmd run reset` against live production data unless intentionally preparing a fresh Day-1 shop installation.
+- Loosen auth or disable `minimumReleaseAge` in `pnpm-workspace.yaml`.
