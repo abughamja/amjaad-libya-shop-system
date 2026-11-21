@@ -72,4 +72,10 @@ backups/
 
 # Cloned external projects
 odoo/
+gstack/
+graphify/
+agent-skills/
+ux-ui-agent-skills/
+external_repos/
+
 
