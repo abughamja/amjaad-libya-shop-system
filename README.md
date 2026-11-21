@@ -64,7 +64,7 @@ artifacts/
 desktop-app/         Electron shell: starts the bundled API, loads the bundled frontend, handles native IPC
   bundled/           Built API + frontend synced here before packaging (never contains .sqlite or .env)
 lib/
-  db/                Drizzle SQLite schema (`sqlite-schema/*`) + 36-table self-bootstrapping `MIGRATIONS`
+  db/                Drizzle SQLite schema (`sqlite-schema/*`) + 47-table self-bootstrapping `MIGRATIONS`
   api-spec/          OpenAPI spec + Orval codegen config
   api-client-react/  Generated React Query hooks + fetch client
   api-zod/           Generated Zod validation schemas
@@ -89,16 +89,16 @@ pnpm.cmd run dev:frontend
    ```bash
    pnpm.cmd run typecheck
    ```
-2. **Automated 16-step live HTTP + SQLite integration test**:
+2. **Automated 18-step live HTTP + SQLite integration test**:
    ```bash
    pnpm.cmd run test:system
    ```
-   *Boots the built API server on an ephemeral free port against an isolated 0-byte SQLite file in `os.tmpdir()`, verifying 36-table self-bootstrapping, JWT auth, GS1 EAN-13 check digits, package unpack, stock movement ledger integrity, metric decimal sales (`متر`), USD price tiers, `WALKIN_MUST_PAY`, `CREDIT_LIMIT`, Proforma non-deduction, FIFO debt settlements, rate repricing vs historical freezing, fractional returns, supplier overpayment `credit_lyd`, vault transfers, salary advances/payroll/settled locks, cash-flow & budget reports, JSON backup roundtrip, `reset.ts`, and deterministic temp-file cleanup.*
+   *Boots the built API server on an ephemeral free port against an isolated 0-byte SQLite file in `os.tmpdir()`, verifying 47-table self-bootstrapping, JWT auth, GS1 EAN-13 check digits, package unpack, stock movement ledger integrity, metric decimal sales (`متر`), USD price tiers, `WALKIN_MUST_PAY`, `CREDIT_LIMIT`, Proforma non-deduction, FIFO debt settlements, rate repricing vs historical freezing, fractional returns, supplier overpayment `credit_lyd`, vault transfers, salary advances/payroll/settled locks, POS shift sessions & cash control, multi-tender split checkout, multi-packaging barcodes, scrap write-offs, auto-replenishment, penny-rounding landed costs, cash-flow & budget reports, JSON backup roundtrip, `reset.ts`, and deterministic temp-file cleanup.*
 3. **Resetting to a clean Day-1 shop database** (protected by `CONFIRM_RESET=YES`):
    ```bash
    cross-env CONFIRM_RESET=YES pnpm.cmd run reset
    ```
-   *Truncates all 36 tables, resets `sqlite_sequence`, runs `VACUUM`, and seeds only `admin` (`admin123`), walk-in customer (`زبون نقدي (عام)`), default `company_settings`, and the 5 zero-balance `vaults`.*
+   *Truncates all 47 tables, resets `sqlite_sequence`, runs `VACUUM`, and seeds only `admin` (`admin123`), walk-in customer (`زبون نقدي (عام)`), default `company_settings`, and the 5 zero-balance `vaults`.*
 
 ### Building and updating the desktop app
 ```bash
@@ -116,7 +116,7 @@ node scripts/build-offline-pack.mjs
 `lib/db/src/index.ts` resolves the SQLite file in this order:
 1. `DATABASE_URL=file:<path>` (or `file:///...`)
 2. First existing non-empty `local_database.sqlite` walking up from the working directory (stopping at workspace root in dev).
-3. New `local_database.sqlite` in the application directory — automatically initialized from 0 bytes by `migrateDatabase()` (all 36 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
+3. New `local_database.sqlite` in the application directory — automatically initialized from 0 bytes by `migrateDatabase()` (all 47 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
 
 ### Environment variables
 | Variable | Purpose |
