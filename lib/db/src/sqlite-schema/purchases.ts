@@ -18,6 +18,7 @@ export const purchasesTable = sqliteTable("purchases", {
   returnedLyd: real("returned_lyd").notNull().default(0),
   returnedUsd: real("returned_usd").notNull().default(0),
   taxLyd: real("tax_lyd").notNull().default(0),
+  vaultId: integer("vault_id"),
 });
 
 export const purchaseItemsTable = sqliteTable("purchase_items", {
@@ -58,6 +59,19 @@ export const purchaseReturnItemsTable = sqliteTable("purchase_return_items", {
   unitCostUsd: real("unit_cost_usd").notNull().default(0),
 });
 
+export const purchasePaymentAllocationsTable = sqliteTable("purchase_payment_allocations", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  createdAt: text("created_at")
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull(),
+  paymentId: integer("payment_id"),
+  purchaseId: integer("purchase_id").notNull(),
+  supplierId: integer("supplier_id").notNull(),
+  amountLyd: real("amount_lyd").notNull().default(0),
+  amountUsd: real("amount_usd").notNull().default(0),
+  allocatedBy: text("allocated_by").notNull().default("fifo"),
+});
+
 export const insertPurchaseSchema = createInsertSchema(purchasesTable).omit({
   id: true,
   createdAt: true,
@@ -65,6 +79,12 @@ export const insertPurchaseSchema = createInsertSchema(purchasesTable).omit({
 export const insertPurchaseItemSchema = createInsertSchema(
   purchaseItemsTable,
 ).omit({ id: true });
+export const insertPurchasePaymentAllocationSchema = createInsertSchema(
+  purchasePaymentAllocationsTable,
+).omit({ id: true, createdAt: true });
+
 export type InsertPurchase = z.infer<typeof insertPurchaseSchema>;
 export type Purchase = typeof purchasesTable.$inferSelect;
 export type PurchaseItem = typeof purchaseItemsTable.$inferSelect;
+export type PurchasePaymentAllocation = typeof purchasePaymentAllocationsTable.$inferSelect;
+export type InsertPurchasePaymentAllocation = z.infer<typeof insertPurchasePaymentAllocationSchema>;

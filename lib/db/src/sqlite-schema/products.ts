@@ -20,6 +20,9 @@ export const productsTable = sqliteTable("products", {
   minStock: real("min_stock").notNull().default(5),
   parentProductId: integer("parent_product_id"),
   packageSize: real("package_size"),
+  preferredSupplierId: integer("preferred_supplier_id"),
+  maxStock: real("max_stock").default(100),
+  reorderMultiple: real("reorder_multiple").default(1),
 });
 
 export const stockMovementsTable = sqliteTable("stock_movements", {

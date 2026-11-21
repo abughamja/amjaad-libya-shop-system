@@ -21,6 +21,7 @@ export const supplierPaymentsTable = sqliteTable("supplier_payments", {
   amountUsd: real("amount_usd").notNull().default(0),
   paymentMethod: text("payment_method").notNull().default("Cash"),
   description: text("description"),
+  vaultId: integer("vault_id"),
 });
 
 export const insertSupplierSchema = createInsertSchema(suppliersTable).omit({

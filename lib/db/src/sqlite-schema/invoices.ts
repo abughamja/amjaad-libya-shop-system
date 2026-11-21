@@ -28,6 +28,8 @@ export const invoicesTable = sqliteTable("invoices", {
   refundedUsd: real("refunded_usd").notNull().default(0),
   taxLyd: real("tax_lyd").notNull().default(0),
   dueDate: text("due_date"),
+  sessionId: integer("session_id"),
+  vaultId: integer("vault_id"),
 });
 
 export const invoiceItemsTable = sqliteTable("invoice_items", {
@@ -44,6 +46,9 @@ export const invoiceItemsTable = sqliteTable("invoice_items", {
   exchangeRate: real("exchange_rate").notNull().default(0),
   // Price before any discount, to measure discounts given
   listPriceLyd: real("list_price_lyd").notNull().default(0),
+  // Multi-level packaging support
+  packagingId: integer("packaging_id"),
+  containedUnits: real("contained_units").default(1),
 });
 
 export const invoiceReturnsTable = sqliteTable("invoice_returns", {
@@ -63,6 +68,20 @@ export const invoiceReturnsTable = sqliteTable("invoice_returns", {
   refundUsd: real("refund_usd").notNull().default(0),
   createdByUserId: integer("created_by_user_id"),
   createdBy: text("created_by").notNull().default(""),
+  vaultId: integer("vault_id"),
+});
+
+export const invoicePaymentAllocationsTable = sqliteTable("invoice_payment_allocations", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  createdAt: text("created_at")
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull(),
+  paymentId: integer("payment_id"),
+  invoiceId: integer("invoice_id").notNull(),
+  customerId: integer("customer_id").notNull(),
+  amountLyd: real("amount_lyd").notNull().default(0),
+  amountUsd: real("amount_usd").notNull().default(0),
+  allocatedBy: text("allocated_by").notNull().default("fifo"),
 });
 
 export const invoiceReturnItemsTable = sqliteTable("invoice_return_items", {
@@ -96,6 +115,12 @@ export const insertInvoiceSchema = createInsertSchema(invoicesTable).omit({
 export const insertInvoiceItemSchema = createInsertSchema(
   invoiceItemsTable,
 ).omit({ id: true });
+export const insertInvoicePaymentAllocationSchema = createInsertSchema(
+  invoicePaymentAllocationsTable,
+).omit({ id: true, createdAt: true });
+
 export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
 export type Invoice = typeof invoicesTable.$inferSelect;
 export type InvoiceItem = typeof invoiceItemsTable.$inferSelect;
+export type InvoicePaymentAllocation = typeof invoicePaymentAllocationsTable.$inferSelect;
+export type InsertInvoicePaymentAllocation = z.infer<typeof insertInvoicePaymentAllocationSchema>;

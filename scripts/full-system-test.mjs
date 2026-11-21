@@ -202,8 +202,8 @@ async function runTest() {
     );
     const tableNames = tableRows.map((r) => String(r.name));
     assert(
-      tableNames.length === 36,
-      `Expected all 36 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
+      tableNames.length === 47,
+      `Expected all 47 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
     );
     const vaultsInit = dbQuery("SELECT COUNT(*) as c FROM vaults");
     assert(Number(vaultsInit[0].c) === 5, "5 default vaults seeded automatically");
@@ -633,10 +633,231 @@ async function runTest() {
     passedSteps++;
     console.log("  ✅ Step 15 Passed: Advances, payroll, settled lock, cash-flow & budget verified.\n");
 
-    // STEP 16: JSON Backup Roundtrip, Clean `reset.ts` Truncation & Live-DB Safety Guard
-    console.log("Step 16: Verifying JSON backup export/import, clean reset.ts & live-DB safety guard...");
+    // STEP 16: POS Shift Sessions, Cash Control & Multi-Tender Split Payments
+    console.log("Step 16: Testing POS shift session lifecycle, cash in/out, multi-tender split payments & closing variance...");
+    const activeCheckBefore = await apiFetch("/api/register/active-session", token);
+    assert(activeCheckBefore.ok, "Checked active POS session");
+
+    // 16a: Open POS shift session with 250 LYD opening float
+    const openRes = await apiFetch("/api/register/sessions/open", token, {
+      method: "POST",
+      body: { openingFloatLyd: 250 },
+    });
+    assert(openRes.status === 201 && openRes.data.success, "Opened POS shift session with 250 LYD opening float");
+    const sessionId = openRes.data.session.id;
+
+    // 16b: Verify duplicate session open is rejected
+    const dupRes = await apiFetch("/api/register/sessions/open", token, {
+      method: "POST",
+      body: { openingFloatLyd: 100 },
+    });
+    assert(dupRes.status === 400, "Duplicate session open rejected with 400");
+
+    // 16c: Cash In move (+50 LYD) & Cash Out move (-20 LYD)
+    const moveInRes = await apiFetch(`/api/register/sessions/${sessionId}/cash-move`, token, {
+      method: "POST",
+      body: { type: "IN", amountLyd: 50, reason: "تغذية فكة إضافية" },
+    });
+    assert(moveInRes.ok && moveInRes.data.success, "Cash In (+50 LYD) recorded");
+
+    const moveOutRes = await apiFetch(`/api/register/sessions/${sessionId}/cash-move`, token, {
+      method: "POST",
+      body: { type: "OUT", amountLyd: 20, reason: "شراء ضيافة ونثريات" },
+    });
+    assert(moveOutRes.ok && moveOutRes.data.success, "Cash Out (-20 LYD) recorded");
+
+    // 16d: Multi-tender split payment sale: 10 units @ 10 LYD = 100 LYD (60 LYD Cash + 40 LYD Card)
+    const splitSaleRes = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: creditCustId,
+        type: "Standard",
+        sessionId,
+        payments: [
+          { paymentMethod: "CASH", amountLyd: 60 },
+          { paymentMethod: "BANK_CARD", amountLyd: 40, referenceNumber: "TX-998811" },
+        ],
+        items: [{ productId: childId, quantity: 10, unitPriceLyd: 10 }],
+      },
+    });
+    assert(splitSaleRes.status === 201, `Split tender invoice created (status=${splitSaleRes.status})`);
+    const splitInvId = splitSaleRes.data.id;
+
+    const splitDetail = await apiFetch(`/api/invoices/${splitInvId}`, token);
+    assert(splitDetail.data.sessionId === sessionId, "Invoice linked to active POS session");
+    assert(splitDetail.data.payments?.length === 2, "Invoice has 2 split payment tender lines");
+
+    // 16e: Live real-time session metrics
+    const metricsRes = await apiFetch("/api/register/active-session", token);
+    assert(metricsRes.ok && metricsRes.data.liveMetrics, "Fetched active session live metrics");
+    const m = metricsRes.data.liveMetrics;
+    assert(approxEq(m.openingFloatLyd, 250), `Opening float is 250 LYD (got ${m.openingFloatLyd})`);
+    assert(approxEq(m.cashSalesLyd, 60), `Cash sales is 60 LYD (got ${m.cashSalesLyd})`);
+    assert(approxEq(m.cashInLyd, 50), `Cash In is 50 LYD (got ${m.cashInLyd})`);
+    assert(approxEq(m.cashOutLyd, 20), `Cash Out is 20 LYD (got ${m.cashOutLyd})`);
+    // Expected cash: 250 + 60 - 0 + 50 - 20 = 340 LYD
+    assert(approxEq(m.expectedCashLyd, 340), `Expected cash in till is 340 LYD (got ${m.expectedCashLyd})`);
+    assert(approxEq(m.cardSalesLyd, 40), `Card sales is 40 LYD (got ${m.cardSalesLyd})`);
+
+    // 16f: Close shift session with denomination count matching exactly 340 LYD (6x 50 LYD + 2x 20 LYD)
+    const closeRes = await apiFetch(`/api/register/sessions/${sessionId}/close`, token, {
+      method: "POST",
+      body: {
+        countedCashLyd: 340,
+        denominations: { "50": 6, "20": 2, "10": 0, "5": 0, "1": 0, "0.5": 0 },
+        closingNotes: "تسليم وردية نموذجية بدون فروقات",
+      },
+    });
+    assert(closeRes.ok && closeRes.data.success, "Closed POS session successfully");
+    assert(approxEq(closeRes.data.session.differenceLyd, 0), "Zero variance between counted and expected cash");
+
+    const sessionRow = dbQuery("SELECT status, expected_cash_lyd, counted_cash_lyd, difference_lyd FROM pos_sessions WHERE id = ?", [sessionId])[0];
+    assert(sessionRow.status === "closed", "Session persisted as 'closed' in SQLite");
+    assert(approxEq(sessionRow.difference_lyd, 0), "Persisted difference is 0.00");
+
+    passedSteps++;
+    console.log("  ✅ Step 16 Passed: POS shift lifecycle, cash moves, multi-tender split & zero-variance closing verified.\n");
+
+    // STEP 17: Multi-Level Packaging, Stock Scrap Register, Auto-Replenishment & Landed Costs (Dev 2 Domain)
+    console.log("Step 17: Testing Multi-Level Packaging, Stock Scrap Register, Auto-Replenishment & Landed Costs...");
+
+    // 17a: Multi-Level Packaging: Define packaging tier with dedicated barcode
+    const packBarcode = "6281009988776";
+    const packCreate = await apiFetch(`/api/products/${childId}/packagings`, token, {
+      method: "POST",
+      body: {
+        packageName: "صندوق 10 قطع",
+        barcode: packBarcode,
+        containedUnits: 10,
+        salePriceLyd: 20.0,
+      },
+    });
+    assert(packCreate.status === 201, `Packaging created: ${JSON.stringify(packCreate.data)}`);
+    const packId = Number(packCreate.data.id);
+
+    // Lookup packaging by barcode
+    const packLookup = await apiFetch(`/api/packagings/by-barcode/${packBarcode}`, token);
+    assert(packLookup.ok && Number(packLookup.data.packaging.id) === packId, "Looked up packaging by barcode");
+    assert(Number(packLookup.data.packaging.containedUnits) === 10, "Packaging contains 10 units");
+
+    // Sell at POS using packaging barcode/id: decrements containedUnits * qty directly from base product stock
+    const childBeforePackSale = await apiFetch(`/api/products/${childId}`, token);
+    const stockBeforePackSale = Number(childBeforePackSale.data.stock);
+
+    const packSaleRes = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: creditCustId,
+        type: "Standard",
+        paymentMethod: "CASH",
+        paidLyd: 20.0,
+        items: [
+          {
+            productId: childId,
+            quantity: 1, // 1 package = 10 base pieces
+            unitPriceLyd: 20.0,
+            packagingId: packId,
+            containedUnits: 10,
+          },
+        ],
+      },
+    });
+    assert(packSaleRes.status === 201, `Packaged sale created: ${JSON.stringify(packSaleRes.data)}`);
+
+    const childAfterPackSale = await apiFetch(`/api/products/${childId}`, token);
+    assert(
+      approxEq(childAfterPackSale.data.stock, stockBeforePackSale - 10),
+      `Packaging sale decremented 10 base pieces (was ${stockBeforePackSale}, now ${childAfterPackSale.data.stock})`,
+    );
+
+    // 17b: Formal Scrap / Damage Register: Write-off tracking with reason code & loss expense
+    const stockBeforeScrap = Number(childAfterPackSale.data.stock);
+    const scrapRes = await apiFetch("/api/scraps", token, {
+      method: "POST",
+      body: {
+        productId: childId,
+        quantity: 2,
+        reason: "BREAKAGE",
+        notes: "كسر أثناء النقل الداخلي",
+      },
+    });
+    assert(scrapRes.status === 201, `Scrap write-off created: ${JSON.stringify(scrapRes.data)}`);
+
+    const childAfterScrap = await apiFetch(`/api/products/${childId}`, token);
+    assert(
+      approxEq(childAfterScrap.data.stock, stockBeforeScrap - 2),
+      `Scrap write-off reduced stock by 2 (got ${childAfterScrap.data.stock})`,
+    );
+
+    const scrapExpense = dbQuery("SELECT * FROM expenses WHERE category = 'خسائر وتوالف' ORDER BY id DESC LIMIT 1");
+    assert(scrapExpense.length > 0, "Non-cash loss expense booked for scrap");
+
+    const scrapsList = await apiFetch("/api/scraps", token);
+    assert(scrapsList.ok && scrapsList.data.length > 0, "Fetched scraps list");
+    const scrapsSummary = await apiFetch("/api/scraps/summary", token);
+    assert(scrapsSummary.ok && scrapsSummary.data.totalCount > 0, "Fetched scraps summary statistics");
+
+    // 17c: Automated Replenishment & 1-Click PO Conversion
+    await apiFetch(`/api/products/${childId}`, token, {
+      method: "PUT",
+      body: {
+        minStock: 50,
+        maxStock: 100,
+        reorderMultiple: 5,
+        preferredSupplierId: supId,
+      },
+    });
+
+    const autoReplenishRes = await apiFetch("/api/requisitions/auto-replenish", token, {
+      method: "POST",
+    });
+    assert(autoReplenishRes.status === 201 && autoReplenishRes.data.created, "Auto-replenish generated requisition for low-stock items");
+    const reqId = Number(autoReplenishRes.data.requisition.id);
+
+    const stockBeforePO = Number((await apiFetch(`/api/products/${childId}`, token)).data.stock);
+    const convertPoRes = await apiFetch(`/api/requisitions/${reqId}/convert-to-purchase`, token, {
+      method: "POST",
+      body: {
+        supplierId: supId,
+        paidLyd: 0,
+        paymentMethod: "CASH",
+      },
+    });
+    assert(convertPoRes.status === 201, `Requisition converted to purchase: ${JSON.stringify(convertPoRes.data)}`);
+    const newPurchaseId = Number(convertPoRes.data.purchaseId);
+
+    const reqDetailAfter = await apiFetch(`/api/requisitions/${reqId}`, token);
+    assert(reqDetailAfter.data.status === "converted", "Requisition status updated to 'converted'");
+
+    const stockAfterPO = Number((await apiFetch(`/api/products/${childId}`, token)).data.stock);
+    assert(stockAfterPO > stockBeforePO, `PO conversion atomically incremented stock (was ${stockBeforePO}, now ${stockAfterPO})`);
+
+    // 17d: Landed Costs Allocation: Penny-rounding remainder & AVCO update
+    const landedRes = await apiFetch(`/api/purchases/${newPurchaseId}/landed-costs`, token, {
+      method: "POST",
+      body: {
+        costType: "شحن وتخليص جمركي",
+        amountLyd: 30.0,
+        allocationMethod: "by_value",
+        notes: "بوليصة شحن رقم 77665",
+      },
+    });
+    assert(landedRes.status === 201, `Landed cost allocated: ${JSON.stringify(landedRes.data)}`);
+    assert(approxEq(landedRes.data.amountLyd, 30.0), "Total landed cost recorded as 30.0 LYD");
+
+    const totalAllocatedLines = landedRes.data.allocations.reduce((acc, a) => acc + Number(a.allocatedLyd), 0);
+    assert(approxEq(totalAllocatedLines, 30.0), `Zero penny leakage in landed cost allocation (sum=${totalAllocatedLines})`);
+
+    const getLanded = await apiFetch(`/api/purchases/${newPurchaseId}/landed-costs`, token);
+    assert(getLanded.ok && getLanded.data.length > 0, "Fetched purchase landed costs history");
+
+    passedSteps++;
+    console.log("  ✅ Step 17 Passed: Packaging barcodes, scrap write-offs, auto-replenish & landed costs verified.\n");
+
+    // STEP 18: JSON Backup Roundtrip, Clean `reset.ts` Truncation & Live-DB Safety Guard
+    console.log("Step 18: Verifying JSON backup export/import, clean reset.ts & live-DB safety guard...");
     const backupExport = await apiFetch("/api/backup", token);
-    assert(backupExport.ok && backupExport.data?.data?.invoices?.length >= 3, "Full 34-table JSON backup exported");
+    assert(backupExport.ok && backupExport.data?.data?.invoices?.length >= 3, "Full 47-table JSON backup exported");
     const backupImport = await apiFetch("/api/backup/import", token, {
       method: "POST",
       body: backupExport.data,
@@ -703,10 +924,10 @@ async function runTest() {
       "reset.ts re-seeded admin, walk-in customer & all 5 default vaults",
     );
     passedSteps++;
-    console.log("  ✅ Step 16 Passed: JSON backup roundtrip, clean 36-table reset & safety guard verified.\n");
+    console.log("  ✅ Step 18 Passed: JSON backup roundtrip, clean 47-table reset & safety guard verified.\n");
 
     console.log("=================================================");
-    console.log(`🎉 ALL ${passedSteps} INTEGRATION TEST STEPS PASSED (${passedSteps}/16)`);
+    console.log(`🎉 ALL ${passedSteps} INTEGRATION TEST STEPS PASSED (${passedSteps}/18)`);
     console.log("=================================================");
   } catch (err) {
     console.error("\n❌ Test execution error:", err);

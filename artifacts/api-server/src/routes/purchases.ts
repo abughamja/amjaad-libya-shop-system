@@ -9,6 +9,9 @@ import {
   productsTable,
   suppliersTable,
   companySettingsTable,
+  vaultsTable,
+  transactionsTable,
+  purchasePaymentAllocationsTable,
 } from "@workspace/db";
 import { eq, desc, sql, inArray } from "drizzle-orm";
 import { stockMovement } from "../lib/stockLedger.js";
@@ -151,9 +154,16 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       finalPaidUsd += usdRate > 0 ? creditUsedLyd / usdRate : 0;
     }
 
+    const actualCashPaidLyd = Math.max(0, finalPaidLyd - creditUsedLyd);
+    let chosenVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (actualCashPaidLyd > 0 && !chosenVaultId) {
+      const defVault = await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.isDefault, 1)).limit(1);
+      chosenVaultId = defVault.length ? defVault[0].id : 1;
+    }
+
     const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
 
-    // One atomic batch: the purchase, its lines and the stock/cost updates are saved together or not at all
+    // One atomic batch: the purchase, its lines, vault deduction and the stock/cost updates are saved together or not at all
     const [inserted] = await db.batch([
       db
         .insert(purchasesTable)
@@ -166,6 +176,7 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
           paidLyd: finalPaidLyd,
           exchangeRate: usdRate,
           taxLyd: Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0),
+          vaultId: chosenVaultId,
         })
         .returning(),
       ...processedItems.map((item: any) =>
@@ -211,6 +222,35 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
               .update(suppliersTable)
               .set({ creditLyd: sql`MAX(0, ${suppliersTable.creditLyd} - ${creditUsedLyd})` })
               .where(eq(suppliersTable.id, finalSupplierId)),
+          ]
+        : []),
+      ...(actualCashPaidLyd > 0 && chosenVaultId
+        ? [
+            db
+              .update(vaultsTable)
+              .set({ balance: sql`${vaultsTable.balance} - ${actualCashPaidLyd}` })
+              .where(eq(vaultsTable.id, chosenVaultId)),
+            db.insert(transactionsTable).values({
+              type: "CASH_OUT",
+              amount: actualCashPaidLyd,
+              currency: "LYD",
+              amountLyd: actualCashPaidLyd,
+              amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
+              exchangeRate: usdRate,
+              description: `دفعة مشتريات نقدية فورية — فاتورة #${finalSupplierId}`,
+            }),
+          ]
+        : []),
+      ...(finalPaidLyd > 0
+        ? [
+            db.insert(purchasePaymentAllocationsTable).values({
+              paymentId: null,
+              purchaseId: newPurchaseId as unknown as number,
+              supplierId: finalSupplierId,
+              amountLyd: finalPaidLyd,
+              amountUsd: finalPaidUsd,
+              allocatedBy: "purchase_creation",
+            }),
           ]
         : []),
     ] as any);

@@ -12,6 +12,7 @@ export type StockReason =
   | "purchase_return"
   | "stocktake"
   | "unpack"
+  | "scrap"
   | "manual_edit";
 
 /**
@@ -29,7 +30,7 @@ export function stockMovement(opts: {
   /** Requested change; kept for readability at call sites, the stored value is the actual change */
   change: number;
   reason: StockReason;
-  refType?: "invoice" | "purchase" | "stocktake" | "product";
+  refType?: "invoice" | "purchase" | "stocktake" | "product" | "stock_scrap";
   refId?: number | SQL | null;
   createdBy?: string;
   note?: string;

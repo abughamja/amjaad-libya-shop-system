@@ -24,6 +24,7 @@ export const customerPaymentsTable = sqliteTable("customer_payments", {
   exchangeRate: real("exchange_rate").notNull().default(7.0),
   paymentMethod: text("payment_method").notNull().default("Cash"),
   description: text("description"),
+  vaultId: integer("vault_id"),
 });
 
 export const insertCustomerSchema = createInsertSchema(customersTable).omit({

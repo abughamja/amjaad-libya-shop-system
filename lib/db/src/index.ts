@@ -609,6 +609,177 @@ const MIGRATIONS: string[] = [
   "CREATE INDEX IF NOT EXISTS idx_purchase_items_purchase ON purchase_items(purchase_id);",
   "CREATE INDEX IF NOT EXISTS idx_salary_payments_employee ON salary_payments(employee_id, payment_month);",
   "CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);",
+
+  // POS Shift Sessions & Cash Drawer Control
+  `CREATE TABLE IF NOT EXISTS pos_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_number TEXT NOT NULL UNIQUE,
+    cashier_user_id INTEGER NOT NULL REFERENCES users(id),
+    cashier_name TEXT NOT NULL,
+    vault_id INTEGER NOT NULL REFERENCES vaults(id),
+    status TEXT NOT NULL DEFAULT 'opened',
+    opening_float_lyd REAL NOT NULL DEFAULT 0,
+    opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    closed_at TEXT,
+    cash_sales_lyd REAL NOT NULL DEFAULT 0,
+    cash_refunds_lyd REAL NOT NULL DEFAULT 0,
+    cash_in_lyd REAL NOT NULL DEFAULT 0,
+    cash_out_lyd REAL NOT NULL DEFAULT 0,
+    expected_cash_lyd REAL NOT NULL DEFAULT 0,
+    counted_cash_lyd REAL NOT NULL DEFAULT 0,
+    difference_lyd REAL NOT NULL DEFAULT 0,
+    denominations_json TEXT NOT NULL DEFAULT '{}',
+    closing_notes TEXT NOT NULL DEFAULT ''
+  );`,
+  `CREATE TABLE IF NOT EXISTS pos_cash_moves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL REFERENCES pos_sessions(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    amount_lyd REAL NOT NULL,
+    reason TEXT NOT NULL,
+    user_id INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS invoice_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    payment_method TEXT NOT NULL,
+    amount_lyd REAL NOT NULL,
+    vault_id INTEGER REFERENCES vaults(id),
+    reference_number TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "ALTER TABLE invoices ADD COLUMN session_id INTEGER REFERENCES pos_sessions(id);",
+  "ALTER TABLE invoices ADD COLUMN vault_id INTEGER REFERENCES vaults(id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoices_session ON invoices(session_id);",
+  "CREATE INDEX IF NOT EXISTS idx_pos_sessions_status ON pos_sessions(status);",
+  "CREATE INDEX IF NOT EXISTS idx_pos_cash_moves_session ON pos_cash_moves(session_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_payments_invoice ON invoice_payments(invoice_id);",
+
+  // Multi-Level Packaging with dedicated barcodes
+  `CREATE TABLE IF NOT EXISTS product_packagings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    package_name TEXT NOT NULL,
+    barcode TEXT NOT NULL UNIQUE,
+    contained_units REAL NOT NULL DEFAULT 1,
+    sale_price_lyd REAL NOT NULL,
+    sale_price_usd REAL NOT NULL DEFAULT 0,
+    is_default_sale INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_product_packagings_product ON product_packagings(product_id);",
+  "CREATE INDEX IF NOT EXISTS idx_product_packagings_barcode ON product_packagings(barcode);",
+  "ALTER TABLE invoice_items ADD COLUMN packaging_id INTEGER;",
+  "ALTER TABLE invoice_items ADD COLUMN contained_units REAL DEFAULT 1;",
+
+  // Formal Scrap & Damage Register
+  `CREATE TABLE IF NOT EXISTS stock_scraps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scrap_number TEXT NOT NULL UNIQUE,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity REAL NOT NULL,
+    unit_cost_lyd REAL NOT NULL,
+    total_loss_lyd REAL NOT NULL,
+    reason TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    approved_by TEXT NOT NULL DEFAULT '',
+    expense_id INTEGER REFERENCES expenses(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_stock_scraps_product ON stock_scraps(product_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_scraps_created ON stock_scraps(created_at);",
+
+  // Landed Costs Allocation (shipping, customs, freight)
+  `CREATE TABLE IF NOT EXISTS purchase_landed_costs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,
+    cost_type TEXT NOT NULL,
+    amount_lyd REAL NOT NULL,
+    allocation_method TEXT NOT NULL DEFAULT 'by_value',
+    vault_id INTEGER REFERENCES vaults(id),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS purchase_landed_cost_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    landed_cost_id INTEGER NOT NULL REFERENCES purchase_landed_costs(id) ON DELETE CASCADE,
+    purchase_item_id INTEGER NOT NULL REFERENCES purchase_items(id),
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    allocated_lyd REAL NOT NULL,
+    previous_unit_cost_lyd REAL NOT NULL,
+    adjusted_unit_cost_lyd REAL NOT NULL
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_landed_costs_purchase ON purchase_landed_costs(purchase_id);",
+  "CREATE INDEX IF NOT EXISTS idx_landed_cost_lines_cost ON purchase_landed_cost_lines(landed_cost_id);",
+
+  // Automated Replenishment & 1-click PO conversion
+  "ALTER TABLE products ADD COLUMN preferred_supplier_id INTEGER REFERENCES suppliers(id);",
+  "ALTER TABLE products ADD COLUMN max_stock REAL DEFAULT 100;",
+  "ALTER TABLE products ADD COLUMN reorder_multiple REAL DEFAULT 1;",
+  "ALTER TABLE requisitions ADD COLUMN status TEXT NOT NULL DEFAULT 'pending';",
+  "ALTER TABLE requisitions ADD COLUMN supplier_id INTEGER REFERENCES suppliers(id);",
+  "ALTER TABLE requisitions ADD COLUMN purchase_id INTEGER REFERENCES purchases(id);",
+  "ALTER TABLE requisition_items ADD COLUMN product_id INTEGER REFERENCES products(id);",
+  "ALTER TABLE requisition_items ADD COLUMN supplier_id INTEGER REFERENCES suppliers(id);",
+  "ALTER TABLE requisition_items ADD COLUMN estimated_cost_lyd REAL NOT NULL DEFAULT 0;",
+
+  // Structured Payroll & Allowance/Deduction Rules
+  `CREATE TABLE IF NOT EXISTS salary_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    default_amount_lyd REAL NOT NULL DEFAULT 0,
+    is_percentage INTEGER NOT NULL DEFAULT 0,
+    percentage_rate REAL NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS payslip_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_id INTEGER NOT NULL REFERENCES salary_payments(id) ON DELETE CASCADE,
+    rule_name TEXT NOT NULL,
+    category_code TEXT NOT NULL,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_payslip_lines_payment ON payslip_lines(payment_id);",
+
+  // Persistent FIFO Allocation Ledgers for Debt & Running Partner Statements
+  `CREATE TABLE IF NOT EXISTS invoice_payment_allocations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payment_id INTEGER,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    amount_usd REAL NOT NULL DEFAULT 0,
+    allocated_by TEXT NOT NULL DEFAULT 'fifo'
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_invoice_alloc_invoice ON invoice_payment_allocations(invoice_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_alloc_payment ON invoice_payment_allocations(payment_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_alloc_customer ON invoice_payment_allocations(customer_id);",
+
+  `CREATE TABLE IF NOT EXISTS purchase_payment_allocations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payment_id INTEGER,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,
+    supplier_id INTEGER NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    amount_usd REAL NOT NULL DEFAULT 0,
+    allocated_by TEXT NOT NULL DEFAULT 'fifo'
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_purchase_alloc_purchase ON purchase_payment_allocations(purchase_id);",
+  "CREATE INDEX IF NOT EXISTS idx_purchase_alloc_payment ON purchase_payment_allocations(payment_id);",
+  "CREATE INDEX IF NOT EXISTS idx_purchase_alloc_supplier ON purchase_payment_allocations(supplier_id);",
+
+  // Unified Vault Cash Binding column extensions
+  "ALTER TABLE expenses ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE customer_payments ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE supplier_payments ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE purchases ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE invoice_returns ADD COLUMN vault_id INTEGER;",
 ];
 
 /**
@@ -709,6 +880,25 @@ export async function migrateDatabase(): Promise<void> {
     }
   } catch (err) {
     console.error("Vaults seeding failed:", err);
+  }
+  try {
+    // Seed default salary rules if table is empty
+    const srCountRes = await sqliteClient.execute("SELECT COUNT(*) as count FROM salary_rules");
+    const srCount = Number((srCountRes.rows[0] as any)?.count || 0);
+    if (srCount === 0) {
+      await sqliteClient.execute(`
+        INSERT INTO salary_rules (id, category_code, name, default_amount_lyd, is_percentage, percentage_rate) VALUES
+          (1, 'ALW', 'بدل سكن', 0, 0, 0),
+          (2, 'ALW', 'بدل مواصلات', 0, 0, 0),
+          (3, 'ALW', 'مكافأة أداء', 0, 0, 0),
+          (4, 'ALW', 'ساعات إضافية', 0, 0, 0),
+          (5, 'DED', 'خصم غياب', 0, 0, 0),
+          (6, 'DED', 'خصم تأخير', 0, 0, 0),
+          (7, 'DED', 'جزاءات إدارية', 0, 0, 0)
+      `);
+    }
+  } catch (err) {
+    console.error("Salary rules seeding failed:", err);
   }
 }
 

@@ -57,12 +57,23 @@ import {
   ShieldCheck,
   AlertTriangle,
   UserCheck,
+  CreditCard,
 } from "lucide-react";
 import { openWhatsApp, posInvoiceMessage } from "@/lib/whatsapp";
 import { useIsAdmin } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { PaidVia, SettlementList } from "@/components/paid-via";
 import { Badge } from "@/components/ui/badge";
+import {
+  POSShiftOpenDialog,
+  POSCashMoveDialog,
+  POSShiftCloseDialog,
+  POSSessionStatusBanner,
+} from "@/components/pos-session-dialogs";
+import {
+  POSSplitPaymentDialog,
+  PaymentLine,
+} from "@/components/pos-split-payment-dialog";
 import {
   Dialog,
   DialogContent,
@@ -92,6 +103,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getGetInvoiceQueryKey as _k } from "@workspace/api-client-react";
 import ReactBarcode from "react-barcode";
 import { NumericInput, normalizeNumerals } from "@/components/numeric-input";
+import { MultiPackagingDialog } from "@/components/multi-packaging-dialog";
 
 async function apiFetch<T = unknown>(
   path: string,
@@ -119,7 +131,15 @@ const invoiceSchema = z.object({
 });
 
 // manualPrice: the cashier typed a price, so quantity changes must not re-price the line
-type CartItem = { product: Product; quantity: number; unitPriceLyd: number; manualPrice?: boolean };
+type CartItem = {
+  product: Product;
+  quantity: number;
+  unitPriceLyd: number;
+  manualPrice?: boolean;
+  packagingId?: number;
+  packageName?: string;
+  containedUnits?: number;
+};
 type PriceTier = { id: number; productId: number; minQty: number; priceUsd: number; priceLyd: number };
 type ParkedSale = {
   id: number;
@@ -277,7 +297,7 @@ function CartQtyInput({
   onUpdateQty,
 }: {
   item: CartItem;
-  onUpdateQty: (id: number, qty: number) => void;
+  onUpdateQty: (id: number, qty: number, packagingId?: number) => void;
 }) {
   const isDecimal =
     (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر";
@@ -308,7 +328,7 @@ function CartQtyInput({
         setVal(sanitized);
         const parsed = parseFloat(sanitized);
         if (!isNaN(parsed) && parsed > 0) {
-          onUpdateQty(item.product.id, parsed);
+          onUpdateQty(item.product.id, parsed, item.packagingId);
         }
       }}
       onBlur={() => {
@@ -316,10 +336,10 @@ function CartQtyInput({
         if (isNaN(parsed) || parsed <= 0) {
           const fallback = isDecimal ? 0.1 : 1;
           setVal(String(fallback));
-          onUpdateQty(item.product.id, fallback);
+          onUpdateQty(item.product.id, fallback, item.packagingId);
         } else {
           setVal(String(parsed));
-          onUpdateQty(item.product.id, parsed);
+          onUpdateQty(item.product.id, parsed, item.packagingId);
         }
       }}
       className="w-14 text-center text-xs border-x py-0.5 focus:outline-none pointer-events-auto font-mono font-bold"
@@ -335,7 +355,7 @@ function CartPriceInput({
 }: {
   item: CartItem;
   isProForma: boolean;
-  onUpdatePrice: (id: number, price: number) => void;
+  onUpdatePrice: (id: number, price: number, packagingId?: number) => void;
   toast: any;
 }) {
   const [val, setVal] = useState<string>(() => String(item.unitPriceLyd));
@@ -364,7 +384,7 @@ function CartPriceInput({
         setVal(sanitized);
         const parsed = parseFloat(sanitized);
         if (!isNaN(parsed) && parsed >= 0) {
-          onUpdatePrice(item.product.id, parsed);
+          onUpdatePrice(item.product.id, parsed, item.packagingId);
         }
       }}
       onBlur={() => {
@@ -406,6 +426,7 @@ export default function Sales() {
   const [invoiceSearch, setInvoiceSearch] = useState("");
   const [lastInvoiceId, setLastInvoiceId] = useState<number | null>(null);
   const [isProForma, setIsProForma] = useState(false);
+  const [packagingProduct, setPackagingProduct] = useState<any | null>(null);
 
   const [isReturnOpen, setIsReturnOpen] = useState(false);
   const [isPrintOpen, setIsPrintOpen] = useState(false);
@@ -589,6 +610,24 @@ export default function Sales() {
   const [convertPricing, setConvertPricing] = useState<"quoted" | "current">("quoted");
   const [isConverting, setIsConverting] = useState(false);
 
+  // POS Shift Session & Cash Control
+  const [isShiftOpenOpen, setIsShiftOpenOpen] = useState(false);
+  const [isCashMoveOpen, setIsCashMoveOpen] = useState(false);
+  const [isShiftCloseOpen, setIsShiftCloseOpen] = useState(false);
+  const [isSplitPaymentOpen, setIsSplitPaymentOpen] = useState(false);
+  const [splitPaymentLines, setSplitPaymentLines] = useState<PaymentLine[] | null>(null);
+
+  const { data: activeSessionData, refetch: refetchActiveSession } = useQuery<{
+    session: any;
+    liveMetrics: any;
+  }>({
+    queryKey: ["/api/register/active-session"],
+    queryFn: () => apiFetch("/api/register/active-session"),
+    refetchInterval: 15000,
+  });
+  const activeSession = activeSessionData?.session ?? null;
+  const liveMetrics = activeSessionData?.liveMetrics ?? null;
+
   const form = useForm<z.infer<typeof invoiceSchema>>({
     resolver: zodResolver(invoiceSchema),
     defaultValues: { customerId: 0, paymentMethod: "CASH", paidLyd: 0 },
@@ -690,6 +729,53 @@ export default function Sales() {
         [toast, listPriceFor],
   );
 
+  const addPackagingToCart = useCallback(
+    (product: Product, pkg: any, customQty?: number) => {
+      const addAmount = customQty !== undefined ? customQty : 1;
+      const contained = Number(pkg.containedUnits || 1);
+      const neededUnits = addAmount * contained;
+      if (neededUnits > product.stock) {
+        toast({
+          variant: "destructive",
+          title: "لا يوجد مخزون كافٍ",
+          description: `الرصيد المتاح (${product.stock}) لا يكفي لصرف ${neededUnits} قطعة`,
+        });
+        return;
+      }
+
+      setCart((prev) => {
+        const ex = prev.find((i) => i.packagingId === pkg.id);
+        if (ex) {
+          const totalUnitsIfAdded = (ex.quantity + addAmount) * contained;
+          if (totalUnitsIfAdded > product.stock) {
+            toast({ variant: "destructive", title: "لا يوجد مخزون كافٍ" });
+            return prev;
+          }
+          return prev.map((i) =>
+            i.packagingId === pkg.id
+              ? {
+                  ...i,
+                  quantity: Number((i.quantity + addAmount).toFixed(3)),
+                }
+              : i,
+          );
+        }
+        return [
+          ...prev,
+          {
+            product,
+            quantity: addAmount,
+            unitPriceLyd: Number(pkg.salePriceLyd || 0),
+            packagingId: pkg.id,
+            packageName: pkg.packageName,
+            containedUnits: contained,
+          },
+        ];
+      });
+    },
+    [toast],
+  );
+
   const handleSearchKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key !== "Enter" || !products || !productSearch.trim()) return;
@@ -754,34 +840,67 @@ export default function Sales() {
         setScanFlash(match.name);
         setTimeout(() => setScanFlash(null), 1200);
       } else {
-        toast({
-          variant: "destructive",
-          title: "لم يُعثر على المنتج أو الفاتورة",
-          description: `لا توجد نتيجة مطابقة للباركود: ${productSearch.trim()}`,
-        });
+        // Check multi-packaging barcode
+        apiFetch<any>(`/packagings/by-barcode/${encodeURIComponent(q)}`)
+          .then((res) => {
+            if (res?.packaging && res?.product) {
+              addPackagingToCart(res.product, res.packaging);
+              setProductSearch("");
+              setTimeout(() => searchRef.current?.focus(), 0);
+              setScanFlash(`${res.product.name} [${res.packaging.packageName}]`);
+              setTimeout(() => setScanFlash(null), 1200);
+              toast({
+                title: "تم مسح العبوة بنجاح",
+                description: `${res.product.name} — ${res.packaging.packageName} (${res.packaging.salePriceLyd} د.ل)`,
+              });
+              return;
+            }
+            toast({
+              variant: "destructive",
+              title: "لم يُعثر على المنتج أو الفاتورة",
+              description: `لا توجد نتيجة مطابقة للباركود: ${productSearch.trim()}`,
+            });
+          })
+          .catch(() => {
+            toast({
+              variant: "destructive",
+              title: "لم يُعثر على المنتج أو الفاتورة",
+              description: `لا توجد نتيجة مطابقة للباركود: ${productSearch.trim()}`,
+            });
+          });
       }
     },
-    [products, invoices, productSearch, filteredProducts, addToCart, toast],
+    [products, invoices, productSearch, filteredProducts, addToCart, addPackagingToCart, toast],
   );
 
-  const updateQty = (id: number, qty: number) => {
+  const updateQty = (id: number, qty: number, packagingId?: number) => {
     if (isNaN(qty) || qty <= 0) return;
     setCart((p) =>
       p.map((i) =>
-        i.product.id === id
-          ? { ...i, quantity: qty, unitPriceLyd: i.manualPrice ? i.unitPriceLyd : listPriceFor(i.product, qty) }
+        i.product.id === id && i.packagingId === packagingId
+          ? {
+              ...i,
+              quantity: qty,
+              unitPriceLyd: i.packagingId
+                ? i.unitPriceLyd
+                : (i.manualPrice ? i.unitPriceLyd : listPriceFor(i.product, qty)),
+            }
           : i,
       ),
     );
   };
-  const updatePrice = (id: number, price: number) => {
+  const updatePrice = (id: number, price: number, packagingId?: number) => {
     if (isNaN(price) || price < 0) return;
     setCart((p) =>
-      p.map((i) => (i.product.id === id ? { ...i, unitPriceLyd: price, manualPrice: true } : i)),
+      p.map((i) =>
+        i.product.id === id && i.packagingId === packagingId
+          ? { ...i, unitPriceLyd: price, manualPrice: true }
+          : i,
+      ),
     );
   };
-  const removeFromCart = (id: number) =>
-    setCart((p) => p.filter((i) => i.product.id !== id));
+  const removeFromCart = (id: number, packagingId?: number) =>
+    setCart((p) => p.filter((i) => !(i.product.id === id && i.packagingId === packagingId)));
 
   const onSubmit = (data: z.infer<typeof invoiceSchema>, isProformaSubmit: boolean = false) => {
     if (cart.length === 0) {
@@ -790,6 +909,15 @@ export default function Sales() {
     }
 
     if (!isProformaSubmit) {
+      if (!activeSession) {
+        toast({
+          variant: "destructive",
+          title: "لا يمكن إتمام البيع بدون وردية مفتوحة",
+          description: "يرجى افتتاح وردية نقطة البيع وتسجيل العهدة النقدية للدرج أولاً",
+        });
+        setIsShiftOpenOpen(true);
+        return;
+      }
       const walkIn = customers?.find((c) => c.id === Number(data.customerId))?.isGeneral;
       if (walkIn && totalLyd - Number(data.paidLyd || 0) > 0.005) {
         toast({
@@ -828,10 +956,18 @@ export default function Sales() {
           exchangeRate: activeSaleRate,
           type: isProformaSubmit ? "Proforma" : "Standard",
           overrideCreditLimit,
+          sessionId: activeSession?.id,
+          vaultId: activeSession?.vaultId,
+          payments:
+            splitPaymentLines && splitPaymentLines.length > 0
+              ? splitPaymentLines
+              : undefined,
           items: cart.map((i) => ({
             productId: i.product.id,
             quantity: i.quantity,
             unitPriceLyd: i.unitPriceLyd,
+            packagingId: i.packagingId,
+            containedUnits: i.containedUnits,
           })),
         } as any,
       },
@@ -844,9 +980,11 @@ export default function Sales() {
           setLastInvoiceId(inv.id);
           setCart([]);
           setProductSearch("");
+          setSplitPaymentLines(null);
           form.reset();
           invalidateDebtQueries(inv?.customerId ?? Number(form.getValues("customerId")));
           queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+          void refetchActiveSession();
           setIsPrintOpen(true);
         },
         onError: (err: any) => {
@@ -1025,9 +1163,11 @@ export default function Sales() {
     F2: () => searchRef.current?.focus(),
     F4: () => void parkSale(),
     F6: () => setIsParkedOpen(true),
+    F7: () => setIsCashMoveOpen(true),
     F8: () => form.setValue("paidLyd", totalLyd),
     F9: () => void form.handleSubmit((data) => onSubmit(data, false))(),
     F10: () => void handleManualKickDrawer(),
+    F12: () => setIsShiftCloseOpen(true),
   };
   useEffect(() => {
     if (tab !== "pos") return;
@@ -1961,6 +2101,15 @@ export default function Sales() {
         <div className="flex flex-col md:flex-row flex-1 overflow-hidden no-print">
           {/* TOP/LEFT: Product Grid */}
           <div className="flex flex-col flex-1 overflow-hidden bg-muted/50 md:border-l min-h-0">
+            <div className="p-2.5 border-b bg-card">
+              <POSSessionStatusBanner
+                session={activeSession}
+                liveMetrics={liveMetrics}
+                onOpenShift={() => setIsShiftOpenOpen(true)}
+                onCashMove={() => setIsCashMoveOpen(true)}
+                onCloseShift={() => setIsShiftCloseOpen(true)}
+              />
+            </div>
             <div className="p-3 bg-card border-b shrink-0 space-y-2">
               {scanFlash && (
                 <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-300 text-emerald-700 text-xs font-medium px-3 py-1.5 rounded-lg animate-pulse">
@@ -2140,15 +2289,22 @@ export default function Sales() {
               ) : (
                 cart.map((item) => (
                   <div
-                    key={item.product.id}
+                    key={item.packagingId ? `pkg_${item.packagingId}` : item.product.id}
                     className="border rounded-lg p-2.5 space-y-2 bg-muted/50"
                   >
                     <div className="flex items-start justify-between">
-                      <span className="text-sm font-medium text-foreground leading-tight flex-1 ml-1">
-                        {item.product.name}
-                      </span>
+                      <div className="flex-1 ml-1">
+                        <span className="text-sm font-medium text-foreground leading-tight">
+                          {item.product.name}
+                        </span>
+                        {item.packageName && (
+                          <span className="block text-xs font-bold text-sky-600 mt-0.5">
+                            [{item.packageName}] — خصم {(item.containedUnits || 1) * item.quantity} قطعة أساسية
+                          </span>
+                        )}
+                      </div>
                       <button
-                        onClick={() => removeFromCart(item.product.id)}
+                        onClick={() => removeFromCart(item.product.id, item.packagingId)}
                         className="text-red-400 hover:text-red-600 shrink-0"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -2166,9 +2322,9 @@ export default function Sales() {
                                 : 1;
                             const newQty = Math.round((item.quantity - step) * 1000) / 1000;
                             if (newQty <= 0) {
-                              removeFromCart(item.product.id);
+                              removeFromCart(item.product.id, item.packagingId);
                             } else {
-                              updateQty(item.product.id, newQty);
+                              updateQty(item.product.id, newQty, item.packagingId);
                             }
                           }}
                         >
@@ -2186,6 +2342,7 @@ export default function Sales() {
                             updateQty(
                               item.product.id,
                               Math.round((item.quantity + step) * 1000) / 1000,
+                              item.packagingId,
                             );
                           }}
                         >
@@ -2321,29 +2478,75 @@ export default function Sales() {
                       name="paymentMethod"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel className="text-xs">طريقة الدفع</FormLabel>
-                          <Select
-                            onValueChange={field.onChange}
-                            value={field.value}
-                          >
-                            <FormControl>
-                              <SelectTrigger className="h-8 text-xs">
-                                <SelectValue placeholder="اختر" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="CASH">نقدي</SelectItem>
-                              <SelectItem value="BANK_TRANSFER">
-                                حوالة مصرفية
-                              </SelectItem>
-                              <SelectItem value="BANK_CARD">
-                                بطاقة مصرفية
-                              </SelectItem>
-                              <SelectItem value="CERTIFIED_CHECK">
-                                صك مصدق
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
+                          <div className="flex items-center justify-between">
+                            <FormLabel className="text-xs">طريقة الدفع</FormLabel>
+                            <button
+                              type="button"
+                              onClick={() => setIsSplitPaymentOpen(true)}
+                              className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-1"
+                            >
+                              <CreditCard className="h-3 w-3" />
+                              {splitPaymentLines && splitPaymentLines.length > 0 ? "تعديل التجزئة" : "دفع مجزأ"}
+                            </button>
+                          </div>
+                          {splitPaymentLines && splitPaymentLines.length > 0 ? (
+                            <div className="p-2 bg-muted/60 rounded-md border text-[11px] space-y-1">
+                              <div className="flex flex-wrap gap-1">
+                                {splitPaymentLines.map((sp, idx) => (
+                                  <Badge key={idx} variant="outline" className="font-mono text-[10px] bg-card">
+                                    {sp.paymentMethod === "CASH"
+                                      ? "نقدي"
+                                      : sp.paymentMethod === "BANK_CARD"
+                                      ? "بطاقة"
+                                      : sp.paymentMethod === "BANK_TRANSFER"
+                                      ? "حوالة"
+                                      : "صك"}
+                                    : {sp.amountLyd} د.ل
+                                  </Badge>
+                                ))}
+                              </div>
+                              <div className="flex justify-between items-center text-muted-foreground pt-0.5">
+                                <span>
+                                  مجموع الدفع:{" "}
+                                  {splitPaymentLines.reduce((s, l) => s + l.amountLyd, 0)}{" "}
+                                  د.ل
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSplitPaymentLines(null);
+                                    form.setValue("paymentMethod", "CASH");
+                                  }}
+                                  className="text-[10px] text-rose-500 hover:underline"
+                                >
+                                  إلغاء التجزئة
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <Select
+                              onValueChange={field.onChange}
+                              value={field.value}
+                            >
+                              <FormControl>
+                                <SelectTrigger className="h-8 text-xs">
+                                  <SelectValue placeholder="اختر" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="CASH">نقدي</SelectItem>
+                                <SelectItem value="BANK_TRANSFER">
+                                  حوالة مصرفية
+                                </SelectItem>
+                                <SelectItem value="BANK_CARD">
+                                  بطاقة مصرفية
+                                </SelectItem>
+                                <SelectItem value="CERTIFIED_CHECK">
+                                  صك مصدق
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                          )}
                           <FormMessage />
                         </FormItem>
                       )}
@@ -3343,6 +3546,56 @@ export default function Sales() {
         description={creditOverrideDialog?.message ?? ""}
         confirmText="موافق، تجاوز الحد وإتمام البيع"
         onConfirm={() => creditOverrideDialog?.onConfirm()}
+      />
+
+      {/* POS Session & Cash Control Dialogs */}
+      <POSShiftOpenDialog
+        open={isShiftOpenOpen}
+        onOpenChange={setIsShiftOpenOpen}
+        onSuccess={() => void refetchActiveSession()}
+      />
+
+      <POSCashMoveDialog
+        open={isCashMoveOpen}
+        onOpenChange={setIsCashMoveOpen}
+        session={activeSession}
+        onSuccess={() => void refetchActiveSession()}
+      />
+
+      <POSShiftCloseDialog
+        open={isShiftCloseOpen}
+        onOpenChange={setIsShiftCloseOpen}
+        session={activeSession}
+        liveMetrics={liveMetrics}
+        onSuccess={() => void refetchActiveSession()}
+      />
+
+      <POSSplitPaymentDialog
+        open={isSplitPaymentOpen}
+        onOpenChange={setIsSplitPaymentOpen}
+        totalLyd={totalLyd}
+        currentPaidLyd={Number(form.watch("paidLyd") || 0)}
+        onConfirm={(lines) => {
+          setSplitPaymentLines(lines);
+          const totalPaidFromLines = lines.reduce((s, l) => s + l.amountLyd, 0);
+          form.setValue("paidLyd", totalPaidFromLines);
+          if (lines.length > 1) {
+            form.setValue("paymentMethod", "MULTI");
+          } else if (lines.length === 1) {
+            form.setValue("paymentMethod", lines[0].paymentMethod);
+          }
+        }}
+      />
+
+      <MultiPackagingDialog
+        open={packagingProduct !== null}
+        onOpenChange={(open) => !open && setPackagingProduct(null)}
+        product={packagingProduct}
+        onSelectPackaging={(pkg, count) => {
+          if (packagingProduct) {
+            addPackagingToCart(packagingProduct, pkg, count);
+          }
+        }}
       />
     </div>
   );

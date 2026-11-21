@@ -19,6 +19,9 @@ import hardwareRouter from "./hardware.js";
 import stocktakingRouter from "./stocktaking.js";
 import posRouter from "./pos.js";
 import insightsRouter from "./insights.js";
+import packagingsRouter from "./packagings.js";
+import scrapsRouter from "./scraps.js";
+import landedCostsRouter from "./landed_costs.js";
 
 const router: IRouter = Router();
 
@@ -42,5 +45,8 @@ router.use(hardwareRouter);
 router.use(stocktakingRouter);
 router.use(posRouter);
 router.use(insightsRouter);
+router.use(packagingsRouter);
+router.use(scrapsRouter);
+router.use(landedCostsRouter);
 
 export default router;

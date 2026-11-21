@@ -31,8 +31,19 @@ async function reset() {
   await migrateDatabase();
   console.log(`Resetting database at ${resolvedTarget}...`);
 
-  // All 36 SQLite tables in child-before-parent foreign-key order
+  // SQLite tables in child-before-parent foreign-key order
   const tables = [
+    "purchase_landed_cost_lines",
+    "purchase_landed_costs",
+    "stock_scraps",
+    "product_packagings",
+    "invoice_payments",
+    "pos_cash_moves",
+    "pos_sessions",
+    "payslip_lines",
+    "salary_rules",
+    "invoice_payment_allocations",
+    "purchase_payment_allocations",
     "audit_logs",
     "stocktaking_items",
     "stocktaking_sessions",
@@ -176,6 +187,18 @@ async function reset() {
       notes: "خزينة النقد الأجنبي بالدولار",
     },
   ]);
+
+  // 5. Seed default salary rules
+  await sqliteClient.execute(`
+    INSERT INTO salary_rules (id, category_code, name, default_amount_lyd, is_percentage, percentage_rate) VALUES
+      (1, 'ALW', 'بدل سكن', 0, 0, 0),
+      (2, 'ALW', 'بدل مواصلات', 0, 0, 0),
+      (3, 'ALW', 'مكافأة أداء', 0, 0, 0),
+      (4, 'ALW', 'ساعات إضافية', 0, 0, 0),
+      (5, 'DED', 'خصم غياب', 0, 0, 0),
+      (6, 'DED', 'خصم تأخير', 0, 0, 0),
+      (7, 'DED', 'جزاءات إدارية', 0, 0, 0)
+  `).catch(() => {});
 
   // Ensure offline_sync_queue remains empty and compact into a single standalone .sqlite file
   await sqliteClient.execute("DELETE FROM offline_sync_queue").catch(() => {});

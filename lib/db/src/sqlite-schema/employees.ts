@@ -64,6 +64,19 @@ export const salaryAdvancesTable = sqliteTable("salary_advances", {
     .notNull(),
 });
 
+export const payslipLinesTable = sqliteTable("payslip_lines", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  paymentId: integer("payment_id")
+    .notNull()
+    .references(() => salaryPaymentsTable.id, { onDelete: "cascade" }),
+  ruleName: text("rule_name").notNull(),
+  categoryCode: text("category_code").notNull(), // 'BASIC' | 'ALW' | 'DED'
+  amountLyd: real("amount_lyd").notNull().default(0),
+  createdAt: text("created_at")
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull(),
+});
+
 export const insertEmployeeSchema = createInsertSchema(employeesTable).omit({
   id: true,
   createdAt: true,
@@ -74,9 +87,15 @@ export const insertSalaryPaymentSchema = createInsertSchema(
 export const insertSalaryAdvanceSchema = createInsertSchema(
   salaryAdvancesTable,
 ).omit({ id: true, createdAt: true });
+export const insertPayslipLineSchema = createInsertSchema(
+  payslipLinesTable,
+).omit({ id: true, createdAt: true });
+
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 export type InsertSalaryPayment = z.infer<typeof insertSalaryPaymentSchema>;
 export type InsertSalaryAdvance = z.infer<typeof insertSalaryAdvanceSchema>;
+export type InsertPayslipLine = z.infer<typeof insertPayslipLineSchema>;
 export type Employee = typeof employeesTable.$inferSelect;
 export type SalaryPayment = typeof salaryPaymentsTable.$inferSelect;
 export type SalaryAdvance = typeof salaryAdvancesTable.$inferSelect;
+export type PayslipLine = typeof payslipLinesTable.$inferSelect;

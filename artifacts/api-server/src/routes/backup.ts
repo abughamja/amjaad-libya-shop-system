@@ -44,6 +44,17 @@ const ALLOWED_TABLES = new Set([
   "vaults",
   "vault_transfers",
   "budgets",
+  "pos_sessions",
+  "pos_cash_moves",
+  "invoice_payments",
+  "product_packagings",
+  "stock_scraps",
+  "purchase_landed_costs",
+  "purchase_landed_cost_lines",
+  "salary_rules",
+  "payslip_lines",
+  "invoice_payment_allocations",
+  "purchase_payment_allocations",
 ]);
 
 async function insertRows(tableName: string, rows?: any[]) {
@@ -109,6 +120,9 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       vaultTransfers,
       budgets,
       salaryAdvances,
+      posSessions,
+      posCashMoves,
+      invoicePayments,
     ] = await Promise.all([
       query("SELECT * FROM customers ORDER BY id"),
       query("SELECT * FROM products ORDER BY id"),
@@ -144,6 +158,9 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       query("SELECT * FROM vault_transfers ORDER BY id"),
       query("SELECT * FROM budgets ORDER BY id"),
       query("SELECT * FROM salary_advances ORDER BY id"),
+      query("SELECT * FROM pos_sessions ORDER BY id"),
+      query("SELECT * FROM pos_cash_moves ORDER BY id"),
+      query("SELECT * FROM invoice_payments ORDER BY id"),
     ]);
 
     const backup = {
@@ -184,6 +201,9 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
         vaultTransfers: vaultTransfers.rows,
         budgets: budgets.rows,
         salaryAdvances: salaryAdvances.rows,
+        posSessions: posSessions.rows,
+        posCashMoves: posCashMoves.rows,
+        invoicePayments: invoicePayments.rows,
       },
     };
 
@@ -209,6 +229,9 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       await query("PRAGMA foreign_keys = OFF");
 
       const tablesToDelete = [
+        "invoice_payments",
+        "pos_cash_moves",
+        "pos_sessions",
         "stocktaking_items",
         "stocktaking_sessions",
         "invoice_return_items",
@@ -297,6 +320,9 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       await insertRows("stocktaking_items", rawData.stocktakingItems);
       await insertRows("vault_transfers", rawData.vaultTransfers);
       await insertRows("budgets", rawData.budgets);
+      await insertRows("pos_sessions", rawData.posSessions);
+      await insertRows("pos_cash_moves", rawData.posCashMoves);
+      await insertRows("invoice_payments", rawData.invoicePayments);
     } finally {
       await query("PRAGMA foreign_keys = ON");
     }

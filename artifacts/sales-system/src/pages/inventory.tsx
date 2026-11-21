@@ -41,10 +41,13 @@ import {
   PackageOpen,
   Cpu,
   Sliders,
+  AlertTriangle,
 } from "lucide-react";
 import { PriceTiersDialog } from "@/components/price-tiers-dialog";
 import { StockMovementsDialog } from "@/components/stock-movements-dialog";
 import { UnpackDialog } from "@/components/unpack-dialog";
+import { MultiPackagingDialog } from "@/components/multi-packaging-dialog";
+import { StockScrapDialog } from "@/components/stock-scrap-dialog";
 
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -399,6 +402,8 @@ export default function Inventory() {
   const [tiersProduct, setTiersProduct] = useState<any | null>(null);
   const [movementsProductId, setMovementsProductId] = useState<number | null>(null);
   const [unpackProduct, setUnpackProduct] = useState<any | null>(null);
+  const [packagingProduct, setPackagingProduct] = useState<any | null>(null);
+  const [scrapProduct, setScrapProduct] = useState<any | null>(null);
 
   React.useEffect(() => {
     if (barcodeProduct) {
@@ -1201,6 +1206,24 @@ export default function Inventory() {
                               <Button
                                 variant="ghost"
                                 size="icon"
+                                className="h-8 w-8 text-sky-600 hover:text-sky-700 hover:bg-sky-500/10"
+                                title="مستويات التعبئة والعبوات (Multi-Packaging)"
+                                onClick={() => setPackagingProduct(product)}
+                              >
+                                <Boxes className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10"
+                                title="تسجيل إتلاف / هالك مخزني (Stock Scrap)"
+                                onClick={() => setScrapProduct(product)}
+                              >
+                                <AlertTriangle className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
                                 className="h-8 w-8 text-violet-600 hover:text-violet-700 hover:bg-violet-500/10"
                                 title="حركة المخزون"
                                 onClick={() => setMovementsProductId(product.id)}
@@ -1243,6 +1266,19 @@ export default function Inventory() {
           product={unpackProduct}
           onClose={() => setUnpackProduct(null)}
           onSuccess={() => {
+            queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+          }}
+        />
+        <MultiPackagingDialog
+          open={packagingProduct !== null}
+          onOpenChange={(open) => !open && setPackagingProduct(null)}
+          product={packagingProduct}
+        />
+        <StockScrapDialog
+          open={scrapProduct !== null}
+          onOpenChange={(open) => !open && setScrapProduct(null)}
+          product={scrapProduct}
+          onScrapSuccess={() => {
             queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
           }}
         />

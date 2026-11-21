@@ -2,7 +2,7 @@ import { Router } from "express";
 import { logAudit } from "../audit.js";
 import { settlementsByInvoice } from "../lib/settlements.js";
 import { getCurrentRate } from "../lib/pricing.js";
-import { db } from "@workspace/db";
+import { db, sqliteClient } from "@workspace/db";
 import {
   customersTable,
   customerPaymentsTable,
@@ -529,6 +529,10 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
       .select()
       .from(customersTable)
       .where(eq(customersTable.id, id));
+    if (!customer) {
+      res.status(404).json({ error: "العميل غير موجود" });
+      return;
+    }
     const currentRate = (req.body.exchangeRate && Number(req.body.exchangeRate) > 0)
       ? Number(req.body.exchangeRate)
       : await getCurrentRate();
@@ -536,18 +540,89 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
       ? Number(req.body.amountUsd)
       : (currentRate > 0 ? round2(parsed.data.amountLyd / currentRate) : 0);
 
-    const [payment] = await db
-      .insert(customerPaymentsTable)
-      .values({
-        customerId: id,
-        amountLyd: parsed.data.amountLyd,
-        amountUsd,
-        exchangeRate: currentRate,
-        paymentMethod: parsed.data.paymentMethod,
-        description: parsed.data.description ?? null,
+    let chosenVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (!chosenVaultId) {
+      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
+      chosenVaultId = defRes.rows.length ? Number((defRes.rows[0] as any).id) : 1;
+    }
+
+    // Query unpaid invoices for persistent FIFO allocation
+    const unpaidInvoices = (
+      await sqliteClient.execute({
+        sql: `SELECT id, total_lyd, paid_lyd, exchange_rate
+              FROM invoices
+              WHERE customer_id = ? AND type != 'Proforma' AND (total_lyd - paid_lyd) > 0.005
+              ORDER BY created_at ASC, id ASC`,
+        args: [id],
       })
-      .returning();
+    ).rows as any[];
+
+    const batchStmts: { sql: string; args: any[] }[] = [
+      {
+        sql: `INSERT INTO customer_payments (customer_id, amount_lyd, amount_usd, exchange_rate, payment_method, description, vault_id, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+        args: [
+          id,
+          parsed.data.amountLyd,
+          amountUsd,
+          currentRate,
+          parsed.data.paymentMethod,
+          parsed.data.description ?? null,
+          chosenVaultId,
+        ],
+      },
+    ];
+
+    // Atomic vault cash binding (Rule 14)
+    if (parsed.data.amountLyd > 0 && chosenVaultId) {
+      batchStmts.push({
+        sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
+        args: [parsed.data.amountLyd, chosenVaultId],
+      });
+      batchStmts.push({
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+        args: [
+          parsed.data.amountLyd,
+          parsed.data.amountLyd,
+          amountUsd,
+          currentRate,
+          `تحصيل ديون من العميل: ${customer.name}${parsed.data.description ? ` (${parsed.data.description})` : ""}`,
+        ],
+      });
+    }
+
+    // FIFO allocation entries
+    let remainingPayment = Number(parsed.data.amountLyd);
+    for (const inv of unpaidInvoices) {
+      if (remainingPayment <= 0.005) break;
+      const unpaid = Number(inv.total_lyd) - Number(inv.paid_lyd);
+      if (unpaid <= 0.005) continue;
+      const toApply = Math.min(remainingPayment, unpaid);
+      const invRate = Number(inv.exchange_rate || currentRate || 7.0);
+
+      batchStmts.push({
+        sql: `INSERT INTO invoice_payment_allocations (payment_id, invoice_id, customer_id, amount_lyd, amount_usd, allocated_by)
+              VALUES ((SELECT MAX(id) FROM customer_payments), ?, ?, ?, ?, 'fifo')`,
+        args: [inv.id, id, toApply, invRate > 0 ? toApply / invRate : 0],
+      });
+      remainingPayment -= toApply;
+    }
+
+    await sqliteClient.batch(batchStmts, "write");
     await reconcileCustomerInvoices(id);
+
+    const [paymentRes] = (
+      await sqliteClient.execute("SELECT * FROM customer_payments WHERE id = (SELECT MAX(id) FROM customer_payments)")
+    ).rows as any[];
+    const payment = {
+      ...paymentRes,
+      createdAt: safeIsoString(paymentRes.created_at),
+      amountLyd: Number(paymentRes.amount_lyd),
+      amountUsd: Number(paymentRes.amount_usd),
+      exchangeRate: Number(paymentRes.exchange_rate),
+    };
+
     const receipt = await paymentReceipt(id, payment);
     void logAudit({
       userId: req.user?.userId,
@@ -560,18 +635,196 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
         customerId: id,
         amountLyd: parsed.data.amountLyd,
         paymentMethod: parsed.data.paymentMethod,
+        vaultId: chosenVaultId,
       },
     });
-    // Same shape as the receipt endpoint, so the page can show the receipt straight away
+
     res.status(201).json({
       ...payment,
-      createdAt: safeIsoString(payment.createdAt),
       customerName: customer?.name ?? "",
       customerPhone: customer?.phone ?? null,
       ...receipt,
     });
   } catch (err) {
     req.log.error({ err }, "Add customer payment error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.delete("/customers/:id/payments/:paymentId", requireAuth, requirePermission("customers", "can_collect_debt"), async (req, res) => {
+  const id = parseInt(req.params.id as string);
+  const paymentId = parseInt(req.params.paymentId as string);
+  if (isNaN(id) || isNaN(paymentId)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const payRes = await sqliteClient.execute({
+      sql: "SELECT * FROM customer_payments WHERE id = ? AND customer_id = ?",
+      args: [paymentId, id],
+    });
+    if (!payRes.rows.length) {
+      res.status(404).json({ error: "الدفعة غير موجودة" });
+      return;
+    }
+    const payment = payRes.rows[0] as any;
+    const amtLyd = Number(payment.amount_lyd || 0);
+    const vaultId = payment.vault_id ? Number(payment.vault_id) : 1;
+    const rate = Number(payment.exchange_rate || 7.0);
+    const amtUsd = rate > 0 ? round2(amtLyd / rate) : 0;
+
+    const allocRes = await sqliteClient.execute({
+      sql: "SELECT * FROM invoice_payment_allocations WHERE payment_id = ?",
+      args: [paymentId],
+    });
+
+    const batchStmts: { sql: string; args: any[] }[] = [];
+    if (amtLyd > 0 && vaultId) {
+      batchStmts.push({
+        sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
+        args: [amtLyd, vaultId],
+      });
+      batchStmts.push({
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
+        args: [amtLyd, amtLyd, amtUsd, rate, `إلغاء دفعة عميل مستلمة رقم #${paymentId}`],
+      });
+    }
+
+    batchStmts.push({
+      sql: "DELETE FROM invoice_payment_allocations WHERE payment_id = ?",
+      args: [paymentId],
+    });
+    batchStmts.push({
+      sql: "DELETE FROM customer_payments WHERE id = ?",
+      args: [paymentId],
+    });
+
+    await sqliteClient.batch(batchStmts, "write");
+    await reconcileCustomerInvoices(id);
+
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "نظام",
+      action: "customer_payment_cancelled",
+      entityType: "customer_payment",
+      entityId: paymentId,
+      description: `إلغاء دفعة عميل رقم #${paymentId} بمبلغ ${amtLyd} د.ل`,
+      metadata: { customerId: id, amountLyd: amtLyd, vaultId },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Cancel customer payment error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ── Customer Statement / Partner Ledger ── */
+router.get("/customers/:id/statement", requireAuth, async (req, res) => {
+  const id = parseInt(req.params.id as string);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const [custRes, invRows, retRows, payRows] = await Promise.all([
+      sqliteClient.execute({ sql: "SELECT * FROM customers WHERE id = ?", args: [id] }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, total_lyd, paid_lyd, status, type FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
+        args: [id],
+      }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, invoice_id, value_lyd, refund_lyd FROM invoice_returns WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id],
+      }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM customer_payments WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id],
+      }),
+    ]);
+    if (!custRes.rows.length) {
+      res.status(404).json({ error: "العميل غير موجود" });
+      return;
+    }
+    const customer = custRes.rows[0] as any;
+
+    interface StatementLine {
+      date: string;
+      docType: "INVOICE" | "RETURN" | "PAYMENT";
+      docId: number;
+      docNumber: string;
+      description: string;
+      debitLyd: number;
+      creditLyd: number;
+      balanceLyd: number;
+    }
+
+    const events: { date: string; type: "INVOICE" | "RETURN" | "PAYMENT"; row: any }[] = [];
+    for (const inv of invRows.rows as any[]) events.push({ date: inv.created_at, type: "INVOICE", row: inv });
+    for (const ret of retRows.rows as any[]) events.push({ date: ret.created_at, type: "RETURN", row: ret });
+    for (const pay of payRows.rows as any[]) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
+
+    events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    let runningBalance = 0;
+    let totalDebit = 0;
+    let totalCredit = 0;
+
+    const lines: StatementLine[] = events.map((ev) => {
+      let debit = 0;
+      let credit = 0;
+      let desc = "";
+      let docNum = "";
+
+      if (ev.type === "INVOICE") {
+        debit = Number(ev.row.total_lyd || 0);
+        credit = Number(ev.row.paid_lyd || 0);
+        docNum = `INV-${ev.row.id}`;
+        desc = `فاتورة مبيعات #${ev.row.id}${credit > 0 ? ` (مدفوع نقداً: ${credit.toFixed(2)} د.ل)` : ""}`;
+        runningBalance += (debit - credit);
+      } else if (ev.type === "RETURN") {
+        credit = Number(ev.row.value_lyd || 0);
+        docNum = `RET-${ev.row.id}`;
+        desc = `مرتجع مبيعات عن فاتورة #${ev.row.invoice_id}`;
+        runningBalance -= credit;
+      } else if (ev.type === "PAYMENT") {
+        credit = Number(ev.row.amount_lyd || 0);
+        docNum = `PAY-${ev.row.id}`;
+        desc = `سداد دفعة نقدية${ev.row.description ? ` — ${ev.row.description}` : ""}`;
+        runningBalance -= credit;
+      }
+
+      totalDebit += debit;
+      totalCredit += credit;
+
+      return {
+        date: safeIsoString(ev.date),
+        docType: ev.type,
+        docId: ev.row.id,
+        docNumber: docNum,
+        description: desc,
+        debitLyd: round2(debit),
+        creditLyd: round2(credit),
+        balanceLyd: round2(runningBalance),
+      };
+    });
+
+    res.json({
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        phone: customer.phone,
+        creditLimitLyd: Number(customer.credit_limit_lyd || 0),
+        currentDebtLyd: Math.max(0, round2(runningBalance)),
+      },
+      totalDebitLyd: round2(totalDebit),
+      totalCreditLyd: round2(totalCredit),
+      closingBalanceLyd: round2(runningBalance),
+      lines,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Customer statement error");
     res.status(500).json({ error: "Server error" });
   }
 });

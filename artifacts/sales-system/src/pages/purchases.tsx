@@ -35,9 +35,11 @@ import {
   Printer,
   Undo2,
   Loader2,
+  Calculator,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LandedCostDialog } from "@/components/landed-cost-dialog";
 import {
   Form,
   FormControl,
@@ -210,6 +212,7 @@ function PurchaseDetail({
   const [returnNote, setReturnNote] = useState("");
   const [isReturning, setIsReturning] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isLandedCostOpen, setIsLandedCostOpen] = useState(false);
   const returnable = (item: any) =>
     Math.max(0, Math.min(Number(item.quantity) - Number(item.returnedQuantity || 0), Number(item.stock ?? Infinity)));
 
@@ -308,6 +311,15 @@ function PurchaseDetail({
         </div>
 
         <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5 text-primary border-primary/40 hover:bg-primary/5 font-bold"
+            onClick={() => setIsLandedCostOpen(true)}
+          >
+            <Calculator className="h-4 w-4" />
+            شحن وجمارك (Landed Costs)
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -511,6 +523,25 @@ function PurchaseDetail({
         confirmText="حذف الفاتورة"
         variant="destructive"
         onConfirm={confirmDelete}
+      />
+
+      <LandedCostDialog
+        open={isLandedCostOpen}
+        onOpenChange={setIsLandedCostOpen}
+        purchaseInvoiceId={purchase.id}
+        items={(purchase.items || []).map((i: any) => ({
+          id: i.id,
+          productId: i.productId,
+          productName: i.productName || i.name,
+          quantity: Number(i.quantity || 1),
+          unitCostLyd: Number(i.unitCostLyd || i.unitCost || 0),
+          totalLyd: Number(i.quantity || 1) * Number(i.unitCostLyd || i.unitCost || 0),
+        }))}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ["purchases"] });
+          queryClient.invalidateQueries({ queryKey: ["purchase", purchase.id] });
+          queryClient.invalidateQueries({ queryKey: ["products"] });
+        }}
       />
     </div>
   );

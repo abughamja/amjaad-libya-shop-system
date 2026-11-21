@@ -1,11 +1,14 @@
 import { Router } from "express";
-import { db } from "@workspace/db";
+import { db, sqliteClient } from "@workspace/db";
 import {
   suppliersTable,
   supplierPaymentsTable,
   purchasesTable,
   purchaseItemsTable,
   productsTable,
+  vaultsTable,
+  transactionsTable,
+  purchasePaymentAllocationsTable,
 } from "@workspace/db";
 import { eq, sql, desc } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
@@ -298,6 +301,12 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
       return;
     }
 
+    let chosenVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (!chosenVaultId) {
+      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
+      chosenVaultId = defRes.rows.length ? Number((defRes.rows[0] as any).id) : 1;
+    }
+
     // Distribute payment across unpaid purchase invoices (oldest first)
     const unpaidPurchases = await db
       .select({
@@ -319,11 +328,34 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
           amountUsd: parsed.data.amountUsd,
           paymentMethod: parsed.data.paymentMethod,
           description: parsed.data.description ?? null,
+          vaultId: chosenVaultId,
         })
         .returning(),
     ];
 
+    // Atomic vault cash binding (Rule 14)
+    if (parsed.data.amountLyd > 0 && chosenVaultId) {
+      batchOps.push(
+        db.update(vaultsTable)
+          .set({ balance: sql`${vaultsTable.balance} - ${parsed.data.amountLyd}` })
+          .where(eq(vaultsTable.id, chosenVaultId)),
+      );
+      batchOps.push(
+        db.insert(transactionsTable).values({
+          type: "CASH_OUT",
+          amount: parsed.data.amountLyd,
+          currency: "LYD",
+          amountLyd: parsed.data.amountLyd,
+          amountUsd: parsed.data.amountUsd,
+          exchangeRate: parsed.data.amountUsd > 0 ? parsed.data.amountLyd / parsed.data.amountUsd : 7.0,
+          description: `سداد للمورد: ${supplier.name}${parsed.data.description ? ` (${parsed.data.description})` : ""}`,
+        }),
+      );
+    }
+
     let remaining = Number(parsed.data.amountLyd);
+    const newPaymentId = sql`(SELECT MAX(id) FROM supplier_payments)`;
+
     for (const purchase of unpaidPurchases) {
       if (remaining <= 0.001) break;
       const unpaid = Number(purchase.totalLyd) - Number(purchase.paidLyd);
@@ -331,6 +363,7 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
       const toApply = Math.min(remaining, unpaid);
       const newPaidLyd = Number(purchase.paidLyd) + toApply;
       const rate = Number(purchase.exchangeRate) || 7.0;
+
       batchOps.push(
         db
           .update(purchasesTable)
@@ -339,6 +372,16 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
             paidUsd: newPaidLyd / rate,
           })
           .where(eq(purchasesTable.id, purchase.id)),
+      );
+      batchOps.push(
+        db.insert(purchasePaymentAllocationsTable).values({
+          paymentId: newPaymentId as unknown as number,
+          purchaseId: purchase.id,
+          supplierId: id,
+          amountLyd: toApply,
+          amountUsd: rate > 0 ? toApply / rate : 0,
+          allocatedBy: "fifo",
+        }),
       );
       remaining -= toApply;
     }
@@ -368,6 +411,7 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
         amountUsd: parsed.data.amountUsd,
         paymentMethod: parsed.data.paymentMethod,
         creditRemaining: remaining > 0.005 ? remaining : 0,
+        vaultId: chosenVaultId,
       },
     });
 
@@ -376,6 +420,204 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
       .json({ ...payment, createdAt: safeIsoString(payment.createdAt) });
   } catch (err) {
     req.log.error({ err }, "Add supplier payment error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ── Cancel Supplier Payment ── */
+router.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermission("suppliers", "can_pay_supplier"), async (req, res) => {
+  const id = parseInt(req.params.id as string);
+  const paymentId = parseInt(req.params.paymentId as string);
+  if (isNaN(id) || isNaN(paymentId)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const payRes = await sqliteClient.execute({
+      sql: "SELECT * FROM supplier_payments WHERE id = ? AND supplier_id = ?",
+      args: [paymentId, id],
+    });
+    if (!payRes.rows.length) {
+      res.status(404).json({ error: "الدفعة غير موجودة" });
+      return;
+    }
+    const payment = payRes.rows[0] as any;
+    const amtLyd = Number(payment.amount_lyd || 0);
+    const vaultId = payment.vault_id ? Number(payment.vault_id) : 1;
+    const amtUsd = Number(payment.amount_usd || 0);
+
+    const allocRes = await sqliteClient.execute({
+      sql: "SELECT * FROM purchase_payment_allocations WHERE payment_id = ?",
+      args: [paymentId],
+    });
+
+    const batchStmts: { sql: string; args: any[] }[] = [];
+    if (amtLyd > 0 && vaultId) {
+      batchStmts.push({
+        sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
+        args: [amtLyd, vaultId],
+      });
+      batchStmts.push({
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+        args: [amtLyd, amtLyd, amtUsd, 7.0, `استرداد دفعة مورد ملغاة رقم #${paymentId}`],
+      });
+    }
+
+    let allocatedTotal = 0;
+    for (const alloc of allocRes.rows as any[]) {
+      const allocAmt = Number(alloc.amount_lyd || 0);
+      allocatedTotal += allocAmt;
+      batchStmts.push({
+        sql: `UPDATE purchases
+              SET paid_lyd = MAX(0, paid_lyd - ?),
+                  paid_usd = MAX(0, (paid_lyd - ?) / COALESCE(NULLIF(exchange_rate, 0), 7.0))
+              WHERE id = ?`,
+        args: [allocAmt, allocAmt, alloc.purchase_id],
+      });
+    }
+
+    const excessCredit = amtLyd - allocatedTotal;
+    if (excessCredit > 0.005) {
+      batchStmts.push({
+        sql: "UPDATE suppliers SET credit_lyd = MAX(0, credit_lyd - ?) WHERE id = ?",
+        args: [excessCredit, id],
+      });
+    }
+
+    batchStmts.push({
+      sql: "DELETE FROM purchase_payment_allocations WHERE payment_id = ?",
+      args: [paymentId],
+    });
+    batchStmts.push({
+      sql: "DELETE FROM supplier_payments WHERE id = ?",
+      args: [paymentId],
+    });
+
+    await sqliteClient.batch(batchStmts, "write");
+
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "نظام",
+      action: "supplier_payment_cancelled",
+      entityType: "supplier_payment",
+      entityId: paymentId,
+      description: `إلغاء دفعة مورد رقم #${paymentId} بمبلغ ${amtLyd} د.ل`,
+      metadata: { supplierId: id, amountLyd: amtLyd, vaultId },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Cancel supplier payment error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ── Supplier Statement / Partner Ledger ── */
+router.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
+  const id = parseInt(req.params.id as string);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const [supRes, purRows, retRows, payRows] = await Promise.all([
+      sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [id] }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id],
+      }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, purchase_id, value_lyd, credit_lyd FROM purchase_returns WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id],
+      }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM supplier_payments WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id],
+      }),
+    ]);
+    if (!supRes.rows.length) {
+      res.status(404).json({ error: "المورد غير موجود" });
+      return;
+    }
+    const supplier = supRes.rows[0] as any;
+
+    interface SupplierStatementLine {
+      date: string;
+      docType: "PURCHASE" | "RETURN" | "PAYMENT";
+      docId: number;
+      docNumber: string;
+      description: string;
+      debitLyd: number; // مدين (سداد لنا / مرتجع)
+      creditLyd: number; // دائن (مشتريات علينا)
+      balanceLyd: number; // رصيد المورد التراكمي
+    }
+
+    const events: { date: string; type: "PURCHASE" | "RETURN" | "PAYMENT"; row: any }[] = [];
+    for (const pur of purRows.rows as any[]) events.push({ date: pur.created_at, type: "PURCHASE", row: pur });
+    for (const ret of retRows.rows as any[]) events.push({ date: ret.created_at, type: "RETURN", row: ret });
+    for (const pay of payRows.rows as any[]) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
+
+    events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    let runningBalance = 0;
+    let totalPurchases = 0;
+    let totalPayments = 0;
+
+    const lines: SupplierStatementLine[] = events.map((ev) => {
+      let debit = 0;
+      let credit = 0;
+      let desc = "";
+      let docNum = "";
+
+      if (ev.type === "PURCHASE") {
+        credit = Number(ev.row.total_lyd || 0); // We owe supplier
+        const cashPaidAtPurchase = Number(ev.row.paid_lyd || 0);
+        docNum = `PUR-${ev.row.id}`;
+        desc = `فاتورة مشتريات #${ev.row.id}`;
+        runningBalance += credit;
+        totalPurchases += credit;
+      } else if (ev.type === "RETURN") {
+        debit = Number(ev.row.value_lyd || 0); // Returns reduce what we owe
+        docNum = `PRET-${ev.row.id}`;
+        desc = `مرتجع مشتريات عن فاتورة #${ev.row.purchase_id}`;
+        runningBalance -= debit;
+        totalPayments += debit;
+      } else if (ev.type === "PAYMENT") {
+        debit = Number(ev.row.amount_lyd || 0); // Payments reduce what we owe
+        docNum = `SPAY-${ev.row.id}`;
+        desc = `سداد دفعة للمورد${ev.row.description ? ` — ${ev.row.description}` : ""}`;
+        runningBalance -= debit;
+        totalPayments += debit;
+      }
+
+      return {
+        date: safeIsoString(ev.date),
+        docType: ev.type,
+        docId: ev.row.id,
+        docNumber: docNum,
+        description: desc,
+        debitLyd: Math.round(debit * 100) / 100,
+        creditLyd: Math.round(credit * 100) / 100,
+        balanceLyd: Math.round(runningBalance * 100) / 100,
+      };
+    });
+
+    res.json({
+      supplier: {
+        id: supplier.id,
+        name: supplier.name,
+        contact: supplier.contact,
+        creditLyd: Number(supplier.credit_lyd || 0),
+        currentDebtLyd: Math.max(0, Math.round(runningBalance * 100) / 100),
+      },
+      totalPurchasesLyd: Math.round(totalPurchases * 100) / 100,
+      totalPaymentsLyd: Math.round(totalPayments * 100) / 100,
+      closingBalanceLyd: Math.round(runningBalance * 100) / 100,
+      lines,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Supplier statement error");
     res.status(500).json({ error: "Server error" });
   }
 });

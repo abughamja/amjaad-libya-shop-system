@@ -45,9 +45,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../../node_modules/.pnpm/ms@2.1.3/node_modules/ms/index.js
+// node_modules/.pnpm/ms@2.1.3/node_modules/ms/index.js
 var require_ms = __commonJS({
-  "../../node_modules/.pnpm/ms@2.1.3/node_modules/ms/index.js"(exports, module) {
+  "node_modules/.pnpm/ms@2.1.3/node_modules/ms/index.js"(exports, module) {
     var s = 1e3;
     var m = s * 60;
     var h = m * 60;
@@ -161,9 +161,9 @@ var require_ms = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/common.js
+// node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/common.js
 var require_common = __commonJS({
-  "../../node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/common.js"(exports, module) {
+  "node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/common.js"(exports, module) {
     function setup(env) {
       createDebug.debug = createDebug;
       createDebug.default = createDebug;
@@ -338,9 +338,9 @@ var require_common = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/browser.js
+// node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/browser.js
 var require_browser = __commonJS({
-  "../../node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/browser.js"(exports, module) {
+  "node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
     exports.load = load;
@@ -508,9 +508,9 @@ var require_browser = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/has-flag@4.0.0/node_modules/has-flag/index.js
+// node_modules/.pnpm/has-flag@4.0.0/node_modules/has-flag/index.js
 var require_has_flag = __commonJS({
-  "../../node_modules/.pnpm/has-flag@4.0.0/node_modules/has-flag/index.js"(exports, module) {
+  "node_modules/.pnpm/has-flag@4.0.0/node_modules/has-flag/index.js"(exports, module) {
     "use strict";
     module.exports = (flag, argv = process.argv) => {
       const prefix = flag.startsWith("-") ? "" : flag.length === 1 ? "-" : "--";
@@ -521,9 +521,9 @@ var require_has_flag = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/supports-color@7.2.0/node_modules/supports-color/index.js
+// node_modules/.pnpm/supports-color@7.2.0/node_modules/supports-color/index.js
 var require_supports_color = __commonJS({
-  "../../node_modules/.pnpm/supports-color@7.2.0/node_modules/supports-color/index.js"(exports, module) {
+  "node_modules/.pnpm/supports-color@7.2.0/node_modules/supports-color/index.js"(exports, module) {
     "use strict";
     var os2 = __require("os");
     var tty = __require("tty");
@@ -623,9 +623,9 @@ var require_supports_color = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/node.js
+// node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/node.js
 var require_node = __commonJS({
-  "../../node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/node.js"(exports, module) {
+  "node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/node.js"(exports, module) {
     var tty = __require("tty");
     var util3 = __require("util");
     exports.init = init;
@@ -797,9 +797,9 @@ var require_node = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/index.js
+// node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/index.js
 var require_src = __commonJS({
-  "../../node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/index.js"(exports, module) {
+  "node_modules/.pnpm/debug@4.4.3/node_modules/debug/src/index.js"(exports, module) {
     if (typeof process === "undefined" || process.type === "renderer" || process.browser === true || process.__nwjs) {
       module.exports = require_browser();
     } else {
@@ -808,9 +808,9 @@ var require_src = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/depd@2.0.0/node_modules/depd/index.js
+// node_modules/.pnpm/depd@2.0.0/node_modules/depd/index.js
 var require_depd = __commonJS({
-  "../../node_modules/.pnpm/depd@2.0.0/node_modules/depd/index.js"(exports, module) {
+  "node_modules/.pnpm/depd@2.0.0/node_modules/depd/index.js"(exports, module) {
     var relative = __require("path").relative;
     module.exports = depd;
     var basePath = process.cwd();
@@ -1114,9 +1114,9 @@ var require_depd = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/setprototypeof@1.2.0/node_modules/setprototypeof/index.js
+// node_modules/.pnpm/setprototypeof@1.2.0/node_modules/setprototypeof/index.js
 var require_setprototypeof = __commonJS({
-  "../../node_modules/.pnpm/setprototypeof@1.2.0/node_modules/setprototypeof/index.js"(exports, module) {
+  "node_modules/.pnpm/setprototypeof@1.2.0/node_modules/setprototypeof/index.js"(exports, module) {
     "use strict";
     module.exports = Object.setPrototypeOf || ({ __proto__: [] } instanceof Array ? setProtoOf : mixinProperties);
     function setProtoOf(obj, proto) {
@@ -1134,9 +1134,9 @@ var require_setprototypeof = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/codes.json
+// node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/codes.json
 var require_codes = __commonJS({
-  "../../node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/codes.json"(exports, module) {
+  "node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/codes.json"(exports, module) {
     module.exports = {
       "100": "Continue",
       "101": "Switching Protocols",
@@ -1205,9 +1205,9 @@ var require_codes = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/index.js
+// node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/index.js
 var require_statuses = __commonJS({
-  "../../node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/index.js"(exports, module) {
+  "node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/index.js"(exports, module) {
     "use strict";
     var codes = require_codes();
     module.exports = status;
@@ -1276,9 +1276,9 @@ var require_statuses = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/inherits@2.0.4/node_modules/inherits/inherits_browser.js
+// node_modules/.pnpm/inherits@2.0.4/node_modules/inherits/inherits_browser.js
 var require_inherits_browser = __commonJS({
-  "../../node_modules/.pnpm/inherits@2.0.4/node_modules/inherits/inherits_browser.js"(exports, module) {
+  "node_modules/.pnpm/inherits@2.0.4/node_modules/inherits/inherits_browser.js"(exports, module) {
     if (typeof Object.create === "function") {
       module.exports = function inherits(ctor, superCtor) {
         if (superCtor) {
@@ -1308,9 +1308,9 @@ var require_inherits_browser = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/inherits@2.0.4/node_modules/inherits/inherits.js
+// node_modules/.pnpm/inherits@2.0.4/node_modules/inherits/inherits.js
 var require_inherits = __commonJS({
-  "../../node_modules/.pnpm/inherits@2.0.4/node_modules/inherits/inherits.js"(exports, module) {
+  "node_modules/.pnpm/inherits@2.0.4/node_modules/inherits/inherits.js"(exports, module) {
     try {
       util3 = __require("util");
       if (typeof util3.inherits !== "function") throw "";
@@ -1322,9 +1322,9 @@ var require_inherits = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/toidentifier@1.0.1/node_modules/toidentifier/index.js
+// node_modules/.pnpm/toidentifier@1.0.1/node_modules/toidentifier/index.js
 var require_toidentifier = __commonJS({
-  "../../node_modules/.pnpm/toidentifier@1.0.1/node_modules/toidentifier/index.js"(exports, module) {
+  "node_modules/.pnpm/toidentifier@1.0.1/node_modules/toidentifier/index.js"(exports, module) {
     "use strict";
     module.exports = toIdentifier;
     function toIdentifier(str) {
@@ -1335,9 +1335,9 @@ var require_toidentifier = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/http-errors@2.0.1/node_modules/http-errors/index.js
+// node_modules/.pnpm/http-errors@2.0.1/node_modules/http-errors/index.js
 var require_http_errors = __commonJS({
-  "../../node_modules/.pnpm/http-errors@2.0.1/node_modules/http-errors/index.js"(exports, module) {
+  "node_modules/.pnpm/http-errors@2.0.1/node_modules/http-errors/index.js"(exports, module) {
     "use strict";
     var deprecate = require_depd()("http-errors");
     var setPrototypeOf = require_setprototypeof();
@@ -1499,9 +1499,9 @@ var require_http_errors = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/bytes@3.1.2/node_modules/bytes/index.js
+// node_modules/.pnpm/bytes@3.1.2/node_modules/bytes/index.js
 var require_bytes = __commonJS({
-  "../../node_modules/.pnpm/bytes@3.1.2/node_modules/bytes/index.js"(exports, module) {
+  "node_modules/.pnpm/bytes@3.1.2/node_modules/bytes/index.js"(exports, module) {
     "use strict";
     module.exports = bytes;
     module.exports.format = format;
@@ -1588,9 +1588,9 @@ var require_bytes = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/safer-buffer@2.1.2/node_modules/safer-buffer/safer.js
+// node_modules/.pnpm/safer-buffer@2.1.2/node_modules/safer-buffer/safer.js
 var require_safer = __commonJS({
-  "../../node_modules/.pnpm/safer-buffer@2.1.2/node_modules/safer-buffer/safer.js"(exports, module) {
+  "node_modules/.pnpm/safer-buffer@2.1.2/node_modules/safer-buffer/safer.js"(exports, module) {
     "use strict";
     var buffer = __require("buffer");
     var Buffer2 = buffer.Buffer;
@@ -1656,9 +1656,9 @@ var require_safer = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/bom-handling.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/bom-handling.js
 var require_bom_handling = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/bom-handling.js"(exports) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/bom-handling.js"(exports) {
     "use strict";
     var BOMChar = "\uFEFF";
     exports.PrependBOM = PrependBOMWrapper;
@@ -1702,9 +1702,9 @@ var require_bom_handling = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/helpers/merge-exports.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/helpers/merge-exports.js
 var require_merge_exports = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/helpers/merge-exports.js"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/helpers/merge-exports.js"(exports, module) {
     "use strict";
     var hasOwn = typeof Object.hasOwn === "undefined" ? Function.call.bind(Object.prototype.hasOwnProperty) : Object.hasOwn;
     function mergeModules(target, module2) {
@@ -1718,9 +1718,9 @@ var require_merge_exports = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/internal.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/internal.js
 var require_internal = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/internal.js"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/internal.js"(exports, module) {
     "use strict";
     var Buffer2 = require_safer().Buffer;
     module.exports = {
@@ -1899,9 +1899,9 @@ var require_internal = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf32.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf32.js
 var require_utf32 = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf32.js"(exports) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf32.js"(exports) {
     "use strict";
     var Buffer2 = require_safer().Buffer;
     exports._utf32 = Utf32Codec;
@@ -2130,9 +2130,9 @@ var require_utf32 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf16.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf16.js
 var require_utf16 = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf16.js"(exports) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf16.js"(exports) {
     "use strict";
     var Buffer2 = require_safer().Buffer;
     exports.utf16be = Utf16BECodec;
@@ -2273,9 +2273,9 @@ var require_utf16 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf7.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf7.js
 var require_utf7 = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf7.js"(exports) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/utf7.js"(exports) {
     "use strict";
     var Buffer2 = require_safer().Buffer;
     exports.utf7 = Utf7Codec;
@@ -2491,9 +2491,9 @@ var require_utf7 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-codec.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-codec.js
 var require_sbcs_codec = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-codec.js"(exports) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-codec.js"(exports) {
     "use strict";
     var Buffer2 = require_safer().Buffer;
     exports._sbcs = SBCSCodec;
@@ -2553,9 +2553,9 @@ var require_sbcs_codec = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-data.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-data.js
 var require_sbcs_data = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-data.js"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-data.js"(exports, module) {
     "use strict";
     module.exports = {
       // Not supported by iconv, not sure why.
@@ -2706,9 +2706,9 @@ var require_sbcs_data = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-data-generated.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-data-generated.js
 var require_sbcs_data_generated = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-data-generated.js"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/sbcs-data-generated.js"(exports, module) {
     "use strict";
     module.exports = {
       "437": "cp437",
@@ -3161,9 +3161,9 @@ var require_sbcs_data_generated = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/dbcs-codec.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/dbcs-codec.js
 var require_dbcs_codec = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/dbcs-codec.js"(exports) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/dbcs-codec.js"(exports) {
     "use strict";
     var Buffer2 = require_safer().Buffer;
     exports._dbcs = DBCSCodec;
@@ -3621,9 +3621,9 @@ var require_dbcs_codec = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/shiftjis.json
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/shiftjis.json
 var require_shiftjis = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/shiftjis.json"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/shiftjis.json"(exports, module) {
     module.exports = [
       ["0", "\0", 128],
       ["a1", "\uFF61", 62],
@@ -3752,9 +3752,9 @@ var require_shiftjis = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/eucjp.json
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/eucjp.json
 var require_eucjp = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/eucjp.json"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/eucjp.json"(exports, module) {
     module.exports = [
       ["0", "\0", 127],
       ["8ea1", "\uFF61", 62],
@@ -3940,9 +3940,9 @@ var require_eucjp = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp936.json
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp936.json
 var require_cp936 = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp936.json"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp936.json"(exports, module) {
     module.exports = [
       ["0", "\0", 127, "\u20AC"],
       ["8140", "\u4E02\u4E04\u4E05\u4E06\u4E0F\u4E12\u4E17\u4E1F\u4E20\u4E21\u4E23\u4E26\u4E29\u4E2E\u4E2F\u4E31\u4E33\u4E35\u4E37\u4E3C\u4E40\u4E41\u4E42\u4E44\u4E46\u4E4A\u4E51\u4E55\u4E57\u4E5A\u4E5B\u4E62\u4E63\u4E64\u4E65\u4E67\u4E68\u4E6A", 5, "\u4E72\u4E74", 9, "\u4E7F", 6, "\u4E87\u4E8A"],
@@ -4210,9 +4210,9 @@ var require_cp936 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/gbk-added.json
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/gbk-added.json
 var require_gbk_added = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/gbk-added.json"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/gbk-added.json"(exports, module) {
     module.exports = [
       ["a140", "\uE4C6", 62],
       ["a180", "\uE505", 32],
@@ -4272,16 +4272,16 @@ var require_gbk_added = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/gb18030-ranges.json
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/gb18030-ranges.json
 var require_gb18030_ranges = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/gb18030-ranges.json"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/gb18030-ranges.json"(exports, module) {
     module.exports = { uChars: [128, 165, 169, 178, 184, 216, 226, 235, 238, 244, 248, 251, 253, 258, 276, 284, 300, 325, 329, 334, 364, 463, 465, 467, 469, 471, 473, 475, 477, 506, 594, 610, 712, 716, 730, 930, 938, 962, 970, 1026, 1104, 1106, 8209, 8215, 8218, 8222, 8231, 8241, 8244, 8246, 8252, 8365, 8452, 8454, 8458, 8471, 8482, 8556, 8570, 8596, 8602, 8713, 8720, 8722, 8726, 8731, 8737, 8740, 8742, 8748, 8751, 8760, 8766, 8777, 8781, 8787, 8802, 8808, 8816, 8854, 8858, 8870, 8896, 8979, 9322, 9372, 9548, 9588, 9616, 9622, 9634, 9652, 9662, 9672, 9676, 9680, 9702, 9735, 9738, 9793, 9795, 11906, 11909, 11913, 11917, 11928, 11944, 11947, 11951, 11956, 11960, 11964, 11979, 12284, 12292, 12312, 12319, 12330, 12351, 12436, 12447, 12535, 12543, 12586, 12842, 12850, 12964, 13200, 13215, 13218, 13253, 13263, 13267, 13270, 13384, 13428, 13727, 13839, 13851, 14617, 14703, 14801, 14816, 14964, 15183, 15471, 15585, 16471, 16736, 17208, 17325, 17330, 17374, 17623, 17997, 18018, 18212, 18218, 18301, 18318, 18760, 18811, 18814, 18820, 18823, 18844, 18848, 18872, 19576, 19620, 19738, 19887, 40870, 59244, 59336, 59367, 59413, 59417, 59423, 59431, 59437, 59443, 59452, 59460, 59478, 59493, 63789, 63866, 63894, 63976, 63986, 64016, 64018, 64021, 64025, 64034, 64037, 64042, 65074, 65093, 65107, 65112, 65127, 65132, 65375, 65510, 65536], gbChars: [0, 36, 38, 45, 50, 81, 89, 95, 96, 100, 103, 104, 105, 109, 126, 133, 148, 172, 175, 179, 208, 306, 307, 308, 309, 310, 311, 312, 313, 341, 428, 443, 544, 545, 558, 741, 742, 749, 750, 805, 819, 820, 7922, 7924, 7925, 7927, 7934, 7943, 7944, 7945, 7950, 8062, 8148, 8149, 8152, 8164, 8174, 8236, 8240, 8262, 8264, 8374, 8380, 8381, 8384, 8388, 8390, 8392, 8393, 8394, 8396, 8401, 8406, 8416, 8419, 8424, 8437, 8439, 8445, 8482, 8485, 8496, 8521, 8603, 8936, 8946, 9046, 9050, 9063, 9066, 9076, 9092, 9100, 9108, 9111, 9113, 9131, 9162, 9164, 9218, 9219, 11329, 11331, 11334, 11336, 11346, 11361, 11363, 11366, 11370, 11372, 11375, 11389, 11682, 11686, 11687, 11692, 11694, 11714, 11716, 11723, 11725, 11730, 11736, 11982, 11989, 12102, 12336, 12348, 12350, 12384, 12393, 12395, 12397, 12510, 12553, 12851, 12962, 12973, 13738, 13823, 13919, 13933, 14080, 14298, 14585, 14698, 15583, 15847, 16318, 16434, 16438, 16481, 16729, 17102, 17122, 17315, 17320, 17402, 17418, 17859, 17909, 17911, 17915, 17916, 17936, 17939, 17961, 18664, 18703, 18814, 18962, 19043, 33469, 33470, 33471, 33484, 33485, 33490, 33497, 33501, 33505, 33513, 33520, 33536, 33550, 37845, 37921, 37948, 38029, 38038, 38064, 38065, 38066, 38069, 38075, 38076, 38078, 39108, 39109, 39113, 39114, 39115, 39116, 39265, 39394, 189e3] };
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp949.json
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp949.json
 var require_cp949 = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp949.json"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp949.json"(exports, module) {
     module.exports = [
       ["0", "\0", 127],
       ["8141", "\uAC02\uAC03\uAC05\uAC06\uAC0B", 4, "\uAC18\uAC1E\uAC1F\uAC21\uAC22\uAC23\uAC25", 6, "\uAC2E\uAC32\uAC33\uAC34"],
@@ -4558,9 +4558,9 @@ var require_cp949 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp950.json
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp950.json
 var require_cp950 = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp950.json"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/cp950.json"(exports, module) {
     module.exports = [
       ["0", "\0", 127],
       ["a140", "\u3000\uFF0C\u3001\u3002\uFF0E\u2027\uFF1B\uFF1A\uFF1F\uFF01\uFE30\u2026\u2025\uFE50\uFE51\uFE52\xB7\uFE54\uFE55\uFE56\uFE57\uFF5C\u2013\uFE31\u2014\uFE33\u2574\uFE34\uFE4F\uFF08\uFF09\uFE35\uFE36\uFF5B\uFF5D\uFE37\uFE38\u3014\u3015\uFE39\uFE3A\u3010\u3011\uFE3B\uFE3C\u300A\u300B\uFE3D\uFE3E\u3008\u3009\uFE3F\uFE40\u300C\u300D\uFE41\uFE42\u300E\u300F\uFE43\uFE44\uFE59\uFE5A"],
@@ -4741,9 +4741,9 @@ var require_cp950 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/big5-added.json
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/big5-added.json
 var require_big5_added = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/big5-added.json"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/tables/big5-added.json"(exports, module) {
     module.exports = [
       ["8740", "\u43F0\u4C32\u4603\u45A6\u4578\u{27267}\u4D77\u45B3\u{27CB1}\u4CE2\u{27CC5}\u3B95\u4736\u4744\u4C47\u4C40\u{242BF}\u{23617}\u{27352}\u{26E8B}\u{270D2}\u4C57\u{2A351}\u474F\u45DA\u4C85\u{27C6C}\u4D07\u4AA4\u46A1\u{26B23}\u7225\u{25A54}\u{21A63}\u{23E06}\u{23F61}\u664D\u56FB"],
       ["8767", "\u7D95\u591D\u{28BB9}\u3DF4\u9734\u{27BEF}\u5BDB\u{21D5E}\u5AA4\u3625\u{29EB0}\u5AD1\u5BB7\u5CFC\u676E\u8593\u{29945}\u7461\u749D\u3875\u{21D53}\u{2369E}\u{26021}\u3EEC"],
@@ -4869,9 +4869,9 @@ var require_big5_added = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/dbcs-data.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/dbcs-data.js
 var require_dbcs_data = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/dbcs-data.js"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/dbcs-data.js"(exports, module) {
     "use strict";
     module.exports = {
       // == Japanese/ShiftJIS ====================================================
@@ -5116,9 +5116,9 @@ var require_dbcs_data = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/index.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/index.js
 var require_encodings = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/index.js"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/encodings/index.js"(exports, module) {
     "use strict";
     var mergeModules = require_merge_exports();
     var modules = [
@@ -5141,9 +5141,9 @@ var require_encodings = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/streams.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/streams.js
 var require_streams = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/streams.js"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/streams.js"(exports, module) {
     "use strict";
     var Buffer2 = require_safer().Buffer;
     module.exports = function(streamModule) {
@@ -5238,9 +5238,9 @@ var require_streams = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/index.js
+// node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/index.js
 var require_lib = __commonJS({
-  "../../node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/index.js"(exports, module) {
+  "node_modules/.pnpm/iconv-lite@0.7.2/node_modules/iconv-lite/lib/index.js"(exports, module) {
     "use strict";
     var Buffer2 = require_safer().Buffer;
     var bomHandling = require_bom_handling();
@@ -5370,9 +5370,9 @@ var require_lib = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/unpipe@1.0.0/node_modules/unpipe/index.js
+// node_modules/.pnpm/unpipe@1.0.0/node_modules/unpipe/index.js
 var require_unpipe = __commonJS({
-  "../../node_modules/.pnpm/unpipe@1.0.0/node_modules/unpipe/index.js"(exports, module) {
+  "node_modules/.pnpm/unpipe@1.0.0/node_modules/unpipe/index.js"(exports, module) {
     "use strict";
     module.exports = unpipe;
     function hasPipeDataListeners(stream) {
@@ -5408,9 +5408,9 @@ var require_unpipe = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/raw-body@3.0.2/node_modules/raw-body/index.js
+// node_modules/.pnpm/raw-body@3.0.2/node_modules/raw-body/index.js
 var require_raw_body = __commonJS({
-  "../../node_modules/.pnpm/raw-body@3.0.2/node_modules/raw-body/index.js"(exports, module) {
+  "node_modules/.pnpm/raw-body@3.0.2/node_modules/raw-body/index.js"(exports, module) {
     "use strict";
     var asyncHooks = tryRequireAsyncHooks();
     var bytes = require_bytes();
@@ -5597,9 +5597,9 @@ var require_raw_body = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/ee-first@1.1.1/node_modules/ee-first/index.js
+// node_modules/.pnpm/ee-first@1.1.1/node_modules/ee-first/index.js
 var require_ee_first = __commonJS({
-  "../../node_modules/.pnpm/ee-first@1.1.1/node_modules/ee-first/index.js"(exports, module) {
+  "node_modules/.pnpm/ee-first@1.1.1/node_modules/ee-first/index.js"(exports, module) {
     "use strict";
     module.exports = first;
     function first(stuff, done) {
@@ -5653,9 +5653,9 @@ var require_ee_first = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/on-finished@2.4.1/node_modules/on-finished/index.js
+// node_modules/.pnpm/on-finished@2.4.1/node_modules/on-finished/index.js
 var require_on_finished = __commonJS({
-  "../../node_modules/.pnpm/on-finished@2.4.1/node_modules/on-finished/index.js"(exports, module) {
+  "node_modules/.pnpm/on-finished@2.4.1/node_modules/on-finished/index.js"(exports, module) {
     "use strict";
     module.exports = onFinished;
     module.exports.isFinished = isFinished;
@@ -5757,9 +5757,9 @@ var require_on_finished = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/content-type@1.0.5/node_modules/content-type/index.js
+// node_modules/.pnpm/content-type@1.0.5/node_modules/content-type/index.js
 var require_content_type = __commonJS({
-  "../../node_modules/.pnpm/content-type@1.0.5/node_modules/content-type/index.js"(exports) {
+  "node_modules/.pnpm/content-type@1.0.5/node_modules/content-type/index.js"(exports) {
     "use strict";
     var PARAM_REGEXP = /; *([!#$%&'*+.^_`|~0-9A-Za-z-]+) *= *("(?:[\u000b\u0020\u0021\u0023-\u005b\u005d-\u007e\u0080-\u00ff]|\\[\u000b\u0020-\u00ff])*"|[!#$%&'*+.^_`|~0-9A-Za-z-]+) */g;
     var TEXT_REGEXP = /^[\u000b\u0020-\u007e\u0080-\u00ff]+$/;
@@ -5861,9 +5861,9 @@ var require_content_type = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/mime-db@1.54.0/node_modules/mime-db/db.json
+// node_modules/.pnpm/mime-db@1.54.0/node_modules/mime-db/db.json
 var require_db = __commonJS({
-  "../../node_modules/.pnpm/mime-db@1.54.0/node_modules/mime-db/db.json"(exports, module) {
+  "node_modules/.pnpm/mime-db@1.54.0/node_modules/mime-db/db.json"(exports, module) {
     module.exports = {
       "application/1d-interleaved-parityfec": {
         source: "iana"
@@ -15209,16 +15209,16 @@ var require_db = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/mime-db@1.54.0/node_modules/mime-db/index.js
+// node_modules/.pnpm/mime-db@1.54.0/node_modules/mime-db/index.js
 var require_mime_db = __commonJS({
-  "../../node_modules/.pnpm/mime-db@1.54.0/node_modules/mime-db/index.js"(exports, module) {
+  "node_modules/.pnpm/mime-db@1.54.0/node_modules/mime-db/index.js"(exports, module) {
     module.exports = require_db();
   }
 });
 
-// ../../node_modules/.pnpm/mime-types@3.0.2/node_modules/mime-types/mimeScore.js
+// node_modules/.pnpm/mime-types@3.0.2/node_modules/mime-types/mimeScore.js
 var require_mimeScore = __commonJS({
-  "../../node_modules/.pnpm/mime-types@3.0.2/node_modules/mime-types/mimeScore.js"(exports, module) {
+  "node_modules/.pnpm/mime-types@3.0.2/node_modules/mime-types/mimeScore.js"(exports, module) {
     var FACET_SCORES = {
       "prs.": 100,
       "x-": 200,
@@ -15260,9 +15260,9 @@ var require_mimeScore = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/mime-types@3.0.2/node_modules/mime-types/index.js
+// node_modules/.pnpm/mime-types@3.0.2/node_modules/mime-types/index.js
 var require_mime_types = __commonJS({
-  "../../node_modules/.pnpm/mime-types@3.0.2/node_modules/mime-types/index.js"(exports) {
+  "node_modules/.pnpm/mime-types@3.0.2/node_modules/mime-types/index.js"(exports) {
     "use strict";
     var db2 = require_mime_db();
     var extname = __require("path").extname;
@@ -15366,9 +15366,9 @@ var require_mime_types = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/media-typer@1.1.0/node_modules/media-typer/index.js
+// node_modules/.pnpm/media-typer@1.1.0/node_modules/media-typer/index.js
 var require_media_typer = __commonJS({
-  "../../node_modules/.pnpm/media-typer@1.1.0/node_modules/media-typer/index.js"(exports) {
+  "node_modules/.pnpm/media-typer@1.1.0/node_modules/media-typer/index.js"(exports) {
     "use strict";
     var SUBTYPE_NAME_REGEXP = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.-]{0,126}$/;
     var TYPE_NAME_REGEXP = /^[A-Za-z0-9][A-Za-z0-9!#$&^_-]{0,126}$/;
@@ -15436,9 +15436,9 @@ var require_media_typer = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/type-is@2.0.1/node_modules/type-is/index.js
+// node_modules/.pnpm/type-is@2.0.1/node_modules/type-is/index.js
 var require_type_is = __commonJS({
-  "../../node_modules/.pnpm/type-is@2.0.1/node_modules/type-is/index.js"(exports, module) {
+  "node_modules/.pnpm/type-is@2.0.1/node_modules/type-is/index.js"(exports, module) {
     "use strict";
     var contentType = require_content_type();
     var mime = require_mime_types();
@@ -15530,9 +15530,9 @@ var require_type_is = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/utils.js
+// node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/utils.js
 var require_utils = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/utils.js"(exports, module) {
+  "node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/utils.js"(exports, module) {
     "use strict";
     var bytes = require_bytes();
     var contentType = require_content_type();
@@ -15581,9 +15581,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/read.js
+// node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/read.js
 var require_read = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/read.js"(exports, module) {
+  "node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/read.js"(exports, module) {
     "use strict";
     var createError = require_http_errors();
     var getBody = require_raw_body();
@@ -15739,9 +15739,9 @@ var require_read = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/json.js
+// node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/json.js
 var require_json = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/json.js"(exports, module) {
+  "node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/json.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:json");
     var read = require_read();
@@ -15821,9 +15821,9 @@ var require_json = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/raw.js
+// node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/raw.js
 var require_raw = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/raw.js"(exports, module) {
+  "node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/raw.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:raw");
     var read = require_read();
@@ -15843,9 +15843,9 @@ var require_raw = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/text.js
+// node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/text.js
 var require_text = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/text.js"(exports, module) {
+  "node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/text.js"(exports, module) {
     "use strict";
     var debug = require_src()("body-parser:text");
     var read = require_read();
@@ -15860,24 +15860,24 @@ var require_text = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/type.js
+// node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/type.js
 var require_type = __commonJS({
-  "../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/type.js"(exports, module) {
+  "node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/type.js"(exports, module) {
     "use strict";
     module.exports = TypeError;
   }
 });
 
-// ../../node_modules/.pnpm/object-inspect@1.13.4/node_modules/object-inspect/util.inspect.js
+// node_modules/.pnpm/object-inspect@1.13.4/node_modules/object-inspect/util.inspect.js
 var require_util_inspect = __commonJS({
-  "../../node_modules/.pnpm/object-inspect@1.13.4/node_modules/object-inspect/util.inspect.js"(exports, module) {
+  "node_modules/.pnpm/object-inspect@1.13.4/node_modules/object-inspect/util.inspect.js"(exports, module) {
     module.exports = __require("util").inspect;
   }
 });
 
-// ../../node_modules/.pnpm/object-inspect@1.13.4/node_modules/object-inspect/index.js
+// node_modules/.pnpm/object-inspect@1.13.4/node_modules/object-inspect/index.js
 var require_object_inspect = __commonJS({
-  "../../node_modules/.pnpm/object-inspect@1.13.4/node_modules/object-inspect/index.js"(exports, module) {
+  "node_modules/.pnpm/object-inspect@1.13.4/node_modules/object-inspect/index.js"(exports, module) {
     var hasMap = typeof Map === "function" && Map.prototype;
     var mapSizeDescriptor = Object.getOwnPropertyDescriptor && hasMap ? Object.getOwnPropertyDescriptor(Map.prototype, "size") : null;
     var mapSize = hasMap && mapSizeDescriptor && typeof mapSizeDescriptor.get === "function" ? mapSizeDescriptor.get : null;
@@ -16406,9 +16406,9 @@ var require_object_inspect = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/side-channel-list@1.0.0/node_modules/side-channel-list/index.js
+// node_modules/.pnpm/side-channel-list@1.0.0/node_modules/side-channel-list/index.js
 var require_side_channel_list = __commonJS({
-  "../../node_modules/.pnpm/side-channel-list@1.0.0/node_modules/side-channel-list/index.js"(exports, module) {
+  "node_modules/.pnpm/side-channel-list@1.0.0/node_modules/side-channel-list/index.js"(exports, module) {
     "use strict";
     var inspect = require_object_inspect();
     var $TypeError = require_type();
@@ -16500,113 +16500,113 @@ var require_side_channel_list = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/es-object-atoms@1.1.1/node_modules/es-object-atoms/index.js
+// node_modules/.pnpm/es-object-atoms@1.1.1/node_modules/es-object-atoms/index.js
 var require_es_object_atoms = __commonJS({
-  "../../node_modules/.pnpm/es-object-atoms@1.1.1/node_modules/es-object-atoms/index.js"(exports, module) {
+  "node_modules/.pnpm/es-object-atoms@1.1.1/node_modules/es-object-atoms/index.js"(exports, module) {
     "use strict";
     module.exports = Object;
   }
 });
 
-// ../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/index.js
+// node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/index.js
 var require_es_errors = __commonJS({
-  "../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/index.js"(exports, module) {
+  "node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/index.js"(exports, module) {
     "use strict";
     module.exports = Error;
   }
 });
 
-// ../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/eval.js
+// node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/eval.js
 var require_eval = __commonJS({
-  "../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/eval.js"(exports, module) {
+  "node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/eval.js"(exports, module) {
     "use strict";
     module.exports = EvalError;
   }
 });
 
-// ../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/range.js
+// node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/range.js
 var require_range = __commonJS({
-  "../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/range.js"(exports, module) {
+  "node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/range.js"(exports, module) {
     "use strict";
     module.exports = RangeError;
   }
 });
 
-// ../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/ref.js
+// node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/ref.js
 var require_ref = __commonJS({
-  "../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/ref.js"(exports, module) {
+  "node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/ref.js"(exports, module) {
     "use strict";
     module.exports = ReferenceError;
   }
 });
 
-// ../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/syntax.js
+// node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/syntax.js
 var require_syntax = __commonJS({
-  "../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/syntax.js"(exports, module) {
+  "node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/syntax.js"(exports, module) {
     "use strict";
     module.exports = SyntaxError;
   }
 });
 
-// ../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/uri.js
+// node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/uri.js
 var require_uri = __commonJS({
-  "../../node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/uri.js"(exports, module) {
+  "node_modules/.pnpm/es-errors@1.3.0/node_modules/es-errors/uri.js"(exports, module) {
     "use strict";
     module.exports = URIError;
   }
 });
 
-// ../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/abs.js
+// node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/abs.js
 var require_abs = __commonJS({
-  "../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/abs.js"(exports, module) {
+  "node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/abs.js"(exports, module) {
     "use strict";
     module.exports = Math.abs;
   }
 });
 
-// ../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/floor.js
+// node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/floor.js
 var require_floor = __commonJS({
-  "../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/floor.js"(exports, module) {
+  "node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/floor.js"(exports, module) {
     "use strict";
     module.exports = Math.floor;
   }
 });
 
-// ../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/max.js
+// node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/max.js
 var require_max = __commonJS({
-  "../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/max.js"(exports, module) {
+  "node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/max.js"(exports, module) {
     "use strict";
     module.exports = Math.max;
   }
 });
 
-// ../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/min.js
+// node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/min.js
 var require_min = __commonJS({
-  "../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/min.js"(exports, module) {
+  "node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/min.js"(exports, module) {
     "use strict";
     module.exports = Math.min;
   }
 });
 
-// ../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/pow.js
+// node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/pow.js
 var require_pow = __commonJS({
-  "../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/pow.js"(exports, module) {
+  "node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/pow.js"(exports, module) {
     "use strict";
     module.exports = Math.pow;
   }
 });
 
-// ../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/round.js
+// node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/round.js
 var require_round = __commonJS({
-  "../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/round.js"(exports, module) {
+  "node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/round.js"(exports, module) {
     "use strict";
     module.exports = Math.round;
   }
 });
 
-// ../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/isNaN.js
+// node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/isNaN.js
 var require_isNaN = __commonJS({
-  "../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/isNaN.js"(exports, module) {
+  "node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/isNaN.js"(exports, module) {
     "use strict";
     module.exports = Number.isNaN || function isNaN2(a) {
       return a !== a;
@@ -16614,9 +16614,9 @@ var require_isNaN = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/sign.js
+// node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/sign.js
 var require_sign = __commonJS({
-  "../../node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/sign.js"(exports, module) {
+  "node_modules/.pnpm/math-intrinsics@1.1.0/node_modules/math-intrinsics/sign.js"(exports, module) {
     "use strict";
     var $isNaN = require_isNaN();
     module.exports = function sign(number4) {
@@ -16628,17 +16628,17 @@ var require_sign = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/gopd@1.2.0/node_modules/gopd/gOPD.js
+// node_modules/.pnpm/gopd@1.2.0/node_modules/gopd/gOPD.js
 var require_gOPD = __commonJS({
-  "../../node_modules/.pnpm/gopd@1.2.0/node_modules/gopd/gOPD.js"(exports, module) {
+  "node_modules/.pnpm/gopd@1.2.0/node_modules/gopd/gOPD.js"(exports, module) {
     "use strict";
     module.exports = Object.getOwnPropertyDescriptor;
   }
 });
 
-// ../../node_modules/.pnpm/gopd@1.2.0/node_modules/gopd/index.js
+// node_modules/.pnpm/gopd@1.2.0/node_modules/gopd/index.js
 var require_gopd = __commonJS({
-  "../../node_modules/.pnpm/gopd@1.2.0/node_modules/gopd/index.js"(exports, module) {
+  "node_modules/.pnpm/gopd@1.2.0/node_modules/gopd/index.js"(exports, module) {
     "use strict";
     var $gOPD = require_gOPD();
     if ($gOPD) {
@@ -16652,9 +16652,9 @@ var require_gopd = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/es-define-property@1.0.1/node_modules/es-define-property/index.js
+// node_modules/.pnpm/es-define-property@1.0.1/node_modules/es-define-property/index.js
 var require_es_define_property = __commonJS({
-  "../../node_modules/.pnpm/es-define-property@1.0.1/node_modules/es-define-property/index.js"(exports, module) {
+  "node_modules/.pnpm/es-define-property@1.0.1/node_modules/es-define-property/index.js"(exports, module) {
     "use strict";
     var $defineProperty = Object.defineProperty || false;
     if ($defineProperty) {
@@ -16668,9 +16668,9 @@ var require_es_define_property = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/has-symbols@1.1.0/node_modules/has-symbols/shams.js
+// node_modules/.pnpm/has-symbols@1.1.0/node_modules/has-symbols/shams.js
 var require_shams = __commonJS({
-  "../../node_modules/.pnpm/has-symbols@1.1.0/node_modules/has-symbols/shams.js"(exports, module) {
+  "node_modules/.pnpm/has-symbols@1.1.0/node_modules/has-symbols/shams.js"(exports, module) {
     "use strict";
     module.exports = function hasSymbols() {
       if (typeof Symbol !== "function" || typeof Object.getOwnPropertySymbols !== "function") {
@@ -16723,9 +16723,9 @@ var require_shams = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/has-symbols@1.1.0/node_modules/has-symbols/index.js
+// node_modules/.pnpm/has-symbols@1.1.0/node_modules/has-symbols/index.js
 var require_has_symbols = __commonJS({
-  "../../node_modules/.pnpm/has-symbols@1.1.0/node_modules/has-symbols/index.js"(exports, module) {
+  "node_modules/.pnpm/has-symbols@1.1.0/node_modules/has-symbols/index.js"(exports, module) {
     "use strict";
     var origSymbol = typeof Symbol !== "undefined" && Symbol;
     var hasSymbolSham = require_shams();
@@ -16747,26 +16747,26 @@ var require_has_symbols = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/Reflect.getPrototypeOf.js
+// node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/Reflect.getPrototypeOf.js
 var require_Reflect_getPrototypeOf = __commonJS({
-  "../../node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/Reflect.getPrototypeOf.js"(exports, module) {
+  "node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/Reflect.getPrototypeOf.js"(exports, module) {
     "use strict";
     module.exports = typeof Reflect !== "undefined" && Reflect.getPrototypeOf || null;
   }
 });
 
-// ../../node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/Object.getPrototypeOf.js
+// node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/Object.getPrototypeOf.js
 var require_Object_getPrototypeOf = __commonJS({
-  "../../node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/Object.getPrototypeOf.js"(exports, module) {
+  "node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/Object.getPrototypeOf.js"(exports, module) {
     "use strict";
     var $Object = require_es_object_atoms();
     module.exports = $Object.getPrototypeOf || null;
   }
 });
 
-// ../../node_modules/.pnpm/function-bind@1.1.2/node_modules/function-bind/implementation.js
+// node_modules/.pnpm/function-bind@1.1.2/node_modules/function-bind/implementation.js
 var require_implementation = __commonJS({
-  "../../node_modules/.pnpm/function-bind@1.1.2/node_modules/function-bind/implementation.js"(exports, module) {
+  "node_modules/.pnpm/function-bind@1.1.2/node_modules/function-bind/implementation.js"(exports, module) {
     "use strict";
     var ERROR_MESSAGE = "Function.prototype.bind called on incompatible ";
     var toStr = Object.prototype.toString;
@@ -16840,42 +16840,42 @@ var require_implementation = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/function-bind@1.1.2/node_modules/function-bind/index.js
+// node_modules/.pnpm/function-bind@1.1.2/node_modules/function-bind/index.js
 var require_function_bind = __commonJS({
-  "../../node_modules/.pnpm/function-bind@1.1.2/node_modules/function-bind/index.js"(exports, module) {
+  "node_modules/.pnpm/function-bind@1.1.2/node_modules/function-bind/index.js"(exports, module) {
     "use strict";
     var implementation = require_implementation();
     module.exports = Function.prototype.bind || implementation;
   }
 });
 
-// ../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/functionCall.js
+// node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/functionCall.js
 var require_functionCall = __commonJS({
-  "../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/functionCall.js"(exports, module) {
+  "node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/functionCall.js"(exports, module) {
     "use strict";
     module.exports = Function.prototype.call;
   }
 });
 
-// ../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/functionApply.js
+// node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/functionApply.js
 var require_functionApply = __commonJS({
-  "../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/functionApply.js"(exports, module) {
+  "node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/functionApply.js"(exports, module) {
     "use strict";
     module.exports = Function.prototype.apply;
   }
 });
 
-// ../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/reflectApply.js
+// node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/reflectApply.js
 var require_reflectApply = __commonJS({
-  "../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/reflectApply.js"(exports, module) {
+  "node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/reflectApply.js"(exports, module) {
     "use strict";
     module.exports = typeof Reflect !== "undefined" && Reflect && Reflect.apply;
   }
 });
 
-// ../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/actualApply.js
+// node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/actualApply.js
 var require_actualApply = __commonJS({
-  "../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/actualApply.js"(exports, module) {
+  "node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/actualApply.js"(exports, module) {
     "use strict";
     var bind = require_function_bind();
     var $apply = require_functionApply();
@@ -16885,9 +16885,9 @@ var require_actualApply = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/index.js
+// node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/index.js
 var require_call_bind_apply_helpers = __commonJS({
-  "../../node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/index.js"(exports, module) {
+  "node_modules/.pnpm/call-bind-apply-helpers@1.0.2/node_modules/call-bind-apply-helpers/index.js"(exports, module) {
     "use strict";
     var bind = require_function_bind();
     var $TypeError = require_type();
@@ -16902,9 +16902,9 @@ var require_call_bind_apply_helpers = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/dunder-proto@1.0.1/node_modules/dunder-proto/get.js
+// node_modules/.pnpm/dunder-proto@1.0.1/node_modules/dunder-proto/get.js
 var require_get = __commonJS({
-  "../../node_modules/.pnpm/dunder-proto@1.0.1/node_modules/dunder-proto/get.js"(exports, module) {
+  "node_modules/.pnpm/dunder-proto@1.0.1/node_modules/dunder-proto/get.js"(exports, module) {
     "use strict";
     var callBind = require_call_bind_apply_helpers();
     var gOPD = require_gopd();
@@ -16933,9 +16933,9 @@ var require_get = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/index.js
+// node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/index.js
 var require_get_proto = __commonJS({
-  "../../node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/index.js"(exports, module) {
+  "node_modules/.pnpm/get-proto@1.0.1/node_modules/get-proto/index.js"(exports, module) {
     "use strict";
     var reflectGetProto = require_Reflect_getPrototypeOf();
     var originalGetProto = require_Object_getPrototypeOf();
@@ -16953,9 +16953,9 @@ var require_get_proto = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/hasown@2.0.4/node_modules/hasown/index.js
+// node_modules/.pnpm/hasown@2.0.4/node_modules/hasown/index.js
 var require_hasown = __commonJS({
-  "../../node_modules/.pnpm/hasown@2.0.4/node_modules/hasown/index.js"(exports, module) {
+  "node_modules/.pnpm/hasown@2.0.4/node_modules/hasown/index.js"(exports, module) {
     "use strict";
     var call = Function.prototype.call;
     var $hasOwn = Object.prototype.hasOwnProperty;
@@ -16964,9 +16964,9 @@ var require_hasown = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/get-intrinsic@1.3.0/node_modules/get-intrinsic/index.js
+// node_modules/.pnpm/get-intrinsic@1.3.0/node_modules/get-intrinsic/index.js
 var require_get_intrinsic = __commonJS({
-  "../../node_modules/.pnpm/get-intrinsic@1.3.0/node_modules/get-intrinsic/index.js"(exports, module) {
+  "node_modules/.pnpm/get-intrinsic@1.3.0/node_modules/get-intrinsic/index.js"(exports, module) {
     "use strict";
     var undefined2;
     var $Object = require_es_object_atoms();
@@ -17295,9 +17295,9 @@ var require_get_intrinsic = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/call-bound@1.0.4/node_modules/call-bound/index.js
+// node_modules/.pnpm/call-bound@1.0.4/node_modules/call-bound/index.js
 var require_call_bound = __commonJS({
-  "../../node_modules/.pnpm/call-bound@1.0.4/node_modules/call-bound/index.js"(exports, module) {
+  "node_modules/.pnpm/call-bound@1.0.4/node_modules/call-bound/index.js"(exports, module) {
     "use strict";
     var GetIntrinsic = require_get_intrinsic();
     var callBindBasic = require_call_bind_apply_helpers();
@@ -17318,9 +17318,9 @@ var require_call_bound = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/side-channel-map@1.0.1/node_modules/side-channel-map/index.js
+// node_modules/.pnpm/side-channel-map@1.0.1/node_modules/side-channel-map/index.js
 var require_side_channel_map = __commonJS({
-  "../../node_modules/.pnpm/side-channel-map@1.0.1/node_modules/side-channel-map/index.js"(exports, module) {
+  "node_modules/.pnpm/side-channel-map@1.0.1/node_modules/side-channel-map/index.js"(exports, module) {
     "use strict";
     var GetIntrinsic = require_get_intrinsic();
     var callBound = require_call_bound();
@@ -17374,9 +17374,9 @@ var require_side_channel_map = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/side-channel-weakmap@1.0.2/node_modules/side-channel-weakmap/index.js
+// node_modules/.pnpm/side-channel-weakmap@1.0.2/node_modules/side-channel-weakmap/index.js
 var require_side_channel_weakmap = __commonJS({
-  "../../node_modules/.pnpm/side-channel-weakmap@1.0.2/node_modules/side-channel-weakmap/index.js"(exports, module) {
+  "node_modules/.pnpm/side-channel-weakmap@1.0.2/node_modules/side-channel-weakmap/index.js"(exports, module) {
     "use strict";
     var GetIntrinsic = require_get_intrinsic();
     var callBound = require_call_bound();
@@ -17447,9 +17447,9 @@ var require_side_channel_weakmap = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/side-channel@1.1.0/node_modules/side-channel/index.js
+// node_modules/.pnpm/side-channel@1.1.0/node_modules/side-channel/index.js
 var require_side_channel = __commonJS({
-  "../../node_modules/.pnpm/side-channel@1.1.0/node_modules/side-channel/index.js"(exports, module) {
+  "node_modules/.pnpm/side-channel@1.1.0/node_modules/side-channel/index.js"(exports, module) {
     "use strict";
     var $TypeError = require_type();
     var inspect = require_object_inspect();
@@ -17486,9 +17486,9 @@ var require_side_channel = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/formats.js
+// node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/formats.js
 var require_formats = __commonJS({
-  "../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/formats.js"(exports, module) {
+  "node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/formats.js"(exports, module) {
     "use strict";
     var replace = String.prototype.replace;
     var percentTwenties = /%20/g;
@@ -17512,9 +17512,9 @@ var require_formats = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/utils.js
+// node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/utils.js
 var require_utils2 = __commonJS({
-  "../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/utils.js"(exports, module) {
+  "node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/utils.js"(exports, module) {
     "use strict";
     var formats = require_formats();
     var getSideChannel = require_side_channel();
@@ -17776,9 +17776,9 @@ var require_utils2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/stringify.js
+// node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/stringify.js
 var require_stringify = __commonJS({
-  "../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/stringify.js"(exports, module) {
+  "node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/stringify.js"(exports, module) {
     "use strict";
     var getSideChannel = require_side_channel();
     var utils = require_utils2();
@@ -18059,9 +18059,9 @@ var require_stringify = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/parse.js
+// node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/parse.js
 var require_parse = __commonJS({
-  "../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/parse.js"(exports, module) {
+  "node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/parse.js"(exports, module) {
     "use strict";
     var utils = require_utils2();
     var has = Object.prototype.hasOwnProperty;
@@ -18358,9 +18358,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/index.js
+// node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/index.js
 var require_lib2 = __commonJS({
-  "../../node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/index.js"(exports, module) {
+  "node_modules/.pnpm/qs@6.15.0/node_modules/qs/lib/index.js"(exports, module) {
     "use strict";
     var stringify = require_stringify();
     var parse3 = require_parse();
@@ -18373,9 +18373,9 @@ var require_lib2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/urlencoded.js
+// node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/urlencoded.js
 var require_urlencoded = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/urlencoded.js"(exports, module) {
+  "node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/lib/types/urlencoded.js"(exports, module) {
     "use strict";
     var createError = require_http_errors();
     var debug = require_src()("body-parser:urlencoded");
@@ -18461,9 +18461,9 @@ var require_urlencoded = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/index.js
+// node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/index.js
 var require_body_parser = __commonJS({
-  "../../node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/index.js"(exports, module) {
+  "node_modules/.pnpm/body-parser@2.2.2/node_modules/body-parser/index.js"(exports, module) {
     "use strict";
     exports = module.exports = bodyParser;
     Object.defineProperty(exports, "json", {
@@ -18492,9 +18492,9 @@ var require_body_parser = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/merge-descriptors@2.0.0/node_modules/merge-descriptors/index.js
+// node_modules/.pnpm/merge-descriptors@2.0.0/node_modules/merge-descriptors/index.js
 var require_merge_descriptors = __commonJS({
-  "../../node_modules/.pnpm/merge-descriptors@2.0.0/node_modules/merge-descriptors/index.js"(exports, module) {
+  "node_modules/.pnpm/merge-descriptors@2.0.0/node_modules/merge-descriptors/index.js"(exports, module) {
     "use strict";
     function mergeDescriptors(destination, source, overwrite = true) {
       if (!destination) {
@@ -18516,9 +18516,9 @@ var require_merge_descriptors = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/encodeurl@2.0.0/node_modules/encodeurl/index.js
+// node_modules/.pnpm/encodeurl@2.0.0/node_modules/encodeurl/index.js
 var require_encodeurl = __commonJS({
-  "../../node_modules/.pnpm/encodeurl@2.0.0/node_modules/encodeurl/index.js"(exports, module) {
+  "node_modules/.pnpm/encodeurl@2.0.0/node_modules/encodeurl/index.js"(exports, module) {
     "use strict";
     module.exports = encodeUrl;
     var ENCODE_CHARS_REGEXP = /(?:[^\x21\x23-\x3B\x3D\x3F-\x5F\x61-\x7A\x7C\x7E]|%(?:[^0-9A-Fa-f]|[0-9A-Fa-f][^0-9A-Fa-f]|$))+/g;
@@ -18530,9 +18530,9 @@ var require_encodeurl = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/escape-html@1.0.3/node_modules/escape-html/index.js
+// node_modules/.pnpm/escape-html@1.0.3/node_modules/escape-html/index.js
 var require_escape_html = __commonJS({
-  "../../node_modules/.pnpm/escape-html@1.0.3/node_modules/escape-html/index.js"(exports, module) {
+  "node_modules/.pnpm/escape-html@1.0.3/node_modules/escape-html/index.js"(exports, module) {
     "use strict";
     var matchHtmlRegExp = /["'&<>]/;
     module.exports = escapeHtml;
@@ -18577,9 +18577,9 @@ var require_escape_html = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/parseurl@1.3.3/node_modules/parseurl/index.js
+// node_modules/.pnpm/parseurl@1.3.3/node_modules/parseurl/index.js
 var require_parseurl = __commonJS({
-  "../../node_modules/.pnpm/parseurl@1.3.3/node_modules/parseurl/index.js"(exports, module) {
+  "node_modules/.pnpm/parseurl@1.3.3/node_modules/parseurl/index.js"(exports, module) {
     "use strict";
     var url2 = __require("url");
     var parse3 = url2.parse;
@@ -18661,9 +18661,9 @@ var require_parseurl = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/finalhandler@2.1.1/node_modules/finalhandler/index.js
+// node_modules/.pnpm/finalhandler@2.1.1/node_modules/finalhandler/index.js
 var require_finalhandler = __commonJS({
-  "../../node_modules/.pnpm/finalhandler@2.1.1/node_modules/finalhandler/index.js"(exports, module) {
+  "node_modules/.pnpm/finalhandler@2.1.1/node_modules/finalhandler/index.js"(exports, module) {
     "use strict";
     var debug = require_src()("finalhandler");
     var encodeUrl = require_encodeurl();
@@ -18788,9 +18788,9 @@ var require_finalhandler = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/view.js
+// node_modules/.pnpm/express@5.2.1/node_modules/express/lib/view.js
 var require_view = __commonJS({
-  "../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/view.js"(exports, module) {
+  "node_modules/.pnpm/express@5.2.1/node_modules/express/lib/view.js"(exports, module) {
     "use strict";
     var debug = require_src()("express:view");
     var path4 = __require("node:path");
@@ -18882,9 +18882,9 @@ var require_view = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/etag@1.8.1/node_modules/etag/index.js
+// node_modules/.pnpm/etag@1.8.1/node_modules/etag/index.js
 var require_etag = __commonJS({
-  "../../node_modules/.pnpm/etag@1.8.1/node_modules/etag/index.js"(exports, module) {
+  "node_modules/.pnpm/etag@1.8.1/node_modules/etag/index.js"(exports, module) {
     "use strict";
     module.exports = etag;
     var crypto3 = __require("crypto");
@@ -18924,9 +18924,9 @@ var require_etag = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/forwarded@0.2.0/node_modules/forwarded/index.js
+// node_modules/.pnpm/forwarded@0.2.0/node_modules/forwarded/index.js
 var require_forwarded = __commonJS({
-  "../../node_modules/.pnpm/forwarded@0.2.0/node_modules/forwarded/index.js"(exports, module) {
+  "node_modules/.pnpm/forwarded@0.2.0/node_modules/forwarded/index.js"(exports, module) {
     "use strict";
     module.exports = forwarded;
     function forwarded(req) {
@@ -18971,9 +18971,9 @@ var require_forwarded = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/ipaddr.js@1.9.1/node_modules/ipaddr.js/lib/ipaddr.js
+// node_modules/.pnpm/ipaddr.js@1.9.1/node_modules/ipaddr.js/lib/ipaddr.js
 var require_ipaddr = __commonJS({
-  "../../node_modules/.pnpm/ipaddr.js@1.9.1/node_modules/ipaddr.js/lib/ipaddr.js"(exports, module) {
+  "node_modules/.pnpm/ipaddr.js@1.9.1/node_modules/ipaddr.js/lib/ipaddr.js"(exports, module) {
     (function() {
       var expandIPv6, ipaddr, ipv4Part, ipv4Regexes, ipv6Part, ipv6Regexes, matchCIDR, root, zoneIndex;
       ipaddr = {};
@@ -19593,9 +19593,9 @@ var require_ipaddr = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/proxy-addr@2.0.7/node_modules/proxy-addr/index.js
+// node_modules/.pnpm/proxy-addr@2.0.7/node_modules/proxy-addr/index.js
 var require_proxy_addr = __commonJS({
-  "../../node_modules/.pnpm/proxy-addr@2.0.7/node_modules/proxy-addr/index.js"(exports, module) {
+  "node_modules/.pnpm/proxy-addr@2.0.7/node_modules/proxy-addr/index.js"(exports, module) {
     "use strict";
     module.exports = proxyaddr;
     module.exports.all = alladdrs;
@@ -19752,9 +19752,9 @@ var require_proxy_addr = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/utils.js
+// node_modules/.pnpm/express@5.2.1/node_modules/express/lib/utils.js
 var require_utils3 = __commonJS({
-  "../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/utils.js"(exports) {
+  "node_modules/.pnpm/express@5.2.1/node_modules/express/lib/utils.js"(exports) {
     "use strict";
     var { METHODS } = __require("node:http");
     var contentType = require_content_type();
@@ -19879,9 +19879,9 @@ var require_utils3 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/wrappy@1.0.2/node_modules/wrappy/wrappy.js
+// node_modules/.pnpm/wrappy@1.0.2/node_modules/wrappy/wrappy.js
 var require_wrappy = __commonJS({
-  "../../node_modules/.pnpm/wrappy@1.0.2/node_modules/wrappy/wrappy.js"(exports, module) {
+  "node_modules/.pnpm/wrappy@1.0.2/node_modules/wrappy/wrappy.js"(exports, module) {
     module.exports = wrappy;
     function wrappy(fn, cb) {
       if (fn && cb) return wrappy(fn)(cb);
@@ -19909,9 +19909,9 @@ var require_wrappy = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/once@1.4.0/node_modules/once/once.js
+// node_modules/.pnpm/once@1.4.0/node_modules/once/once.js
 var require_once = __commonJS({
-  "../../node_modules/.pnpm/once@1.4.0/node_modules/once/once.js"(exports, module) {
+  "node_modules/.pnpm/once@1.4.0/node_modules/once/once.js"(exports, module) {
     var wrappy = require_wrappy();
     module.exports = wrappy(once);
     module.exports.strict = wrappy(onceStrict);
@@ -19953,9 +19953,9 @@ var require_once = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/is-promise@4.0.0/node_modules/is-promise/index.js
+// node_modules/.pnpm/is-promise@4.0.0/node_modules/is-promise/index.js
 var require_is_promise = __commonJS({
-  "../../node_modules/.pnpm/is-promise@4.0.0/node_modules/is-promise/index.js"(exports, module) {
+  "node_modules/.pnpm/is-promise@4.0.0/node_modules/is-promise/index.js"(exports, module) {
     module.exports = isPromise;
     module.exports.default = isPromise;
     function isPromise(obj) {
@@ -19964,9 +19964,9 @@ var require_is_promise = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/path-to-regexp@8.3.0/node_modules/path-to-regexp/dist/index.js
+// node_modules/.pnpm/path-to-regexp@8.3.0/node_modules/path-to-regexp/dist/index.js
 var require_dist = __commonJS({
-  "../../node_modules/.pnpm/path-to-regexp@8.3.0/node_modules/path-to-regexp/dist/index.js"(exports) {
+  "node_modules/.pnpm/path-to-regexp@8.3.0/node_modules/path-to-regexp/dist/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.PathError = exports.TokenData = void 0;
@@ -20319,9 +20319,9 @@ var require_dist = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js
+// node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js
 var require_layer = __commonJS({
-  "../../node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js"(exports, module) {
+  "node_modules/.pnpm/router@2.2.0/node_modules/router/lib/layer.js"(exports, module) {
     "use strict";
     var isPromise = require_is_promise();
     var pathRegexp = require_dist();
@@ -20469,9 +20469,9 @@ var require_layer = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/router@2.2.0/node_modules/router/lib/route.js
+// node_modules/.pnpm/router@2.2.0/node_modules/router/lib/route.js
 var require_route = __commonJS({
-  "../../node_modules/.pnpm/router@2.2.0/node_modules/router/lib/route.js"(exports, module) {
+  "node_modules/.pnpm/router@2.2.0/node_modules/router/lib/route.js"(exports, module) {
     "use strict";
     var debug = require_src()("router:route");
     var Layer = require_layer();
@@ -20589,9 +20589,9 @@ var require_route = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/router@2.2.0/node_modules/router/index.js
+// node_modules/.pnpm/router@2.2.0/node_modules/router/index.js
 var require_router = __commonJS({
-  "../../node_modules/.pnpm/router@2.2.0/node_modules/router/index.js"(exports, module) {
+  "node_modules/.pnpm/router@2.2.0/node_modules/router/index.js"(exports, module) {
     "use strict";
     var isPromise = require_is_promise();
     var Layer = require_layer();
@@ -20603,27 +20603,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module.exports = Router22;
+    module.exports = Router25;
     module.exports.Route = Route;
-    function Router22(options) {
-      if (!(this instanceof Router22)) {
-        return new Router22(options);
+    function Router25(options) {
+      if (!(this instanceof Router25)) {
+        return new Router25(options);
       }
       const opts = options || {};
-      function router22(req, res, next) {
-        router22.handle(req, res, next);
+      function router25(req, res, next) {
+        router25.handle(req, res, next);
       }
-      Object.setPrototypeOf(router22, this);
-      router22.caseSensitive = opts.caseSensitive;
-      router22.mergeParams = opts.mergeParams;
-      router22.params = {};
-      router22.strict = opts.strict;
-      router22.stack = [];
-      return router22;
+      Object.setPrototypeOf(router25, this);
+      router25.caseSensitive = opts.caseSensitive;
+      router25.mergeParams = opts.mergeParams;
+      router25.params = {};
+      router25.strict = opts.strict;
+      router25.stack = [];
+      return router25;
     }
-    Router22.prototype = function() {
+    Router25.prototype = function() {
     };
-    Router22.prototype.param = function param(name, fn) {
+    Router25.prototype.param = function param(name, fn) {
       if (!name) {
         throw new TypeError("argument name is required");
       }
@@ -20643,7 +20643,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router22.prototype.handle = function handle(req, res, callback) {
+    Router25.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -20770,7 +20770,7 @@ var require_router = __commonJS({
         }
       }
     };
-    Router22.prototype.use = function use(handler) {
+    Router25.prototype.use = function use(handler) {
       let offset = 0;
       let path4 = "/";
       if (typeof handler !== "function") {
@@ -20803,7 +20803,7 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router22.prototype.route = function route(path4) {
+    Router25.prototype.route = function route(path4) {
       const route2 = new Route(path4);
       const layer = new Layer(path4, {
         sensitive: this.caseSensitive,
@@ -20818,7 +20818,7 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router22.prototype[method] = function(path4) {
+      Router25.prototype[method] = function(path4) {
         const route = this.route(path4);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
@@ -20987,9 +20987,9 @@ var require_router = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/application.js
+// node_modules/.pnpm/express@5.2.1/node_modules/express/lib/application.js
 var require_application = __commonJS({
-  "../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/application.js"(exports, module) {
+  "node_modules/.pnpm/express@5.2.1/node_modules/express/lib/application.js"(exports, module) {
     "use strict";
     var finalhandler = require_finalhandler();
     var debug = require_src()("express:application");
@@ -21001,13 +21001,13 @@ var require_application = __commonJS({
     var compileTrust = require_utils3().compileTrust;
     var resolve = __require("node:path").resolve;
     var once = require_once();
-    var Router22 = require_router();
+    var Router25 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports = module.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init() {
-      var router22 = null;
+      var router25 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -21016,13 +21016,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router22 === null) {
-            router22 = new Router22({
+          if (router25 === null) {
+            router25 = new Router25({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router22;
+          return router25;
         }
       });
     };
@@ -21093,15 +21093,15 @@ var require_application = __commonJS({
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router22 = this.router;
+      var router25 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router22.use(path4, fn2);
+          return router25.use(path4, fn2);
         }
         debug(".use app under %s", path4);
         fn2.mountpath = path4;
         fn2.parent = this;
-        router22.use(path4, function mounted_app(req, res, next) {
+        router25.use(path4, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -21248,9 +21248,9 @@ var require_application = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/charset.js
+// node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/charset.js
 var require_charset = __commonJS({
-  "../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/charset.js"(exports, module) {
+  "node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/charset.js"(exports, module) {
     "use strict";
     module.exports = preferredCharsets;
     module.exports.preferredCharsets = preferredCharsets;
@@ -21335,9 +21335,9 @@ var require_charset = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/encoding.js
+// node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/encoding.js
 var require_encoding = __commonJS({
-  "../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/encoding.js"(exports, module) {
+  "node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/encoding.js"(exports, module) {
     "use strict";
     module.exports = preferredEncodings;
     module.exports.preferredEncodings = preferredEncodings;
@@ -21448,9 +21448,9 @@ var require_encoding = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/language.js
+// node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/language.js
 var require_language = __commonJS({
-  "../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/language.js"(exports, module) {
+  "node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/language.js"(exports, module) {
     "use strict";
     module.exports = preferredLanguages;
     module.exports.preferredLanguages = preferredLanguages;
@@ -21543,9 +21543,9 @@ var require_language = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/mediaType.js
+// node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/mediaType.js
 var require_mediaType = __commonJS({
-  "../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/mediaType.js"(exports, module) {
+  "node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/lib/mediaType.js"(exports, module) {
     "use strict";
     module.exports = preferredMediaTypes;
     module.exports.preferredMediaTypes = preferredMediaTypes;
@@ -21705,9 +21705,9 @@ var require_mediaType = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/index.js
+// node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/index.js
 var require_negotiator = __commonJS({
-  "../../node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/index.js"(exports, module) {
+  "node_modules/.pnpm/negotiator@1.0.0/node_modules/negotiator/index.js"(exports, module) {
     "use strict";
     var preferredCharsets = require_charset();
     var preferredEncodings = require_encoding();
@@ -21761,9 +21761,9 @@ var require_negotiator = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/accepts@2.0.0/node_modules/accepts/index.js
+// node_modules/.pnpm/accepts@2.0.0/node_modules/accepts/index.js
 var require_accepts = __commonJS({
-  "../../node_modules/.pnpm/accepts@2.0.0/node_modules/accepts/index.js"(exports, module) {
+  "node_modules/.pnpm/accepts@2.0.0/node_modules/accepts/index.js"(exports, module) {
     "use strict";
     var Negotiator = require_negotiator();
     var mime = require_mime_types();
@@ -21842,9 +21842,9 @@ var require_accepts = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/fresh@2.0.0/node_modules/fresh/index.js
+// node_modules/.pnpm/fresh@2.0.0/node_modules/fresh/index.js
 var require_fresh = __commonJS({
-  "../../node_modules/.pnpm/fresh@2.0.0/node_modules/fresh/index.js"(exports, module) {
+  "node_modules/.pnpm/fresh@2.0.0/node_modules/fresh/index.js"(exports, module) {
     "use strict";
     var CACHE_CONTROL_NO_CACHE_REGEXP = /(?:^|,)\s*?no-cache\s*?(?:,|$)/;
     module.exports = fresh;
@@ -21914,9 +21914,9 @@ var require_fresh = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/range-parser@1.2.1/node_modules/range-parser/index.js
+// node_modules/.pnpm/range-parser@1.2.1/node_modules/range-parser/index.js
 var require_range_parser = __commonJS({
-  "../../node_modules/.pnpm/range-parser@1.2.1/node_modules/range-parser/index.js"(exports, module) {
+  "node_modules/.pnpm/range-parser@1.2.1/node_modules/range-parser/index.js"(exports, module) {
     "use strict";
     module.exports = rangeParser;
     function rangeParser(size, str, options) {
@@ -21995,9 +21995,9 @@ var require_range_parser = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/request.js
+// node_modules/.pnpm/express@5.2.1/node_modules/express/lib/request.js
 var require_request = __commonJS({
-  "../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/request.js"(exports, module) {
+  "node_modules/.pnpm/express@5.2.1/node_modules/express/lib/request.js"(exports, module) {
     "use strict";
     var accepts = require_accepts();
     var isIP = __require("node:net").isIP;
@@ -22143,9 +22143,9 @@ var require_request = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/content-disposition@1.0.1/node_modules/content-disposition/index.js
+// node_modules/.pnpm/content-disposition@1.0.1/node_modules/content-disposition/index.js
 var require_content_disposition = __commonJS({
-  "../../node_modules/.pnpm/content-disposition@1.0.1/node_modules/content-disposition/index.js"(exports, module) {
+  "node_modules/.pnpm/content-disposition@1.0.1/node_modules/content-disposition/index.js"(exports, module) {
     "use strict";
     module.exports = contentDisposition;
     module.exports.parse = parse3;
@@ -22306,9 +22306,9 @@ var require_content_disposition = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js
+// node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js
 var require_cookie_signature = __commonJS({
-  "../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js"(exports) {
+  "node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js"(exports) {
     var crypto3 = __require("crypto");
     exports.sign = function(val, secret) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
@@ -22324,9 +22324,9 @@ var require_cookie_signature = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/cookie@0.7.2/node_modules/cookie/index.js
+// node_modules/.pnpm/cookie@0.7.2/node_modules/cookie/index.js
 var require_cookie = __commonJS({
-  "../../node_modules/.pnpm/cookie@0.7.2/node_modules/cookie/index.js"(exports) {
+  "node_modules/.pnpm/cookie@0.7.2/node_modules/cookie/index.js"(exports) {
     "use strict";
     exports.parse = parse3;
     exports.serialize = serialize2;
@@ -22490,9 +22490,9 @@ var require_cookie = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/send@1.2.1/node_modules/send/index.js
+// node_modules/.pnpm/send@1.2.1/node_modules/send/index.js
 var require_send = __commonJS({
-  "../../node_modules/.pnpm/send@1.2.1/node_modules/send/index.js"(exports, module) {
+  "node_modules/.pnpm/send@1.2.1/node_modules/send/index.js"(exports, module) {
     "use strict";
     var createError = require_http_errors();
     var debug = require_src()("send");
@@ -22973,9 +22973,9 @@ var require_send = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/vary@1.1.2/node_modules/vary/index.js
+// node_modules/.pnpm/vary@1.1.2/node_modules/vary/index.js
 var require_vary = __commonJS({
-  "../../node_modules/.pnpm/vary@1.1.2/node_modules/vary/index.js"(exports, module) {
+  "node_modules/.pnpm/vary@1.1.2/node_modules/vary/index.js"(exports, module) {
     "use strict";
     module.exports = vary;
     module.exports.append = append;
@@ -23046,9 +23046,9 @@ var require_vary = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/response.js
+// node_modules/.pnpm/express@5.2.1/node_modules/express/lib/response.js
 var require_response = __commonJS({
-  "../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/response.js"(exports, module) {
+  "node_modules/.pnpm/express@5.2.1/node_modules/express/lib/response.js"(exports, module) {
     "use strict";
     var contentDisposition = require_content_disposition();
     var createError = require_http_errors();
@@ -23516,9 +23516,9 @@ var require_response = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/serve-static@2.2.1/node_modules/serve-static/index.js
+// node_modules/.pnpm/serve-static@2.2.1/node_modules/serve-static/index.js
 var require_serve_static = __commonJS({
-  "../../node_modules/.pnpm/serve-static@2.2.1/node_modules/serve-static/index.js"(exports, module) {
+  "node_modules/.pnpm/serve-static@2.2.1/node_modules/serve-static/index.js"(exports, module) {
     "use strict";
     var encodeUrl = require_encodeurl();
     var escapeHtml = require_escape_html();
@@ -23620,15 +23620,15 @@ var require_serve_static = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/express.js
+// node_modules/.pnpm/express@5.2.1/node_modules/express/lib/express.js
 var require_express = __commonJS({
-  "../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/express.js"(exports, module) {
+  "node_modules/.pnpm/express@5.2.1/node_modules/express/lib/express.js"(exports, module) {
     "use strict";
     var bodyParser = require_body_parser();
     var EventEmitter = __require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router22 = require_router();
+    var Router25 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -23650,8 +23650,8 @@ var require_express = __commonJS({
     exports.application = proto;
     exports.request = req;
     exports.response = res;
-    exports.Route = Router22.Route;
-    exports.Router = Router22;
+    exports.Route = Router25.Route;
+    exports.Router = Router25;
     exports.json = bodyParser.json;
     exports.raw = bodyParser.raw;
     exports.static = require_serve_static();
@@ -23660,17 +23660,17 @@ var require_express = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/express@5.2.1/node_modules/express/index.js
+// node_modules/.pnpm/express@5.2.1/node_modules/express/index.js
 var require_express2 = __commonJS({
-  "../../node_modules/.pnpm/express@5.2.1/node_modules/express/index.js"(exports, module) {
+  "node_modules/.pnpm/express@5.2.1/node_modules/express/index.js"(exports, module) {
     "use strict";
     module.exports = require_express();
   }
 });
 
-// ../../node_modules/.pnpm/object-assign@4.1.1/node_modules/object-assign/index.js
+// node_modules/.pnpm/object-assign@4.1.1/node_modules/object-assign/index.js
 var require_object_assign = __commonJS({
-  "../../node_modules/.pnpm/object-assign@4.1.1/node_modules/object-assign/index.js"(exports, module) {
+  "node_modules/.pnpm/object-assign@4.1.1/node_modules/object-assign/index.js"(exports, module) {
     "use strict";
     var getOwnPropertySymbols = Object.getOwnPropertySymbols;
     var hasOwnProperty = Object.prototype.hasOwnProperty;
@@ -23738,9 +23738,9 @@ var require_object_assign = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/cors@2.8.6/node_modules/cors/lib/index.js
+// node_modules/.pnpm/cors@2.8.6/node_modules/cors/lib/index.js
 var require_lib3 = __commonJS({
-  "../../node_modules/.pnpm/cors@2.8.6/node_modules/cors/lib/index.js"(exports, module) {
+  "node_modules/.pnpm/cors@2.8.6/node_modules/cors/lib/index.js"(exports, module) {
     (function() {
       "use strict";
       var assign = require_object_assign();
@@ -23946,9 +23946,9 @@ var require_lib3 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-helpers.js
+// node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-helpers.js
 var require_err_helpers = __commonJS({
-  "../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-helpers.js"(exports, module) {
+  "node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-helpers.js"(exports, module) {
     "use strict";
     var isErrorLike = (err) => {
       return err && typeof err.message === "string";
@@ -24003,9 +24003,9 @@ var require_err_helpers = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-proto.js
+// node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-proto.js
 var require_err_proto = __commonJS({
-  "../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-proto.js"(exports, module) {
+  "node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-proto.js"(exports, module) {
     "use strict";
     var seen = /* @__PURE__ */ Symbol("circular-ref-tag");
     var rawSymbol = /* @__PURE__ */ Symbol("pino-raw-err-ref");
@@ -24054,9 +24054,9 @@ var require_err_proto = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err.js
+// node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err.js
 var require_err = __commonJS({
-  "../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err.js"(exports, module) {
+  "node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err.js"(exports, module) {
     "use strict";
     module.exports = errSerializer;
     var { messageWithCauses, stackWithCauses, isErrorLike } = require_err_helpers();
@@ -24094,9 +24094,9 @@ var require_err = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-with-cause.js
+// node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-with-cause.js
 var require_err_with_cause = __commonJS({
-  "../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-with-cause.js"(exports, module) {
+  "node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/err-with-cause.js"(exports, module) {
     "use strict";
     module.exports = errWithCauseSerializer;
     var { isErrorLike } = require_err_helpers();
@@ -24137,9 +24137,9 @@ var require_err_with_cause = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/req.js
+// node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/req.js
 var require_req = __commonJS({
-  "../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/req.js"(exports, module) {
+  "node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/req.js"(exports, module) {
     "use strict";
     module.exports = {
       mapHttpRequest,
@@ -24232,9 +24232,9 @@ var require_req = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/res.js
+// node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/res.js
 var require_res = __commonJS({
-  "../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/res.js"(exports, module) {
+  "node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/lib/res.js"(exports, module) {
     "use strict";
     module.exports = {
       mapHttpResponse,
@@ -24281,9 +24281,9 @@ var require_res = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/index.js
+// node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/index.js
 var require_pino_std_serializers = __commonJS({
-  "../../node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/index.js"(exports, module) {
+  "node_modules/.pnpm/pino-std-serializers@7.1.0/node_modules/pino-std-serializers/index.js"(exports, module) {
     "use strict";
     var errSerializer = require_err();
     var errWithCauseSerializer = require_err_with_cause();
@@ -24318,9 +24318,9 @@ var require_pino_std_serializers = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/caller.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/caller.js
 var require_caller = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/caller.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/caller.js"(exports, module) {
     "use strict";
     function noOpPrepareStackTrace(_, stack) {
       return stack;
@@ -24346,9 +24346,9 @@ var require_caller = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/@pinojs+redact@0.4.0/node_modules/@pinojs/redact/index.js
+// node_modules/.pnpm/@pinojs+redact@0.4.0/node_modules/@pinojs/redact/index.js
 var require_redact = __commonJS({
-  "../../node_modules/.pnpm/@pinojs+redact@0.4.0/node_modules/@pinojs/redact/index.js"(exports, module) {
+  "node_modules/.pnpm/@pinojs+redact@0.4.0/node_modules/@pinojs/redact/index.js"(exports, module) {
     "use strict";
     function deepClone(obj) {
       if (obj === null || typeof obj !== "object") {
@@ -24779,9 +24779,9 @@ var require_redact = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/symbols.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/symbols.js
 var require_symbols = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/symbols.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/symbols.js"(exports, module) {
     "use strict";
     var setLevelSym = /* @__PURE__ */ Symbol("pino.setLevel");
     var getLevelSym = /* @__PURE__ */ Symbol("pino.getLevel");
@@ -24850,9 +24850,9 @@ var require_symbols = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/redaction.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/redaction.js
 var require_redaction = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/redaction.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/redaction.js"(exports, module) {
     "use strict";
     var Redact = require_redact();
     var { redactFmtSym, wildcardFirstSym } = require_symbols();
@@ -24932,9 +24932,9 @@ var require_redaction = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/time.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/time.js
 var require_time = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/time.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/time.js"(exports, module) {
     "use strict";
     var nullTime = () => "";
     var epochTime = () => `,"time":${Date.now()}`;
@@ -24963,9 +24963,9 @@ var require_time = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/quick-format-unescaped@4.0.4/node_modules/quick-format-unescaped/index.js
+// node_modules/.pnpm/quick-format-unescaped@4.0.4/node_modules/quick-format-unescaped/index.js
 var require_quick_format_unescaped = __commonJS({
-  "../../node_modules/.pnpm/quick-format-unescaped@4.0.4/node_modules/quick-format-unescaped/index.js"(exports, module) {
+  "node_modules/.pnpm/quick-format-unescaped@4.0.4/node_modules/quick-format-unescaped/index.js"(exports, module) {
     "use strict";
     function tryStringify(o) {
       try {
@@ -25082,9 +25082,9 @@ var require_quick_format_unescaped = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/atomic-sleep@1.0.0/node_modules/atomic-sleep/index.js
+// node_modules/.pnpm/atomic-sleep@1.0.0/node_modules/atomic-sleep/index.js
 var require_atomic_sleep = __commonJS({
-  "../../node_modules/.pnpm/atomic-sleep@1.0.0/node_modules/atomic-sleep/index.js"(exports, module) {
+  "node_modules/.pnpm/atomic-sleep@1.0.0/node_modules/atomic-sleep/index.js"(exports, module) {
     "use strict";
     if (typeof SharedArrayBuffer !== "undefined" && typeof Atomics !== "undefined") {
       let sleep = function(ms) {
@@ -25117,9 +25117,9 @@ var require_atomic_sleep = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/sonic-boom@4.2.1/node_modules/sonic-boom/index.js
+// node_modules/.pnpm/sonic-boom@4.2.1/node_modules/sonic-boom/index.js
 var require_sonic_boom = __commonJS({
-  "../../node_modules/.pnpm/sonic-boom@4.2.1/node_modules/sonic-boom/index.js"(exports, module) {
+  "node_modules/.pnpm/sonic-boom@4.2.1/node_modules/sonic-boom/index.js"(exports, module) {
     "use strict";
     var fs4 = __require("fs");
     var EventEmitter = __require("events");
@@ -25704,9 +25704,9 @@ var require_sonic_boom = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/on-exit-leak-free@2.1.2/node_modules/on-exit-leak-free/index.js
+// node_modules/.pnpm/on-exit-leak-free@2.1.2/node_modules/on-exit-leak-free/index.js
 var require_on_exit_leak_free = __commonJS({
-  "../../node_modules/.pnpm/on-exit-leak-free@2.1.2/node_modules/on-exit-leak-free/index.js"(exports, module) {
+  "node_modules/.pnpm/on-exit-leak-free@2.1.2/node_modules/on-exit-leak-free/index.js"(exports, module) {
     "use strict";
     var refs = {
       exit: [],
@@ -25798,9 +25798,9 @@ var require_on_exit_leak_free = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/package.json
+// node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/package.json
 var require_package = __commonJS({
-  "../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/package.json"(exports, module) {
+  "node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/package.json"(exports, module) {
     module.exports = {
       name: "thread-stream",
       version: "3.1.0",
@@ -25861,9 +25861,9 @@ var require_package = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/lib/wait.js
+// node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/lib/wait.js
 var require_wait = __commonJS({
-  "../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/lib/wait.js"(exports, module) {
+  "node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/lib/wait.js"(exports, module) {
     "use strict";
     var MAX_TIMEOUT = 1e3;
     function wait(state, index, expected, timeout, done) {
@@ -25919,9 +25919,9 @@ var require_wait = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/lib/indexes.js
+// node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/lib/indexes.js
 var require_indexes = __commonJS({
-  "../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/lib/indexes.js"(exports, module) {
+  "node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/lib/indexes.js"(exports, module) {
     "use strict";
     var WRITE_INDEX = 4;
     var READ_INDEX = 8;
@@ -25932,9 +25932,9 @@ var require_indexes = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/index.js
+// node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/index.js
 var require_thread_stream = __commonJS({
-  "../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/index.js"(exports, module) {
+  "node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/index.js"(exports, module) {
     "use strict";
     var { version: version3 } = require_package();
     var { EventEmitter } = __require("events");
@@ -26355,9 +26355,9 @@ var require_thread_stream = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/transport.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/transport.js
 var require_transport = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/transport.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/transport.js"(exports, module) {
     "use strict";
     var { createRequire } = __require("module");
     var getCallers = require_caller();
@@ -26486,9 +26486,9 @@ var require_transport = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/tools.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/tools.js
 var require_tools = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/tools.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/tools.js"(exports, module) {
     "use strict";
     var diagChan = __require("node:diagnostics_channel");
     var format = require_quick_format_unescaped();
@@ -26823,9 +26823,9 @@ var require_tools = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/constants.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/constants.js
 var require_constants = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/constants.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/constants.js"(exports, module) {
     var DEFAULT_LEVELS = {
       trace: 10,
       debug: 20,
@@ -26845,9 +26845,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/levels.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/levels.js
 var require_levels = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/levels.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/levels.js"(exports, module) {
     "use strict";
     var {
       lsCacheSym,
@@ -27038,17 +27038,17 @@ var require_levels = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/meta.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/meta.js
 var require_meta = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/meta.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/meta.js"(exports, module) {
     "use strict";
     module.exports = { version: "9.14.0" };
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/proto.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/proto.js
 var require_proto = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/proto.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/proto.js"(exports, module) {
     "use strict";
     var { EventEmitter } = __require("node:events");
     var {
@@ -27277,9 +27277,9 @@ var require_proto = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/safe-stable-stringify@2.5.0/node_modules/safe-stable-stringify/index.js
+// node_modules/.pnpm/safe-stable-stringify@2.5.0/node_modules/safe-stable-stringify/index.js
 var require_safe_stable_stringify = __commonJS({
-  "../../node_modules/.pnpm/safe-stable-stringify@2.5.0/node_modules/safe-stable-stringify/index.js"(exports, module) {
+  "node_modules/.pnpm/safe-stable-stringify@2.5.0/node_modules/safe-stable-stringify/index.js"(exports, module) {
     "use strict";
     var { hasOwnProperty } = Object.prototype;
     var stringify = configure();
@@ -27873,9 +27873,9 @@ ${originalIndentation}`;
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/multistream.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/multistream.js
 var require_multistream = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/multistream.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/multistream.js"(exports, module) {
     "use strict";
     var metadata = /* @__PURE__ */ Symbol.for("pino.metadata");
     var { DEFAULT_LEVELS } = require_constants();
@@ -28041,9 +28041,9 @@ var require_multistream = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/pino.js
+// node_modules/.pnpm/pino@9.14.0/node_modules/pino/pino.js
 var require_pino = __commonJS({
-  "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/pino.js"(exports, module) {
+  "node_modules/.pnpm/pino@9.14.0/node_modules/pino/pino.js"(exports, module) {
     function pinoBundlerAbsolutePath(p) {
       try {
         const path4 = __require("path");
@@ -28261,9 +28261,9 @@ var require_pino = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/get-caller-file@2.0.5/node_modules/get-caller-file/index.js
+// node_modules/.pnpm/get-caller-file@2.0.5/node_modules/get-caller-file/index.js
 var require_get_caller_file = __commonJS({
-  "../../node_modules/.pnpm/get-caller-file@2.0.5/node_modules/get-caller-file/index.js"(exports, module) {
+  "node_modules/.pnpm/get-caller-file@2.0.5/node_modules/get-caller-file/index.js"(exports, module) {
     "use strict";
     module.exports = function getCallerFile(position) {
       if (position === void 0) {
@@ -28285,9 +28285,9 @@ var require_get_caller_file = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/pino-http@10.5.0/node_modules/pino-http/logger.js
+// node_modules/.pnpm/pino-http@10.5.0/node_modules/pino-http/logger.js
 var require_logger = __commonJS({
-  "../../node_modules/.pnpm/pino-http@10.5.0/node_modules/pino-http/logger.js"(exports, module) {
+  "node_modules/.pnpm/pino-http@10.5.0/node_modules/pino-http/logger.js"(exports, module) {
     "use strict";
     var { pino: pino2, symbols: { stringifySym, chindingsSym } } = require_pino();
     var serializers = require_pino_std_serializers();
@@ -28509,7 +28509,7 @@ var require_logger = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/bcryptjs@3.0.3/node_modules/bcryptjs/index.js
+// node_modules/.pnpm/bcryptjs@3.0.3/node_modules/bcryptjs/index.js
 var bcryptjs_exports = {};
 __export(bcryptjs_exports, {
   compare: () => compare,
@@ -29044,7 +29044,7 @@ function decodeBase64(string4, length) {
 }
 var randomFallback, nextTick, BASE64_CODE, BASE64_INDEX, BCRYPT_SALT_LEN, GENSALT_DEFAULT_LOG2_ROUNDS, BLOWFISH_NUM_ROUNDS, MAX_EXECUTION_TIME, P_ORIG, S_ORIG, C_ORIG, bcryptjs_default;
 var init_bcryptjs = __esm({
-  "../../node_modules/.pnpm/bcryptjs@3.0.3/node_modules/bcryptjs/index.js"() {
+  "node_modules/.pnpm/bcryptjs@3.0.3/node_modules/bcryptjs/index.js"() {
     randomFallback = null;
     nextTick = typeof setImmediate === "function" ? setImmediate : typeof scheduler === "object" && typeof scheduler.postTask === "function" ? scheduler.postTask.bind(scheduler) : setTimeout;
     BASE64_CODE = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".split("");
@@ -30253,9 +30253,9 @@ var init_bcryptjs = __esm({
   }
 });
 
-// ../../node_modules/.pnpm/safe-buffer@5.2.1/node_modules/safe-buffer/index.js
+// node_modules/.pnpm/safe-buffer@5.2.1/node_modules/safe-buffer/index.js
 var require_safe_buffer = __commonJS({
-  "../../node_modules/.pnpm/safe-buffer@5.2.1/node_modules/safe-buffer/index.js"(exports, module) {
+  "node_modules/.pnpm/safe-buffer@5.2.1/node_modules/safe-buffer/index.js"(exports, module) {
     var buffer = __require("buffer");
     var Buffer2 = buffer.Buffer;
     function copyProps(src, dst) {
@@ -30311,9 +30311,9 @@ var require_safe_buffer = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/data-stream.js
+// node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/data-stream.js
 var require_data_stream = __commonJS({
-  "../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/data-stream.js"(exports, module) {
+  "node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/data-stream.js"(exports, module) {
     var Buffer2 = require_safe_buffer().Buffer;
     var Stream = __require("stream");
     var util3 = __require("util");
@@ -30359,9 +30359,9 @@ var require_data_stream = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/ecdsa-sig-formatter@1.0.11/node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js
+// node_modules/.pnpm/ecdsa-sig-formatter@1.0.11/node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js
 var require_param_bytes_for_alg = __commonJS({
-  "../../node_modules/.pnpm/ecdsa-sig-formatter@1.0.11/node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js"(exports, module) {
+  "node_modules/.pnpm/ecdsa-sig-formatter@1.0.11/node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js"(exports, module) {
     "use strict";
     function getParamSize(keySize) {
       var result = (keySize / 8 | 0) + (keySize % 8 === 0 ? 0 : 1);
@@ -30383,9 +30383,9 @@ var require_param_bytes_for_alg = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/ecdsa-sig-formatter@1.0.11/node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
+// node_modules/.pnpm/ecdsa-sig-formatter@1.0.11/node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
 var require_ecdsa_sig_formatter = __commonJS({
-  "../../node_modules/.pnpm/ecdsa-sig-formatter@1.0.11/node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js"(exports, module) {
+  "node_modules/.pnpm/ecdsa-sig-formatter@1.0.11/node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js"(exports, module) {
     "use strict";
     var Buffer2 = require_safe_buffer().Buffer;
     var getParamBytesForAlg = require_param_bytes_for_alg();
@@ -30523,9 +30523,9 @@ var require_ecdsa_sig_formatter = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/buffer-equal-constant-time@1.0.1/node_modules/buffer-equal-constant-time/index.js
+// node_modules/.pnpm/buffer-equal-constant-time@1.0.1/node_modules/buffer-equal-constant-time/index.js
 var require_buffer_equal_constant_time = __commonJS({
-  "../../node_modules/.pnpm/buffer-equal-constant-time@1.0.1/node_modules/buffer-equal-constant-time/index.js"(exports, module) {
+  "node_modules/.pnpm/buffer-equal-constant-time@1.0.1/node_modules/buffer-equal-constant-time/index.js"(exports, module) {
     "use strict";
     var Buffer2 = __require("buffer").Buffer;
     var SlowBuffer = __require("buffer").SlowBuffer;
@@ -30557,9 +30557,9 @@ var require_buffer_equal_constant_time = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jwa@2.0.1/node_modules/jwa/index.js
+// node_modules/.pnpm/jwa@2.0.1/node_modules/jwa/index.js
 var require_jwa = __commonJS({
-  "../../node_modules/.pnpm/jwa@2.0.1/node_modules/jwa/index.js"(exports, module) {
+  "node_modules/.pnpm/jwa@2.0.1/node_modules/jwa/index.js"(exports, module) {
     var Buffer2 = require_safe_buffer().Buffer;
     var crypto3 = __require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
@@ -30781,9 +30781,9 @@ var require_jwa = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/tostring.js
+// node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/tostring.js
 var require_tostring = __commonJS({
-  "../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/tostring.js"(exports, module) {
+  "node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/tostring.js"(exports, module) {
     var Buffer2 = __require("buffer").Buffer;
     module.exports = function toString(obj) {
       if (typeof obj === "string")
@@ -30795,9 +30795,9 @@ var require_tostring = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/sign-stream.js
+// node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/sign-stream.js
 var require_sign_stream = __commonJS({
-  "../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/sign-stream.js"(exports, module) {
+  "node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/sign-stream.js"(exports, module) {
     var Buffer2 = require_safe_buffer().Buffer;
     var DataStream = require_data_stream();
     var jwa = require_jwa();
@@ -30870,9 +30870,9 @@ var require_sign_stream = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/verify-stream.js
+// node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/verify-stream.js
 var require_verify_stream = __commonJS({
-  "../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/verify-stream.js"(exports, module) {
+  "node_modules/.pnpm/jws@4.0.1/node_modules/jws/lib/verify-stream.js"(exports, module) {
     var Buffer2 = require_safe_buffer().Buffer;
     var DataStream = require_data_stream();
     var jwa = require_jwa();
@@ -30985,9 +30985,9 @@ var require_verify_stream = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/index.js
+// node_modules/.pnpm/jws@4.0.1/node_modules/jws/index.js
 var require_jws = __commonJS({
-  "../../node_modules/.pnpm/jws@4.0.1/node_modules/jws/index.js"(exports) {
+  "node_modules/.pnpm/jws@4.0.1/node_modules/jws/index.js"(exports) {
     var SignStream = require_sign_stream();
     var VerifyStream = require_verify_stream();
     var ALGORITHMS = [
@@ -31018,9 +31018,9 @@ var require_jws = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/decode.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/decode.js
 var require_decode = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/decode.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/decode.js"(exports, module) {
     var jws = require_jws();
     module.exports = function(jwt3, options) {
       options = options || {};
@@ -31050,9 +31050,9 @@ var require_decode = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/JsonWebTokenError.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/JsonWebTokenError.js
 var require_JsonWebTokenError = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/JsonWebTokenError.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/JsonWebTokenError.js"(exports, module) {
     var JsonWebTokenError = function(message, error40) {
       Error.call(this, message);
       if (Error.captureStackTrace) {
@@ -31068,9 +31068,9 @@ var require_JsonWebTokenError = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/NotBeforeError.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/NotBeforeError.js
 var require_NotBeforeError = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/NotBeforeError.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/NotBeforeError.js"(exports, module) {
     var JsonWebTokenError = require_JsonWebTokenError();
     var NotBeforeError = function(message, date5) {
       JsonWebTokenError.call(this, message);
@@ -31083,9 +31083,9 @@ var require_NotBeforeError = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/TokenExpiredError.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/TokenExpiredError.js
 var require_TokenExpiredError = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/TokenExpiredError.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/TokenExpiredError.js"(exports, module) {
     var JsonWebTokenError = require_JsonWebTokenError();
     var TokenExpiredError = function(message, expiredAt) {
       JsonWebTokenError.call(this, message);
@@ -31098,9 +31098,9 @@ var require_TokenExpiredError = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/timespan.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/timespan.js
 var require_timespan = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/timespan.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/timespan.js"(exports, module) {
     var ms = require_ms();
     module.exports = function(time3, iat) {
       var timestamp = iat || Math.floor(Date.now() / 1e3);
@@ -31119,9 +31119,9 @@ var require_timespan = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/constants.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/constants.js
 var require_constants2 = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/constants.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/constants.js"(exports, module) {
     "use strict";
     var SEMVER_SPEC_VERSION = "2.0.0";
     var MAX_LENGTH = 256;
@@ -31151,9 +31151,9 @@ var require_constants2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/debug.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/debug.js
 var require_debug = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/debug.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/debug.js"(exports, module) {
     "use strict";
     var debug = typeof process === "object" && process.env && process.env.NODE_DEBUG && /\bsemver\b/i.test(process.env.NODE_DEBUG) ? (...args) => console.error("SEMVER", ...args) : () => {
     };
@@ -31161,9 +31161,9 @@ var require_debug = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/re.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/re.js
 var require_re = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/re.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/re.js"(exports, module) {
     "use strict";
     var {
       MAX_SAFE_COMPONENT_LENGTH,
@@ -31249,9 +31249,9 @@ var require_re = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/parse-options.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/parse-options.js
 var require_parse_options = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/parse-options.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/parse-options.js"(exports, module) {
     "use strict";
     var looseOption = Object.freeze({ loose: true });
     var emptyOpts = Object.freeze({});
@@ -31268,9 +31268,9 @@ var require_parse_options = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/identifiers.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/identifiers.js
 var require_identifiers = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/identifiers.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/identifiers.js"(exports, module) {
     "use strict";
     var numeric2 = /^[0-9]+$/;
     var compareIdentifiers = (a, b) => {
@@ -31293,9 +31293,9 @@ var require_identifiers = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/semver.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/semver.js
 var require_semver = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/semver.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/semver.js"(exports, module) {
     "use strict";
     var debug = require_debug();
     var { MAX_LENGTH, MAX_SAFE_INTEGER } = require_constants2();
@@ -31572,9 +31572,9 @@ var require_semver = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/parse.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/parse.js
 var require_parse2 = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/parse.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/parse.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var parse3 = (version3, options, throwErrors = false) => {
@@ -31594,9 +31594,9 @@ var require_parse2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/valid.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/valid.js
 var require_valid = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/valid.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/valid.js"(exports, module) {
     "use strict";
     var parse3 = require_parse2();
     var valid = (version3, options) => {
@@ -31607,9 +31607,9 @@ var require_valid = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/clean.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/clean.js
 var require_clean = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/clean.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/clean.js"(exports, module) {
     "use strict";
     var parse3 = require_parse2();
     var clean = (version3, options) => {
@@ -31620,9 +31620,9 @@ var require_clean = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/inc.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/inc.js
 var require_inc = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/inc.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/inc.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var inc = (version3, release, options, identifier, identifierBase) => {
@@ -31644,9 +31644,9 @@ var require_inc = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/diff.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/diff.js
 var require_diff = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/diff.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/diff.js"(exports, module) {
     "use strict";
     var parse3 = require_parse2();
     var diff = (version1, version22) => {
@@ -31688,9 +31688,9 @@ var require_diff = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/major.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/major.js
 var require_major = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/major.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/major.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var major = (a, loose) => new SemVer(a, loose).major;
@@ -31698,9 +31698,9 @@ var require_major = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/minor.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/minor.js
 var require_minor = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/minor.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/minor.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var minor = (a, loose) => new SemVer(a, loose).minor;
@@ -31708,9 +31708,9 @@ var require_minor = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/patch.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/patch.js
 var require_patch = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/patch.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/patch.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var patch = (a, loose) => new SemVer(a, loose).patch;
@@ -31718,9 +31718,9 @@ var require_patch = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/prerelease.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/prerelease.js
 var require_prerelease = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/prerelease.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/prerelease.js"(exports, module) {
     "use strict";
     var parse3 = require_parse2();
     var prerelease = (version3, options) => {
@@ -31731,9 +31731,9 @@ var require_prerelease = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare.js
 var require_compare = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var compare2 = (a, b, loose) => new SemVer(a, loose).compare(new SemVer(b, loose));
@@ -31741,9 +31741,9 @@ var require_compare = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/rcompare.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/rcompare.js
 var require_rcompare = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/rcompare.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/rcompare.js"(exports, module) {
     "use strict";
     var compare2 = require_compare();
     var rcompare = (a, b, loose) => compare2(b, a, loose);
@@ -31751,9 +31751,9 @@ var require_rcompare = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare-loose.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare-loose.js
 var require_compare_loose = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare-loose.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare-loose.js"(exports, module) {
     "use strict";
     var compare2 = require_compare();
     var compareLoose = (a, b) => compare2(a, b, true);
@@ -31761,9 +31761,9 @@ var require_compare_loose = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare-build.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare-build.js
 var require_compare_build = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare-build.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/compare-build.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var compareBuild = (a, b, loose) => {
@@ -31775,9 +31775,9 @@ var require_compare_build = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/sort.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/sort.js
 var require_sort = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/sort.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/sort.js"(exports, module) {
     "use strict";
     var compareBuild = require_compare_build();
     var sort = (list, loose) => list.sort((a, b) => compareBuild(a, b, loose));
@@ -31785,9 +31785,9 @@ var require_sort = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/rsort.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/rsort.js
 var require_rsort = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/rsort.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/rsort.js"(exports, module) {
     "use strict";
     var compareBuild = require_compare_build();
     var rsort = (list, loose) => list.sort((a, b) => compareBuild(b, a, loose));
@@ -31795,9 +31795,9 @@ var require_rsort = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/gt.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/gt.js
 var require_gt = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/gt.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/gt.js"(exports, module) {
     "use strict";
     var compare2 = require_compare();
     var gt2 = (a, b, loose) => compare2(a, b, loose) > 0;
@@ -31805,9 +31805,9 @@ var require_gt = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/lt.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/lt.js
 var require_lt = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/lt.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/lt.js"(exports, module) {
     "use strict";
     var compare2 = require_compare();
     var lt2 = (a, b, loose) => compare2(a, b, loose) < 0;
@@ -31815,9 +31815,9 @@ var require_lt = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/eq.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/eq.js
 var require_eq = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/eq.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/eq.js"(exports, module) {
     "use strict";
     var compare2 = require_compare();
     var eq2 = (a, b, loose) => compare2(a, b, loose) === 0;
@@ -31825,9 +31825,9 @@ var require_eq = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/neq.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/neq.js
 var require_neq = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/neq.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/neq.js"(exports, module) {
     "use strict";
     var compare2 = require_compare();
     var neq = (a, b, loose) => compare2(a, b, loose) !== 0;
@@ -31835,9 +31835,9 @@ var require_neq = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/gte.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/gte.js
 var require_gte = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/gte.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/gte.js"(exports, module) {
     "use strict";
     var compare2 = require_compare();
     var gte2 = (a, b, loose) => compare2(a, b, loose) >= 0;
@@ -31845,26 +31845,26 @@ var require_gte = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/lte.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/lte.js
 var require_lte = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/lte.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/lte.js"(exports, module) {
     "use strict";
     var compare2 = require_compare();
-    var lte2 = (a, b, loose) => compare2(a, b, loose) <= 0;
-    module.exports = lte2;
+    var lte3 = (a, b, loose) => compare2(a, b, loose) <= 0;
+    module.exports = lte3;
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/cmp.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/cmp.js
 var require_cmp = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/cmp.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/cmp.js"(exports, module) {
     "use strict";
     var eq2 = require_eq();
     var neq = require_neq();
     var gt2 = require_gt();
     var gte2 = require_gte();
     var lt2 = require_lt();
-    var lte2 = require_lte();
+    var lte3 = require_lte();
     var cmp = (a, op, b, loose) => {
       switch (op) {
         case "===":
@@ -31896,7 +31896,7 @@ var require_cmp = __commonJS({
         case "<":
           return lt2(a, b, loose);
         case "<=":
-          return lte2(a, b, loose);
+          return lte3(a, b, loose);
         default:
           throw new TypeError(`Invalid operator: ${op}`);
       }
@@ -31905,9 +31905,9 @@ var require_cmp = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/coerce.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/coerce.js
 var require_coerce = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/coerce.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/coerce.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var parse3 = require_parse2();
@@ -31951,9 +31951,9 @@ var require_coerce = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/lrucache.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/lrucache.js
 var require_lrucache = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/lrucache.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/internal/lrucache.js"(exports, module) {
     "use strict";
     var LRUCache = class {
       constructor() {
@@ -31989,9 +31989,9 @@ var require_lrucache = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/range.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/range.js
 var require_range2 = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/range.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/range.js"(exports, module) {
     "use strict";
     var SPACE_CHARACTERS = /\s+/g;
     var Range = class _Range {
@@ -32366,9 +32366,9 @@ var require_range2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/comparator.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/comparator.js
 var require_comparator = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/comparator.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/classes/comparator.js"(exports, module) {
     "use strict";
     var ANY = /* @__PURE__ */ Symbol("SemVer ANY");
     var Comparator = class _Comparator {
@@ -32479,9 +32479,9 @@ var require_comparator = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/satisfies.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/satisfies.js
 var require_satisfies = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/satisfies.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/functions/satisfies.js"(exports, module) {
     "use strict";
     var Range = require_range2();
     var satisfies = (version3, range, options) => {
@@ -32496,9 +32496,9 @@ var require_satisfies = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/to-comparators.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/to-comparators.js
 var require_to_comparators = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/to-comparators.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/to-comparators.js"(exports, module) {
     "use strict";
     var Range = require_range2();
     var toComparators = (range, options) => new Range(range, options).set.map((comp) => comp.map((c) => c.value).join(" ").trim().split(" "));
@@ -32506,9 +32506,9 @@ var require_to_comparators = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/max-satisfying.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/max-satisfying.js
 var require_max_satisfying = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/max-satisfying.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/max-satisfying.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var Range = require_range2();
@@ -32535,9 +32535,9 @@ var require_max_satisfying = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/min-satisfying.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/min-satisfying.js
 var require_min_satisfying = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/min-satisfying.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/min-satisfying.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var Range = require_range2();
@@ -32564,9 +32564,9 @@ var require_min_satisfying = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/min-version.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/min-version.js
 var require_min_version = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/min-version.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/min-version.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var Range = require_range2();
@@ -32623,9 +32623,9 @@ var require_min_version = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/valid.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/valid.js
 var require_valid2 = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/valid.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/valid.js"(exports, module) {
     "use strict";
     var Range = require_range2();
     var validRange = (range, options) => {
@@ -32639,9 +32639,9 @@ var require_valid2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/outside.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/outside.js
 var require_outside = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/outside.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/outside.js"(exports, module) {
     "use strict";
     var SemVer = require_semver();
     var Comparator = require_comparator();
@@ -32650,7 +32650,7 @@ var require_outside = __commonJS({
     var satisfies = require_satisfies();
     var gt2 = require_gt();
     var lt2 = require_lt();
-    var lte2 = require_lte();
+    var lte3 = require_lte();
     var gte2 = require_gte();
     var outside = (version3, range, hilo, options) => {
       version3 = new SemVer(version3, options);
@@ -32659,7 +32659,7 @@ var require_outside = __commonJS({
       switch (hilo) {
         case ">":
           gtfn = gt2;
-          ltefn = lte2;
+          ltefn = lte3;
           ltfn = lt2;
           comp = ">";
           ecomp = ">=";
@@ -32708,9 +32708,9 @@ var require_outside = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/gtr.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/gtr.js
 var require_gtr = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/gtr.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/gtr.js"(exports, module) {
     "use strict";
     var outside = require_outside();
     var gtr = (version3, range, options) => outside(version3, range, ">", options);
@@ -32718,9 +32718,9 @@ var require_gtr = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/ltr.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/ltr.js
 var require_ltr = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/ltr.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/ltr.js"(exports, module) {
     "use strict";
     var outside = require_outside();
     var ltr = (version3, range, options) => outside(version3, range, "<", options);
@@ -32728,9 +32728,9 @@ var require_ltr = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/intersects.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/intersects.js
 var require_intersects = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/intersects.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/intersects.js"(exports, module) {
     "use strict";
     var Range = require_range2();
     var intersects = (r1, r2, options) => {
@@ -32742,9 +32742,9 @@ var require_intersects = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/simplify.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/simplify.js
 var require_simplify = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/simplify.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/simplify.js"(exports, module) {
     "use strict";
     var satisfies = require_satisfies();
     var compare2 = require_compare();
@@ -32792,9 +32792,9 @@ var require_simplify = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/subset.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/subset.js
 var require_subset = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/subset.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/ranges/subset.js"(exports, module) {
     "use strict";
     var Range = require_range2();
     var Comparator = require_comparator();
@@ -32954,9 +32954,9 @@ var require_subset = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/index.js
+// node_modules/.pnpm/semver@7.7.4/node_modules/semver/index.js
 var require_semver2 = __commonJS({
-  "../../node_modules/.pnpm/semver@7.7.4/node_modules/semver/index.js"(exports, module) {
+  "node_modules/.pnpm/semver@7.7.4/node_modules/semver/index.js"(exports, module) {
     "use strict";
     var internalRe = require_re();
     var constants = require_constants2();
@@ -32982,7 +32982,7 @@ var require_semver2 = __commonJS({
     var eq2 = require_eq();
     var neq = require_neq();
     var gte2 = require_gte();
-    var lte2 = require_lte();
+    var lte3 = require_lte();
     var cmp = require_cmp();
     var coerce2 = require_coerce();
     var Comparator = require_comparator();
@@ -33020,7 +33020,7 @@ var require_semver2 = __commonJS({
       eq: eq2,
       neq,
       gte: gte2,
-      lte: lte2,
+      lte: lte3,
       cmp,
       coerce: coerce2,
       Comparator,
@@ -33049,25 +33049,25 @@ var require_semver2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/asymmetricKeyDetailsSupported.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/asymmetricKeyDetailsSupported.js
 var require_asymmetricKeyDetailsSupported = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/asymmetricKeyDetailsSupported.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/asymmetricKeyDetailsSupported.js"(exports, module) {
     var semver = require_semver2();
     module.exports = semver.satisfies(process.version, ">=15.7.0");
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/rsaPssKeyDetailsSupported.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/rsaPssKeyDetailsSupported.js
 var require_rsaPssKeyDetailsSupported = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/rsaPssKeyDetailsSupported.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/rsaPssKeyDetailsSupported.js"(exports, module) {
     var semver = require_semver2();
     module.exports = semver.satisfies(process.version, ">=16.9.0");
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/validateAsymmetricKey.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/validateAsymmetricKey.js
 var require_validateAsymmetricKey = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/validateAsymmetricKey.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/validateAsymmetricKey.js"(exports, module) {
     var ASYMMETRIC_KEY_DETAILS_SUPPORTED = require_asymmetricKeyDetailsSupported();
     var RSA_PSS_KEY_DETAILS_SUPPORTED = require_rsaPssKeyDetailsSupported();
     var allowedAlgorithmsForKeys = {
@@ -33118,17 +33118,17 @@ var require_validateAsymmetricKey = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/psSupported.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/psSupported.js
 var require_psSupported = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/psSupported.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/psSupported.js"(exports, module) {
     var semver = require_semver2();
     module.exports = semver.satisfies(process.version, "^6.12.0 || >=8.0.0");
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/verify.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/verify.js
 var require_verify = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/verify.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/verify.js"(exports, module) {
     var JsonWebTokenError = require_JsonWebTokenError();
     var NotBeforeError = require_NotBeforeError();
     var TokenExpiredError = require_TokenExpiredError();
@@ -33341,9 +33341,9 @@ var require_verify = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/lodash.includes@4.3.0/node_modules/lodash.includes/index.js
+// node_modules/.pnpm/lodash.includes@4.3.0/node_modules/lodash.includes/index.js
 var require_lodash = __commonJS({
-  "../../node_modules/.pnpm/lodash.includes@4.3.0/node_modules/lodash.includes/index.js"(exports, module) {
+  "node_modules/.pnpm/lodash.includes@4.3.0/node_modules/lodash.includes/index.js"(exports, module) {
     var INFINITY = 1 / 0;
     var MAX_SAFE_INTEGER = 9007199254740991;
     var MAX_INTEGER = 17976931348623157e292;
@@ -33525,9 +33525,9 @@ var require_lodash = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/lodash.isboolean@3.0.3/node_modules/lodash.isboolean/index.js
+// node_modules/.pnpm/lodash.isboolean@3.0.3/node_modules/lodash.isboolean/index.js
 var require_lodash2 = __commonJS({
-  "../../node_modules/.pnpm/lodash.isboolean@3.0.3/node_modules/lodash.isboolean/index.js"(exports, module) {
+  "node_modules/.pnpm/lodash.isboolean@3.0.3/node_modules/lodash.isboolean/index.js"(exports, module) {
     var boolTag = "[object Boolean]";
     var objectProto = Object.prototype;
     var objectToString = objectProto.toString;
@@ -33541,9 +33541,9 @@ var require_lodash2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/lodash.isinteger@4.0.4/node_modules/lodash.isinteger/index.js
+// node_modules/.pnpm/lodash.isinteger@4.0.4/node_modules/lodash.isinteger/index.js
 var require_lodash3 = __commonJS({
-  "../../node_modules/.pnpm/lodash.isinteger@4.0.4/node_modules/lodash.isinteger/index.js"(exports, module) {
+  "node_modules/.pnpm/lodash.isinteger@4.0.4/node_modules/lodash.isinteger/index.js"(exports, module) {
     var INFINITY = 1 / 0;
     var MAX_INTEGER = 17976931348623157e292;
     var NAN = 0 / 0;
@@ -33605,9 +33605,9 @@ var require_lodash3 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/lodash.isnumber@3.0.3/node_modules/lodash.isnumber/index.js
+// node_modules/.pnpm/lodash.isnumber@3.0.3/node_modules/lodash.isnumber/index.js
 var require_lodash4 = __commonJS({
-  "../../node_modules/.pnpm/lodash.isnumber@3.0.3/node_modules/lodash.isnumber/index.js"(exports, module) {
+  "node_modules/.pnpm/lodash.isnumber@3.0.3/node_modules/lodash.isnumber/index.js"(exports, module) {
     var numberTag = "[object Number]";
     var objectProto = Object.prototype;
     var objectToString = objectProto.toString;
@@ -33621,9 +33621,9 @@ var require_lodash4 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/lodash.isplainobject@4.0.6/node_modules/lodash.isplainobject/index.js
+// node_modules/.pnpm/lodash.isplainobject@4.0.6/node_modules/lodash.isplainobject/index.js
 var require_lodash5 = __commonJS({
-  "../../node_modules/.pnpm/lodash.isplainobject@4.0.6/node_modules/lodash.isplainobject/index.js"(exports, module) {
+  "node_modules/.pnpm/lodash.isplainobject@4.0.6/node_modules/lodash.isplainobject/index.js"(exports, module) {
     var objectTag = "[object Object]";
     function isHostObject(value) {
       var result = false;
@@ -33665,9 +33665,9 @@ var require_lodash5 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/lodash.isstring@4.0.1/node_modules/lodash.isstring/index.js
+// node_modules/.pnpm/lodash.isstring@4.0.1/node_modules/lodash.isstring/index.js
 var require_lodash6 = __commonJS({
-  "../../node_modules/.pnpm/lodash.isstring@4.0.1/node_modules/lodash.isstring/index.js"(exports, module) {
+  "node_modules/.pnpm/lodash.isstring@4.0.1/node_modules/lodash.isstring/index.js"(exports, module) {
     var stringTag = "[object String]";
     var objectProto = Object.prototype;
     var objectToString = objectProto.toString;
@@ -33682,9 +33682,9 @@ var require_lodash6 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/lodash.once@4.1.1/node_modules/lodash.once/index.js
+// node_modules/.pnpm/lodash.once@4.1.1/node_modules/lodash.once/index.js
 var require_lodash7 = __commonJS({
-  "../../node_modules/.pnpm/lodash.once@4.1.1/node_modules/lodash.once/index.js"(exports, module) {
+  "node_modules/.pnpm/lodash.once@4.1.1/node_modules/lodash.once/index.js"(exports, module) {
     var FUNC_ERROR_TEXT = "Expected a function";
     var INFINITY = 1 / 0;
     var MAX_INTEGER = 17976931348623157e292;
@@ -33763,9 +33763,9 @@ var require_lodash7 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/sign.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/sign.js
 var require_sign2 = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/sign.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/sign.js"(exports, module) {
     var timespan = require_timespan();
     var PS_SUPPORTED = require_psSupported();
     var validateAsymmetricKey = require_validateAsymmetricKey();
@@ -33988,9 +33988,9 @@ var require_sign2 = __commonJS({
   }
 });
 
-// ../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/index.js
+// node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/index.js
 var require_jsonwebtoken = __commonJS({
-  "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/index.js"(exports, module) {
+  "node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/index.js"(exports, module) {
     module.exports = {
       decode: require_decode(),
       verify: require_verify(),
@@ -34002,18 +34002,18 @@ var require_jsonwebtoken = __commonJS({
   }
 });
 
-// src/app.ts
-var import_express22 = __toESM(require_express2(), 1);
+// artifacts/api-server/src/app.ts
+var import_express25 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_pino_http = __toESM(require_logger(), 1);
 
-// src/routes/index.ts
-var import_express21 = __toESM(require_express2(), 1);
+// artifacts/api-server/src/routes/index.ts
+var import_express24 = __toESM(require_express2(), 1);
 
-// src/routes/health.ts
+// artifacts/api-server/src/routes/health.ts
 var import_express = __toESM(require_express2(), 1);
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/external.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
   BRAND: () => BRAND,
@@ -34125,7 +34125,7 @@ __export(external_exports, {
   void: () => voidType
 });
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/helpers/util.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/helpers/util.js
 var util;
 (function(util3) {
   util3.assertEqual = (_) => {
@@ -34259,7 +34259,7 @@ var getParsedType = (data) => {
   }
 };
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/ZodError.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/ZodError.js
 var ZodIssueCode = util.arrayToEnum([
   "invalid_type",
   "invalid_literal",
@@ -34377,7 +34377,7 @@ ZodError.create = (issues) => {
   return error40;
 };
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/locales/en.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/locales/en.js
 var errorMap = (issue2, _ctx) => {
   let message;
   switch (issue2.code) {
@@ -34480,7 +34480,7 @@ var errorMap = (issue2, _ctx) => {
 };
 var en_default = errorMap;
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/errors.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/errors.js
 var overrideErrorMap = en_default;
 function setErrorMap(map2) {
   overrideErrorMap = map2;
@@ -34489,7 +34489,7 @@ function getErrorMap() {
   return overrideErrorMap;
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/helpers/parseUtil.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
   const { data, path: path4, errorMaps, issueData } = params;
   const fullPath = [...path4, ...issueData.path || []];
@@ -34599,14 +34599,14 @@ var isDirty = (x) => x.status === "dirty";
 var isValid = (x) => x.status === "valid";
 var isAsync = (x) => typeof Promise !== "undefined" && x instanceof Promise;
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/helpers/errorUtil.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/helpers/errorUtil.js
 var errorUtil;
 (function(errorUtil2) {
   errorUtil2.errToObj = (message) => typeof message === "string" ? { message } : message || {};
   errorUtil2.toString = (message) => typeof message === "string" ? message : message?.message;
 })(errorUtil || (errorUtil = {}));
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
   constructor(parent, value, path4, key) {
     this._cachedPath = [];
@@ -38054,7 +38054,7 @@ var coerce = {
 };
 var NEVER = INVALID;
 
-// ../../lib/api-zod/src/generated/api.ts
+// lib/api-zod/src/generated/api.ts
 var HealthCheckResponse = objectType({
   status: stringType()
 });
@@ -38517,7 +38517,7 @@ var DeleteUserResponse = objectType({
   success: booleanType()
 });
 
-// src/routes/health.ts
+// artifacts/api-server/src/routes/health.ts
 var router = (0, import_express.Router)();
 router.get("/healthz", (_req, res) => {
   const data = HealthCheckResponse.parse({ status: "ok" });
@@ -38525,14 +38525,14 @@ router.get("/healthz", (_req, res) => {
 });
 var health_default = router;
 
-// src/routes/auth.ts
+// artifacts/api-server/src/routes/auth.ts
 var import_express2 = __toESM(require_express2(), 1);
 init_bcryptjs();
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/libsql/driver.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/libsql/driver.js
 import { createClient } from "@libsql/client";
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/entity.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/entity.js
 var entityKind = /* @__PURE__ */ Symbol.for("drizzle:entityKind");
 function is(value, type) {
   if (!value || typeof value !== "object") {
@@ -38558,7 +38558,7 @@ function is(value, type) {
   return false;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/column.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/column.js
 var Column = class {
   constructor(table, config2) {
     this.table = table;
@@ -38609,7 +38609,7 @@ var Column = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/column-builder.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/column-builder.js
 var ColumnBuilder = class {
   static [entityKind] = "ColumnBuilder";
   config;
@@ -38712,10 +38712,10 @@ var ColumnBuilder = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/table.utils.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/table.utils.js
 var TableName = /* @__PURE__ */ Symbol.for("drizzle:Name");
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/foreign-keys.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/foreign-keys.js
 var ForeignKeyBuilder = class {
   static [entityKind] = "PgForeignKeyBuilder";
   /** @internal */
@@ -38772,12 +38772,12 @@ var ForeignKey = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/tracing-utils.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/tracing-utils.js
 function iife(fn, ...args) {
   return fn(...args);
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/unique-constraint.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/unique-constraint.js
 function uniqueKeyName(table, columns) {
   return `${table[TableName]}_${columns.join("_")}_unique`;
 }
@@ -38827,7 +38827,7 @@ var UniqueConstraint = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/utils/array.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/utils/array.js
 function parsePgArrayValue(arrayString, startFrom, inQuotes) {
   for (let i = startFrom; i < arrayString.length; i++) {
     const char = arrayString[i];
@@ -38903,7 +38903,7 @@ function makePgArray(array2) {
   }).join(",")}}`;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/columns/common.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/columns/common.js
 var PgColumnBuilder = class extends ColumnBuilder {
   foreignKeyConfigs = [];
   static [entityKind] = "PgColumnBuilder";
@@ -39087,7 +39087,7 @@ var PgArray = class _PgArray extends PgColumn {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/columns/enum.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/columns/enum.js
 var PgEnumObjectColumnBuilder = class extends PgColumnBuilder {
   static [entityKind] = "PgEnumObjectColumnBuilder";
   constructor(name, enumInstance) {
@@ -39145,13 +39145,13 @@ var PgEnumColumn = class extends PgColumn {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/subquery.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/subquery.js
 var Subquery = class {
   static [entityKind] = "Subquery";
-  constructor(sql2, fields, alias, isWith = false, usedTables = []) {
+  constructor(sql3, fields, alias, isWith = false, usedTables = []) {
     this._ = {
       brand: "Subquery",
-      sql: sql2,
+      sql: sql3,
       selectedFields: fields,
       alias,
       isWith,
@@ -39166,10 +39166,10 @@ var WithSubquery = class extends Subquery {
   static [entityKind] = "WithSubquery";
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/version.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/version.js
 var version = "0.45.2";
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/tracing.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/tracing.js
 var otel;
 var rawTracer;
 var tracer = {
@@ -39204,10 +39204,10 @@ var tracer = {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/view-common.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/view-common.js
 var ViewBaseConfig = /* @__PURE__ */ Symbol.for("drizzle:ViewBaseConfig");
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/table.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/table.js
 var Schema = /* @__PURE__ */ Symbol.for("drizzle:Schema");
 var Columns = /* @__PURE__ */ Symbol.for("drizzle:Columns");
 var ExtraConfigColumns = /* @__PURE__ */ Symbol.for("drizzle:ExtraConfigColumns");
@@ -39272,7 +39272,7 @@ function getTableUniqueName(table) {
   return `${table[Schema] ?? "public"}.${table[TableName]}`;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sql/sql.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sql/sql.js
 var FakePrimitiveParam = class {
   static [entityKind] = "FakePrimitiveParam";
 };
@@ -39552,19 +39552,19 @@ function sql(strings, ...params) {
   }
   return new SQL(queryChunks);
 }
-((sql2) => {
+((sql22) => {
   function empty() {
     return new SQL([]);
   }
-  sql2.empty = empty;
+  sql22.empty = empty;
   function fromList(list) {
     return new SQL(list);
   }
-  sql2.fromList = fromList;
+  sql22.fromList = fromList;
   function raw(str) {
     return new SQL([new StringChunk(str)]);
   }
-  sql2.raw = raw;
+  sql22.raw = raw;
   function join(chunks, separator) {
     const result = [];
     for (const [i, chunk] of chunks.entries()) {
@@ -39575,24 +39575,24 @@ function sql(strings, ...params) {
     }
     return new SQL(result);
   }
-  sql2.join = join;
+  sql22.join = join;
   function identifier(value) {
     return new Name(value);
   }
-  sql2.identifier = identifier;
+  sql22.identifier = identifier;
   function placeholder2(name2) {
     return new Placeholder(name2);
   }
-  sql2.placeholder = placeholder2;
+  sql22.placeholder = placeholder2;
   function param2(value, encoder) {
     return new Param(value, encoder);
   }
-  sql2.param = param2;
+  sql22.param = param2;
 })(sql || (sql = {}));
 ((SQL2) => {
   class Aliased {
-    constructor(sql2, fieldAlias) {
-      this.sql = sql2;
+    constructor(sql22, fieldAlias) {
+      this.sql = sql22;
       this.fieldAlias = fieldAlias;
     }
     static [entityKind] = "SQL.Aliased";
@@ -39669,7 +39669,7 @@ Subquery.prototype.getSQL = function() {
   return new SQL([this]);
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/utils.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/utils.js
 function mapResultRow(columns, row, joinsNotNullableMap) {
   const nullifyMap = {};
   const result = columns.reduce(
@@ -39823,7 +39823,7 @@ function isConfig(data) {
 }
 var textDecoder = typeof TextDecoder === "undefined" ? null : new TextDecoder();
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/logger.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/logger.js
 var ConsoleLogWriter = class {
   static [entityKind] = "ConsoleLogWriter";
   write(message) {
@@ -39854,7 +39854,7 @@ var NoopLogger = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/table.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/table.js
 var InlineForeignKeys = /* @__PURE__ */ Symbol.for("drizzle:PgInlineForeignKeys");
 var EnableRLS = /* @__PURE__ */ Symbol.for("drizzle:EnableRLS");
 var PgTable = class extends Table {
@@ -39874,7 +39874,7 @@ var PgTable = class extends Table {
   [Table.Symbol.ExtraConfigColumns] = {};
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/primary-keys.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/pg-core/primary-keys.js
 var PrimaryKeyBuilder = class {
   static [entityKind] = "PgPrimaryKeyBuilder";
   /** @internal */
@@ -39904,7 +39904,7 @@ var PrimaryKey = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sql/expressions/conditions.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sql/expressions/conditions.js
 function bindIfParam(value, column) {
   if (isDriverValueEncoder(column) && !isSQLWrapper(value) && !is(value, Param) && !is(value, Placeholder) && !is(value, Column) && !is(value, Table) && !is(value, View)) {
     return new Param(value, column);
@@ -40019,7 +40019,7 @@ function notIlike(column, value) {
   return sql`${column} not ilike ${value}`;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sql/expressions/select.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sql/expressions/select.js
 function asc(column) {
   return sql`${column} asc`;
 }
@@ -40027,7 +40027,7 @@ function desc(column) {
   return sql`${column} desc`;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/relations.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/relations.js
 var Relation = class {
   constructor(sourceTable, referencedTable, relationName) {
     this.sourceTable = sourceTable;
@@ -40288,7 +40288,7 @@ function mapRelationalRow(tablesConfig, tableConfig, row, buildQueryResultSelect
   return result;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/alias.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/alias.js
 var ColumnAliasProxyHandler = class {
   constructor(table) {
     this.table = table;
@@ -40384,7 +40384,7 @@ function mapColumnsInSQLToAlias(query4, alias) {
   }));
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/selection-proxy.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/selection-proxy.js
 var SelectionProxyHandler = class _SelectionProxyHandler {
   static [entityKind] = "SelectionProxyHandler";
   config;
@@ -40452,7 +40452,7 @@ var SelectionProxyHandler = class _SelectionProxyHandler {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/query-promise.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/query-promise.js
 var QueryPromise = class {
   static [entityKind] = "QueryPromise";
   [Symbol.toStringTag] = "QueryPromise";
@@ -40476,7 +40476,7 @@ var QueryPromise = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/foreign-keys.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/foreign-keys.js
 var ForeignKeyBuilder2 = class {
   static [entityKind] = "SQLiteForeignKeyBuilder";
   /** @internal */
@@ -40533,7 +40533,7 @@ var ForeignKey2 = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/unique-constraint.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/unique-constraint.js
 function uniqueKeyName2(table, columns) {
   return `${table[TableName]}_${columns.join("_")}_unique`;
 }
@@ -40575,7 +40575,7 @@ var UniqueConstraint2 = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/common.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/common.js
 var SQLiteColumnBuilder = class extends ColumnBuilder {
   static [entityKind] = "SQLiteColumnBuilder";
   foreignKeyConfigs = [];
@@ -40626,7 +40626,7 @@ var SQLiteColumn = class extends Column {
   static [entityKind] = "SQLiteColumn";
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/blob.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/blob.js
 var SQLiteBigIntBuilder = class extends SQLiteColumnBuilder {
   static [entityKind] = "SQLiteBigIntBuilder";
   constructor(name) {
@@ -40715,7 +40715,7 @@ function blob(a, b) {
   return new SQLiteBlobBufferBuilder(name);
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/custom.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/custom.js
 var SQLiteCustomColumnBuilder = class extends SQLiteColumnBuilder {
   static [entityKind] = "SQLiteCustomColumnBuilder";
   constructor(name, fieldConfig, customTypeParams) {
@@ -40763,7 +40763,7 @@ function customType(customTypeParams) {
   };
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/integer.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/integer.js
 var SQLiteBaseIntegerBuilder = class extends SQLiteColumnBuilder {
   static [entityKind] = "SQLiteBaseIntegerBuilder";
   constructor(name, dataType, columnType) {
@@ -40872,7 +40872,7 @@ function integer(a, b) {
   return new SQLiteIntegerBuilder(name);
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/numeric.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/numeric.js
 var SQLiteNumericBuilder = class extends SQLiteColumnBuilder {
   static [entityKind] = "SQLiteNumericBuilder";
   constructor(name) {
@@ -40947,7 +40947,7 @@ function numeric(a, b) {
   return mode === "number" ? new SQLiteNumericNumberBuilder(name) : mode === "bigint" ? new SQLiteNumericBigIntBuilder(name) : new SQLiteNumericBuilder(name);
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/real.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/real.js
 var SQLiteRealBuilder = class extends SQLiteColumnBuilder {
   static [entityKind] = "SQLiteRealBuilder";
   constructor(name) {
@@ -40968,7 +40968,7 @@ function real(name) {
   return new SQLiteRealBuilder(name ?? "");
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/text.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/text.js
 var SQLiteTextBuilder = class extends SQLiteColumnBuilder {
   static [entityKind] = "SQLiteTextBuilder";
   constructor(name, config2) {
@@ -41028,7 +41028,7 @@ function text(a, b = {}) {
   return new SQLiteTextBuilder(name, config2);
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/all.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/columns/all.js
 function getSQLiteColumnBuilders() {
   return {
     blob,
@@ -41040,7 +41040,7 @@ function getSQLiteColumnBuilders() {
   };
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/table.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/table.js
 var InlineForeignKeys2 = /* @__PURE__ */ Symbol.for("drizzle:SQLiteInlineForeignKeys");
 var SQLiteTable = class extends Table {
   static [entityKind] = "SQLiteTable";
@@ -41079,7 +41079,7 @@ var sqliteTable = (name, columns, extraConfig) => {
   return sqliteTableBase(name, columns, extraConfig);
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/utils.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/utils.js
 function extractUsedTable(table) {
   if (is(table, SQLiteTable)) {
     return [`${table[Table.Symbol.BaseName]}`];
@@ -41093,7 +41093,7 @@ function extractUsedTable(table) {
   return [];
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/delete.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/delete.js
 var SQLiteDeleteBase = class extends QueryPromise {
   constructor(table, session, dialect, withList) {
     super();
@@ -41207,7 +41207,7 @@ var SQLiteDeleteBase = class extends QueryPromise {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/casing.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/casing.js
 function toSnakeCase(input) {
   const words = input.replace(/['\u2019]/g, "").match(/[\da-z]+|[A-Z]+(?![a-z])|[A-Z][\da-z]+/g) ?? [];
   return words.map((word) => word.toLowerCase()).join("_");
@@ -41259,7 +41259,7 @@ var CasingCache = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/errors.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/errors.js
 var DrizzleError = class extends Error {
   static [entityKind] = "DrizzleError";
   constructor({ message, cause }) {
@@ -41286,12 +41286,12 @@ var TransactionRollbackError = class extends DrizzleError {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/view-base.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/view-base.js
 var SQLiteViewBase = class extends View {
   static [entityKind] = "SQLiteViewBase";
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/dialect.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/dialect.js
 var SQLiteDialect = class {
   static [entityKind] = "SQLiteDialect";
   /** @internal */
@@ -41664,8 +41664,8 @@ var SQLiteDialect = class {
     const onConflictSql = onConflict?.length ? sql.join(onConflict) : void 0;
     return sql`${withSql}insert into ${table} ${insertOrder} ${valuesSql}${onConflictSql}${returningSql}`;
   }
-  sqlToQuery(sql2, invokeSource) {
-    return sql2.toQuery({
+  sqlToQuery(sql22, invokeSource) {
+    return sql22.toQuery({
       casing: this.casing,
       escapeName: this.escapeName,
       escapeParam: this.escapeParam,
@@ -41981,7 +41981,7 @@ var SQLiteAsyncDialect = class extends SQLiteDialect {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/query-builders/query-builder.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/query-builders/query-builder.js
 var TypedQueryBuilder = class {
   static [entityKind] = "TypedQueryBuilder";
   /** @internal */
@@ -41990,7 +41990,7 @@ var TypedQueryBuilder = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/select.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/select.js
 var SQLiteSelectBuilder = class {
   static [entityKind] = "SQLiteSelectBuilder";
   fields;
@@ -42655,7 +42655,7 @@ var unionAll = createSetOperator("union", true);
 var intersect = createSetOperator("intersect", false);
 var except = createSetOperator("except", false);
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/query-builder.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/query-builder.js
 var QueryBuilder = class {
   static [entityKind] = "SQLiteQueryBuilder";
   dialect;
@@ -42723,7 +42723,7 @@ var QueryBuilder = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/insert.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/insert.js
 var SQLiteInsertBuilder = class {
   constructor(table, session, dialect, withList) {
     this.table = table;
@@ -42896,7 +42896,7 @@ var SQLiteInsertBase = class extends QueryPromise {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/update.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/update.js
 var SQLiteUpdateBuilder = class {
   constructor(table, session, dialect, withList) {
     this.table = table;
@@ -43062,7 +43062,7 @@ var SQLiteUpdateBase = class extends QueryPromise {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/count.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/count.js
 var SQLiteCountBuilder = class _SQLiteCountBuilder extends SQL {
   constructor(params) {
     super(_SQLiteCountBuilder.buildEmbeddedCount(params.source, params.filters).queryChunks);
@@ -43106,7 +43106,7 @@ var SQLiteCountBuilder = class _SQLiteCountBuilder extends SQL {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/query.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/query.js
 var RelationalQueryBuilder = class {
   constructor(mode, fullSchema, schema, tableNamesMap, table, tableConfig, dialect, session) {
     this.mode = mode;
@@ -43250,7 +43250,7 @@ var SQLiteSyncRelationalQuery = class extends SQLiteRelationalQuery {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/raw.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/query-builders/raw.js
 var SQLiteRaw = class extends QueryPromise {
   constructor(execute, getSQL, action, dialect, mapBatchResult) {
     super();
@@ -43278,7 +43278,7 @@ var SQLiteRaw = class extends QueryPromise {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/db.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/db.js
 var BaseSQLiteDatabase = class {
   constructor(resultKind, dialect, session, schema) {
     this.resultKind = resultKind;
@@ -43569,7 +43569,7 @@ var BaseSQLiteDatabase = class {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/cache/core/cache.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/cache/core/cache.js
 var Cache = class {
   static [entityKind] = "Cache";
 };
@@ -43586,8 +43586,8 @@ var NoopCache = class extends Cache {
   async onMutate(_params) {
   }
 };
-async function hashQuery(sql2, params) {
-  const dataToHash = `${sql2}-${JSON.stringify(params)}`;
+async function hashQuery(sql3, params) {
+  const dataToHash = `${sql3}-${JSON.stringify(params)}`;
   const encoder = new TextEncoder();
   const data = encoder.encode(dataToHash);
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
@@ -43596,7 +43596,7 @@ async function hashQuery(sql2, params) {
   return hashHex;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/session.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/sqlite-core/session.js
 var ExecuteResultSync = class extends QueryPromise {
   constructor(resultCb) {
     super();
@@ -43771,8 +43771,8 @@ var SQLiteSession = class {
   values(query4) {
     return this.prepareOneTimeQuery(this.dialect.sqlToQuery(query4), void 0, "run", false).values();
   }
-  async count(sql2) {
-    const result = await this.values(sql2);
+  async count(sql3) {
+    const result = await this.values(sql3);
     return result[0][0];
   }
   /** @internal */
@@ -43792,7 +43792,7 @@ var SQLiteTransaction = class extends BaseSQLiteDatabase {
   }
 };
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/libsql/session.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/libsql/session.js
 var LibSQLSession = class _LibSQLSession extends SQLiteSession {
   constructor(client, dialect, schema, options, tx) {
     super(dialect);
@@ -44012,7 +44012,7 @@ function normalizeFieldValue(value) {
   return value;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/libsql/driver-core.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/libsql/driver-core.js
 var LibSQLDatabase = class extends BaseSQLiteDatabase {
   static [entityKind] = "LibSQLDatabase";
   async batch(batch) {
@@ -44049,7 +44049,7 @@ function construct(client, config2 = {}) {
   return db2;
 }
 
-// ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/libsql/driver.js
+// node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/libsql/driver.js
 function drizzle(...params) {
   if (typeof params[0] === "string") {
     const instance = createClient({
@@ -44072,10 +44072,10 @@ function drizzle(...params) {
   drizzle2.mock = mock;
 })(drizzle || (drizzle = {}));
 
-// ../../lib/db/src/index.ts
+// lib/db/src/index.ts
 import { createClient as createClient2 } from "@libsql/client";
 
-// ../../lib/db/src/sqlite-schema/index.ts
+// lib/db/src/sqlite-schema/index.ts
 var sqlite_schema_exports = {};
 __export(sqlite_schema_exports, {
   auditLogsTable: () => auditLogsTable,
@@ -44095,13 +44095,20 @@ __export(sqlite_schema_exports, {
   insertEmployeeSchema: () => insertEmployeeSchema,
   insertExpenseSchema: () => insertExpenseSchema,
   insertInvoiceItemSchema: () => insertInvoiceItemSchema,
+  insertInvoicePaymentAllocationSchema: () => insertInvoicePaymentAllocationSchema,
+  insertInvoicePaymentSchema: () => insertInvoicePaymentSchema,
   insertInvoiceSchema: () => insertInvoiceSchema,
+  insertPayslipLineSchema: () => insertPayslipLineSchema,
+  insertPosCashMoveSchema: () => insertPosCashMoveSchema,
+  insertPosSessionSchema: () => insertPosSessionSchema,
   insertProductSchema: () => insertProductSchema,
   insertPurchaseItemSchema: () => insertPurchaseItemSchema,
+  insertPurchasePaymentAllocationSchema: () => insertPurchasePaymentAllocationSchema,
   insertPurchaseSchema: () => insertPurchaseSchema,
   insertRegisterClosureSchema: () => insertRegisterClosureSchema,
   insertSalaryAdvanceSchema: () => insertSalaryAdvanceSchema,
   insertSalaryPaymentSchema: () => insertSalaryPaymentSchema,
+  insertSalaryRuleSchema: () => insertSalaryRuleSchema,
   insertSupplierPaymentSchema: () => insertSupplierPaymentSchema,
   insertSupplierSchema: () => insertSupplierSchema,
   insertTransactionSchema: () => insertTransactionSchema,
@@ -44109,13 +44116,22 @@ __export(sqlite_schema_exports, {
   insertVaultSchema: () => insertVaultSchema,
   insertVaultTransferSchema: () => insertVaultTransferSchema,
   invoiceItemsTable: () => invoiceItemsTable,
+  invoicePaymentAllocationsTable: () => invoicePaymentAllocationsTable,
+  invoicePaymentsTable: () => invoicePaymentsTable,
   invoiceReturnItemsTable: () => invoiceReturnItemsTable,
   invoiceReturnsTable: () => invoiceReturnsTable,
   invoicesTable: () => invoicesTable,
   parkedSalesTable: () => parkedSalesTable,
+  payslipLinesTable: () => payslipLinesTable,
+  posCashMovesTable: () => posCashMovesTable,
+  posSessionsTable: () => posSessionsTable,
+  productPackagingsTable: () => productPackagingsTable,
   productPriceTiersTable: () => productPriceTiersTable,
   productsTable: () => productsTable,
   purchaseItemsTable: () => purchaseItemsTable,
+  purchaseLandedCostLinesTable: () => purchaseLandedCostLinesTable,
+  purchaseLandedCostsTable: () => purchaseLandedCostsTable,
+  purchasePaymentAllocationsTable: () => purchasePaymentAllocationsTable,
   purchaseReturnItemsTable: () => purchaseReturnItemsTable,
   purchaseReturnsTable: () => purchaseReturnsTable,
   purchasesTable: () => purchasesTable,
@@ -44124,7 +44140,9 @@ __export(sqlite_schema_exports, {
   requisitionsTable: () => requisitionsTable,
   salaryAdvancesTable: () => salaryAdvancesTable,
   salaryPaymentsTable: () => salaryPaymentsTable,
+  salaryRulesTable: () => salaryRulesTable,
   stockMovementsTable: () => stockMovementsTable,
+  stockScrapsTable: () => stockScrapsTable,
   stocktakingItemsTable: () => stocktakingItemsTable,
   stocktakingSessionsTable: () => stocktakingSessionsTable,
   supplierPaymentsTable: () => supplierPaymentsTable,
@@ -44135,7 +44153,7 @@ __export(sqlite_schema_exports, {
   vaultsTable: () => vaultsTable
 });
 
-// ../../lib/db/src/sqlite-schema/audit.ts
+// lib/db/src/sqlite-schema/audit.ts
 var auditLogsTable = sqliteTable("audit_logs", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   userId: integer("user_id"),
@@ -44149,7 +44167,7 @@ var auditLogsTable = sqliteTable("audit_logs", {
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
 });
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/external.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/external.js
 var external_exports2 = {};
 __export(external_exports2, {
   $brand: () => $brand,
@@ -44361,7 +44379,7 @@ __export(external_exports2, {
   xid: () => xid2
 });
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/index.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/index.js
 var core_exports2 = {};
 __export(core_exports2, {
   $ZodAny: () => $ZodAny,
@@ -44605,7 +44623,7 @@ __export(core_exports2, {
   version: () => version2
 });
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/core.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/core.js
 var NEVER2 = Object.freeze({
   status: "aborted"
 });
@@ -44665,7 +44683,7 @@ function config(newConfig) {
   return globalConfig;
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/util.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
   BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -45186,7 +45204,7 @@ var Class = class {
   }
 };
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/errors.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/errors.js
 var initializer = (inst, def) => {
   inst.name = "$ZodError";
   Object.defineProperty(inst, "_zod", {
@@ -45333,7 +45351,7 @@ function prettifyError(error40) {
   return lines.join("\n");
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/parse.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/parse.js
 var _parse = (_Err) => (schema, value, _ctx, _params) => {
   const ctx = _ctx ? Object.assign(_ctx, { async: false }) : { async: false };
   const result = schema._zod.run({ value, issues: [] }, ctx);
@@ -45385,7 +45403,7 @@ var _safeParseAsync = (_Err) => async (schema, value, _ctx) => {
 };
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/regexes.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/regexes.js
 var regexes_exports = {};
 __export(regexes_exports, {
   _emoji: () => _emoji,
@@ -45498,7 +45516,7 @@ var _undefined = /undefined/i;
 var lowercase = /^[^A-Z]*$/;
 var uppercase = /^[^a-z]*$/;
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/checks.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   var _a;
   inst._zod ?? (inst._zod = {});
@@ -46036,7 +46054,7 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
   };
 });
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/doc.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/doc.js
 var Doc = class {
   constructor(args = []) {
     this.content = [];
@@ -46072,14 +46090,14 @@ var Doc = class {
   }
 };
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/versions.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/versions.js
 var version2 = {
   major: 4,
   minor: 0,
   patch: 0
 };
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/schemas.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
   var _a;
   inst ?? (inst = {});
@@ -47706,7 +47724,7 @@ function handleRefineResult(result, payload, input, inst) {
   }
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/index.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/index.js
 var locales_exports = {};
 __export(locales_exports, {
   ar: () => ar_default,
@@ -47750,7 +47768,7 @@ __export(locales_exports, {
   zhTW: () => zh_TW_default
 });
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ar.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ar.js
 var error = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0641", verb: "\u0623\u0646 \u064A\u062D\u0648\u064A" },
@@ -47867,7 +47885,7 @@ function ar_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/az.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/az.js
 var error2 = () => {
   const Sizable = {
     string: { unit: "simvol", verb: "olmal\u0131d\u0131r" },
@@ -47983,7 +48001,7 @@ function az_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/be.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/be.js
 function getBelarusianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
@@ -48148,7 +48166,7 @@ function be_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ca.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ca.js
 var error4 = () => {
   const Sizable = {
     string: { unit: "car\xE0cters", verb: "contenir" },
@@ -48268,7 +48286,7 @@ function ca_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/cs.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/cs.js
 var error5 = () => {
   const Sizable = {
     string: { unit: "znak\u016F", verb: "m\xEDt" },
@@ -48404,7 +48422,7 @@ function cs_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/de.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/de.js
 var error6 = () => {
   const Sizable = {
     string: { unit: "Zeichen", verb: "zu haben" },
@@ -48521,7 +48539,7 @@ function de_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/en.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/en.js
 var parsedType = (data) => {
   const t = typeof data;
   switch (t) {
@@ -48639,7 +48657,7 @@ function en_default2() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/eo.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/eo.js
 var parsedType2 = (data) => {
   const t = typeof data;
   switch (t) {
@@ -48756,7 +48774,7 @@ function eo_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/es.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/es.js
 var error9 = () => {
   const Sizable = {
     string: { unit: "caracteres", verb: "tener" },
@@ -48874,7 +48892,7 @@ function es_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/fa.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/fa.js
 var error10 = () => {
   const Sizable = {
     string: { unit: "\u06A9\u0627\u0631\u0627\u06A9\u062A\u0631", verb: "\u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F" },
@@ -48997,7 +49015,7 @@ function fa_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/fi.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/fi.js
 var error11 = () => {
   const Sizable = {
     string: { unit: "merkki\xE4", subject: "merkkijonon" },
@@ -49120,7 +49138,7 @@ function fi_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/fr.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/fr.js
 var error12 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -49237,7 +49255,7 @@ function fr_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/fr-CA.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/fr-CA.js
 var error13 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -49355,7 +49373,7 @@ function fr_CA_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/he.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/he.js
 var error14 = () => {
   const Sizable = {
     string: { unit: "\u05D0\u05D5\u05EA\u05D9\u05D5\u05EA", verb: "\u05DC\u05DB\u05DC\u05D5\u05DC" },
@@ -49473,7 +49491,7 @@ function he_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/hu.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/hu.js
 var error15 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "legyen" },
@@ -49591,7 +49609,7 @@ function hu_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/id.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/id.js
 var error16 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "memiliki" },
@@ -49708,7 +49726,7 @@ function id_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/it.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/it.js
 var error17 = () => {
   const Sizable = {
     string: { unit: "caratteri", verb: "avere" },
@@ -49826,7 +49844,7 @@ function it_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ja.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ja.js
 var error18 = () => {
   const Sizable = {
     string: { unit: "\u6587\u5B57", verb: "\u3067\u3042\u308B" },
@@ -49942,7 +49960,7 @@ function ja_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/kh.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/kh.js
 var error19 = () => {
   const Sizable = {
     string: { unit: "\u178F\u17BD\u17A2\u1780\u17D2\u179F\u179A", verb: "\u1782\u17BD\u179A\u1798\u17B6\u1793" },
@@ -50060,7 +50078,7 @@ function kh_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ko.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ko.js
 var error20 = () => {
   const Sizable = {
     string: { unit: "\uBB38\uC790", verb: "to have" },
@@ -50182,7 +50200,7 @@ function ko_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/mk.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/mk.js
 var error21 = () => {
   const Sizable = {
     string: { unit: "\u0437\u043D\u0430\u0446\u0438", verb: "\u0434\u0430 \u0438\u043C\u0430\u0430\u0442" },
@@ -50301,7 +50319,7 @@ function mk_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ms.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ms.js
 var error22 = () => {
   const Sizable = {
     string: { unit: "aksara", verb: "mempunyai" },
@@ -50418,7 +50436,7 @@ function ms_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/nl.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/nl.js
 var error23 = () => {
   const Sizable = {
     string: { unit: "tekens" },
@@ -50536,7 +50554,7 @@ function nl_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/no.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/no.js
 var error24 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "\xE5 ha" },
@@ -50653,7 +50671,7 @@ function no_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ota.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ota.js
 var error25 = () => {
   const Sizable = {
     string: { unit: "harf", verb: "olmal\u0131d\u0131r" },
@@ -50771,7 +50789,7 @@ function ota_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ps.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ps.js
 var error26 = () => {
   const Sizable = {
     string: { unit: "\u062A\u0648\u06A9\u064A", verb: "\u0648\u0644\u0631\u064A" },
@@ -50894,7 +50912,7 @@ function ps_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/pl.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/pl.js
 var error27 = () => {
   const Sizable = {
     string: { unit: "znak\xF3w", verb: "mie\u0107" },
@@ -51012,7 +51030,7 @@ function pl_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/pt.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/pt.js
 var error28 = () => {
   const Sizable = {
     string: { unit: "caracteres", verb: "ter" },
@@ -51129,7 +51147,7 @@ function pt_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ru.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ru.js
 function getRussianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
@@ -51294,7 +51312,7 @@ function ru_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/sl.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/sl.js
 var error30 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "imeti" },
@@ -51412,7 +51430,7 @@ function sl_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/sv.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/sv.js
 var error31 = () => {
   const Sizable = {
     string: { unit: "tecken", verb: "att ha" },
@@ -51531,7 +51549,7 @@ function sv_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ta.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ta.js
 var error32 = () => {
   const Sizable = {
     string: { unit: "\u0B8E\u0BB4\u0BC1\u0BA4\u0BCD\u0BA4\u0BC1\u0B95\u0BCD\u0B95\u0BB3\u0BCD", verb: "\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD" },
@@ -51649,7 +51667,7 @@ function ta_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/th.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/th.js
 var error33 = () => {
   const Sizable = {
     string: { unit: "\u0E15\u0E31\u0E27\u0E2D\u0E31\u0E01\u0E29\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
@@ -51767,7 +51785,7 @@ function th_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/tr.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/tr.js
 var parsedType3 = (data) => {
   const t = typeof data;
   switch (t) {
@@ -51883,7 +51901,7 @@ function tr_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ua.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ua.js
 var error35 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
@@ -52001,7 +52019,7 @@ function ua_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ur.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/ur.js
 var error36 = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0648\u0641", verb: "\u06C1\u0648\u0646\u0627" },
@@ -52119,7 +52137,7 @@ function ur_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/vi.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/vi.js
 var error37 = () => {
   const Sizable = {
     string: { unit: "k\xFD t\u1EF1", verb: "c\xF3" },
@@ -52236,7 +52254,7 @@ function vi_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/zh-CN.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/zh-CN.js
 var error38 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u7B26", verb: "\u5305\u542B" },
@@ -52353,7 +52371,7 @@ function zh_CN_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/zh-TW.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/locales/zh-TW.js
 var error39 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u5143", verb: "\u64C1\u6709" },
@@ -52471,7 +52489,7 @@ function zh_TW_default() {
   };
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/registries.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/registries.js
 var $output = /* @__PURE__ */ Symbol("ZodOutput");
 var $input = /* @__PURE__ */ Symbol("ZodInput");
 var $ZodRegistry = class {
@@ -52521,7 +52539,7 @@ function registry() {
 }
 var globalRegistry = /* @__PURE__ */ registry();
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/api.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/api.js
 function _string(Class2, params) {
   return new Class2({
     type: "string",
@@ -53379,7 +53397,7 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
   return inst;
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/function.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/function.js
 var $ZodFunction = class {
   constructor(def) {
     this._def = def;
@@ -53449,7 +53467,7 @@ function _function(params) {
   });
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/to-json-schema.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/to-json-schema.js
 var JSONSchemaGenerator = class {
   constructor(params) {
     this.counter = 0;
@@ -54216,10 +54234,10 @@ function isTransforming(_schema, _ctx) {
   throw new Error(`Unknown schema type: ${def.type}`);
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/json-schema.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/core/json-schema.js
 var json_schema_exports = {};
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/iso.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/iso.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -54260,7 +54278,7 @@ function duration2(params) {
   return _isoDuration(ZodISODuration, params);
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/errors.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/errors.js
 var initializer2 = (inst, issues) => {
   $ZodError.init(inst, issues);
   inst.name = "ZodError";
@@ -54294,13 +54312,13 @@ var ZodRealError = $constructor("ZodError", initializer2, {
   Parent: Error
 });
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/parse.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/parse.js
 var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse2 = /* @__PURE__ */ _safeParse(ZodRealError);
 var safeParseAsync2 = /* @__PURE__ */ _safeParseAsync(ZodRealError);
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/schemas.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/schemas.js
 var ZodType2 = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   $ZodType.init(inst, def);
   inst.def = def;
@@ -55237,7 +55255,7 @@ function preprocess(fn, schema) {
   return pipe(transform(fn), schema);
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/compat.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/compat.js
 var ZodIssueCode2 = {
   invalid_type: "invalid_type",
   too_big: "too_big",
@@ -55260,7 +55278,7 @@ function getErrorMap2() {
   return config().customError;
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/coerce.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/coerce.js
 var coerce_exports = {};
 __export(coerce_exports, {
   bigint: () => bigint3,
@@ -55285,10 +55303,10 @@ function date4(params) {
   return _coercedDate(ZodDate2, params);
 }
 
-// ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/external.js
+// node_modules/.pnpm/zod@3.25.76/node_modules/zod/v4/classic/external.js
 config(en_default2());
 
-// ../../node_modules/.pnpm/drizzle-zod@0.8.3_drizzle-o_2cd104cede6de0482fee75151d2b052a/node_modules/drizzle-zod/index.mjs
+// node_modules/.pnpm/drizzle-zod@0.8.3_drizzle-o_2cd104cede6de0482fee75151d2b052a/node_modules/drizzle-zod/index.mjs
 var CONSTANTS = {
   INT8_MIN: -128,
   INT8_MAX: 127,
@@ -55535,7 +55553,7 @@ var createInsertSchema = (entity, refine2) => {
   return handleColumns(columns, refine2 ?? {}, insertConditions);
 };
 
-// ../../lib/db/src/sqlite-schema/categories.ts
+// lib/db/src/sqlite-schema/categories.ts
 var categoriesTable = sqliteTable("categories", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   name: text("name").notNull().unique()
@@ -55544,7 +55562,7 @@ var insertCategorySchema = createInsertSchema(categoriesTable).omit({
   id: true
 });
 
-// ../../lib/db/src/sqlite-schema/customers.ts
+// lib/db/src/sqlite-schema/customers.ts
 var customersTable = sqliteTable("customers", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
@@ -55562,7 +55580,8 @@ var customerPaymentsTable = sqliteTable("customer_payments", {
   amountUsd: real("amount_usd").notNull().default(0),
   exchangeRate: real("exchange_rate").notNull().default(7),
   paymentMethod: text("payment_method").notNull().default("Cash"),
-  description: text("description")
+  description: text("description"),
+  vaultId: integer("vault_id")
 });
 var insertCustomerSchema = createInsertSchema(customersTable).omit({
   id: true
@@ -55571,7 +55590,7 @@ var insertCustomerPaymentSchema = createInsertSchema(
   customerPaymentsTable
 ).omit({ id: true, createdAt: true });
 
-// ../../lib/db/src/sqlite-schema/employees.ts
+// lib/db/src/sqlite-schema/employees.ts
 var employeesTable = sqliteTable("employees", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
@@ -55620,6 +55639,15 @@ var salaryAdvancesTable = sqliteTable("salary_advances", {
   createdBy: text("created_by").notNull().default(""),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
 });
+var payslipLinesTable = sqliteTable("payslip_lines", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  paymentId: integer("payment_id").notNull().references(() => salaryPaymentsTable.id, { onDelete: "cascade" }),
+  ruleName: text("rule_name").notNull(),
+  categoryCode: text("category_code").notNull(),
+  // 'BASIC' | 'ALW' | 'DED'
+  amountLyd: real("amount_lyd").notNull().default(0),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+});
 var insertEmployeeSchema = createInsertSchema(employeesTable).omit({
   id: true,
   createdAt: true
@@ -55630,8 +55658,11 @@ var insertSalaryPaymentSchema = createInsertSchema(
 var insertSalaryAdvanceSchema = createInsertSchema(
   salaryAdvancesTable
 ).omit({ id: true, createdAt: true });
+var insertPayslipLineSchema = createInsertSchema(
+  payslipLinesTable
+).omit({ id: true, createdAt: true });
 
-// ../../lib/db/src/sqlite-schema/finance.ts
+// lib/db/src/sqlite-schema/finance.ts
 var expensesTable = sqliteTable("expenses", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
@@ -55639,7 +55670,8 @@ var expensesTable = sqliteTable("expenses", {
   amountLyd: real("amount_lyd").notNull().default(0),
   amountUsd: real("amount_usd").notNull().default(0),
   exchangeRate: real("exchange_rate").notNull().default(7),
-  category: text("category").notNull()
+  category: text("category").notNull(),
+  vaultId: integer("vault_id")
 });
 var transactionsTable = sqliteTable("transactions", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55704,6 +55736,19 @@ var budgetsTable = sqliteTable("budgets", {
   notes: text("notes").notNull().default(""),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
 });
+var salaryRulesTable = sqliteTable("salary_rules", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  categoryCode: text("category_code").notNull(),
+  // 'ALW' (بدل/مكافأة) | 'DED' (خصم/استقطاع)
+  name: text("name").notNull(),
+  // e.g. "بدل سكن", "بدل مواصلات", "ساعات إضافية", "خصم غياب", "خصم تأخير"
+  defaultAmountLyd: real("default_amount_lyd").notNull().default(0),
+  isPercentage: integer("is_percentage").notNull().default(0),
+  // 1 if % of basic salary
+  percentageRate: real("percentage_rate").notNull().default(0),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+});
 var insertExpenseSchema = createInsertSchema(expensesTable).omit({
   id: true,
   createdAt: true
@@ -55725,8 +55770,12 @@ var insertBudgetSchema = createInsertSchema(budgetsTable).omit({
   id: true,
   createdAt: true
 });
+var insertSalaryRuleSchema = createInsertSchema(salaryRulesTable).omit({
+  id: true,
+  createdAt: true
+});
 
-// ../../lib/db/src/sqlite-schema/invoices.ts
+// lib/db/src/sqlite-schema/invoices.ts
 var invoicesTable = sqliteTable("invoices", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
@@ -55749,7 +55798,9 @@ var invoicesTable = sqliteTable("invoices", {
   refundedLyd: real("refunded_lyd").notNull().default(0),
   refundedUsd: real("refunded_usd").notNull().default(0),
   taxLyd: real("tax_lyd").notNull().default(0),
-  dueDate: text("due_date")
+  dueDate: text("due_date"),
+  sessionId: integer("session_id"),
+  vaultId: integer("vault_id")
 });
 var invoiceItemsTable = sqliteTable("invoice_items", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55764,7 +55815,10 @@ var invoiceItemsTable = sqliteTable("invoice_items", {
   // Rate used for this line at the moment of sale; never recalculated
   exchangeRate: real("exchange_rate").notNull().default(0),
   // Price before any discount, to measure discounts given
-  listPriceLyd: real("list_price_lyd").notNull().default(0)
+  listPriceLyd: real("list_price_lyd").notNull().default(0),
+  // Multi-level packaging support
+  packagingId: integer("packaging_id"),
+  containedUnits: real("contained_units").default(1)
 });
 var invoiceReturnsTable = sqliteTable("invoice_returns", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55780,7 +55834,18 @@ var invoiceReturnsTable = sqliteTable("invoice_returns", {
   refundLyd: real("refund_lyd").notNull().default(0),
   refundUsd: real("refund_usd").notNull().default(0),
   createdByUserId: integer("created_by_user_id"),
-  createdBy: text("created_by").notNull().default("")
+  createdBy: text("created_by").notNull().default(""),
+  vaultId: integer("vault_id")
+});
+var invoicePaymentAllocationsTable = sqliteTable("invoice_payment_allocations", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  paymentId: integer("payment_id"),
+  invoiceId: integer("invoice_id").notNull(),
+  customerId: integer("customer_id").notNull(),
+  amountLyd: real("amount_lyd").notNull().default(0),
+  amountUsd: real("amount_usd").notNull().default(0),
+  allocatedBy: text("allocated_by").notNull().default("fifo")
 });
 var invoiceReturnItemsTable = sqliteTable("invoice_return_items", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55809,8 +55874,11 @@ var insertInvoiceSchema = createInsertSchema(invoicesTable).omit({
 var insertInvoiceItemSchema = createInsertSchema(
   invoiceItemsTable
 ).omit({ id: true });
+var insertInvoicePaymentAllocationSchema = createInsertSchema(
+  invoicePaymentAllocationsTable
+).omit({ id: true, createdAt: true });
 
-// ../../lib/db/src/sqlite-schema/products.ts
+// lib/db/src/sqlite-schema/products.ts
 var productsTable = sqliteTable("products", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
@@ -55827,7 +55895,10 @@ var productsTable = sqliteTable("products", {
   stock: real("stock").notNull().default(0),
   minStock: real("min_stock").notNull().default(5),
   parentProductId: integer("parent_product_id"),
-  packageSize: real("package_size")
+  packageSize: real("package_size"),
+  preferredSupplierId: integer("preferred_supplier_id"),
+  maxStock: real("max_stock").default(100),
+  reorderMultiple: real("reorder_multiple").default(1)
 });
 var stockMovementsTable = sqliteTable("stock_movements", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55852,7 +55923,7 @@ var insertProductSchema = createInsertSchema(productsTable).omit({
   id: true
 });
 
-// ../../lib/db/src/sqlite-schema/purchases.ts
+// lib/db/src/sqlite-schema/purchases.ts
 var purchasesTable = sqliteTable("purchases", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
@@ -55865,7 +55936,8 @@ var purchasesTable = sqliteTable("purchases", {
   // Value of goods returned to the supplier; totalLyd/totalUsd are net of it
   returnedLyd: real("returned_lyd").notNull().default(0),
   returnedUsd: real("returned_usd").notNull().default(0),
-  taxLyd: real("tax_lyd").notNull().default(0)
+  taxLyd: real("tax_lyd").notNull().default(0),
+  vaultId: integer("vault_id")
 });
 var purchaseItemsTable = sqliteTable("purchase_items", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55900,6 +55972,16 @@ var purchaseReturnItemsTable = sqliteTable("purchase_return_items", {
   unitCostLyd: real("unit_cost_lyd").notNull().default(0),
   unitCostUsd: real("unit_cost_usd").notNull().default(0)
 });
+var purchasePaymentAllocationsTable = sqliteTable("purchase_payment_allocations", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  paymentId: integer("payment_id"),
+  purchaseId: integer("purchase_id").notNull(),
+  supplierId: integer("supplier_id").notNull(),
+  amountLyd: real("amount_lyd").notNull().default(0),
+  amountUsd: real("amount_usd").notNull().default(0),
+  allocatedBy: text("allocated_by").notNull().default("fifo")
+});
 var insertPurchaseSchema = createInsertSchema(purchasesTable).omit({
   id: true,
   createdAt: true
@@ -55907,13 +55989,20 @@ var insertPurchaseSchema = createInsertSchema(purchasesTable).omit({
 var insertPurchaseItemSchema = createInsertSchema(
   purchaseItemsTable
 ).omit({ id: true });
+var insertPurchasePaymentAllocationSchema = createInsertSchema(
+  purchasePaymentAllocationsTable
+).omit({ id: true, createdAt: true });
 
-// ../../lib/db/src/sqlite-schema/requisitions.ts
+// lib/db/src/sqlite-schema/requisitions.ts
 var requisitionsTable = sqliteTable("requisitions", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   title: text("title").notNull(),
-  notes: text("notes").notNull().default("")
+  notes: text("notes").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  // 'pending' | 'approved' | 'converted' | 'cancelled'
+  supplierId: integer("supplier_id"),
+  purchaseId: integer("purchase_id")
 });
 var requisitionItemsTable = sqliteTable("requisition_items", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55921,10 +56010,13 @@ var requisitionItemsTable = sqliteTable("requisition_items", {
   name: text("name").notNull(),
   quantity: real("quantity").notNull().default(1),
   unit: text("unit").notNull().default("\u0642\u0637\u0639\u0629"),
-  notes: text("notes").notNull().default("")
+  notes: text("notes").notNull().default(""),
+  productId: integer("product_id"),
+  supplierId: integer("supplier_id"),
+  estimatedCostLyd: real("estimated_cost_lyd").notNull().default(0)
 });
 
-// ../../lib/db/src/sqlite-schema/settings.ts
+// lib/db/src/sqlite-schema/settings.ts
 var companySettingsTable = sqliteTable("company_settings", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   name: text("name").notNull().default(""),
@@ -55963,7 +56055,7 @@ var insertCompanySettingsSchema = createInsertSchema(
   companySettingsTable
 ).omit({ id: true, createdAt: true, updatedAt: true });
 
-// ../../lib/db/src/sqlite-schema/suppliers.ts
+// lib/db/src/sqlite-schema/suppliers.ts
 var suppliersTable = sqliteTable("suppliers", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   name: text("name").notNull(),
@@ -55978,7 +56070,8 @@ var supplierPaymentsTable = sqliteTable("supplier_payments", {
   amountLyd: real("amount_lyd").notNull().default(0),
   amountUsd: real("amount_usd").notNull().default(0),
   paymentMethod: text("payment_method").notNull().default("Cash"),
-  description: text("description")
+  description: text("description"),
+  vaultId: integer("vault_id")
 });
 var insertSupplierSchema = createInsertSchema(suppliersTable).omit({
   id: true
@@ -55987,7 +56080,7 @@ var insertSupplierPaymentSchema = createInsertSchema(
   supplierPaymentsTable
 ).omit({ id: true, createdAt: true });
 
-// ../../lib/db/src/sqlite-schema/users.ts
+// lib/db/src/sqlite-schema/users.ts
 var usersTable = sqliteTable("users", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   username: text("username").notNull().unique(),
@@ -56001,7 +56094,7 @@ var insertUserSchema = createInsertSchema(usersTable).omit({
   id: true
 });
 
-// ../../lib/db/src/sqlite-schema/stocktaking.ts
+// lib/db/src/sqlite-schema/stocktaking.ts
 var stocktakingSessionsTable = sqliteTable("stocktaking_sessions", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   sessionNumber: text("session_number").notNull(),
@@ -56053,7 +56146,113 @@ var stocktakingItemsTable = sqliteTable("stocktaking_items", {
   updatedAt: text("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull()
 });
 
-// ../../lib/db/src/index.ts
+// lib/db/src/sqlite-schema/product_packagings.ts
+var productPackagingsTable = sqliteTable("product_packagings", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  productId: integer("product_id").notNull().references(() => productsTable.id, { onDelete: "cascade" }),
+  packageName: text("package_name").notNull(),
+  // e.g. "كرتونة (24 قطعة)", "باكت (6 قطع)"
+  barcode: text("barcode").notNull().unique(),
+  // الباركود الخاص بالعبوة
+  containedUnits: real("contained_units").notNull().default(1),
+  // عدد القطع الأساسية في هذه العبوة
+  salePriceLyd: real("sale_price_lyd").notNull(),
+  // سعر بيع العبوة بالدينار الليبي
+  salePriceUsd: real("sale_price_usd").notNull().default(0),
+  isDefaultSale: integer("is_default_sale").notNull().default(0),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+});
+
+// lib/db/src/sqlite-schema/stock_scraps.ts
+var stockScrapsTable = sqliteTable("stock_scraps", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  scrapNumber: text("scrap_number").notNull().unique(),
+  // e.g. SCRAP-2026-0001
+  productId: integer("product_id").notNull().references(() => productsTable.id),
+  quantity: real("quantity").notNull(),
+  unitCostLyd: real("unit_cost_lyd").notNull(),
+  totalLossLyd: real("total_loss_lyd").notNull(),
+  // quantity * unitCostLyd
+  reason: text("reason").notNull(),
+  // 'منتهي الصلاحية', 'كسر وتلف أثناء المناولة', 'عيب مصنعي', 'تلف رطوبة/مياه', 'فقدان/سرقة', 'أخرى'
+  notes: text("notes").notNull().default(""),
+  approvedBy: text("approved_by").notNull().default(""),
+  expenseId: integer("expense_id").references(() => expensesTable.id),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+});
+
+// lib/db/src/sqlite-schema/landed_costs.ts
+var purchaseLandedCostsTable = sqliteTable("purchase_landed_costs", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  purchaseId: integer("purchase_id").notNull().references(() => purchasesTable.id, { onDelete: "cascade" }),
+  costType: text("cost_type").notNull(),
+  // 'شحن بحري', 'جمارك ومناولة', 'نقل داخلي', 'تأمين وتخليص', 'أخرى'
+  amountLyd: real("amount_lyd").notNull(),
+  allocationMethod: text("allocation_method").notNull().default("by_value"),
+  // 'by_value' | 'by_quantity'
+  vaultId: integer("vault_id").references(() => vaultsTable.id),
+  // الخزينة التي تم صرف المبلغ منها
+  notes: text("notes").notNull().default(""),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+});
+var purchaseLandedCostLinesTable = sqliteTable("purchase_landed_cost_lines", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  landedCostId: integer("landed_cost_id").notNull().references(() => purchaseLandedCostsTable.id, { onDelete: "cascade" }),
+  purchaseItemId: integer("purchase_item_id").notNull().references(() => purchaseItemsTable.id),
+  productId: integer("product_id").notNull().references(() => productsTable.id),
+  allocatedLyd: real("allocated_lyd").notNull(),
+  previousUnitCostLyd: real("previous_unit_cost_lyd").notNull(),
+  adjustedUnitCostLyd: real("adjusted_unit_cost_lyd").notNull()
+});
+
+// lib/db/src/sqlite-schema/pos_sessions.ts
+var posSessionsTable = sqliteTable("pos_sessions", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  sessionNumber: text("session_number").notNull().unique(),
+  // e.g. POS-2026-0001
+  cashierUserId: integer("cashier_user_id").notNull().references(() => usersTable.id),
+  cashierName: text("cashier_name").notNull(),
+  vaultId: integer("vault_id").notNull().references(() => vaultsTable.id),
+  status: text("status").notNull().default("opened"),
+  // 'opened' | 'closed'
+  openingFloatLyd: real("opening_float_lyd").notNull().default(0),
+  openedAt: text("opened_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  closedAt: text("closed_at"),
+  cashSalesLyd: real("cash_sales_lyd").notNull().default(0),
+  cashRefundsLyd: real("cash_refunds_lyd").notNull().default(0),
+  cashInLyd: real("cash_in_lyd").notNull().default(0),
+  cashOutLyd: real("cash_out_lyd").notNull().default(0),
+  expectedCashLyd: real("expected_cash_lyd").notNull().default(0),
+  countedCashLyd: real("counted_cash_lyd").notNull().default(0),
+  differenceLyd: real("difference_lyd").notNull().default(0),
+  denominationsJson: text("denominations_json").notNull().default("{}"),
+  closingNotes: text("closing_notes").notNull().default("")
+});
+var posCashMovesTable = sqliteTable("pos_cash_moves", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  sessionId: integer("session_id").notNull().references(() => posSessionsTable.id, { onDelete: "cascade" }),
+  type: text("type").notNull(),
+  // 'IN' | 'OUT'
+  amountLyd: real("amount_lyd").notNull(),
+  reason: text("reason").notNull(),
+  userId: integer("user_id").references(() => usersTable.id),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+});
+var invoicePaymentsTable = sqliteTable("invoice_payments", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  invoiceId: integer("invoice_id").notNull().references(() => invoicesTable.id, { onDelete: "cascade" }),
+  paymentMethod: text("payment_method").notNull(),
+  // 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'CHECK'
+  amountLyd: real("amount_lyd").notNull(),
+  vaultId: integer("vault_id").references(() => vaultsTable.id),
+  referenceNumber: text("reference_number"),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+});
+var insertPosSessionSchema = createInsertSchema(posSessionsTable).omit({ id: true });
+var insertPosCashMoveSchema = createInsertSchema(posCashMovesTable).omit({ id: true });
+var insertInvoicePaymentSchema = createInsertSchema(invoicePaymentsTable).omit({ id: true });
+
+// lib/db/src/index.ts
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
@@ -56635,7 +56834,169 @@ var MIGRATIONS = [
   "CREATE INDEX IF NOT EXISTS idx_purchases_supplier ON purchases(supplier_id, created_at);",
   "CREATE INDEX IF NOT EXISTS idx_purchase_items_purchase ON purchase_items(purchase_id);",
   "CREATE INDEX IF NOT EXISTS idx_salary_payments_employee ON salary_payments(employee_id, payment_month);",
-  "CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);"
+  "CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at);",
+  // POS Shift Sessions & Cash Drawer Control
+  `CREATE TABLE IF NOT EXISTS pos_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_number TEXT NOT NULL UNIQUE,
+    cashier_user_id INTEGER NOT NULL REFERENCES users(id),
+    cashier_name TEXT NOT NULL,
+    vault_id INTEGER NOT NULL REFERENCES vaults(id),
+    status TEXT NOT NULL DEFAULT 'opened',
+    opening_float_lyd REAL NOT NULL DEFAULT 0,
+    opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    closed_at TEXT,
+    cash_sales_lyd REAL NOT NULL DEFAULT 0,
+    cash_refunds_lyd REAL NOT NULL DEFAULT 0,
+    cash_in_lyd REAL NOT NULL DEFAULT 0,
+    cash_out_lyd REAL NOT NULL DEFAULT 0,
+    expected_cash_lyd REAL NOT NULL DEFAULT 0,
+    counted_cash_lyd REAL NOT NULL DEFAULT 0,
+    difference_lyd REAL NOT NULL DEFAULT 0,
+    denominations_json TEXT NOT NULL DEFAULT '{}',
+    closing_notes TEXT NOT NULL DEFAULT ''
+  );`,
+  `CREATE TABLE IF NOT EXISTS pos_cash_moves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INTEGER NOT NULL REFERENCES pos_sessions(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    amount_lyd REAL NOT NULL,
+    reason TEXT NOT NULL,
+    user_id INTEGER REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS invoice_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    payment_method TEXT NOT NULL,
+    amount_lyd REAL NOT NULL,
+    vault_id INTEGER REFERENCES vaults(id),
+    reference_number TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "ALTER TABLE invoices ADD COLUMN session_id INTEGER REFERENCES pos_sessions(id);",
+  "ALTER TABLE invoices ADD COLUMN vault_id INTEGER REFERENCES vaults(id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoices_session ON invoices(session_id);",
+  "CREATE INDEX IF NOT EXISTS idx_pos_sessions_status ON pos_sessions(status);",
+  "CREATE INDEX IF NOT EXISTS idx_pos_cash_moves_session ON pos_cash_moves(session_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_payments_invoice ON invoice_payments(invoice_id);",
+  // Multi-Level Packaging with dedicated barcodes
+  `CREATE TABLE IF NOT EXISTS product_packagings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    package_name TEXT NOT NULL,
+    barcode TEXT NOT NULL UNIQUE,
+    contained_units REAL NOT NULL DEFAULT 1,
+    sale_price_lyd REAL NOT NULL,
+    sale_price_usd REAL NOT NULL DEFAULT 0,
+    is_default_sale INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_product_packagings_product ON product_packagings(product_id);",
+  "CREATE INDEX IF NOT EXISTS idx_product_packagings_barcode ON product_packagings(barcode);",
+  "ALTER TABLE invoice_items ADD COLUMN packaging_id INTEGER;",
+  "ALTER TABLE invoice_items ADD COLUMN contained_units REAL DEFAULT 1;",
+  // Formal Scrap & Damage Register
+  `CREATE TABLE IF NOT EXISTS stock_scraps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scrap_number TEXT NOT NULL UNIQUE,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity REAL NOT NULL,
+    unit_cost_lyd REAL NOT NULL,
+    total_loss_lyd REAL NOT NULL,
+    reason TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    approved_by TEXT NOT NULL DEFAULT '',
+    expense_id INTEGER REFERENCES expenses(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_stock_scraps_product ON stock_scraps(product_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_scraps_created ON stock_scraps(created_at);",
+  // Landed Costs Allocation (shipping, customs, freight)
+  `CREATE TABLE IF NOT EXISTS purchase_landed_costs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,
+    cost_type TEXT NOT NULL,
+    amount_lyd REAL NOT NULL,
+    allocation_method TEXT NOT NULL DEFAULT 'by_value',
+    vault_id INTEGER REFERENCES vaults(id),
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS purchase_landed_cost_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    landed_cost_id INTEGER NOT NULL REFERENCES purchase_landed_costs(id) ON DELETE CASCADE,
+    purchase_item_id INTEGER NOT NULL REFERENCES purchase_items(id),
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    allocated_lyd REAL NOT NULL,
+    previous_unit_cost_lyd REAL NOT NULL,
+    adjusted_unit_cost_lyd REAL NOT NULL
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_landed_costs_purchase ON purchase_landed_costs(purchase_id);",
+  "CREATE INDEX IF NOT EXISTS idx_landed_cost_lines_cost ON purchase_landed_cost_lines(landed_cost_id);",
+  // Automated Replenishment & 1-click PO conversion
+  "ALTER TABLE products ADD COLUMN preferred_supplier_id INTEGER REFERENCES suppliers(id);",
+  "ALTER TABLE products ADD COLUMN max_stock REAL DEFAULT 100;",
+  "ALTER TABLE products ADD COLUMN reorder_multiple REAL DEFAULT 1;",
+  "ALTER TABLE requisitions ADD COLUMN status TEXT NOT NULL DEFAULT 'pending';",
+  "ALTER TABLE requisitions ADD COLUMN supplier_id INTEGER REFERENCES suppliers(id);",
+  "ALTER TABLE requisitions ADD COLUMN purchase_id INTEGER REFERENCES purchases(id);",
+  "ALTER TABLE requisition_items ADD COLUMN product_id INTEGER REFERENCES products(id);",
+  "ALTER TABLE requisition_items ADD COLUMN supplier_id INTEGER REFERENCES suppliers(id);",
+  "ALTER TABLE requisition_items ADD COLUMN estimated_cost_lyd REAL NOT NULL DEFAULT 0;",
+  // Structured Payroll & Allowance/Deduction Rules
+  `CREATE TABLE IF NOT EXISTS salary_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    default_amount_lyd REAL NOT NULL DEFAULT 0,
+    is_percentage INTEGER NOT NULL DEFAULT 0,
+    percentage_rate REAL NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  `CREATE TABLE IF NOT EXISTS payslip_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_id INTEGER NOT NULL REFERENCES salary_payments(id) ON DELETE CASCADE,
+    rule_name TEXT NOT NULL,
+    category_code TEXT NOT NULL,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_payslip_lines_payment ON payslip_lines(payment_id);",
+  // Persistent FIFO Allocation Ledgers for Debt & Running Partner Statements
+  `CREATE TABLE IF NOT EXISTS invoice_payment_allocations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payment_id INTEGER,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    amount_usd REAL NOT NULL DEFAULT 0,
+    allocated_by TEXT NOT NULL DEFAULT 'fifo'
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_invoice_alloc_invoice ON invoice_payment_allocations(invoice_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_alloc_payment ON invoice_payment_allocations(payment_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_alloc_customer ON invoice_payment_allocations(customer_id);",
+  `CREATE TABLE IF NOT EXISTS purchase_payment_allocations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payment_id INTEGER,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,
+    supplier_id INTEGER NOT NULL REFERENCES suppliers(id) ON DELETE CASCADE,
+    amount_lyd REAL NOT NULL DEFAULT 0,
+    amount_usd REAL NOT NULL DEFAULT 0,
+    allocated_by TEXT NOT NULL DEFAULT 'fifo'
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_purchase_alloc_purchase ON purchase_payment_allocations(purchase_id);",
+  "CREATE INDEX IF NOT EXISTS idx_purchase_alloc_payment ON purchase_payment_allocations(payment_id);",
+  "CREATE INDEX IF NOT EXISTS idx_purchase_alloc_supplier ON purchase_payment_allocations(supplier_id);",
+  // Unified Vault Cash Binding column extensions
+  "ALTER TABLE expenses ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE customer_payments ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE supplier_payments ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE purchases ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE invoice_returns ADD COLUMN vault_id INTEGER;"
 ];
 async function backfillLegacyReturns() {
   const legacy = await sqliteClient.execute(`
@@ -56723,10 +57084,28 @@ async function migrateDatabase() {
   } catch (err) {
     console.error("Vaults seeding failed:", err);
   }
+  try {
+    const srCountRes = await sqliteClient.execute("SELECT COUNT(*) as count FROM salary_rules");
+    const srCount = Number(srCountRes.rows[0]?.count || 0);
+    if (srCount === 0) {
+      await sqliteClient.execute(`
+        INSERT INTO salary_rules (id, category_code, name, default_amount_lyd, is_percentage, percentage_rate) VALUES
+          (1, 'ALW', '\u0628\u062F\u0644 \u0633\u0643\u0646', 0, 0, 0),
+          (2, 'ALW', '\u0628\u062F\u0644 \u0645\u0648\u0627\u0635\u0644\u0627\u062A', 0, 0, 0),
+          (3, 'ALW', '\u0645\u0643\u0627\u0641\u0623\u0629 \u0623\u062F\u0627\u0621', 0, 0, 0),
+          (4, 'ALW', '\u0633\u0627\u0639\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629', 0, 0, 0),
+          (5, 'DED', '\u062E\u0635\u0645 \u063A\u064A\u0627\u0628', 0, 0, 0),
+          (6, 'DED', '\u062E\u0635\u0645 \u062A\u0623\u062E\u064A\u0631', 0, 0, 0),
+          (7, 'DED', '\u062C\u0632\u0627\u0621\u0627\u062A \u0625\u062F\u0627\u0631\u064A\u0629', 0, 0, 0)
+      `);
+    }
+  } catch (err) {
+    console.error("Salary rules seeding failed:", err);
+  }
 }
 var db = drizzle(sqliteClient, { schema: sqlite_schema_exports });
 
-// src/middlewares/auth.ts
+// artifacts/api-server/src/middlewares/auth.ts
 var import_jsonwebtoken = __toESM(require_jsonwebtoken(), 1);
 import crypto2 from "crypto";
 var PUBLIC_SECRETS = /* @__PURE__ */ new Set([
@@ -56828,7 +57207,7 @@ function requirePermission(...permissions) {
   };
 }
 
-// src/routes/auth.ts
+// artifacts/api-server/src/routes/auth.ts
 var router2 = (0, import_express2.Router)();
 router2.post("/auth/login", async (req, res) => {
   const parsed = LoginBody.safeParse(req.body);
@@ -56875,13 +57254,13 @@ router2.get("/auth/me", requireAuth, (req, res) => {
 });
 var auth_default = router2;
 
-// src/routes/dashboard.ts
+// artifacts/api-server/src/routes/dashboard.ts
 var import_express4 = __toESM(require_express2(), 1);
 
-// src/routes/customers.ts
+// artifacts/api-server/src/routes/customers.ts
 var import_express3 = __toESM(require_express2(), 1);
 
-// src/audit.ts
+// artifacts/api-server/src/audit.ts
 async function logAudit(entry) {
   try {
     await db.insert(auditLogsTable).values({
@@ -56897,7 +57276,7 @@ async function logAudit(entry) {
   }
 }
 
-// src/lib/settlements.ts
+// artifacts/api-server/src/lib/settlements.ts
 function normalizePaymentMethod(method) {
   const m = String(method || "").toUpperCase();
   if (m.includes("CARD") || m.includes("\u0628\u0637\u0627\u0642\u0629")) return "BANK_CARD";
@@ -56962,7 +57341,7 @@ async function settlementsByInvoice(customerIds) {
   return result;
 }
 
-// src/lib/pricing.ts
+// artifacts/api-server/src/lib/pricing.ts
 var round22 = (n) => Math.round(n * 100) / 100;
 async function getCurrentRate() {
   const [settings] = await db.select({ rate: companySettingsTable.usd_exchange_rate }).from(companySettingsTable).where(eq(companySettingsTable.id, 1));
@@ -57045,7 +57424,7 @@ async function recordRateChange(rate, changedBy) {
   await db.insert(exchangeRateHistoryTable).values({ rate, changedBy, createdAt: (/* @__PURE__ */ new Date()).toISOString() });
 }
 
-// src/routes/customers.ts
+// artifacts/api-server/src/routes/customers.ts
 function safeIsoString(val) {
   try {
     if (!val) return (/* @__PURE__ */ new Date()).toISOString();
@@ -57430,17 +57809,80 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
   }
   try {
     const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, id));
+    if (!customer) {
+      res.status(404).json({ error: "\u0627\u0644\u0639\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+      return;
+    }
     const currentRate = req.body.exchangeRate && Number(req.body.exchangeRate) > 0 ? Number(req.body.exchangeRate) : await getCurrentRate();
     const amountUsd = req.body.amountUsd !== void 0 && Number(req.body.amountUsd) > 0 ? Number(req.body.amountUsd) : currentRate > 0 ? round23(parsed.data.amountLyd / currentRate) : 0;
-    const [payment] = await db.insert(customerPaymentsTable).values({
-      customerId: id,
-      amountLyd: parsed.data.amountLyd,
-      amountUsd,
-      exchangeRate: currentRate,
-      paymentMethod: parsed.data.paymentMethod,
-      description: parsed.data.description ?? null
-    }).returning();
+    let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (!chosenVaultId) {
+      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
+      chosenVaultId = defRes.rows.length ? Number(defRes.rows[0].id) : 1;
+    }
+    const unpaidInvoices = (await sqliteClient.execute({
+      sql: `SELECT id, total_lyd, paid_lyd, exchange_rate
+              FROM invoices
+              WHERE customer_id = ? AND type != 'Proforma' AND (total_lyd - paid_lyd) > 0.005
+              ORDER BY created_at ASC, id ASC`,
+      args: [id]
+    })).rows;
+    const batchStmts = [
+      {
+        sql: `INSERT INTO customer_payments (customer_id, amount_lyd, amount_usd, exchange_rate, payment_method, description, vault_id, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))`,
+        args: [
+          id,
+          parsed.data.amountLyd,
+          amountUsd,
+          currentRate,
+          parsed.data.paymentMethod,
+          parsed.data.description ?? null,
+          chosenVaultId
+        ]
+      }
+    ];
+    if (parsed.data.amountLyd > 0 && chosenVaultId) {
+      batchStmts.push({
+        sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
+        args: [parsed.data.amountLyd, chosenVaultId]
+      });
+      batchStmts.push({
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+        args: [
+          parsed.data.amountLyd,
+          parsed.data.amountLyd,
+          amountUsd,
+          currentRate,
+          `\u062A\u062D\u0635\u064A\u0644 \u062F\u064A\u0648\u0646 \u0645\u0646 \u0627\u0644\u0639\u0645\u064A\u0644: ${customer.name}${parsed.data.description ? ` (${parsed.data.description})` : ""}`
+        ]
+      });
+    }
+    let remainingPayment = Number(parsed.data.amountLyd);
+    for (const inv of unpaidInvoices) {
+      if (remainingPayment <= 5e-3) break;
+      const unpaid = Number(inv.total_lyd) - Number(inv.paid_lyd);
+      if (unpaid <= 5e-3) continue;
+      const toApply = Math.min(remainingPayment, unpaid);
+      const invRate = Number(inv.exchange_rate || currentRate || 7);
+      batchStmts.push({
+        sql: `INSERT INTO invoice_payment_allocations (payment_id, invoice_id, customer_id, amount_lyd, amount_usd, allocated_by)
+              VALUES ((SELECT MAX(id) FROM customer_payments), ?, ?, ?, ?, 'fifo')`,
+        args: [inv.id, id, toApply, invRate > 0 ? toApply / invRate : 0]
+      });
+      remainingPayment -= toApply;
+    }
+    await sqliteClient.batch(batchStmts, "write");
     await reconcileCustomerInvoices(id);
+    const [paymentRes] = (await sqliteClient.execute("SELECT * FROM customer_payments WHERE id = (SELECT MAX(id) FROM customer_payments)")).rows;
+    const payment = {
+      ...paymentRes,
+      createdAt: safeIsoString(paymentRes.created_at),
+      amountLyd: Number(paymentRes.amount_lyd),
+      amountUsd: Number(paymentRes.amount_usd),
+      exchangeRate: Number(paymentRes.exchange_rate)
+    };
     const receipt = await paymentReceipt(id, payment);
     void logAudit({
       userId: req.user?.userId,
@@ -57452,12 +57894,12 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
       metadata: {
         customerId: id,
         amountLyd: parsed.data.amountLyd,
-        paymentMethod: parsed.data.paymentMethod
+        paymentMethod: parsed.data.paymentMethod,
+        vaultId: chosenVaultId
       }
     });
     res.status(201).json({
       ...payment,
-      createdAt: safeIsoString(payment.createdAt),
       customerName: customer?.name ?? "",
       customerPhone: customer?.phone ?? null,
       ...receipt
@@ -57467,9 +57909,159 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
     res.status(500).json({ error: "Server error" });
   }
 });
+router3.delete("/customers/:id/payments/:paymentId", requireAuth, requirePermission("customers", "can_collect_debt"), async (req, res) => {
+  const id = parseInt(req.params.id);
+  const paymentId = parseInt(req.params.paymentId);
+  if (isNaN(id) || isNaN(paymentId)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const payRes = await sqliteClient.execute({
+      sql: "SELECT * FROM customer_payments WHERE id = ? AND customer_id = ?",
+      args: [paymentId, id]
+    });
+    if (!payRes.rows.length) {
+      res.status(404).json({ error: "\u0627\u0644\u062F\u0641\u0639\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+      return;
+    }
+    const payment = payRes.rows[0];
+    const amtLyd = Number(payment.amount_lyd || 0);
+    const vaultId = payment.vault_id ? Number(payment.vault_id) : 1;
+    const rate = Number(payment.exchange_rate || 7);
+    const amtUsd = rate > 0 ? round23(amtLyd / rate) : 0;
+    const allocRes = await sqliteClient.execute({
+      sql: "SELECT * FROM invoice_payment_allocations WHERE payment_id = ?",
+      args: [paymentId]
+    });
+    const batchStmts = [];
+    if (amtLyd > 0 && vaultId) {
+      batchStmts.push({
+        sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
+        args: [amtLyd, vaultId]
+      });
+      batchStmts.push({
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
+        args: [amtLyd, amtLyd, amtUsd, rate, `\u0625\u0644\u063A\u0627\u0621 \u062F\u0641\u0639\u0629 \u0639\u0645\u064A\u0644 \u0645\u0633\u062A\u0644\u0645\u0629 \u0631\u0642\u0645 #${paymentId}`]
+      });
+    }
+    batchStmts.push({
+      sql: "DELETE FROM invoice_payment_allocations WHERE payment_id = ?",
+      args: [paymentId]
+    });
+    batchStmts.push({
+      sql: "DELETE FROM customer_payments WHERE id = ?",
+      args: [paymentId]
+    });
+    await sqliteClient.batch(batchStmts, "write");
+    await reconcileCustomerInvoices(id);
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: "customer_payment_cancelled",
+      entityType: "customer_payment",
+      entityId: paymentId,
+      description: `\u0625\u0644\u063A\u0627\u0621 \u062F\u0641\u0639\u0629 \u0639\u0645\u064A\u0644 \u0631\u0642\u0645 #${paymentId} \u0628\u0645\u0628\u0644\u063A ${amtLyd} \u062F.\u0644`,
+      metadata: { customerId: id, amountLyd: amtLyd, vaultId }
+    });
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Cancel customer payment error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router3.get("/customers/:id/statement", requireAuth, async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const [custRes, invRows, retRows, payRows] = await Promise.all([
+      sqliteClient.execute({ sql: "SELECT * FROM customers WHERE id = ?", args: [id] }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, total_lyd, paid_lyd, status, type FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
+        args: [id]
+      }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, invoice_id, value_lyd, refund_lyd FROM invoice_returns WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id]
+      }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM customer_payments WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id]
+      })
+    ]);
+    if (!custRes.rows.length) {
+      res.status(404).json({ error: "\u0627\u0644\u0639\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+      return;
+    }
+    const customer = custRes.rows[0];
+    const events = [];
+    for (const inv of invRows.rows) events.push({ date: inv.created_at, type: "INVOICE", row: inv });
+    for (const ret of retRows.rows) events.push({ date: ret.created_at, type: "RETURN", row: ret });
+    for (const pay of payRows.rows) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
+    events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    let runningBalance = 0;
+    let totalDebit = 0;
+    let totalCredit = 0;
+    const lines = events.map((ev) => {
+      let debit = 0;
+      let credit = 0;
+      let desc2 = "";
+      let docNum = "";
+      if (ev.type === "INVOICE") {
+        debit = Number(ev.row.total_lyd || 0);
+        credit = Number(ev.row.paid_lyd || 0);
+        docNum = `INV-${ev.row.id}`;
+        desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0628\u064A\u0639\u0627\u062A #${ev.row.id}${credit > 0 ? ` (\u0645\u062F\u0641\u0648\u0639 \u0646\u0642\u062F\u0627\u064B: ${credit.toFixed(2)} \u062F.\u0644)` : ""}`;
+        runningBalance += debit - credit;
+      } else if (ev.type === "RETURN") {
+        credit = Number(ev.row.value_lyd || 0);
+        docNum = `RET-${ev.row.id}`;
+        desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0628\u064A\u0639\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.invoice_id}`;
+        runningBalance -= credit;
+      } else if (ev.type === "PAYMENT") {
+        credit = Number(ev.row.amount_lyd || 0);
+        docNum = `PAY-${ev.row.id}`;
+        desc2 = `\u0633\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0646\u0642\u062F\u064A\u0629${ev.row.description ? ` \u2014 ${ev.row.description}` : ""}`;
+        runningBalance -= credit;
+      }
+      totalDebit += debit;
+      totalCredit += credit;
+      return {
+        date: safeIsoString(ev.date),
+        docType: ev.type,
+        docId: ev.row.id,
+        docNumber: docNum,
+        description: desc2,
+        debitLyd: round23(debit),
+        creditLyd: round23(credit),
+        balanceLyd: round23(runningBalance)
+      };
+    });
+    res.json({
+      customer: {
+        id: customer.id,
+        name: customer.name,
+        phone: customer.phone,
+        creditLimitLyd: Number(customer.credit_limit_lyd || 0),
+        currentDebtLyd: Math.max(0, round23(runningBalance))
+      },
+      totalDebitLyd: round23(totalDebit),
+      totalCreditLyd: round23(totalCredit),
+      closingBalanceLyd: round23(runningBalance),
+      lines
+    });
+  } catch (err) {
+    req.log.error({ err }, "Customer statement error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
 var customers_default = router3;
 
-// src/routes/dashboard.ts
+// artifacts/api-server/src/routes/dashboard.ts
 var router4 = (0, import_express4.Router)();
 router4.get("/dashboard/stats", requireAuth, async (req, res) => {
   try {
@@ -57570,10 +58162,10 @@ router4.get("/dashboard/low-stock", requireAuth, async (req, res) => {
 });
 var dashboard_default = router4;
 
-// src/routes/products.ts
+// artifacts/api-server/src/routes/products.ts
 var import_express5 = __toESM(require_express2(), 1);
 
-// src/lib/stockLedger.ts
+// artifacts/api-server/src/lib/stockLedger.ts
 function stockMovement(opts) {
   return db.insert(stockMovementsTable).values({
     createdAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -57588,7 +58180,7 @@ function stockMovement(opts) {
   });
 }
 
-// src/routes/products.ts
+// artifacts/api-server/src/routes/products.ts
 var router5 = (0, import_express5.Router)();
 function generateBarcode() {
   const prefix = "200";
@@ -57704,6 +58296,9 @@ router5.post("/products", requireAuth, requirePermission("inventory", "can_creat
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, 5);
     const unit = String(req.body.unit || "\u0642\u0637\u0639\u0629");
     const costCurrency = String(req.body.costCurrency || req.body.cost_currency || (costUsd > 0 ? "USD" : "LYD"));
+    const preferredSupplierId = req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null;
+    const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, minStock * 3) : null;
+    const reorderMultiple = req.body.reorderMultiple !== void 0 ? toFiniteNumber(req.body.reorderMultiple, 1) : 1;
     const [inserted] = await db.batch([
       db.insert(productsTable).values({
         name,
@@ -57718,7 +58313,10 @@ router5.post("/products", requireAuth, requirePermission("inventory", "can_creat
         minSellPriceLyd,
         minSellPriceUsd,
         stock,
-        minStock
+        minStock,
+        preferredSupplierId,
+        maxStock,
+        reorderMultiple
       }).returning(),
       // Opening balance in the stock history
       stockMovement({
@@ -57796,6 +58394,9 @@ router5.put("/products/:id", requireAuth, requirePermission("inventory", "can_ed
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, existing.minStock);
     const unit = String(req.body.unit ?? existing.unit ?? "\u0642\u0637\u0639\u0629");
     const costCurrency = String(req.body.costCurrency ?? existing.costCurrency ?? "LYD");
+    const preferredSupplierId = req.body.preferredSupplierId !== void 0 ? req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null : existing.preferredSupplierId;
+    const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, null) : existing.maxStock;
+    const reorderMultiple = req.body.reorderMultiple !== void 0 ? toFiniteNumber(req.body.reorderMultiple, 1) : existing.reorderMultiple;
     const stockChange = stock - Number(existing.stock);
     const [updated] = await db.batch([
       db.update(productsTable).set({
@@ -57811,7 +58412,10 @@ router5.put("/products/:id", requireAuth, requirePermission("inventory", "can_ed
         minSellPriceLyd,
         minSellPriceUsd,
         stock,
-        minStock
+        minStock,
+        preferredSupplierId,
+        maxStock,
+        reorderMultiple
       }).where(eq(productsTable.id, id)).returning(),
       // A stock typed in by hand is recorded so the history still adds up
       ...Math.abs(stockChange) > 1e-9 ? [
@@ -58102,7 +58706,7 @@ router5.delete("/categories/:id", requireAuth, requirePermission("inventory"), a
 });
 var products_default = router5;
 
-// src/routes/suppliers.ts
+// artifacts/api-server/src/routes/suppliers.ts
 var import_express6 = __toESM(require_express2(), 1);
 var router6 = (0, import_express6.Router)();
 function safeIsoString2(val) {
@@ -58336,6 +58940,11 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
       res.status(404).json({ error: "\u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
       return;
     }
+    let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (!chosenVaultId) {
+      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
+      chosenVaultId = defRes.rows.length ? Number(defRes.rows[0].id) : 1;
+    }
     const unpaidPurchases = await db.select({
       id: purchasesTable.id,
       totalLyd: purchasesTable.totalLyd,
@@ -58348,10 +58957,28 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
         amountLyd: parsed.data.amountLyd,
         amountUsd: parsed.data.amountUsd,
         paymentMethod: parsed.data.paymentMethod,
-        description: parsed.data.description ?? null
+        description: parsed.data.description ?? null,
+        vaultId: chosenVaultId
       }).returning()
     ];
+    if (parsed.data.amountLyd > 0 && chosenVaultId) {
+      batchOps.push(
+        db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${parsed.data.amountLyd}` }).where(eq(vaultsTable.id, chosenVaultId))
+      );
+      batchOps.push(
+        db.insert(transactionsTable).values({
+          type: "CASH_OUT",
+          amount: parsed.data.amountLyd,
+          currency: "LYD",
+          amountLyd: parsed.data.amountLyd,
+          amountUsd: parsed.data.amountUsd,
+          exchangeRate: parsed.data.amountUsd > 0 ? parsed.data.amountLyd / parsed.data.amountUsd : 7,
+          description: `\u0633\u062F\u0627\u062F \u0644\u0644\u0645\u0648\u0631\u062F: ${supplier.name}${parsed.data.description ? ` (${parsed.data.description})` : ""}`
+        })
+      );
+    }
     let remaining = Number(parsed.data.amountLyd);
+    const newPaymentId = sql`(SELECT MAX(id) FROM supplier_payments)`;
     for (const purchase of unpaidPurchases) {
       if (remaining <= 1e-3) break;
       const unpaid = Number(purchase.totalLyd) - Number(purchase.paidLyd);
@@ -58364,6 +58991,16 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
           paidLyd: newPaidLyd,
           paidUsd: newPaidLyd / rate
         }).where(eq(purchasesTable.id, purchase.id))
+      );
+      batchOps.push(
+        db.insert(purchasePaymentAllocationsTable).values({
+          paymentId: newPaymentId,
+          purchaseId: purchase.id,
+          supplierId: id,
+          amountLyd: toApply,
+          amountUsd: rate > 0 ? toApply / rate : 0,
+          allocatedBy: "fifo"
+        })
       );
       remaining -= toApply;
     }
@@ -58386,7 +59023,8 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
         amountLyd: parsed.data.amountLyd,
         amountUsd: parsed.data.amountUsd,
         paymentMethod: parsed.data.paymentMethod,
-        creditRemaining: remaining > 5e-3 ? remaining : 0
+        creditRemaining: remaining > 5e-3 ? remaining : 0,
+        vaultId: chosenVaultId
       }
     });
     res.status(201).json({ ...payment, createdAt: safeIsoString2(payment.createdAt) });
@@ -58395,9 +59033,177 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
     res.status(500).json({ error: "Server error" });
   }
 });
+router6.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermission("suppliers", "can_pay_supplier"), async (req, res) => {
+  const id = parseInt(req.params.id);
+  const paymentId = parseInt(req.params.paymentId);
+  if (isNaN(id) || isNaN(paymentId)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const payRes = await sqliteClient.execute({
+      sql: "SELECT * FROM supplier_payments WHERE id = ? AND supplier_id = ?",
+      args: [paymentId, id]
+    });
+    if (!payRes.rows.length) {
+      res.status(404).json({ error: "\u0627\u0644\u062F\u0641\u0639\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+      return;
+    }
+    const payment = payRes.rows[0];
+    const amtLyd = Number(payment.amount_lyd || 0);
+    const vaultId = payment.vault_id ? Number(payment.vault_id) : 1;
+    const amtUsd = Number(payment.amount_usd || 0);
+    const allocRes = await sqliteClient.execute({
+      sql: "SELECT * FROM purchase_payment_allocations WHERE payment_id = ?",
+      args: [paymentId]
+    });
+    const batchStmts = [];
+    if (amtLyd > 0 && vaultId) {
+      batchStmts.push({
+        sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
+        args: [amtLyd, vaultId]
+      });
+      batchStmts.push({
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+        args: [amtLyd, amtLyd, amtUsd, 7, `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0645\u0648\u0631\u062F \u0645\u0644\u063A\u0627\u0629 \u0631\u0642\u0645 #${paymentId}`]
+      });
+    }
+    let allocatedTotal = 0;
+    for (const alloc of allocRes.rows) {
+      const allocAmt = Number(alloc.amount_lyd || 0);
+      allocatedTotal += allocAmt;
+      batchStmts.push({
+        sql: `UPDATE purchases
+              SET paid_lyd = MAX(0, paid_lyd - ?),
+                  paid_usd = MAX(0, (paid_lyd - ?) / COALESCE(NULLIF(exchange_rate, 0), 7.0))
+              WHERE id = ?`,
+        args: [allocAmt, allocAmt, alloc.purchase_id]
+      });
+    }
+    const excessCredit = amtLyd - allocatedTotal;
+    if (excessCredit > 5e-3) {
+      batchStmts.push({
+        sql: "UPDATE suppliers SET credit_lyd = MAX(0, credit_lyd - ?) WHERE id = ?",
+        args: [excessCredit, id]
+      });
+    }
+    batchStmts.push({
+      sql: "DELETE FROM purchase_payment_allocations WHERE payment_id = ?",
+      args: [paymentId]
+    });
+    batchStmts.push({
+      sql: "DELETE FROM supplier_payments WHERE id = ?",
+      args: [paymentId]
+    });
+    await sqliteClient.batch(batchStmts, "write");
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: "supplier_payment_cancelled",
+      entityType: "supplier_payment",
+      entityId: paymentId,
+      description: `\u0625\u0644\u063A\u0627\u0621 \u062F\u0641\u0639\u0629 \u0645\u0648\u0631\u062F \u0631\u0642\u0645 #${paymentId} \u0628\u0645\u0628\u0644\u063A ${amtLyd} \u062F.\u0644`,
+      metadata: { supplierId: id, amountLyd: amtLyd, vaultId }
+    });
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Cancel supplier payment error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router6.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const [supRes, purRows, retRows, payRows] = await Promise.all([
+      sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [id] }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id]
+      }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, purchase_id, value_lyd, credit_lyd FROM purchase_returns WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id]
+      }),
+      sqliteClient.execute({
+        sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM supplier_payments WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+        args: [id]
+      })
+    ]);
+    if (!supRes.rows.length) {
+      res.status(404).json({ error: "\u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+      return;
+    }
+    const supplier = supRes.rows[0];
+    const events = [];
+    for (const pur of purRows.rows) events.push({ date: pur.created_at, type: "PURCHASE", row: pur });
+    for (const ret of retRows.rows) events.push({ date: ret.created_at, type: "RETURN", row: ret });
+    for (const pay of payRows.rows) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
+    events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    let runningBalance = 0;
+    let totalPurchases = 0;
+    let totalPayments = 0;
+    const lines = events.map((ev) => {
+      let debit = 0;
+      let credit = 0;
+      let desc2 = "";
+      let docNum = "";
+      if (ev.type === "PURCHASE") {
+        credit = Number(ev.row.total_lyd || 0);
+        const cashPaidAtPurchase = Number(ev.row.paid_lyd || 0);
+        docNum = `PUR-${ev.row.id}`;
+        desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${ev.row.id}`;
+        runningBalance += credit;
+        totalPurchases += credit;
+      } else if (ev.type === "RETURN") {
+        debit = Number(ev.row.value_lyd || 0);
+        docNum = `PRET-${ev.row.id}`;
+        desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.purchase_id}`;
+        runningBalance -= debit;
+        totalPayments += debit;
+      } else if (ev.type === "PAYMENT") {
+        debit = Number(ev.row.amount_lyd || 0);
+        docNum = `SPAY-${ev.row.id}`;
+        desc2 = `\u0633\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0644\u0644\u0645\u0648\u0631\u062F${ev.row.description ? ` \u2014 ${ev.row.description}` : ""}`;
+        runningBalance -= debit;
+        totalPayments += debit;
+      }
+      return {
+        date: safeIsoString2(ev.date),
+        docType: ev.type,
+        docId: ev.row.id,
+        docNumber: docNum,
+        description: desc2,
+        debitLyd: Math.round(debit * 100) / 100,
+        creditLyd: Math.round(credit * 100) / 100,
+        balanceLyd: Math.round(runningBalance * 100) / 100
+      };
+    });
+    res.json({
+      supplier: {
+        id: supplier.id,
+        name: supplier.name,
+        contact: supplier.contact,
+        creditLyd: Number(supplier.credit_lyd || 0),
+        currentDebtLyd: Math.max(0, Math.round(runningBalance * 100) / 100)
+      },
+      totalPurchasesLyd: Math.round(totalPurchases * 100) / 100,
+      totalPaymentsLyd: Math.round(totalPayments * 100) / 100,
+      closingBalanceLyd: Math.round(runningBalance * 100) / 100,
+      lines
+    });
+  } catch (err) {
+    req.log.error({ err }, "Supplier statement error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
 var suppliers_default = router6;
 
-// src/routes/invoices.ts
+// artifacts/api-server/src/routes/invoices.ts
 var import_express7 = __toESM(require_express2(), 1);
 var ReturnItemsBody = external_exports.object({
   items: external_exports.array(external_exports.object({
@@ -58496,7 +59302,10 @@ async function checkSaleLines(lines, user, rate, opts) {
   const tiers = await loadTiers(ids);
   const maxPct = opts.proforma ? Infinity : await maxDiscountPctFor(user);
   const qtyByProduct = /* @__PURE__ */ new Map();
-  for (const l of lines) qtyByProduct.set(l.productId, (qtyByProduct.get(l.productId) ?? 0) + l.quantity);
+  for (const l of lines) {
+    const units = l.quantity * (l.containedUnits && l.containedUnits > 0 ? l.containedUnits : 1);
+    qtyByProduct.set(l.productId, (qtyByProduct.get(l.productId) ?? 0) + units);
+  }
   const checked = [];
   for (const line of lines) {
     if (!Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.unitPriceLyd) || line.unitPriceLyd < 0) {
@@ -58506,15 +59315,15 @@ async function checkSaleLines(lines, user, rate, opts) {
     if (!product) return { error: `\u0627\u0644\u0645\u0646\u062A\u062C \u0631\u0642\u0645 ${line.productId} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0648\u0646` };
     const list = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
     if (!opts.proforma) {
-      const totalQty = qtyByProduct.get(product.id) ?? line.quantity;
-      if (totalQty > Number(product.stock) + 1e-9) {
-        return { error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0645\u0646 "${product.name}" (${totalQty}) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u062A\u0648\u0641\u0631 (${product.stock})`, code: "INSUFFICIENT_STOCK" };
+      const totalUnits = qtyByProduct.get(product.id) ?? line.quantity;
+      if (totalUnits > Number(product.stock) + 1e-9) {
+        return { error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0645\u0646 "${product.name}" (${totalUnits}) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u062A\u0648\u0641\u0631 (${product.stock})`, code: "INSUFFICIENT_STOCK" };
       }
       const minSell = Number(product.minSellPriceLyd || 0);
-      if (minSell > 0 && line.unitPriceLyd < minSell - 5e-3) {
+      if (minSell > 0 && !line.packagingId && line.unitPriceLyd < minSell - 5e-3) {
         return { error: `\u0633\u0639\u0631 \u0628\u064A\u0639 \u0627\u0644\u0645\u0646\u062A\u062C "${product.name}" (${line.unitPriceLyd} \u062F.\u0644) \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0628\u064A\u0639 \u0627\u0644\u0645\u062D\u062F\u062F (${minSell} \u062F.\u0644)` };
       }
-      if (list > 0 && line.unitPriceLyd < list - 5e-3) {
+      if (list > 0 && !line.packagingId && line.unitPriceLyd < list - 5e-3) {
         const pct = (list - line.unitPriceLyd) / list * 100;
         if (pct > maxPct + 0.01) {
           return {
@@ -58540,7 +59349,9 @@ function saleLineValues(line, rate, invoiceId) {
     listPriceLyd: line.listPriceLyd,
     unitCostLyd,
     unitCostUsd: Number(line.product.costUsd || (rate > 0 ? unitCostLyd / rate : 0)),
-    returnedQuantity: 0
+    returnedQuantity: 0,
+    packagingId: line.packagingId || null,
+    containedUnits: line.containedUnits && line.containedUnits > 0 ? line.containedUnits : 1
   };
 }
 async function walkInUnpaidError(customerId, totalLyd, paidLyd) {
@@ -58563,7 +59374,9 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     const lines = rawItems.map((item) => ({
       productId: Number(item.productId ?? item.product_id ?? item.id),
       quantity: Number(item.quantity ?? item.qty ?? item.count ?? 1),
-      unitPriceLyd: Number(item.unitPriceLyd ?? item.unit_price_lyd ?? item.unitPrice ?? item.unit_price ?? item.price ?? 0)
+      unitPriceLyd: Number(item.unitPriceLyd ?? item.unit_price_lyd ?? item.unitPrice ?? item.unit_price ?? item.price ?? 0),
+      packagingId: item.packagingId ? Number(item.packagingId) : item.packaging_id ? Number(item.packaging_id) : void 0,
+      containedUnits: item.containedUnits ? Number(item.containedUnits) : item.contained_units ? Number(item.contained_units) : 1
     }));
     const paidLyd = Number(req.body.paidLyd ?? req.body.paid_lyd ?? req.body.paid ?? 0);
     const paymentMethod = String(req.body.paymentMethod ?? req.body.payment_method ?? req.body.payment ?? "CASH");
@@ -58586,8 +59399,48 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
       }
       finalCustomerId = general.id;
     }
+    let activeSessionId = req.body.sessionId ? Number(req.body.sessionId) : null;
+    let activeVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (!activeSessionId && !isProforma) {
+      let session = null;
+      if (req.user?.userId) {
+        const userSessions = await db.select().from(posSessionsTable).where(
+          and(
+            eq(posSessionsTable.status, "opened"),
+            eq(posSessionsTable.cashierUserId, req.user.userId)
+          )
+        ).orderBy(desc(posSessionsTable.id)).limit(1);
+        if (userSessions.length > 0) session = userSessions[0];
+      }
+      if (!session) {
+        const anySessions = await db.select().from(posSessionsTable).where(eq(posSessionsTable.status, "opened")).orderBy(desc(posSessionsTable.id)).limit(1);
+        if (anySessions.length > 0) session = anySessions[0];
+      }
+      if (session) {
+        activeSessionId = session.id;
+        if (!activeVaultId) activeVaultId = session.vaultId;
+      }
+    }
     const totalLyd = round22(checked.reduce((s, l) => s + l.quantity * l.unitPriceLyd, 0));
-    const cappedPaid = Math.max(0, Math.min(Number.isFinite(paidLyd) ? paidLyd : 0, totalLyd));
+    let paymentLines = [];
+    if (Array.isArray(req.body.payments) && req.body.payments.length > 0) {
+      paymentLines = req.body.payments.map((p) => ({
+        paymentMethod: String(p.paymentMethod || "CASH").toUpperCase(),
+        amountLyd: round22(Math.max(0, Number(p.amountLyd || 0))),
+        referenceNumber: p.referenceNumber ? String(p.referenceNumber) : null,
+        vaultId: p.vaultId ? Number(p.vaultId) : activeVaultId || 1
+      })).filter((p) => p.amountLyd > 0);
+    }
+    const effectivePaid = paymentLines.length > 0 ? round22(paymentLines.reduce((s, p) => s + p.amountLyd, 0)) : Math.max(0, Math.min(Number.isFinite(paidLyd) ? paidLyd : 0, totalLyd));
+    const cappedPaid = Math.min(effectivePaid, totalLyd);
+    if (paymentLines.length === 0 && cappedPaid > 0) {
+      paymentLines = [{
+        paymentMethod: String(paymentMethod || "CASH").toUpperCase(),
+        amountLyd: cappedPaid,
+        referenceNumber: null,
+        vaultId: activeVaultId || 1
+      }];
+    }
     if (!isProforma) {
       const walkInErr = await walkInUnpaidError(finalCustomerId, totalLyd, cappedPaid);
       if (walkInErr) {
@@ -58608,6 +59461,7 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     const taxLyd = inputTaxLyd != null ? Number(inputTaxLyd) : 0;
     const dueDate = req.body.dueDate ?? req.body.due_date ?? null;
     const newInvoiceId = sql`(SELECT MAX(id) FROM invoices)`;
+    const finalPaymentMethod = paymentLines.length > 1 ? "MULTI" : paymentLines.length === 1 ? paymentLines[0].paymentMethod : paymentMethod || "Cash";
     const [inserted] = await db.batch([
       db.insert(invoicesTable).values({
         createdAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -58617,27 +59471,60 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
         paidLyd: cappedPaid,
         paidUsd,
         exchangeRate: usdRate,
-        paymentMethod,
+        paymentMethod: finalPaymentMethod,
         status: invoiceStatus,
         type,
         createdByUserId: req.user?.userId ?? null,
         createdBy: req.user?.username ?? "",
         discountLyd,
         taxLyd,
-        dueDate: dueDate ? String(dueDate) : null
+        dueDate: dueDate ? String(dueDate) : null,
+        sessionId: activeSessionId,
+        vaultId: activeVaultId
       }).returning(),
       ...checked.map((l) => db.insert(invoiceItemsTable).values(saleLineValues(l, usdRate, newInvoiceId))),
-      ...isProforma ? [] : checked.flatMap((l) => [
-        db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} - ${l.quantity})` }).where(eq(productsTable.id, l.productId)),
-        stockMovement({
-          productId: l.productId,
-          change: -l.quantity,
-          reason: "sale",
-          refType: "invoice",
-          refId: newInvoiceId,
-          createdBy: req.user?.username
+      ...isProforma ? [] : checked.flatMap((l) => {
+        const effectiveUnits = l.quantity * (l.containedUnits && l.containedUnits > 0 ? l.containedUnits : 1);
+        return [
+          db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} - ${effectiveUnits})` }).where(eq(productsTable.id, l.productId)),
+          stockMovement({
+            productId: l.productId,
+            change: -effectiveUnits,
+            reason: "sale",
+            refType: "invoice",
+            refId: newInvoiceId,
+            createdBy: req.user?.username,
+            note: l.packagingId ? `\u0628\u064A\u0639 \u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${l.containedUnits || 1})` : ""
+          })
+        ];
+      }),
+      ...isProforma ? [] : paymentLines.map(
+        (p) => db.insert(invoicePaymentsTable).values({
+          invoiceId: newInvoiceId,
+          paymentMethod: p.paymentMethod,
+          amountLyd: p.amountLyd,
+          vaultId: p.vaultId,
+          referenceNumber: p.referenceNumber,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
         })
-      ])
+      ),
+      ...isProforma ? [] : paymentLines.filter(
+        (p) => p.paymentMethod === "CASH" || p.paymentMethod.includes("CASH") || p.paymentMethod === "\u0646\u0642\u062F\u064A"
+      ).map(
+        (p) => db.update(vaultsTable).set({
+          balance: sql`${vaultsTable.balance} + ${p.amountLyd}`
+        }).where(eq(vaultsTable.id, p.vaultId))
+      ),
+      ...!isProforma && cappedPaid > 0 ? [
+        db.insert(invoicePaymentAllocationsTable).values({
+          paymentId: null,
+          invoiceId: newInvoiceId,
+          customerId: finalCustomerId,
+          amountLyd: cappedPaid,
+          amountUsd: paidUsd,
+          allocatedBy: "sale"
+        })
+      ] : []
     ]);
     const invoice = inserted[0];
     if (!isProforma) {
@@ -58874,6 +59761,9 @@ router7.get("/invoices/:id", requireAuth, async (req, res) => {
       taxLyd: Number(invoice.taxLyd || 0),
       dueDate: invoice.dueDate ? safeIsoString(invoice.dueDate) : null,
       quotedAt: invoice.quotedAt ? safeIsoString(invoice.quotedAt) : null,
+      sessionId: invoice.sessionId,
+      vaultId: invoice.vaultId,
+      payments: (await db.select().from(invoicePaymentsTable).where(eq(invoicePaymentsTable.invoiceId, id))).map((p) => ({ ...p, createdAt: safeIsoString(p.createdAt) })),
       ...invoice.type !== "Proforma" && (await settlementsByInvoice([invoice.customerId])).get(invoice.id) || { settlements: [], paidMethods: [] },
       items: rawItems.map((i) => {
         const pLyd = Number(i.unitPriceLyd || 0);
@@ -58926,6 +59816,7 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
         })
       ]),
       ...returnIds.length ? [db.delete(invoiceReturnItemsTable).where(inArray(invoiceReturnItemsTable.returnId, returnIds))] : [],
+      db.delete(invoicePaymentsTable).where(eq(invoicePaymentsTable.invoiceId, id)),
       db.delete(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id)),
       db.delete(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id)),
       db.delete(invoicesTable).where(eq(invoicesTable.id, id))
@@ -59044,7 +59935,10 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
         returnedUsd: sql`${invoicesTable.returnedUsd} + ${valueUsd}`,
         refundedLyd: sql`${invoicesTable.refundedLyd} + ${cashRefundLyd}`,
         refundedUsd: sql`${invoicesTable.refundedUsd} + ${cashRefundLyd / rate}`
-      }).where(eq(invoicesTable.id, id))
+      }).where(eq(invoicesTable.id, id)),
+      ...cashRefundLyd > 0 ? [
+        db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${cashRefundLyd}` }).where(eq(vaultsTable.id, invoice.vaultId || 1))
+      ] : []
     ]);
     await reconcileCustomerInvoices(invoice.customerId);
     void logAudit({
@@ -59064,7 +59958,7 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
 });
 var invoices_default = router7;
 
-// src/routes/purchases.ts
+// artifacts/api-server/src/routes/purchases.ts
 var import_express8 = __toESM(require_express2(), 1);
 var router8 = (0, import_express8.Router)();
 router8.get("/purchases", requireAuth, async (req, res) => {
@@ -59178,6 +60072,12 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       finalPaidLyd += creditUsedLyd;
       finalPaidUsd += usdRate > 0 ? creditUsedLyd / usdRate : 0;
     }
+    const actualCashPaidLyd = Math.max(0, finalPaidLyd - creditUsedLyd);
+    let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (actualCashPaidLyd > 0 && !chosenVaultId) {
+      const defVault = await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.isDefault, 1)).limit(1);
+      chosenVaultId = defVault.length ? defVault[0].id : 1;
+    }
     const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
     const [inserted] = await db.batch([
       db.insert(purchasesTable).values({
@@ -59188,7 +60088,8 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
         paidUsd: finalPaidUsd,
         paidLyd: finalPaidLyd,
         exchangeRate: usdRate,
-        taxLyd: Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0)
+        taxLyd: Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0),
+        vaultId: chosenVaultId
       }).returning(),
       ...processedItems.map(
         (item) => db.insert(purchaseItemsTable).values({
@@ -59229,6 +60130,28 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       }).flat(),
       ...creditUsedLyd > 0 ? [
         db.update(suppliersTable).set({ creditLyd: sql`MAX(0, ${suppliersTable.creditLyd} - ${creditUsedLyd})` }).where(eq(suppliersTable.id, finalSupplierId))
+      ] : [],
+      ...actualCashPaidLyd > 0 && chosenVaultId ? [
+        db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${actualCashPaidLyd}` }).where(eq(vaultsTable.id, chosenVaultId)),
+        db.insert(transactionsTable).values({
+          type: "CASH_OUT",
+          amount: actualCashPaidLyd,
+          currency: "LYD",
+          amountLyd: actualCashPaidLyd,
+          amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
+          exchangeRate: usdRate,
+          description: `\u062F\u0641\u0639\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0646\u0642\u062F\u064A\u0629 \u0641\u0648\u0631\u064A\u0629 \u2014 \u0641\u0627\u062A\u0648\u0631\u0629 #${finalSupplierId}`
+        })
+      ] : [],
+      ...finalPaidLyd > 0 ? [
+        db.insert(purchasePaymentAllocationsTable).values({
+          paymentId: null,
+          purchaseId: newPurchaseId,
+          supplierId: finalSupplierId,
+          amountLyd: finalPaidLyd,
+          amountUsd: finalPaidUsd,
+          allocatedBy: "purchase_creation"
+        })
       ] : []
     ]);
     const purchase = inserted[0];
@@ -59498,10 +60421,10 @@ router8.post("/purchases/:id/returns", requireAuth, requirePermission("purchases
 });
 var purchases_default = router8;
 
-// src/routes/finance.ts
+// artifacts/api-server/src/routes/finance.ts
 var import_express9 = __toESM(require_express2(), 1);
 
-// src/lib/sqlDates.ts
+// artifacts/api-server/src/lib/sqlDates.ts
 var localTs = (col) => `(CASE WHEN typeof(${col}) = 'integer' THEN datetime(CASE WHEN ${col} > 100000000000 THEN ${col} / 1000 ELSE ${col} END, 'unixepoch', 'localtime') ELSE datetime(${col}, 'localtime') END)`;
 var localDate = (col) => `date(${localTs(col)})`;
 var localHour = (col) => `CAST(strftime('%H', ${localTs(col)}) AS INTEGER)`;
@@ -59512,7 +60435,7 @@ function dateParam(value, fallback) {
 }
 var daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString("en-CA");
 
-// src/lib/returnsLedger.ts
+// artifacts/api-server/src/lib/returnsLedger.ts
 var emptyReturns = (date5 = "") => ({
   date: date5,
   count: 0,
@@ -59605,7 +60528,7 @@ async function returnedItemsByProduct(from, to) {
   );
 }
 
-// src/routes/finance.ts
+// artifacts/api-server/src/routes/finance.ts
 var router9 = (0, import_express9.Router)();
 var query = async (sqlText, params = []) => {
   let sqliteSql = sqlText.replace(/EXTRACT\(YEAR FROM ([^ ]+)(?: AT TIME ZONE 'UTC')?\)/ig, "cast(strftime('%Y', CASE WHEN typeof($1) = 'integer' THEN CASE WHEN $1 > 100000000000 THEN datetime($1 / 1000, 'unixepoch') ELSE datetime($1, 'unixepoch') END ELSE datetime($1) END) as integer)").replace(/EXTRACT\(MONTH FROM ([^ ]+)(?: AT TIME ZONE 'UTC')?\)/ig, "cast(strftime('%m', CASE WHEN typeof($1) = 'integer' THEN CASE WHEN $1 > 100000000000 THEN datetime($1 / 1000, 'unixepoch') ELSE datetime($1, 'unixepoch') END ELSE datetime($1) END) as integer)").replace(/DATE\(([^ ]+) AT TIME ZONE 'UTC'\)/g, "date(CASE WHEN typeof($1) = 'integer' THEN CASE WHEN $1 > 100000000000 THEN $1 / 1000 ELSE $1 END ELSE $1 END, CASE WHEN typeof($1) = 'integer' THEN 'unixepoch' ELSE 'localtime' END)").replace(/GREATEST\(/g, "MAX(").replace(/::date/gi, "").replace(/::int/gi, "").replace(/::text/gi, "");
@@ -59662,22 +60585,40 @@ router9.post("/finance/expenses", requireAuth, requirePermission("finance", "reg
     const cat = String(req.body.category || req.body.categoryName || "\u0639\u0627\u0645");
     const currentRate = req.body.exchangeRate && Number(req.body.exchangeRate) > 0 ? Number(req.body.exchangeRate) : await getCurrentRate();
     const amountUsd = req.body.amountUsd !== void 0 && Number(req.body.amountUsd) > 0 ? Number(req.body.amountUsd) : currentRate > 0 ? round22(amt / currentRate) : 0;
-    const [expense] = await db.insert(expensesTable).values({
-      description,
-      amountLyd: amt,
-      amountUsd,
-      exchangeRate: currentRate,
-      category: cat,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString()
-    }).returning();
+    let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (!chosenVaultId) {
+      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
+      chosenVaultId = defRes.rows.length ? Number(defRes.rows[0].id) : 1;
+    }
+    const batchStmts = [
+      {
+        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category, vault_id, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
+        args: [description, amt, amountUsd, currentRate, cat, chosenVaultId]
+      }
+    ];
+    if (amt > 0 && chosenVaultId) {
+      batchStmts.push({
+        sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
+        args: [amt, chosenVaultId]
+      });
+      batchStmts.push({
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
+        args: [amt, amt, amountUsd, currentRate, `\u0645\u0635\u0631\u0648\u0641: ${description} (\u062A\u0635\u0646\u064A\u0641: ${cat})`]
+      });
+    }
+    await sqliteClient.batch(batchStmts, "write");
+    const expRes = await sqliteClient.execute("SELECT * FROM expenses WHERE id = (SELECT MAX(id) FROM expenses)");
+    const expense = expRes.rows[0];
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
       action: "expense_created",
       entityType: "expense",
       entityId: expense.id,
-      description: `\u0645\u0635\u0631\u0648\u0641 \u062C\u062F\u064A\u062F: "${expense.description}" \u2014 ${expense.amountLyd.toLocaleString("ar-LY")} \u062F.\u0644 \u2014 \u062A\u0635\u0646\u064A\u0641: ${expense.category}`,
-      metadata: { amountLyd: expense.amountLyd, category: expense.category }
+      description: `\u0645\u0635\u0631\u0648\u0641 \u062C\u062F\u064A\u062F: "${expense.description}" \u2014 ${Number(expense.amount_lyd).toLocaleString("ar-LY")} \u062F.\u0644 \u2014 \u062A\u0635\u0646\u064A\u0641: ${expense.category}`,
+      metadata: { amountLyd: expense.amount_lyd, category: expense.category, vaultId: chosenVaultId }
     });
     res.status(201).json(formatExpense(expense));
   } catch (err) {
@@ -59696,16 +60637,44 @@ router9.delete(
       return;
     }
     try {
-      const [exp] = await db.select().from(expensesTable).where(eq(expensesTable.id, id));
-      await db.delete(expensesTable).where(eq(expensesTable.id, id));
+      const expRes = await sqliteClient.execute({ sql: "SELECT * FROM expenses WHERE id = ?", args: [id] });
+      if (!expRes.rows.length) {
+        res.status(404).json({ error: "\u0627\u0644\u0645\u0635\u0631\u0648\u0641 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      const exp = expRes.rows[0];
+      const linkedSalary = await sqliteClient.execute({ sql: "SELECT id FROM salary_payments WHERE linked_expense_id = ?", args: [id] });
+      if (linkedSalary.rows.length > 0 || exp.category === "\u0631\u0648\u0627\u062A\u0628") {
+        res.status(400).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062D\u0630\u0641 \u0645\u0635\u0631\u0648\u0641 \u0627\u0644\u0631\u0627\u062A\u0628 \u0645\u0628\u0627\u0634\u0631\u0629\u060C \u064A\u0631\u062C\u0649 \u0625\u0644\u063A\u0627\u0621 \u0635\u0631\u0641 \u0627\u0644\u0631\u0627\u062A\u0628 \u0645\u0646 \u0634\u0627\u0634\u0629 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A" });
+        return;
+      }
+      const expAmt = Number(exp.amount_lyd || 0);
+      const expVaultId = exp.vault_id ? Number(exp.vault_id) : 1;
+      const rate = Number(exp.exchange_rate || 7);
+      const expAmtUsd = rate > 0 ? round22(expAmt / rate) : 0;
+      const batchStmts = [
+        { sql: "DELETE FROM expenses WHERE id = ?", args: [id] }
+      ];
+      if (expAmt > 0 && expVaultId) {
+        batchStmts.push({
+          sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
+          args: [expAmt, expVaultId]
+        });
+        batchStmts.push({
+          sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+                VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+          args: [expAmt, expAmt, expAmtUsd, rate, `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0645\u0635\u0631\u0648\u0641 \u0645\u0644\u063A\u064A: ${exp.description || `#${id}`}`]
+        });
+      }
+      await sqliteClient.batch(batchStmts, "write");
       void logAudit({
         userId: req.user?.userId,
         username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
         action: "expense_deleted",
         entityType: "expense",
         entityId: id,
-        description: `\u062D\u0630\u0641 \u0645\u0635\u0631\u0648\u0641: "${exp?.description ?? `#${id}`}" \u2014 ${(exp?.amountLyd ?? 0).toLocaleString("ar-LY")} \u062F.\u0644`,
-        metadata: { amountLyd: exp?.amountLyd, category: exp?.category }
+        description: `\u062D\u0630\u0641 \u0645\u0635\u0631\u0648\u0641: "${exp?.description ?? `#${id}`}" \u2014 ${expAmt.toLocaleString("ar-LY")} \u062F.\u0644 (\u062A\u0645 \u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0627\u0644\u0645\u0628\u0644\u063A \u0644\u0644\u062E\u0632\u064A\u0646\u0629)`,
+        metadata: { amountLyd: expAmt, category: exp?.category, vaultId: expVaultId }
       });
       res.json({ success: true });
     } catch (err) {
@@ -61657,9 +62626,154 @@ router9.delete("/finance/budget/:id", requireAuth, requirePermission("finance", 
     res.status(500).json({ error: "Server error" });
   }
 });
+router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
+  try {
+    const partnerType = String(req.query.type || "customer").toLowerCase();
+    const partnerId = Number(req.query.id);
+    if (!partnerId || isNaN(partnerId)) {
+      res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0634\u0631\u064A\u0643 (\u0627\u0644\u0639\u0645\u064A\u0644 \u0623\u0648 \u0627\u0644\u0645\u0648\u0631\u062F) \u0645\u0637\u0644\u0648\u0628" });
+      return;
+    }
+    if (partnerType === "supplier") {
+      const [supRes, purRows, retRows, payRows] = await Promise.all([
+        sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [partnerId] }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId]
+        }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, purchase_id, value_lyd FROM purchase_returns WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId]
+        }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM supplier_payments WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId]
+        })
+      ]);
+      if (!supRes.rows.length) {
+        res.status(404).json({ error: "\u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      const supplier = supRes.rows[0];
+      const events = [];
+      for (const pur of purRows.rows) events.push({ date: pur.created_at, type: "PURCHASE", row: pur });
+      for (const ret of retRows.rows) events.push({ date: ret.created_at, type: "RETURN", row: ret });
+      for (const pay of payRows.rows) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
+      events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      let running2 = 0;
+      const lines = events.map((ev) => {
+        let debit = 0;
+        let credit = 0;
+        let desc2 = "";
+        let docNum = "";
+        if (ev.type === "PURCHASE") {
+          credit = Number(ev.row.total_lyd || 0);
+          docNum = `PUR-${ev.row.id}`;
+          desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${ev.row.id}`;
+          running2 += credit;
+        } else if (ev.type === "RETURN") {
+          debit = Number(ev.row.value_lyd || 0);
+          docNum = `PRET-${ev.row.id}`;
+          desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.purchase_id}`;
+          running2 -= debit;
+        } else if (ev.type === "PAYMENT") {
+          debit = Number(ev.row.amount_lyd || 0);
+          docNum = `SPAY-${ev.row.id}`;
+          desc2 = `\u0633\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0644\u0644\u0645\u0648\u0631\u062F${ev.row.description ? ` \u2014 ${ev.row.description}` : ""}`;
+          running2 -= debit;
+        }
+        return {
+          date: safeIsoString(ev.date),
+          docType: ev.type,
+          docId: ev.row.id,
+          docNumber: docNum,
+          description: desc2,
+          debitLyd: round22(debit),
+          creditLyd: round22(credit),
+          balanceLyd: round22(running2)
+        };
+      });
+      res.json({
+        partnerType: "supplier",
+        partner: { id: supplier.id, name: supplier.name, contact: supplier.contact },
+        currentBalanceLyd: round22(running2),
+        lines
+      });
+    } else {
+      const [custRes, invRows, retRows, payRows] = await Promise.all([
+        sqliteClient.execute({ sql: "SELECT * FROM customers WHERE id = ?", args: [partnerId] }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, total_lyd, paid_lyd FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
+          args: [partnerId]
+        }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, invoice_id, value_lyd FROM invoice_returns WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId]
+        }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, amount_lyd, description FROM customer_payments WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId]
+        })
+      ]);
+      if (!custRes.rows.length) {
+        res.status(404).json({ error: "\u0627\u0644\u0639\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      const customer = custRes.rows[0];
+      const events = [];
+      for (const inv of invRows.rows) events.push({ date: inv.created_at, type: "INVOICE", row: inv });
+      for (const ret of retRows.rows) events.push({ date: ret.created_at, type: "RETURN", row: ret });
+      for (const pay of payRows.rows) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
+      events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      let running2 = 0;
+      const lines = events.map((ev) => {
+        let debit = 0;
+        let credit = 0;
+        let desc2 = "";
+        let docNum = "";
+        if (ev.type === "INVOICE") {
+          debit = Number(ev.row.total_lyd || 0);
+          credit = Number(ev.row.paid_lyd || 0);
+          docNum = `INV-${ev.row.id}`;
+          desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0628\u064A\u0639\u0627\u062A #${ev.row.id}${credit > 0 ? ` (\u0645\u062F\u0641\u0648\u0639: ${credit.toFixed(2)} \u062F.\u0644)` : ""}`;
+          running2 += debit - credit;
+        } else if (ev.type === "RETURN") {
+          credit = Number(ev.row.value_lyd || 0);
+          docNum = `RET-${ev.row.id}`;
+          desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0628\u064A\u0639\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.invoice_id}`;
+          running2 -= credit;
+        } else if (ev.type === "PAYMENT") {
+          credit = Number(ev.row.amount_lyd || 0);
+          docNum = `PAY-${ev.row.id}`;
+          desc2 = `\u0633\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0646\u0642\u062F\u064A\u0629${ev.row.description ? ` \u2014 ${ev.row.description}` : ""}`;
+          running2 -= credit;
+        }
+        return {
+          date: safeIsoString(ev.date),
+          docType: ev.type,
+          docId: ev.row.id,
+          docNumber: docNum,
+          description: desc2,
+          debitLyd: round22(debit),
+          creditLyd: round22(credit),
+          balanceLyd: round22(running2)
+        };
+      });
+      res.json({
+        partnerType: "customer",
+        partner: { id: customer.id, name: customer.name, phone: customer.phone },
+        currentBalanceLyd: round22(running2),
+        lines
+      });
+    }
+  } catch (err) {
+    req.log.error({ err }, "Partner ledger error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
 var finance_default = router9;
 
-// src/routes/users.ts
+// artifacts/api-server/src/routes/users.ts
 var import_express10 = __toESM(require_express2(), 1);
 init_bcryptjs();
 var router10 = (0, import_express10.Router)();
@@ -61814,7 +62928,7 @@ router10.delete("/users/:id", requireAuth, requirePermission("users"), async (re
 });
 var users_default = router10;
 
-// src/routes/register.ts
+// artifacts/api-server/src/routes/register.ts
 var import_express11 = __toESM(require_express2(), 1);
 var router11 = (0, import_express11.Router)();
 function normalizePaymentMethod3(method) {
@@ -62227,9 +63341,463 @@ router11.delete(
     }
   }
 );
+async function getSessionLiveMetrics(sessionId) {
+  const [session] = await db.select().from(posSessionsTable).where(eq(posSessionsTable.id, sessionId));
+  if (!session) return null;
+  if (session.status === "closed") {
+    return {
+      session,
+      openingFloatLyd: session.openingFloatLyd,
+      cashSalesLyd: session.cashSalesLyd,
+      cashRefundsLyd: session.cashRefundsLyd,
+      cashInLyd: session.cashInLyd,
+      cashOutLyd: session.cashOutLyd,
+      expectedCashLyd: session.expectedCashLyd,
+      countedCashLyd: session.countedCashLyd,
+      differenceLyd: session.differenceLyd,
+      cardSalesLyd: 0,
+      transferSalesLyd: 0,
+      checkSalesLyd: 0,
+      invoiceCount: 0
+    };
+  }
+  const payRes = await sqliteClient.execute({
+    sql: `
+      SELECT ip.payment_method, COALESCE(SUM(ip.amount_lyd), 0) AS total_amount
+      FROM invoice_payments ip
+      JOIN invoices i ON i.id = ip.invoice_id
+      WHERE i.session_id = ? AND i.type != 'Proforma'
+      GROUP BY ip.payment_method
+    `,
+    args: [sessionId]
+  });
+  let cashSalesLyd = 0;
+  let cardSalesLyd = 0;
+  let transferSalesLyd = 0;
+  let checkSalesLyd = 0;
+  if (payRes.rows.length > 0) {
+    for (const r of payRes.rows) {
+      const pm = normalizePaymentMethod3(r.payment_method);
+      const amt = Number(r.total_amount || 0);
+      if (pm === "CASH") cashSalesLyd += amt;
+      else if (pm === "BANK_CARD") cardSalesLyd += amt;
+      else if (pm === "BANK_TRANSFER") transferSalesLyd += amt;
+      else if (pm === "CERTIFIED_CHECK") checkSalesLyd += amt;
+    }
+  } else {
+    const invRes = await sqliteClient.execute({
+      sql: `
+        SELECT payment_method, COALESCE(SUM(paid_lyd), 0) AS total_paid
+        FROM invoices
+        WHERE session_id = ? AND type != 'Proforma'
+        GROUP BY payment_method
+      `,
+      args: [sessionId]
+    });
+    for (const r of invRes.rows) {
+      const pm = normalizePaymentMethod3(r.payment_method);
+      const amt = Number(r.total_paid || 0);
+      if (pm === "CASH") cashSalesLyd += amt;
+      else if (pm === "BANK_CARD") cardSalesLyd += amt;
+      else if (pm === "BANK_TRANSFER") transferSalesLyd += amt;
+      else if (pm === "CERTIFIED_CHECK") checkSalesLyd += amt;
+    }
+  }
+  const refRes = await sqliteClient.execute({
+    sql: `
+      SELECT COALESCE(SUM(ir.refund_lyd), 0) AS total_refund
+      FROM invoice_returns ir
+      JOIN invoices i ON i.id = ir.invoice_id
+      WHERE i.session_id = ?
+    `,
+    args: [sessionId]
+  });
+  const cashRefundsLyd = Number(refRes.rows[0]?.total_refund || 0);
+  const movesRes = await sqliteClient.execute({
+    sql: `
+      SELECT type, COALESCE(SUM(amount_lyd), 0) AS total_amount
+      FROM pos_cash_moves
+      WHERE session_id = ?
+      GROUP BY type
+    `,
+    args: [sessionId]
+  });
+  let cashInLyd = 0;
+  let cashOutLyd = 0;
+  for (const r of movesRes.rows) {
+    const t = String(r.type || "").toUpperCase();
+    const amt = Number(r.total_amount || 0);
+    if (t === "IN" || t === "CASH_IN") cashInLyd += amt;
+    else if (t === "OUT" || t === "CASH_OUT") cashOutLyd += amt;
+  }
+  const countRes = await sqliteClient.execute({
+    sql: `SELECT COUNT(*) AS cnt FROM invoices WHERE session_id = ? AND type != 'Proforma'`,
+    args: [sessionId]
+  });
+  const invoiceCount = Number(countRes.rows[0]?.cnt || 0);
+  const openingFloatLyd = Number(session.openingFloatLyd || 0);
+  const expectedCashLyd = Math.round((openingFloatLyd + cashSalesLyd - cashRefundsLyd + cashInLyd - cashOutLyd) * 100) / 100;
+  return {
+    session,
+    openingFloatLyd,
+    cashSalesLyd,
+    cashRefundsLyd,
+    cashInLyd,
+    cashOutLyd,
+    expectedCashLyd,
+    cardSalesLyd,
+    transferSalesLyd,
+    checkSalesLyd,
+    invoiceCount
+  };
+}
+router11.get("/register/active-session", requireAuth, async (req, res) => {
+  try {
+    let session = null;
+    if (req.user?.userId) {
+      const userSessions = await db.select().from(posSessionsTable).where(
+        and(
+          eq(posSessionsTable.status, "opened"),
+          eq(posSessionsTable.cashierUserId, req.user.userId)
+        )
+      ).orderBy(desc(posSessionsTable.id)).limit(1);
+      if (userSessions.length > 0) session = userSessions[0];
+    }
+    if (!session) {
+      const anySessions = await db.select().from(posSessionsTable).where(eq(posSessionsTable.status, "opened")).orderBy(desc(posSessionsTable.id)).limit(1);
+      if (anySessions.length > 0) session = anySessions[0];
+    }
+    if (!session) {
+      res.json({ session: null });
+      return;
+    }
+    const liveMetrics = await getSessionLiveMetrics(session.id);
+    res.json({
+      session: {
+        ...session,
+        openedAt: safeIsoString(session.openedAt),
+        closedAt: session.closedAt ? safeIsoString(session.closedAt) : null
+      },
+      liveMetrics
+    });
+  } catch (err) {
+    req.log.error({ err }, "Get active POS session error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router11.post("/register/sessions/open", requireAuth, async (req, res) => {
+  try {
+    const cashierUserId = req.user?.userId || 1;
+    const cashierName = req.user?.username || "admin";
+    const existing = await db.select().from(posSessionsTable).where(
+      and(
+        eq(posSessionsTable.status, "opened"),
+        eq(posSessionsTable.cashierUserId, cashierUserId)
+      )
+    ).limit(1);
+    if (existing.length > 0) {
+      res.status(400).json({
+        error: "\u064A\u0648\u062C\u062F \u0648\u0631\u062F\u064A\u0629 \u0645\u0641\u062A\u0648\u062D\u0629 \u0628\u0627\u0644\u0641\u0639\u0644 \u0644\u0647\u0630\u0627 \u0627\u0644\u0643\u0627\u0634\u064A\u0631",
+        session: existing[0]
+      });
+      return;
+    }
+    const openingFloatLyd = Math.max(0, Number(req.body.openingFloatLyd || 0));
+    let vaultId = req.body.vaultId ? Number(req.body.vaultId) : 0;
+    if (!vaultId) {
+      const tills = await db.select().from(vaultsTable).where(eq(vaultsTable.type, "CASH_TILL")).limit(1);
+      if (tills.length > 0) {
+        vaultId = tills[0].id;
+      } else {
+        const defaults = await db.select().from(vaultsTable).where(eq(vaultsTable.isDefault, 1)).limit(1);
+        vaultId = defaults.length > 0 ? defaults[0].id : 1;
+      }
+    }
+    const countRes = await sqliteClient.execute("SELECT COUNT(*) AS cnt FROM pos_sessions");
+    const count = Number(countRes.rows[0]?.cnt || 0) + 1;
+    const datePart = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10).replace(/-/g, "");
+    const sessionNumber = `POS-${datePart}-${String(count).padStart(4, "0")}`;
+    const [inserted] = await db.insert(posSessionsTable).values({
+      sessionNumber,
+      cashierUserId,
+      cashierName,
+      vaultId,
+      status: "opened",
+      openingFloatLyd,
+      openedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }).returning();
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: "pos_session_opened",
+      entityType: "pos_session",
+      entityId: inserted.id,
+      description: `\u0627\u0641\u062A\u062A\u0627\u062D \u0648\u0631\u062F\u064A\u0629 \u0646\u0642\u0637\u0629 \u0627\u0644\u0628\u064A\u0639 ${inserted.sessionNumber} \u2014 \u0627\u0644\u0639\u0647\u062F\u0629 \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A\u0629: ${openingFloatLyd.toLocaleString("ar-LY")} \u062F.\u0644`,
+      metadata: { sessionNumber, openingFloatLyd, vaultId }
+    });
+    res.status(201).json({
+      success: true,
+      session: {
+        ...inserted,
+        openedAt: safeIsoString(inserted.openedAt)
+      }
+    });
+  } catch (err) {
+    req.log.error({ err }, "Open POS session error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router11.post("/register/sessions/:id/cash-move", requireAuth, async (req, res) => {
+  const sessionId = parseInt(req.params.id);
+  if (isNaN(sessionId)) {
+    res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
+  const { type, amountLyd, reason } = req.body;
+  if (!type || type !== "IN" && type !== "OUT") {
+    res.status(400).json({ error: "\u0646\u0648\u0639 \u0627\u0644\u062D\u0631\u0643\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (IN \u0623\u0648 OUT)" });
+    return;
+  }
+  const amt = Number(amountLyd);
+  if (isNaN(amt) || amt <= 0) {
+    res.status(400).json({ error: "\u0627\u0644\u0645\u0628\u0644\u063A \u064A\u062C\u0628 \u0623\u0646 \u064A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631" });
+    return;
+  }
+  if (!reason || typeof reason !== "string" || !reason.trim()) {
+    res.status(400).json({ error: "\u0633\u0628\u0628 \u0627\u0644\u062D\u0631\u0643\u0629 \u0645\u0637\u0644\u0648\u0628" });
+    return;
+  }
+  try {
+    const [session] = await db.select().from(posSessionsTable).where(eq(posSessionsTable.id, sessionId));
+    if (!session) {
+      res.status(404).json({ error: "\u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+      return;
+    }
+    if (session.status !== "opened") {
+      res.status(400).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0633\u062C\u064A\u0644 \u062D\u0631\u0643\u0629 \u0646\u0642\u062F\u064A\u0629 \u0639\u0644\u0649 \u0648\u0631\u062F\u064A\u0629 \u0645\u063A\u0644\u0642\u0629" });
+      return;
+    }
+    const usdRate = await getCurrentRate();
+    const isCashIn = type === "IN";
+    const desc2 = `${isCashIn ? "\u0625\u064A\u062F\u0627\u0639 \u0646\u0642\u062F\u064A \u0641\u064A \u0627\u0644\u0648\u0631\u062F\u064A\u0629" : "\u0633\u062D\u0628 \u0646\u0642\u062F\u064A \u0645\u0646 \u0627\u0644\u0648\u0631\u062F\u064A\u0629"} (${session.sessionNumber}): ${reason.trim()}`;
+    await db.batch([
+      db.insert(posCashMovesTable).values({
+        sessionId,
+        type,
+        amountLyd: amt,
+        reason: reason.trim(),
+        userId: req.user?.userId ?? null,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }),
+      db.insert(transactionsTable).values({
+        type: isCashIn ? "CASH_IN" : "CASH_OUT",
+        amount: amt,
+        currency: "LYD",
+        amountLyd: amt,
+        amountUsd: usdRate > 0 ? amt / usdRate : 0,
+        exchangeRate: usdRate,
+        description: desc2,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }),
+      db.update(vaultsTable).set({
+        balance: isCashIn ? sql`${vaultsTable.balance} + ${amt}` : sql`${vaultsTable.balance} - ${amt}`
+      }).where(eq(vaultsTable.id, session.vaultId)),
+      db.update(posSessionsTable).set({
+        cashInLyd: isCashIn ? sql`${posSessionsTable.cashInLyd} + ${amt}` : posSessionsTable.cashInLyd,
+        cashOutLyd: !isCashIn ? sql`${posSessionsTable.cashOutLyd} + ${amt}` : posSessionsTable.cashOutLyd
+      }).where(eq(posSessionsTable.id, sessionId))
+    ]);
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: isCashIn ? "pos_cash_in" : "pos_cash_out",
+      entityType: "pos_session",
+      entityId: sessionId,
+      description: desc2,
+      metadata: { sessionId, type, amountLyd: amt, reason: reason.trim() }
+    });
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "POS cash move error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router11.post("/register/sessions/:id/close", requireAuth, async (req, res) => {
+  const sessionId = parseInt(req.params.id);
+  if (isNaN(sessionId)) {
+    res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
+  const countedCashLyd = Number(req.body.countedCashLyd);
+  if (isNaN(countedCashLyd) || countedCashLyd < 0) {
+    res.status(400).json({ error: "\u0627\u0644\u0645\u0628\u0644\u063A \u0627\u0644\u0645\u062D\u0633\u0648\u0628 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" });
+    return;
+  }
+  try {
+    const [session] = await db.select().from(posSessionsTable).where(eq(posSessionsTable.id, sessionId));
+    if (!session) {
+      res.status(404).json({ error: "\u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+      return;
+    }
+    if (session.status !== "opened") {
+      res.status(400).json({ error: "\u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u0645\u063A\u0644\u0642\u0629 \u0628\u0627\u0644\u0641\u0639\u0644" });
+      return;
+    }
+    const liveMetrics = await getSessionLiveMetrics(sessionId);
+    if (!liveMetrics) {
+      res.status(500).json({ error: "\u062A\u0639\u0630\u0631 \u0627\u062D\u062A\u0633\u0627\u0628 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0648\u0631\u062F\u064A\u0629" });
+      return;
+    }
+    const expectedCashLyd = liveMetrics.expectedCashLyd;
+    const differenceLyd = Math.round((countedCashLyd - expectedCashLyd) * 100) / 100;
+    const denominationsJson = typeof req.body.denominations === "string" ? req.body.denominations : JSON.stringify(req.body.denominations || {});
+    const closingNotes = String(req.body.closingNotes || "").trim();
+    const usdRate = await getCurrentRate();
+    const absDiff = Math.abs(differenceLyd);
+    const diffUsd = usdRate > 0 ? Math.round(absDiff / usdRate * 100) / 100 : 0;
+    const batchStmts = [];
+    if (differenceLyd < -5e-3) {
+      batchStmts.push(
+        db.insert(expensesTable).values({
+          description: `\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631 - \u0648\u0631\u062F\u064A\u0629 ${session.sessionNumber}${closingNotes ? ` (${closingNotes})` : ""}`,
+          amountLyd: absDiff,
+          amountUsd: diffUsd,
+          exchangeRate: usdRate,
+          category: "\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631",
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        })
+      );
+    } else if (differenceLyd > 5e-3) {
+      batchStmts.push(
+        db.insert(transactionsTable).values({
+          type: "\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631",
+          amount: differenceLyd,
+          currency: "LYD",
+          amountLyd: differenceLyd,
+          amountUsd: diffUsd,
+          exchangeRate: usdRate,
+          description: `\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631 - \u0648\u0631\u062F\u064A\u0629 ${session.sessionNumber}${closingNotes ? ` (${closingNotes})` : ""}`,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        })
+      );
+    }
+    batchStmts.push(
+      db.update(posSessionsTable).set({
+        status: "closed",
+        closedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        cashSalesLyd: liveMetrics.cashSalesLyd,
+        cashRefundsLyd: liveMetrics.cashRefundsLyd,
+        cashInLyd: liveMetrics.cashInLyd,
+        cashOutLyd: liveMetrics.cashOutLyd,
+        expectedCashLyd,
+        countedCashLyd,
+        differenceLyd,
+        denominationsJson,
+        closingNotes
+      }).where(eq(posSessionsTable.id, sessionId))
+    );
+    const totalSales = liveMetrics.cashSalesLyd + liveMetrics.cardSalesLyd + liveMetrics.transferSalesLyd + liveMetrics.checkSalesLyd;
+    batchStmts.push(
+      db.insert(registerClosuresTable).values({
+        totalSales,
+        totalExpenses: 0,
+        netCash: expectedCashLyd - session.openingFloatLyd,
+        actualCash: countedCashLyd,
+        difference: differenceLyd,
+        notes: `\u0625\u063A\u0644\u0627\u0642 \u0648\u0631\u062F\u064A\u0629 ${session.sessionNumber}${closingNotes ? ` \u2014 ${closingNotes}` : ""}`,
+        linkedExpenseId: differenceLyd < -5e-3 ? sql`(SELECT MAX(id) FROM expenses)` : null,
+        linkedTransactionId: differenceLyd > 5e-3 ? sql`(SELECT MAX(id) FROM transactions)` : null,
+        shiftName: session.sessionNumber,
+        cashierName: session.cashierName,
+        denominations: denominationsJson,
+        cardTotal: liveMetrics.cardSalesLyd,
+        transferTotal: liveMetrics.transferSalesLyd,
+        checkTotal: liveMetrics.checkSalesLyd,
+        closedAt: (/* @__PURE__ */ new Date()).toISOString()
+      })
+    );
+    await db.batch(batchStmts);
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: "pos_session_closed",
+      entityType: "pos_session",
+      entityId: sessionId,
+      description: `\u0625\u063A\u0644\u0627\u0642 \u0648\u0631\u062F\u064A\u0629 \u0646\u0642\u0637\u0629 \u0627\u0644\u0628\u064A\u0639 ${session.sessionNumber} \u2014 \u0627\u0644\u0645\u062A\u0648\u0642\u0639: ${expectedCashLyd.toLocaleString("ar-LY")} \u062F.\u0644 \u2014 \u0627\u0644\u0641\u0639\u0644\u064A: ${countedCashLyd.toLocaleString("ar-LY")} \u062F.\u0644 \u2014 \u0627\u0644\u0641\u0627\u0631\u0642: ${differenceLyd >= 0 ? "+" : ""}${differenceLyd.toLocaleString("ar-LY")} \u062F.\u0644`,
+      metadata: {
+        sessionNumber: session.sessionNumber,
+        expectedCashLyd,
+        countedCashLyd,
+        differenceLyd,
+        denominationsJson,
+        closingNotes
+      }
+    });
+    res.json({
+      success: true,
+      session: {
+        ...session,
+        status: "closed",
+        closedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        expectedCashLyd,
+        countedCashLyd,
+        differenceLyd
+      }
+    });
+  } catch (err) {
+    req.log.error({ err }, "Close POS session error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router11.get("/register/sessions", requireAuth, async (req, res) => {
+  try {
+    const sessions = await db.select().from(posSessionsTable).orderBy(desc(posSessionsTable.id)).limit(100);
+    res.json(
+      sessions.map((s) => ({
+        ...s,
+        openedAt: safeIsoString(s.openedAt),
+        closedAt: s.closedAt ? safeIsoString(s.closedAt) : null
+      }))
+    );
+  } catch (err) {
+    req.log.error({ err }, "List POS sessions error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router11.get("/register/sessions/:id", requireAuth, async (req, res) => {
+  const sessionId = parseInt(req.params.id);
+  if (isNaN(sessionId)) {
+    res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
+  try {
+    const [session] = await db.select().from(posSessionsTable).where(eq(posSessionsTable.id, sessionId));
+    if (!session) {
+      res.status(404).json({ error: "\u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+      return;
+    }
+    const moves = await db.select().from(posCashMovesTable).where(eq(posCashMovesTable.sessionId, sessionId)).orderBy(desc(posCashMovesTable.id));
+    const metrics = await getSessionLiveMetrics(sessionId);
+    res.json({
+      session: {
+        ...session,
+        openedAt: safeIsoString(session.openedAt),
+        closedAt: session.closedAt ? safeIsoString(session.closedAt) : null
+      },
+      moves: moves.map((m) => ({
+        ...m,
+        createdAt: safeIsoString(m.createdAt)
+      })),
+      metrics
+    });
+  } catch (err) {
+    req.log.error({ err }, "Get POS session details error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
 var register_default = router11;
 
-// src/routes/salaries.ts
+// artifacts/api-server/src/routes/salaries.ts
 var import_express12 = __toESM(require_express2(), 1);
 var router12 = (0, import_express12.Router)();
 var query2 = async (sqlText, params = []) => {
@@ -62578,6 +64146,10 @@ router12.delete(
       }
       batchStmts.push({
         sql: "UPDATE salary_advances SET status = 'pending', settled_in_payment_id = NULL WHERE settled_in_payment_id = ?",
+        args: [id]
+      });
+      batchStmts.push({
+        sql: "DELETE FROM payslip_lines WHERE payment_id = ?",
         args: [id]
       });
       batchStmts.push({
@@ -62999,6 +64571,16 @@ router12.post(
         else if (row.type === "deduction") deductionsSum += Number(row.total);
         else if (row.type === "bonus") bonusesSum += Number(row.total);
       }
+      const inputRules = Array.isArray(req.body.rules) ? req.body.rules : [];
+      let rulesAllowances = 0;
+      let rulesDeductions = 0;
+      for (const r of inputRules) {
+        const amt = Number(r.amountLyd || r.amount || 0);
+        if (r.categoryCode === "ALW") rulesAllowances += amt;
+        else if (r.categoryCode === "DED") rulesDeductions += amt;
+      }
+      bonusesSum += rulesAllowances;
+      deductionsSum += rulesDeductions;
       const netToPay = Math.max(0, basicSalary + bonusesSum - advancesSum - deductionsSum);
       const chosenVaultId = vaultId ? Number(vaultId) : 1;
       const settingRes = await query2("SELECT usd_exchange_rate FROM company_settings WHERE id = 1");
@@ -63038,6 +64620,42 @@ router12.post(
           notes?.trim() || ""
         ]
       });
+      batchStmts.push({
+        sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+              VALUES ((SELECT MAX(id) FROM salary_payments), '\u0627\u0644\u0645\u0631\u062A\u0628 \u0627\u0644\u0623\u0633\u0627\u0633\u064A', 'BASIC', ?)`,
+        args: [basicSalary]
+      });
+      if (advancesSum > 0) {
+        batchStmts.push({
+          sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                VALUES ((SELECT MAX(id) FROM salary_payments), '\u0633\u0644\u0641\u064A\u0627\u062A \u0645\u0633\u062A\u0631\u062F\u0629', 'DED', ?)`,
+          args: [advancesSum]
+        });
+      }
+      if (Number(customBonus || 0) > 0) {
+        batchStmts.push({
+          sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                VALUES ((SELECT MAX(id) FROM salary_payments), '\u0645\u0643\u0627\u0641\u0623\u0629 \u0625\u0636\u0627\u0641\u064A\u0629', 'ALW', ?)`,
+          args: [Number(customBonus)]
+        });
+      }
+      if (Number(customDeduction || 0) > 0) {
+        batchStmts.push({
+          sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                VALUES ((SELECT MAX(id) FROM salary_payments), '\u062E\u0635\u0648\u0645\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629', 'DED', ?)`,
+          args: [Number(customDeduction)]
+        });
+      }
+      for (const r of inputRules) {
+        const amt = Number(r.amountLyd || r.amount || 0);
+        if (amt > 0) {
+          batchStmts.push({
+            sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                  VALUES ((SELECT MAX(id) FROM salary_payments), ?, ?, ?)`,
+            args: [String(r.ruleName || r.name || "\u0628\u0646\u062F \u0631\u0627\u062A\u0628"), r.categoryCode === "ALW" ? "ALW" : "DED", amt]
+          });
+        }
+      }
       batchStmts.push({
         sql: `UPDATE salary_advances 
               SET status = 'settled', settled_in_payment_id = (SELECT MAX(id) FROM salary_payments) 
@@ -63136,9 +64754,159 @@ router12.get(
     }
   }
 );
+router12.get(
+  "/salaries/payments/:id/payslip",
+  requireAuth,
+  requirePermission("salaries"),
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const payRes = await query2(`
+        SELECT p.*, e.name AS employee_name, e.position AS employee_position,
+               e.phone AS employee_phone, e.hire_date, v.name AS vault_name
+        FROM salary_payments p
+        JOIN employees e ON p.employee_id = e.id
+        LEFT JOIN vaults v ON p.vault_id = v.id
+        WHERE p.id = $1
+      `, [id]);
+      if (!payRes.rows.length) {
+        res.status(404).json({ error: "\u0642\u0633\u064A\u0645\u0629 \u0627\u0644\u0631\u0627\u062A\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+        return;
+      }
+      const payment = payRes.rows[0];
+      const linesRes = await query2("SELECT * FROM payslip_lines WHERE payment_id = $1 ORDER BY id ASC", [id]);
+      const [settingRes] = (await query2("SELECT name FROM company_settings WHERE id = 1")).rows;
+      const companyName = settingRes?.name || "\u0634\u0631\u0643\u0629 \u0627\u0644\u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A";
+      const lines = linesRes.rows;
+      const allowances = lines.filter((l) => l.category_code === "ALW").map((l) => ({ label: l.rule_name, amount: Number(l.amount_lyd) }));
+      const penalties = lines.filter((l) => l.category_code === "DED" && l.rule_name !== "\u0633\u0644\u0641\u064A\u0627\u062A \u0645\u0633\u062A\u0631\u062F\u0629").map((l) => ({ label: l.rule_name, amount: Number(l.amount_lyd) }));
+      res.json({
+        slipNumber: String(payment.id).padStart(5, "0"),
+        month: payment.payment_month,
+        employeeName: payment.employee_name,
+        employeeCode: `EMP-${String(payment.employee_id).padStart(4, "0")}`,
+        department: payment.employee_position || "\u0645\u0648\u0638\u0641",
+        basicSalary: Number(payment.basic_salary_lyd || 0),
+        allowances,
+        bonuses: [],
+        advancesDeducted: Number(payment.advances_deducted_lyd || 0),
+        penaltiesDeducted: Number(payment.deductions_lyd || 0),
+        netPaid: Number(payment.net_paid_lyd || payment.amount_lyd || 0),
+        vaultName: payment.vault_name || "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629",
+        paidAt: payment.payment_date,
+        companyName,
+        lines: lines.map((l) => ({
+          id: l.id,
+          ruleName: l.rule_name,
+          categoryCode: l.category_code,
+          amountLyd: Number(l.amount_lyd)
+        }))
+      });
+    } catch (err) {
+      req.log.error({ err }, "Get payslip error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+router12.get("/salaries/rules", requireAuth, async (req, res) => {
+  try {
+    const rules = await query2("SELECT * FROM salary_rules ORDER BY category_code ASC, id ASC");
+    res.json(rules.rows.map((r) => ({
+      id: r.id,
+      categoryCode: r.category_code,
+      name: r.name,
+      defaultAmountLyd: Number(r.default_amount_lyd || 0),
+      isPercentage: Boolean(r.is_percentage),
+      percentageRate: Number(r.percentage_rate || 0),
+      isActive: Boolean(r.is_active),
+      createdAt: r.created_at
+    })));
+  } catch (err) {
+    req.log.error({ err }, "List salary rules error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router12.post("/salaries/rules", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+  try {
+    const { categoryCode, name, defaultAmountLyd, isPercentage, percentageRate } = req.body;
+    if (!name?.trim()) {
+      res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0628\u0646\u062F \u0645\u0637\u0644\u0648\u0628" });
+      return;
+    }
+    const cat = categoryCode === "DED" ? "DED" : "ALW";
+    const resRow = await query2(`
+      INSERT INTO salary_rules (category_code, name, default_amount_lyd, is_percentage, percentage_rate, is_active)
+      VALUES ($1, $2, $3, $4, $5, 1) RETURNING *
+    `, [cat, name.trim(), Number(defaultAmountLyd || 0), isPercentage ? 1 : 0, Number(percentageRate || 0)]);
+    const r = resRow.rows[0];
+    res.status(201).json({
+      id: r.id,
+      categoryCode: r.category_code,
+      name: r.name,
+      defaultAmountLyd: Number(r.default_amount_lyd),
+      isPercentage: Boolean(r.is_percentage),
+      percentageRate: Number(r.percentage_rate),
+      isActive: Boolean(r.is_active)
+    });
+  } catch (err) {
+    req.log.error({ err }, "Create salary rule error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router12.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { name, categoryCode, defaultAmountLyd, isPercentage, percentageRate, isActive } = req.body;
+    const resRow = await query2(`
+      UPDATE salary_rules
+      SET name = COALESCE($1, name),
+          category_code = COALESCE($2, category_code),
+          default_amount_lyd = COALESCE($3, default_amount_lyd),
+          is_percentage = COALESCE($4, is_percentage),
+          percentage_rate = COALESCE($5, percentage_rate),
+          is_active = COALESCE($6, is_active)
+      WHERE id = $7 RETURNING *
+    `, [
+      name?.trim() || null,
+      categoryCode || null,
+      defaultAmountLyd !== void 0 ? Number(defaultAmountLyd) : null,
+      isPercentage !== void 0 ? isPercentage ? 1 : 0 : null,
+      percentageRate !== void 0 ? Number(percentageRate) : null,
+      isActive !== void 0 ? isActive ? 1 : 0 : null,
+      id
+    ]);
+    if (!resRow.rows.length) {
+      res.status(404).json({ error: "\u0627\u0644\u0628\u0646\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+      return;
+    }
+    const r = resRow.rows[0];
+    res.json({
+      id: r.id,
+      categoryCode: r.category_code,
+      name: r.name,
+      defaultAmountLyd: Number(r.default_amount_lyd),
+      isPercentage: Boolean(r.is_percentage),
+      percentageRate: Number(r.percentage_rate),
+      isActive: Boolean(r.is_active)
+    });
+  } catch (err) {
+    req.log.error({ err }, "Update salary rule error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router12.delete("/salaries/rules/:id", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    await query2("DELETE FROM salary_rules WHERE id = $1", [id]);
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Delete salary rule error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
 var salaries_default = router12;
 
-// src/routes/audit.ts
+// artifacts/api-server/src/routes/audit.ts
 var import_express13 = __toESM(require_express2(), 1);
 var router13 = (0, import_express13.Router)();
 router13.get("/audit-logs", requireAuth, requirePermission("reports"), async (req, res) => {
@@ -63193,7 +64961,7 @@ router13.get("/audit-logs", requireAuth, requirePermission("reports"), async (re
 });
 var audit_default = router13;
 
-// src/routes/settings.ts
+// artifacts/api-server/src/routes/settings.ts
 var import_express14 = __toESM(require_express2(), 1);
 var router14 = (0, import_express14.Router)();
 router14.get("/settings", requireAuth, async (req, res) => {
@@ -63413,14 +65181,14 @@ router14.get("/settings/exchange-rate-history", requireAuth, async (req, res) =>
 });
 var settings_default = router14;
 
-// src/routes/backup.ts
+// artifacts/api-server/src/routes/backup.ts
 var import_express15 = __toESM(require_express2(), 1);
 
-// src/lib/backups.ts
+// artifacts/api-server/src/lib/backups.ts
 import fs2 from "fs";
 import path2 from "path";
 
-// src/lib/logger.ts
+// artifacts/api-server/src/lib/logger.ts
 var import_pino = __toESM(require_pino(), 1);
 var isProduction = process.env.NODE_ENV === "production";
 var logger = (0, import_pino.default)({
@@ -63438,7 +65206,7 @@ var logger = (0, import_pino.default)({
   }
 });
 
-// src/lib/backups.ts
+// artifacts/api-server/src/lib/backups.ts
 var FILE_PREFIX = "amjaad-backup-";
 var CHECK_EVERY_MS = 30 * 60 * 1e3;
 var lastError = null;
@@ -63508,7 +65276,7 @@ async function getBackupStatus() {
   return { dir, defaultDir: defaultDir(), keepDays, lastError, files: listFiles(dir) };
 }
 
-// src/routes/backup.ts
+// artifacts/api-server/src/routes/backup.ts
 var router15 = (0, import_express15.Router)();
 var query3 = async (sqlText, args = []) => await sqliteClient.execute({ sql: sqlText, args });
 var ALLOWED_TABLES = /* @__PURE__ */ new Set([
@@ -63545,7 +65313,18 @@ var ALLOWED_TABLES = /* @__PURE__ */ new Set([
   "stocktaking_items",
   "vaults",
   "vault_transfers",
-  "budgets"
+  "budgets",
+  "pos_sessions",
+  "pos_cash_moves",
+  "invoice_payments",
+  "product_packagings",
+  "stock_scraps",
+  "purchase_landed_costs",
+  "purchase_landed_cost_lines",
+  "salary_rules",
+  "payslip_lines",
+  "invoice_payment_allocations",
+  "purchase_payment_allocations"
 ]);
 async function insertRows(tableName, rows) {
   if (!ALLOWED_TABLES.has(tableName)) {
@@ -63606,7 +65385,10 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
       vaults,
       vaultTransfers,
       budgets,
-      salaryAdvances
+      salaryAdvances,
+      posSessions,
+      posCashMoves,
+      invoicePayments
     ] = await Promise.all([
       query3("SELECT * FROM customers ORDER BY id"),
       query3("SELECT * FROM products ORDER BY id"),
@@ -63641,7 +65423,10 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
       query3("SELECT * FROM vaults ORDER BY id"),
       query3("SELECT * FROM vault_transfers ORDER BY id"),
       query3("SELECT * FROM budgets ORDER BY id"),
-      query3("SELECT * FROM salary_advances ORDER BY id")
+      query3("SELECT * FROM salary_advances ORDER BY id"),
+      query3("SELECT * FROM pos_sessions ORDER BY id"),
+      query3("SELECT * FROM pos_cash_moves ORDER BY id"),
+      query3("SELECT * FROM invoice_payments ORDER BY id")
     ]);
     const backup = {
       version: "1.0",
@@ -63680,7 +65465,10 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
         vaults: vaults.rows,
         vaultTransfers: vaultTransfers.rows,
         budgets: budgets.rows,
-        salaryAdvances: salaryAdvances.rows
+        salaryAdvances: salaryAdvances.rows,
+        posSessions: posSessions.rows,
+        posCashMoves: posCashMoves.rows,
+        invoicePayments: invoicePayments.rows
       }
     };
     const filename = `backup-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`;
@@ -63702,6 +65490,9 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
     try {
       await query3("PRAGMA foreign_keys = OFF");
       const tablesToDelete = [
+        "invoice_payments",
+        "pos_cash_moves",
+        "pos_sessions",
         "stocktaking_items",
         "stocktaking_sessions",
         "invoice_return_items",
@@ -63785,6 +65576,9 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       await insertRows("stocktaking_items", rawData.stocktakingItems);
       await insertRows("vault_transfers", rawData.vaultTransfers);
       await insertRows("budgets", rawData.budgets);
+      await insertRows("pos_sessions", rawData.posSessions);
+      await insertRows("pos_cash_moves", rawData.posCashMoves);
+      await insertRows("invoice_payments", rawData.invoicePayments);
     } finally {
       await query3("PRAGMA foreign_keys = ON");
     }
@@ -63828,26 +65622,105 @@ router15.post("/backup/auto/run", requireAuth, requirePermission("settings", "ca
 });
 var backup_default = router15;
 
-// src/routes/requisitions.ts
+// artifacts/api-server/src/routes/requisitions.ts
 var import_express16 = __toESM(require_express2(), 1);
 var router16 = (0, import_express16.Router)();
 router16.get("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
   try {
-    const list = await db.select().from(requisitionsTable).orderBy(desc(requisitionsTable.createdAt));
+    const list = await db.select({
+      id: requisitionsTable.id,
+      title: requisitionsTable.title,
+      notes: requisitionsTable.notes,
+      status: requisitionsTable.status,
+      supplierId: requisitionsTable.supplierId,
+      purchaseId: requisitionsTable.purchaseId,
+      createdAt: requisitionsTable.createdAt
+    }).from(requisitionsTable).orderBy(desc(requisitionsTable.createdAt));
     res.json(list.map((r) => ({ ...r, createdAt: safeIsoString(r.createdAt) })));
   } catch (err) {
     req.log.error({ err }, "List requisitions error");
     res.status(500).json({ error: "Server error" });
   }
 });
+router16.post(
+  "/requisitions/auto-replenish",
+  requireAuth,
+  requirePermission("requisitions"),
+  async (req, res) => {
+    try {
+      const lowStockProducts = await db.select().from(productsTable).where(sql`${productsTable.stock} <= ${productsTable.minStock}`);
+      if (lowStockProducts.length === 0) {
+        res.status(200).json({
+          created: false,
+          message: "\u062C\u0645\u064A\u0639 \u0627\u0644\u0623\u0635\u0646\u0627\u0641 \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u062A\u062A\u062C\u0627\u0648\u0632 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0637\u0644\u0628 (\u0644\u0627 \u062A\u0648\u062C\u062F \u0646\u0648\u0627\u0642\u0635 \u062D\u0627\u0644\u064A\u0627\u064B)"
+        });
+        return;
+      }
+      const dateStr = (/* @__PURE__ */ new Date()).toLocaleDateString("ar-LY");
+      const title = `\u0637\u0644\u0628 \u0625\u0639\u0627\u062F\u0629 \u062A\u0645\u0648\u064A\u0646 \u062A\u0644\u0642\u0627\u0626\u064A \u0644\u0644\u0646\u0648\u0627\u0642\u0635 (${dateStr})`;
+      const notes = `\u062A\u0645 \u0627\u0644\u062A\u0648\u0644\u064A\u062F \u0622\u0644\u064A\u0627\u064B \u0644\u0639\u062F\u062F ${lowStockProducts.length} \u0635\u0646\u0641 \u0648\u0635\u0644 \u0644\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628`;
+      const newReqId = sql`(SELECT MAX(id) FROM requisitions)`;
+      const itemValues = lowStockProducts.map((p) => {
+        const curStock = Number(p.stock || 0);
+        const minStk = Number(p.minStock || 5);
+        const maxStk = Number(p.maxStock || minStk * 3);
+        const multiple = Number(p.reorderMultiple || 1);
+        let needed = Math.max(1, maxStk - curStock);
+        if (multiple > 1) {
+          needed = Math.ceil(needed / multiple) * multiple;
+        }
+        return {
+          requisitionId: newReqId,
+          name: p.name,
+          quantity: needed,
+          unit: p.unit || "\u0642\u0637\u0639\u0629",
+          productId: p.id,
+          supplierId: p.preferredSupplierId || null,
+          estimatedCostLyd: Number(p.costLyd || 0),
+          notes: `\u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u062D\u0627\u0644\u064A: ${curStock} / \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649: ${minStk}`
+        };
+      });
+      const [insertedReq] = await db.batch([
+        db.insert(requisitionsTable).values({
+          title,
+          notes,
+          status: "pending"
+        }).returning(),
+        ...itemValues.map((iv) => db.insert(requisitionItemsTable).values(iv))
+      ]);
+      const created = insertedReq[0];
+      void logAudit({
+        userId: req.user?.userId,
+        username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+        action: "auto_replenish",
+        entityType: "requisition",
+        entityId: created.id,
+        description: `\u062A\u0648\u0644\u064A\u062F \u0637\u0644\u0628 \u0625\u0639\u0627\u062F\u0629 \u062A\u0645\u0648\u064A\u0646 \u062A\u0644\u0642\u0627\u0626\u064A #${created.id} \u064A\u0634\u0645\u0644 ${itemValues.length} \u0635\u0646\u0641 \u0646\u0627\u0642\u0635`
+      });
+      res.status(201).json({
+        created: true,
+        requisition: { ...created, createdAt: safeIsoString(created.createdAt) },
+        itemsCount: itemValues.length
+      });
+    } catch (err) {
+      req.log.error({ err }, "Auto-replenish error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
 router16.post("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
-  const { title, notes } = req.body;
+  const { title, notes, supplierId } = req.body;
   if (!title?.trim()) {
     res.status(400).json({ error: "\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0645\u0637\u0644\u0648\u0628" });
     return;
   }
   try {
-    const [req_] = await db.insert(requisitionsTable).values({ title: title.trim(), notes: notes?.trim() ?? "" }).returning();
+    const [req_] = await db.insert(requisitionsTable).values({
+      title: title.trim(),
+      notes: notes?.trim() ?? "",
+      status: "pending",
+      supplierId: supplierId ? Number(supplierId) : null
+    }).returning();
     res.status(201).json({ ...req_, createdAt: safeIsoString(req_.createdAt) });
   } catch (err) {
     req.log.error({ err }, "Create requisition error");
@@ -63855,7 +65728,7 @@ router16.post("/requisitions", requireAuth, requirePermission("requisitions"), a
   }
 });
 router16.get("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(req.params.id, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
     return;
@@ -63874,17 +65747,19 @@ router16.get("/requisitions/:id", requireAuth, requirePermission("requisitions")
   }
 });
 router16.put("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(req.params.id, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { title, notes } = req.body;
+  const { title, notes, status, supplierId } = req.body;
   try {
-    const [updated] = await db.update(requisitionsTable).set({
-      ...title !== void 0 ? { title: title.trim() } : {},
-      ...notes !== void 0 ? { notes: notes.trim() } : {}
-    }).where(eq(requisitionsTable.id, id)).returning();
+    const updateData = {};
+    if (title !== void 0) updateData.title = String(title).trim();
+    if (notes !== void 0) updateData.notes = String(notes).trim();
+    if (status !== void 0) updateData.status = String(status);
+    if (supplierId !== void 0) updateData.supplierId = supplierId ? Number(supplierId) : null;
+    const [updated] = await db.update(requisitionsTable).set(updateData).where(eq(requisitionsTable.id, id)).returning();
     if (!updated) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -63895,107 +65770,243 @@ router16.put("/requisitions/:id", requireAuth, requirePermission("requisitions")
     res.status(500).json({ error: "Server error" });
   }
 });
-router16.delete(
-  "/requisitions/:id",
-  requireAuth,
-  requirePermission("requisitions"),
-  async (req, res) => {
-    const id = parseInt(req.params.id);
-    if (isNaN(id)) {
-      res.status(400).json({ error: "Invalid id" });
-      return;
-    }
-    try {
-      await db.delete(requisitionItemsTable).where(eq(requisitionItemsTable.requisitionId, id));
-      await db.delete(requisitionsTable).where(eq(requisitionsTable.id, id));
-      res.json({ success: true });
-    } catch (err) {
-      req.log.error({ err }, "Delete requisition error");
-      res.status(500).json({ error: "Server error" });
-    }
-  }
-);
 router16.post(
-  "/requisitions/:id/items",
+  "/requisitions/:id/convert-to-purchase",
   requireAuth,
-  requirePermission("requisitions"),
+  requirePermission("purchases", "can_create_purchase"),
   async (req, res) => {
-    const requisitionId = parseInt(req.params.id);
-    if (isNaN(requisitionId)) {
-      res.status(400).json({ error: "Invalid id" });
-      return;
-    }
-    const { name, quantity, unit, notes } = req.body;
-    if (!name?.trim()) {
-      res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0635\u0646\u0641 \u0645\u0637\u0644\u0648\u0628" });
-      return;
-    }
     try {
-      const [item] = await db.insert(requisitionItemsTable).values({
-        requisitionId,
-        name: name.trim(),
-        quantity: quantity ?? 1,
-        unit: unit ?? "\u0642\u0637\u0639\u0629",
-        notes: notes?.trim() ?? ""
-      }).returning();
-      res.status(201).json(item);
-    } catch (err) {
-      req.log.error({ err }, "Add requisition item error");
-      res.status(500).json({ error: "Server error" });
-    }
-  }
-);
-router16.put(
-  "/requisitions/items/:id",
-  requireAuth,
-  requirePermission("requisitions"),
-  async (req, res) => {
-    const id = parseInt(req.params.id);
-    if (isNaN(id)) {
-      res.status(400).json({ error: "Invalid id" });
-      return;
-    }
-    const { name, quantity, unit, notes } = req.body;
-    try {
-      const [updated] = await db.update(requisitionItemsTable).set({
-        ...name !== void 0 ? { name: name.trim() } : {},
-        ...quantity !== void 0 ? { quantity } : {},
-        ...unit !== void 0 ? { unit } : {},
-        ...notes !== void 0 ? { notes: notes.trim() } : {}
-      }).where(eq(requisitionItemsTable.id, id)).returning();
-      if (!updated) {
-        res.status(404).json({ error: "Not found" });
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0637\u0644\u0628 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
         return;
       }
-      res.json(updated);
+      const [requisition] = await db.select().from(requisitionsTable).where(eq(requisitionsTable.id, id));
+      if (!requisition) {
+        res.status(404).json({ error: "\u0637\u0644\u0628 \u0627\u0644\u0634\u0631\u0627\u0621 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      if (requisition.status === "converted") {
+        res.status(400).json({
+          error: `\u062A\u0645 \u062A\u062D\u0648\u064A\u0644 \u0647\u0630\u0627 \u0627\u0644\u0637\u0644\u0628 \u0645\u0633\u0628\u0642\u0627\u064B \u0625\u0644\u0649 \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${requisition.purchaseId}`
+        });
+        return;
+      }
+      const reqItems = await db.select().from(requisitionItemsTable).where(eq(requisitionItemsTable.requisitionId, id));
+      if (reqItems.length === 0) {
+        res.status(400).json({ error: "\u0627\u0644\u0637\u0644\u0628 \u0644\u0627 \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0623\u0635\u0646\u0627\u0641 \u0644\u062A\u062D\u0648\u064A\u0644\u0647\u0627" });
+        return;
+      }
+      const productIds = reqItems.map((i) => i.productId).filter((pid) => pid != null && pid > 0);
+      const productRows = productIds.length ? await db.select().from(productsTable).where(inArray(productsTable.id, productIds)) : [];
+      const productMap = new Map(productRows.map((p) => [p.id, p]));
+      let finalSupplierId = req.body.supplierId ? Number(req.body.supplierId) : requisition.supplierId;
+      if (!finalSupplierId) {
+        const itemWithSup = reqItems.find((i) => i.supplierId != null);
+        if (itemWithSup?.supplierId) {
+          finalSupplierId = itemWithSup.supplierId;
+        } else {
+          const [firstSup] = await db.select().from(suppliersTable).limit(1);
+          if (firstSup) finalSupplierId = firstSup.id;
+          else {
+            const [newSup] = await db.insert(suppliersTable).values({
+              name: "\u0645\u0648\u0631\u062F \u0639\u0627\u0645",
+              contact: "0910000000"
+            }).returning();
+            finalSupplierId = newSup.id;
+          }
+        }
+      }
+      const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+      const usdRate = Number(settings?.usd_exchange_rate || 7);
+      let totalPurchaseLyd = 0;
+      const purchaseLines = [];
+      for (const item of reqItems) {
+        let p = item.productId ? productMap.get(item.productId) : void 0;
+        if (!p) {
+          const [found] = await db.select().from(productsTable).where(eq(productsTable.name, item.name)).limit(1);
+          p = found;
+        }
+        if (!p) {
+          const [createdProd] = await db.insert(productsTable).values({
+            name: item.name,
+            category: "\u0639\u0627\u0645",
+            unit: item.unit || "\u0642\u0637\u0639\u0629",
+            costLyd: Number(item.estimatedCostLyd || 0),
+            costUsd: usdRate > 0 ? Number(item.estimatedCostLyd || 0) / usdRate : 0,
+            sellPriceLyd: Number(item.estimatedCostLyd || 0) * 1.25,
+            stock: 0,
+            minStock: 5
+          }).returning();
+          p = createdProd;
+        }
+        const qty = Number(item.quantity || 1);
+        const costLyd = Number(item.estimatedCostLyd || p.costLyd || 0);
+        const costUsd = usdRate > 0 ? costLyd / usdRate : 0;
+        totalPurchaseLyd += qty * costLyd;
+        purchaseLines.push({
+          productId: p.id,
+          quantity: qty,
+          unitCostLyd: costLyd,
+          unitCostUsd: costUsd
+        });
+      }
+      const totalPurchaseUsd = usdRate > 0 ? totalPurchaseLyd / usdRate : 0;
+      const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
+      const [insertedPurchase] = await db.batch([
+        // 1. Insert Purchase
+        db.insert(purchasesTable).values({
+          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+          supplierId: finalSupplierId,
+          totalLyd: totalPurchaseLyd,
+          totalUsd: totalPurchaseUsd,
+          paidLyd: 0,
+          paidUsd: 0,
+          exchangeRate: usdRate,
+          taxLyd: 0
+        }).returning(),
+        // 2. Insert Purchase Items
+        ...purchaseLines.map(
+          (line) => db.insert(purchaseItemsTable).values({
+            purchaseId: newPurchaseId,
+            productId: line.productId,
+            quantity: line.quantity,
+            unitCost: line.unitCostLyd,
+            costCurrency: "LYD",
+            unitCostLyd: line.unitCostLyd,
+            unitCostUsd: line.unitCostUsd
+          })
+        ),
+        // 3. Update Product Stock & Stock Movement (Rule 2 & 3)
+        ...purchaseLines.flatMap((line) => [
+          db.update(productsTable).set({
+            stock: sql`${productsTable.stock} + ${line.quantity}`,
+            costLyd: line.unitCostLyd
+          }).where(eq(productsTable.id, line.productId)),
+          stockMovement({
+            productId: line.productId,
+            change: line.quantity,
+            reason: "purchase",
+            refType: "purchase",
+            refId: newPurchaseId,
+            createdBy: req.user?.username,
+            note: `\u062A\u0648\u0631\u064A\u062F \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0645\u062D\u0648\u0644\u0629 \u0645\u0646 \u0637\u0644\u0628 \u0634\u0631\u0627\u0621 #${id}`
+          })
+        ]),
+        // 4. Update Requisition status
+        db.update(requisitionsTable).set({
+          status: "converted",
+          purchaseId: newPurchaseId
+        }).where(eq(requisitionsTable.id, id))
+      ]);
+      const createdPurchase = insertedPurchase[0];
+      void logAudit({
+        userId: req.user?.userId,
+        username: req.user?.username ?? "\u0645\u0633\u062A\u062E\u062F\u0645",
+        action: "convert_requisition_to_purchase",
+        entityType: "purchase",
+        entityId: createdPurchase.id,
+        description: `\u062A\u062D\u0648\u064A\u0644 \u0637\u0644\u0628 \u0627\u0644\u0634\u0631\u0627\u0621 #${id} \u0625\u0644\u0649 \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${createdPurchase.id} \u0628\u0625\u062C\u0645\u0627\u0644\u064A ${totalPurchaseLyd} \u062F.\u0644`
+      });
+      res.status(201).json({
+        success: true,
+        purchaseId: createdPurchase.id,
+        totalLyd: totalPurchaseLyd,
+        message: `\u062A\u0645 \u062A\u062D\u0648\u064A\u0644 \u0627\u0644\u0637\u0644\u0628 #${id} \u0625\u0644\u0649 \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${createdPurchase.id} \u0628\u0646\u062C\u0627\u062D`
+      });
     } catch (err) {
-      req.log.error({ err }, "Update requisition item error");
+      req.log.error({ err }, "Convert requisition to purchase error");
       res.status(500).json({ error: "Server error" });
     }
   }
 );
-router16.delete(
-  "/requisitions/items/:id",
-  requireAuth,
-  requirePermission("requisitions"),
-  async (req, res) => {
-    const id = parseInt(req.params.id);
-    if (isNaN(id)) {
-      res.status(400).json({ error: "Invalid id" });
+router16.delete("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    await db.delete(requisitionItemsTable).where(eq(requisitionItemsTable.requisitionId, id));
+    await db.delete(requisitionsTable).where(eq(requisitionsTable.id, id));
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Delete requisition error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router16.post("/requisitions/:id/items", requireAuth, requirePermission("requisitions"), async (req, res) => {
+  const requisitionId = parseInt(req.params.id, 10);
+  if (isNaN(requisitionId)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body;
+  if (!name?.trim()) {
+    res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0635\u0646\u0641 \u0645\u0637\u0644\u0648\u0628" });
+    return;
+  }
+  try {
+    const [item] = await db.insert(requisitionItemsTable).values({
+      requisitionId,
+      name: name.trim(),
+      quantity: quantity ?? 1,
+      unit: unit ?? "\u0642\u0637\u0639\u0629",
+      notes: notes?.trim() ?? "",
+      productId: productId ? Number(productId) : null,
+      supplierId: supplierId ? Number(supplierId) : null,
+      estimatedCostLyd: Number(estimatedCostLyd || 0)
+    }).returning();
+    res.status(201).json(item);
+  } catch (err) {
+    req.log.error({ err }, "Add requisition item error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router16.put("/requisitions/items/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body;
+  try {
+    const [updated] = await db.update(requisitionItemsTable).set({
+      ...name !== void 0 ? { name: name.trim() } : {},
+      ...quantity !== void 0 ? { quantity } : {},
+      ...unit !== void 0 ? { unit } : {},
+      ...notes !== void 0 ? { notes: notes.trim() } : {},
+      ...productId !== void 0 ? { productId: productId ? Number(productId) : null } : {},
+      ...supplierId !== void 0 ? { supplierId: supplierId ? Number(supplierId) : null } : {},
+      ...estimatedCostLyd !== void 0 ? { estimatedCostLyd: Number(estimatedCostLyd) } : {}
+    }).where(eq(requisitionItemsTable.id, id)).returning();
+    if (!updated) {
+      res.status(404).json({ error: "Not found" });
       return;
     }
-    try {
-      await db.delete(requisitionItemsTable).where(eq(requisitionItemsTable.id, id));
-      res.json({ success: true });
-    } catch (err) {
-      req.log.error({ err }, "Delete requisition item error");
-      res.status(500).json({ error: "Server error" });
-    }
+    res.json(updated);
+  } catch (err) {
+    req.log.error({ err }, "Update requisition item error");
+    res.status(500).json({ error: "Server error" });
   }
-);
+});
+router16.delete("/requisitions/items/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    await db.delete(requisitionItemsTable).where(eq(requisitionItemsTable.id, id));
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Delete requisition item error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
 var requisitions_default = router16;
 
-// src/routes/hardware.ts
+// artifacts/api-server/src/routes/hardware.ts
 var import_express17 = __toESM(require_express2(), 1);
 import { execFile } from "child_process";
 import path3 from "path";
@@ -64266,7 +66277,7 @@ PRINT\r
 });
 var hardware_default = router17;
 
-// src/routes/stocktaking.ts
+// artifacts/api-server/src/routes/stocktaking.ts
 var import_express18 = __toESM(require_express2(), 1);
 var router18 = (0, import_express18.Router)();
 async function recalculateSessionStats(sessionId) {
@@ -64820,7 +66831,7 @@ router18.delete("/stocktaking/:id", requireAuth, requirePermission("inventory"),
 });
 var stocktaking_default = router18;
 
-// src/routes/pos.ts
+// artifacts/api-server/src/routes/pos.ts
 var import_express19 = __toESM(require_express2(), 1);
 var router19 = (0, import_express19.Router)();
 var serializeTier = (t, rate) => ({
@@ -64983,10 +66994,10 @@ router19.delete("/parked-sales/:id", requireAuth, requirePermission("sales"), as
 });
 var pos_default = router19;
 
-// src/routes/insights.ts
+// artifacts/api-server/src/routes/insights.ts
 var import_express20 = __toESM(require_express2(), 1);
 var router20 = (0, import_express20.Router)();
-var q = async (sql2, args = []) => (await sqliteClient.execute({ sql: sql2, args })).rows;
+var q = async (sql3, args = []) => (await sqliteClient.execute({ sql: sql3, args })).rows;
 var num = (v) => Number(v ?? 0) || 0;
 router20.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "reports", "customers"), async (req, res) => {
   try {
@@ -66183,32 +68194,592 @@ router20.get("/reports/inventory-valuation", requireAuth, requirePermission("inv
 });
 var insights_default = router20;
 
-// src/routes/index.ts
+// artifacts/api-server/src/routes/packagings.ts
+var import_express21 = __toESM(require_express2(), 1);
 var router21 = (0, import_express21.Router)();
-router21.use(health_default);
-router21.use(auth_default);
-router21.use(dashboard_default);
-router21.use(products_default);
-router21.use(customers_default);
-router21.use(suppliers_default);
-router21.use(invoices_default);
-router21.use(purchases_default);
-router21.use(finance_default);
-router21.use(users_default);
-router21.use(register_default);
-router21.use(salaries_default);
-router21.use(audit_default);
-router21.use(settings_default);
-router21.use(backup_default);
-router21.use(requisitions_default);
-router21.use(hardware_default);
-router21.use(stocktaking_default);
-router21.use(pos_default);
-router21.use(insights_default);
-var routes_default = router21;
+router21.get(
+  "/products/:productId/packagings",
+  requireAuth,
+  async (req, res) => {
+    try {
+      const productId = parseInt(req.params.productId, 10);
+      if (isNaN(productId)) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const list = await db.select().from(productPackagingsTable).where(eq(productPackagingsTable.productId, productId)).orderBy(desc(productPackagingsTable.containedUnits));
+      res.json(list);
+    } catch (err) {
+      req.log.error({ err }, "Get packagings error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+router21.post(
+  "/products/:productId/packagings",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    try {
+      const productId = parseInt(req.params.productId, 10);
+      if (isNaN(productId)) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId));
+      if (!product) {
+        res.status(404).json({ error: "\u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      const {
+        packageName,
+        barcode,
+        containedUnits,
+        salePriceLyd,
+        salePriceUsd,
+        isDefaultSale
+      } = req.body;
+      if (!packageName || typeof packageName !== "string" || !packageName.trim()) {
+        res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0639\u0628\u0648\u0629 \u0645\u0637\u0644\u0648\u0628 (\u0645\u062B\u0627\u0644: \u0643\u0631\u062A\u0648\u0646\u0629 24 \u0642\u0637\u0639\u0629)" });
+        return;
+      }
+      if (!barcode || typeof barcode !== "string" || !barcode.trim()) {
+        res.status(400).json({ error: "\u0628\u0627\u0631\u0643\u0648\u062F \u0627\u0644\u0639\u0628\u0648\u0629 \u0645\u0637\u0644\u0648\u0628" });
+        return;
+      }
+      const units = Number(containedUnits);
+      if (!Number.isFinite(units) || units <= 0) {
+        res.status(400).json({ error: "\u0639\u062F\u062F \u0627\u0644\u0648\u062D\u062F\u0627\u062A \u0641\u064A \u0627\u0644\u0639\u0628\u0648\u0629 \u064A\u062C\u0628 \u0623\u0646 \u064A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631" });
+        return;
+      }
+      const priceLyd = Number(salePriceLyd);
+      if (!Number.isFinite(priceLyd) || priceLyd < 0) {
+        res.status(400).json({ error: "\u0633\u0639\u0631 \u0628\u064A\u0639 \u0627\u0644\u0639\u0628\u0648\u0629 \u0628\u0627\u0644\u062F\u064A\u0646\u0627\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const [existingPkg] = await db.select({ id: productPackagingsTable.id }).from(productPackagingsTable).where(eq(productPackagingsTable.barcode, barcode.trim()));
+      if (existingPkg) {
+        res.status(400).json({ error: "\u0647\u0630\u0627 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F \u0645\u0633\u062A\u062E\u062F\u0645 \u0628\u0627\u0644\u0641\u0639\u0644 \u0644\u0639\u0628\u0648\u0629 \u0623\u062E\u0631\u0649" });
+        return;
+      }
+      const [existingProd] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.barcode, barcode.trim()));
+      if (existingProd) {
+        res.status(400).json({ error: "\u0647\u0630\u0627 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F \u0645\u0637\u0627\u0628\u0642 \u0644\u0628\u0627\u0631\u0643\u0648\u062F \u0645\u0646\u062A\u062C \u0623\u0633\u0627\u0633\u064A" });
+        return;
+      }
+      const [created] = await db.insert(productPackagingsTable).values({
+        productId,
+        packageName: packageName.trim(),
+        barcode: barcode.trim(),
+        containedUnits: units,
+        salePriceLyd: priceLyd,
+        salePriceUsd: Number(salePriceUsd || 0),
+        isDefaultSale: isDefaultSale ? 1 : 0
+      }).returning();
+      void logAudit({
+        userId: req.user?.userId,
+        username: req.user?.username ?? "\u0645\u0633\u062A\u062E\u062F\u0645",
+        action: "create",
+        entityType: "product_packaging",
+        entityId: created.id,
+        description: `\u0625\u0636\u0627\u0641\u0629 \u0639\u0628\u0648\u0629 \u062C\u062F\u064A\u062F\u0629 "${created.packageName}" \u0644\u0644\u0645\u0646\u062A\u062C "${product.name}" \u0628\u0633\u0639\u0631 ${created.salePriceLyd} \u062F.\u0644`
+      });
+      res.status(201).json(created);
+    } catch (err) {
+      req.log.error({ err }, "Create packaging error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+router21.put(
+  "/packagings/:id",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0639\u0628\u0648\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const [existing] = await db.select().from(productPackagingsTable).where(eq(productPackagingsTable.id, id));
+      if (!existing) {
+        res.status(404).json({ error: "\u0627\u0644\u0639\u0628\u0648\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+        return;
+      }
+      const {
+        packageName,
+        barcode,
+        containedUnits,
+        salePriceLyd,
+        salePriceUsd,
+        isDefaultSale
+      } = req.body;
+      const updateData = {};
+      if (packageName !== void 0) updateData.packageName = String(packageName).trim();
+      if (barcode !== void 0) updateData.barcode = String(barcode).trim();
+      if (containedUnits !== void 0) {
+        const u = Number(containedUnits);
+        if (!Number.isFinite(u) || u <= 0) {
+          res.status(400).json({ error: "\u0639\u062F\u062F \u0627\u0644\u0648\u062D\u062F\u0627\u062A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+          return;
+        }
+        updateData.containedUnits = u;
+      }
+      if (salePriceLyd !== void 0) {
+        const p = Number(salePriceLyd);
+        if (!Number.isFinite(p) || p < 0) {
+          res.status(400).json({ error: "\u0633\u0639\u0631 \u0628\u064A\u0639 \u0627\u0644\u0639\u0628\u0648\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+          return;
+        }
+        updateData.salePriceLyd = p;
+      }
+      if (salePriceUsd !== void 0) updateData.salePriceUsd = Number(salePriceUsd);
+      if (isDefaultSale !== void 0) updateData.isDefaultSale = isDefaultSale ? 1 : 0;
+      const [updated] = await db.update(productPackagingsTable).set(updateData).where(eq(productPackagingsTable.id, id)).returning();
+      res.json(updated);
+    } catch (err) {
+      req.log.error({ err }, "Update packaging error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+router21.delete(
+  "/packagings/:id",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0639\u0628\u0648\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const [deleted] = await db.delete(productPackagingsTable).where(eq(productPackagingsTable.id, id)).returning();
+      if (!deleted) {
+        res.status(404).json({ error: "\u0627\u0644\u0639\u0628\u0648\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+        return;
+      }
+      res.json({ success: true, message: "\u062A\u0645 \u062D\u0630\u0641 \u0627\u0644\u0639\u0628\u0648\u0629 \u0628\u0646\u062C\u0627\u062D" });
+    } catch (err) {
+      req.log.error({ err }, "Delete packaging error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+router21.get(
+  "/packagings/by-barcode/:barcode",
+  requireAuth,
+  async (req, res) => {
+    try {
+      const barcode = String(req.params.barcode || "").trim();
+      if (!barcode) {
+        res.status(400).json({ error: "\u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F \u0645\u0637\u0644\u0648\u0628" });
+        return;
+      }
+      const rows = await db.select({
+        packaging: productPackagingsTable,
+        product: productsTable
+      }).from(productPackagingsTable).innerJoin(
+        productsTable,
+        eq(productPackagingsTable.productId, productsTable.id)
+      ).where(eq(productPackagingsTable.barcode, barcode));
+      if (rows.length === 0) {
+        res.status(404).json({ error: "\u0627\u0644\u0639\u0628\u0648\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629 \u0628\u0647\u0630\u0627 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F" });
+        return;
+      }
+      res.json(rows[0]);
+    } catch (err) {
+      req.log.error({ err }, "Lookup packaging by barcode error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+var packagings_default = router21;
 
-// src/app.ts
-var app = (0, import_express22.default)();
+// artifacts/api-server/src/routes/scraps.ts
+var import_express22 = __toESM(require_express2(), 1);
+var router22 = (0, import_express22.Router)();
+router22.get("/scraps", requireAuth, requirePermission("inventory"), async (req, res) => {
+  try {
+    const { search, reason, startDate, endDate } = req.query;
+    const conditions = [];
+    if (reason && reason !== "ALL") {
+      conditions.push(eq(stockScrapsTable.reason, reason));
+    }
+    if (startDate) {
+      conditions.push(gte(stockScrapsTable.createdAt, startDate));
+    }
+    if (endDate) {
+      conditions.push(lte(stockScrapsTable.createdAt, `${endDate}T23:59:59.999Z`));
+    }
+    const queryBuilder = db.select({
+      id: stockScrapsTable.id,
+      scrapNumber: stockScrapsTable.scrapNumber,
+      productId: stockScrapsTable.productId,
+      productName: productsTable.name,
+      productBarcode: productsTable.barcode,
+      productUnit: productsTable.unit,
+      quantity: stockScrapsTable.quantity,
+      unitCostLyd: stockScrapsTable.unitCostLyd,
+      totalLossLyd: stockScrapsTable.totalLossLyd,
+      reason: stockScrapsTable.reason,
+      notes: stockScrapsTable.notes,
+      approvedBy: stockScrapsTable.approvedBy,
+      createdAt: stockScrapsTable.createdAt
+    }).from(stockScrapsTable).innerJoin(productsTable, eq(stockScrapsTable.productId, productsTable.id)).orderBy(desc(stockScrapsTable.createdAt));
+    let rows = await (conditions.length > 0 ? queryBuilder.where(and(...conditions)) : queryBuilder);
+    if (search && search.trim()) {
+      const q2 = search.trim().toLowerCase();
+      rows = rows.filter(
+        (r) => r.scrapNumber?.toLowerCase().includes(q2) || r.productName?.toLowerCase().includes(q2) || r.productBarcode?.toLowerCase().includes(q2) || r.notes?.toLowerCase().includes(q2)
+      );
+    }
+    res.json(rows);
+  } catch (err) {
+    req.log.error({ err }, "List scraps error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router22.get(
+  "/scraps/summary",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    try {
+      const allScraps = await db.select().from(stockScrapsTable);
+      const totalCount = allScraps.length;
+      const totalLossLyd = allScraps.reduce(
+        (sum, s) => sum + Number(s.totalLossLyd || 0),
+        0
+      );
+      const byReason = {};
+      for (const s of allScraps) {
+        const r = s.reason || "\u0623\u062E\u0631\u0649";
+        if (!byReason[r]) {
+          byReason[r] = { count: 0, lossLyd: 0 };
+        }
+        byReason[r].count += 1;
+        byReason[r].lossLyd += Number(s.totalLossLyd || 0);
+      }
+      res.json({
+        totalCount,
+        totalLossLyd: Math.round(totalLossLyd * 100) / 100,
+        byReason
+      });
+    } catch (err) {
+      req.log.error({ err }, "Get scrap summary error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+router22.post(
+  "/scraps",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    try {
+      const { productId, quantity, reason, notes } = req.body;
+      const pId = Number(productId);
+      if (isNaN(pId)) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const scrapQty = Number(quantity);
+      if (!Number.isFinite(scrapQty) || scrapQty <= 0) {
+        res.status(400).json({ error: "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u0627\u062F \u0625\u062A\u0644\u0627\u0641\u0647\u0627 \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631" });
+        return;
+      }
+      const [product] = await db.select().from(productsTable).where(eq(productsTable.id, pId));
+      if (!product) {
+        res.status(404).json({ error: "\u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      const currentStock = Number(product.stock || 0);
+      if (scrapQty > currentStock + 1e-9) {
+        res.status(400).json({
+          error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u0627\u062F \u0625\u062A\u0644\u0627\u0641\u0647\u0627 (${scrapQty}) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u062A\u0648\u0641\u0631 \u0628\u0627\u0644\u0645\u062E\u0632\u0648\u0646 (${currentStock})`
+        });
+        return;
+      }
+      const cleanReason = String(reason || "EXPIRED").trim();
+      const cleanNotes = String(notes || "").trim();
+      const unitCost = Number(product.costLyd || 0);
+      const totalLossLyd = Math.round(scrapQty * unitCost * 100) / 100;
+      const approvedBy = req.user?.username || "\u0645\u062F\u064A\u0631 \u0627\u0644\u0646\u0638\u0627\u0645";
+      const scrapSeq = Date.now().toString().slice(-6);
+      const scrapNumber = `SCRAP-${(/* @__PURE__ */ new Date()).getFullYear()}-${scrapSeq}`;
+      const newScrapId = sql`(SELECT MAX(id) FROM stock_scraps)`;
+      const newExpenseId = sql`(SELECT MAX(id) FROM expenses)`;
+      const [insertedScrap] = await db.batch([
+        // 1. Insert scrap record
+        db.insert(stockScrapsTable).values({
+          scrapNumber,
+          productId: pId,
+          quantity: scrapQty,
+          unitCostLyd: unitCost,
+          totalLossLyd,
+          reason: cleanReason,
+          notes: cleanNotes,
+          approvedBy,
+          expenseId: newExpenseId
+        }).returning(),
+        // 2. Relative stock deduction (Rule 2)
+        db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} - ${scrapQty})` }).where(eq(productsTable.id, pId)),
+        // 3. Stock movement log (Rule 3)
+        stockMovement({
+          productId: pId,
+          change: -scrapQty,
+          reason: "scrap",
+          refType: "stock_scrap",
+          refId: newScrapId,
+          createdBy: approvedBy,
+          note: `\u0625\u0647\u0644\u0627\u0643 \u0648\u0647\u0627\u0644\u0643 \u0645\u062E\u0632\u0646\u064A: ${cleanReason}${cleanNotes ? ` - ${cleanNotes}` : ""}`
+        }),
+        // 4. Record loss expense in accounting P&L (non-cash inventory loss)
+        db.insert(expensesTable).values({
+          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+          description: `\u062E\u0633\u0627\u0626\u0631 \u0625\u062A\u0644\u0627\u0641 \u0645\u062E\u0632\u0648\u0646: ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
+          amountLyd: totalLossLyd,
+          amountUsd: 0,
+          exchangeRate: 1,
+          category: "\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641"
+        })
+      ]);
+      const scrapRecord = insertedScrap[0];
+      void logAudit({
+        userId: req.user?.userId,
+        username: approvedBy,
+        action: "stock_scrap",
+        entityType: "product",
+        entityId: pId,
+        description: `\u0625\u062A\u0644\u0627\u0641 ${scrapQty} ${product.unit} \u0645\u0646 "${product.name}" \u0628\u0642\u064A\u0645\u0629 \u062E\u0633\u0627\u0631\u0629 ${totalLossLyd} \u062F.\u0644 (\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644: ${scrapNumber})`
+      });
+      res.status(201).json(scrapRecord);
+    } catch (err) {
+      req.log.error({ err }, "Create stock scrap error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+var scraps_default = router22;
+
+// artifacts/api-server/src/routes/landed_costs.ts
+var import_express23 = __toESM(require_express2(), 1);
+var router23 = (0, import_express23.Router)();
+function round24(val) {
+  return Math.round((val + Number.EPSILON) * 100) / 100;
+}
+router23.get(
+  "/purchases/:purchaseId/landed-costs",
+  requireAuth,
+  requirePermission("purchases"),
+  async (req, res) => {
+    try {
+      const purchaseId = parseInt(req.params.purchaseId, 10);
+      if (isNaN(purchaseId)) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0641\u0627\u062A\u0648\u0631\u0629 \u0627\u0644\u0634\u0631\u0627\u0621 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const costs = await db.select().from(purchaseLandedCostsTable).where(eq(purchaseLandedCostsTable.purchaseId, purchaseId)).orderBy(desc(purchaseLandedCostsTable.createdAt));
+      const costIds = costs.map((c) => c.id);
+      let lines = [];
+      if (costIds.length > 0) {
+        lines = await db.select().from(purchaseLandedCostLinesTable).where(sql`${purchaseLandedCostLinesTable.landedCostId} IN ${costIds}`);
+      }
+      const linesByCostId = /* @__PURE__ */ new Map();
+      for (const line of lines) {
+        const arr = linesByCostId.get(line.landedCostId) || [];
+        arr.push(line);
+        linesByCostId.set(line.landedCostId, arr);
+      }
+      const result = costs.map((c) => ({
+        ...c,
+        lines: linesByCostId.get(c.id) || []
+      }));
+      res.json(result);
+    } catch (err) {
+      req.log.error({ err }, "Get purchase landed costs error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+router23.post(
+  "/purchases/:purchaseId/landed-costs",
+  requireAuth,
+  requirePermission("purchases"),
+  async (req, res) => {
+    try {
+      const purchaseId = parseInt(req.params.purchaseId, 10);
+      if (isNaN(purchaseId)) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0641\u0627\u062A\u0648\u0631\u0629 \u0627\u0644\u0634\u0631\u0627\u0621 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const [purchase] = await db.select().from(purchasesTable).where(eq(purchasesTable.id, purchaseId));
+      if (!purchase) {
+        res.status(404).json({ error: "\u0641\u0627\u062A\u0648\u0631\u0629 \u0627\u0644\u0634\u0631\u0627\u0621 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+        return;
+      }
+      const items = await db.select().from(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, purchaseId));
+      if (items.length === 0) {
+        res.status(400).json({ error: "\u0641\u0627\u062A\u0648\u0631\u0629 \u0627\u0644\u0634\u0631\u0627\u0621 \u0644\u0627 \u062A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0623\u0635\u0646\u0627\u0641 \u0644\u062A\u0648\u0632\u064A\u0639 \u0627\u0644\u062A\u0643\u0627\u0644\u064A\u0641 \u0639\u0644\u064A\u0647\u0627" });
+        return;
+      }
+      const { costType, amountLyd, allocationMethod, vaultId, notes } = req.body;
+      const totalLandedCost = Number(amountLyd);
+      if (!Number.isFinite(totalLandedCost) || totalLandedCost <= 0) {
+        res.status(400).json({ error: "\u0645\u0628\u0644\u063A \u0627\u0644\u062A\u0643\u0644\u0641\u0629 \u0627\u0644\u0625\u0636\u0627\u0641\u064A\u0629 \u064A\u062C\u0628 \u0623\u0646 \u064A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631" });
+        return;
+      }
+      const cleanCostType = String(costType || "\u0634\u062D\u0646 \u0648\u062C\u0645\u0627\u0631\u0643").trim();
+      const cleanMethod = String(allocationMethod).toLowerCase() === "by_quantity" ? "by_quantity" : "by_value";
+      const cleanNotes = String(notes || "").trim();
+      const targetVaultId = vaultId ? Number(vaultId) : null;
+      let totalWeight = 0;
+      const weights = items.map((item) => {
+        const qty = Number(item.quantity || 1);
+        const cost = Number(item.unitCostLyd || 0);
+        const w = cleanMethod === "by_quantity" ? qty : qty * cost;
+        totalWeight += w;
+        return { item, qty, cost, weight: w };
+      });
+      if (totalWeight <= 0) {
+        totalWeight = items.length;
+        for (const w of weights) w.weight = 1;
+      }
+      let runningAllocated = 0;
+      const allocations = weights.map((w, index) => {
+        const isLast = index === weights.length - 1;
+        let allocatedLyd = 0;
+        if (isLast) {
+          allocatedLyd = round24(totalLandedCost - runningAllocated);
+        } else {
+          allocatedLyd = round24(w.weight / totalWeight * totalLandedCost);
+          runningAllocated += allocatedLyd;
+        }
+        const extraCostPerUnit = allocatedLyd / w.qty;
+        const adjustedUnitCostLyd = round24(w.cost + extraCostPerUnit);
+        return {
+          purchaseItemId: w.item.id,
+          productId: w.item.productId,
+          qty: w.qty,
+          allocatedLyd,
+          previousUnitCostLyd: w.cost,
+          adjustedUnitCostLyd
+        };
+      });
+      const productIds = items.map((i) => i.productId);
+      const productRows = await db.select().from(productsTable).where(sql`${productsTable.id} IN ${productIds}`);
+      const productMap = new Map(productRows.map((p) => [p.id, p]));
+      const newLandedCostId = sql`(SELECT MAX(id) FROM purchase_landed_costs)`;
+      const batchOps = [
+        // Insert main landed cost record
+        db.insert(purchaseLandedCostsTable).values({
+          purchaseId,
+          costType: cleanCostType,
+          amountLyd: totalLandedCost,
+          allocationMethod: cleanMethod,
+          vaultId: targetVaultId,
+          notes: cleanNotes
+        }).returning()
+      ];
+      for (const alloc of allocations) {
+        batchOps.push(
+          db.insert(purchaseLandedCostLinesTable).values({
+            landedCostId: newLandedCostId,
+            purchaseItemId: alloc.purchaseItemId,
+            productId: alloc.productId,
+            allocatedLyd: alloc.allocatedLyd,
+            previousUnitCostLyd: alloc.previousUnitCostLyd,
+            adjustedUnitCostLyd: alloc.adjustedUnitCostLyd
+          })
+        );
+        batchOps.push(
+          db.update(purchaseItemsTable).set({
+            unitCostLyd: alloc.adjustedUnitCostLyd,
+            unitCost: alloc.adjustedUnitCostLyd
+          }).where(eq(purchaseItemsTable.id, alloc.purchaseItemId))
+        );
+        const prod = productMap.get(alloc.productId);
+        if (prod) {
+          const qOld = Math.max(0, Number(prod.stock || 0));
+          const cOld = Number(prod.costLyd || 0);
+          const qNew = alloc.qty;
+          const cNew = alloc.adjustedUnitCostLyd;
+          let newAvcoCost = cNew;
+          if (qOld + qNew > 0) {
+            newAvcoCost = round24((qOld * cOld + qNew * cNew) / (qOld + qNew));
+          }
+          batchOps.push(
+            db.update(productsTable).set({ costLyd: newAvcoCost }).where(eq(productsTable.id, alloc.productId))
+          );
+        }
+      }
+      if (targetVaultId) {
+        batchOps.push(
+          db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${totalLandedCost}` }).where(eq(vaultsTable.id, targetVaultId))
+        );
+        batchOps.push(
+          db.insert(transactionsTable).values({
+            type: "CASH_OUT",
+            amount: totalLandedCost,
+            amountLyd: totalLandedCost,
+            currency: "LYD",
+            description: `\u062A\u0643\u0627\u0644\u064A\u0641 \u0634\u062D\u0646/\u062C\u0645\u0627\u0631\u0643 (Landed Cost) \u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${purchaseId} - ${cleanCostType}`
+          })
+        );
+      }
+      const [insertedRecord] = await db.batch(batchOps);
+      const landedCostRecord = insertedRecord[0];
+      void logAudit({
+        userId: req.user?.userId,
+        username: req.user?.username ?? "\u0645\u0633\u062A\u062E\u062F\u0645",
+        action: "landed_cost",
+        entityType: "purchase",
+        entityId: purchaseId,
+        description: `\u062A\u0648\u0632\u064A\u0639 \u062A\u0643\u0627\u0644\u064A\u0641 \u0634\u062D\u0646/\u062C\u0645\u0627\u0631\u0643 \u0628\u0642\u064A\u0645\u0629 ${totalLandedCost} \u062F.\u0644 \u0628\u0637\u0631\u064A\u0642\u0629 ${cleanMethod === "by_value" ? "\u0627\u0644\u0642\u064A\u0645\u0629" : "\u0627\u0644\u0643\u0645\u064A\u0629"} \u0639\u0644\u0649 \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${purchaseId}`
+      });
+      res.status(201).json({
+        ...landedCostRecord,
+        allocations
+      });
+    } catch (err) {
+      req.log.error({ err }, "Allocate landed costs error");
+      res.status(500).json({ error: "Server error" });
+    }
+  }
+);
+var landed_costs_default = router23;
+
+// artifacts/api-server/src/routes/index.ts
+var router24 = (0, import_express24.Router)();
+router24.use(health_default);
+router24.use(auth_default);
+router24.use(dashboard_default);
+router24.use(products_default);
+router24.use(customers_default);
+router24.use(suppliers_default);
+router24.use(invoices_default);
+router24.use(purchases_default);
+router24.use(finance_default);
+router24.use(users_default);
+router24.use(register_default);
+router24.use(salaries_default);
+router24.use(audit_default);
+router24.use(settings_default);
+router24.use(backup_default);
+router24.use(requisitions_default);
+router24.use(hardware_default);
+router24.use(stocktaking_default);
+router24.use(pos_default);
+router24.use(insights_default);
+router24.use(packagings_default);
+router24.use(scraps_default);
+router24.use(landed_costs_default);
+var routes_default = router24;
+
+// artifacts/api-server/src/app.ts
+var app = (0, import_express25.default)();
 app.use(
   (0, import_pino_http.default)({
     logger,
@@ -66241,12 +68812,12 @@ app.use(
     credentials: true
   })
 );
-app.use(import_express22.default.json({ limit: "10mb" }));
-app.use(import_express22.default.urlencoded({ extended: true, limit: "10mb" }));
+app.use(import_express25.default.json({ limit: "10mb" }));
+app.use(import_express25.default.urlencoded({ extended: true, limit: "10mb" }));
 app.use("/api", routes_default);
 var app_default = app;
 
-// src/bootstrap.ts
+// artifacts/api-server/src/bootstrap.ts
 async function bootstrapDatabase() {
   try {
     const users = await db.select().from(sqlite_schema_exports.usersTable).limit(1);
@@ -66303,7 +68874,7 @@ async function bootstrapDatabase() {
   }
 }
 
-// src/index.ts
+// artifacts/api-server/src/index.ts
 var rawPort = process.env["PORT"] || "38491";
 var port = Number(rawPort);
 if (Number.isNaN(port) || port <= 0) {

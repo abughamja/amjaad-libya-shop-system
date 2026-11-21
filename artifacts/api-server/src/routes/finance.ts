@@ -103,25 +103,44 @@ router.post("/finance/expenses", requireAuth, requirePermission("finance", "regi
       ? Number(req.body.amountUsd)
       : (currentRate > 0 ? round2(amt / currentRate) : 0);
 
-    const [expense] = await db
-      .insert(expensesTable)
-      .values({
-        description,
-        amountLyd: amt,
-        amountUsd,
-        exchangeRate: currentRate,
-        category: cat,
-        createdAt: new Date().toISOString(),
-      })
-      .returning();
+    let chosenVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (!chosenVaultId) {
+      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
+      chosenVaultId = defRes.rows.length ? Number((defRes.rows[0] as any).id) : 1;
+    }
+
+    const batchStmts: { sql: string; args: any[] }[] = [
+      {
+        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category, vault_id, created_at)
+              VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
+        args: [description, amt, amountUsd, currentRate, cat, chosenVaultId],
+      },
+    ];
+
+    if (amt > 0 && chosenVaultId) {
+      batchStmts.push({
+        sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
+        args: [amt, chosenVaultId],
+      });
+      batchStmts.push({
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
+        args: [amt, amt, amountUsd, currentRate, `مصروف: ${description} (تصنيف: ${cat})`],
+      });
+    }
+
+    await sqliteClient.batch(batchStmts, "write");
+    const expRes = await sqliteClient.execute("SELECT * FROM expenses WHERE id = (SELECT MAX(id) FROM expenses)");
+    const expense = expRes.rows[0] as any;
+
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "نظام",
       action: "expense_created",
       entityType: "expense",
       entityId: expense.id,
-      description: `مصروف جديد: "${expense.description}" — ${expense.amountLyd.toLocaleString("ar-LY")} د.ل — تصنيف: ${expense.category}`,
-      metadata: { amountLyd: expense.amountLyd, category: expense.category },
+      description: `مصروف جديد: "${expense.description}" — ${Number(expense.amount_lyd).toLocaleString("ar-LY")} د.ل — تصنيف: ${expense.category}`,
+      metadata: { amountLyd: expense.amount_lyd, category: expense.category, vaultId: chosenVaultId },
     });
     res
       .status(201)
@@ -143,19 +162,51 @@ router.delete(
       return;
     }
     try {
-      const [exp] = await db
-        .select()
-        .from(expensesTable)
-        .where(eq(expensesTable.id, id));
-      await db.delete(expensesTable).where(eq(expensesTable.id, id));
+      const expRes = await sqliteClient.execute({ sql: "SELECT * FROM expenses WHERE id = ?", args: [id] });
+      if (!expRes.rows.length) {
+        res.status(404).json({ error: "المصروف غير موجود" });
+        return;
+      }
+      const exp = expRes.rows[0] as any;
+
+      // Guard against deleting salary expenses directly
+      const linkedSalary = await sqliteClient.execute({ sql: "SELECT id FROM salary_payments WHERE linked_expense_id = ?", args: [id] });
+      if (linkedSalary.rows.length > 0 || exp.category === "رواتب") {
+        res.status(400).json({ error: "لا يمكن حذف مصروف الراتب مباشرة، يرجى إلغاء صرف الراتب من شاشة المرتبات" });
+        return;
+      }
+
+      const expAmt = Number(exp.amount_lyd || 0);
+      const expVaultId = exp.vault_id ? Number(exp.vault_id) : 1;
+      const rate = Number(exp.exchange_rate || 7.0);
+      const expAmtUsd = rate > 0 ? round2(expAmt / rate) : 0;
+
+      const batchStmts: { sql: string; args: any[] }[] = [
+        { sql: "DELETE FROM expenses WHERE id = ?", args: [id] },
+      ];
+
+      if (expAmt > 0 && expVaultId) {
+        batchStmts.push({
+          sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
+          args: [expAmt, expVaultId],
+        });
+        batchStmts.push({
+          sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
+                VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+          args: [expAmt, expAmt, expAmtUsd, rate, `استرداد مصروف ملغي: ${exp.description || `#${id}`}`],
+        });
+      }
+
+      await sqliteClient.batch(batchStmts, "write");
+
       void logAudit({
         userId: req.user?.userId,
         username: req.user?.username ?? "نظام",
         action: "expense_deleted",
         entityType: "expense",
         entityId: id,
-        description: `حذف مصروف: "${exp?.description ?? `#${id}`}" — ${(exp?.amountLyd ?? 0).toLocaleString("ar-LY")} د.ل`,
-        metadata: { amountLyd: exp?.amountLyd, category: exp?.category },
+        description: `حذف مصروف: "${exp?.description ?? `#${id}`}" — ${expAmt.toLocaleString("ar-LY")} د.ل (تم استرداد المبلغ للخزينة)`,
+        metadata: { amountLyd: expAmt, category: exp?.category, vaultId: expVaultId },
       });
       res.json({ success: true });
     } catch (err) {
@@ -2383,6 +2434,158 @@ router.delete("/finance/budget/:id", requireAuth, requirePermission("finance", "
     res.json({ success: true });
   } catch (err) {
     req.log.error({ err }, "Delete budget error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ── Unified Partner Running Statement Ledger (v_partner_ledger) ── */
+router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
+  try {
+    const partnerType = String(req.query.type || "customer").toLowerCase();
+    const partnerId = Number(req.query.id);
+    if (!partnerId || isNaN(partnerId)) {
+      res.status(400).json({ error: "معرف الشريك (العميل أو المورد) مطلوب" });
+      return;
+    }
+
+    if (partnerType === "supplier") {
+      const [supRes, purRows, retRows, payRows] = await Promise.all([
+        sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [partnerId] }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId],
+        }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, purchase_id, value_lyd FROM purchase_returns WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId],
+        }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM supplier_payments WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId],
+        }),
+      ]);
+      if (!supRes.rows.length) {
+        res.status(404).json({ error: "المورد غير موجود" });
+        return;
+      }
+      const supplier = supRes.rows[0] as any;
+      const events: { date: string; type: "PURCHASE" | "RETURN" | "PAYMENT"; row: any }[] = [];
+      for (const pur of purRows.rows as any[]) events.push({ date: pur.created_at, type: "PURCHASE", row: pur });
+      for (const ret of retRows.rows as any[]) events.push({ date: ret.created_at, type: "RETURN", row: ret });
+      for (const pay of payRows.rows as any[]) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
+      events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+      let running = 0;
+      const lines = events.map((ev) => {
+        let debit = 0;
+        let credit = 0;
+        let desc = "";
+        let docNum = "";
+        if (ev.type === "PURCHASE") {
+          credit = Number(ev.row.total_lyd || 0);
+          docNum = `PUR-${ev.row.id}`;
+          desc = `فاتورة مشتريات #${ev.row.id}`;
+          running += credit;
+        } else if (ev.type === "RETURN") {
+          debit = Number(ev.row.value_lyd || 0);
+          docNum = `PRET-${ev.row.id}`;
+          desc = `مرتجع مشتريات عن فاتورة #${ev.row.purchase_id}`;
+          running -= debit;
+        } else if (ev.type === "PAYMENT") {
+          debit = Number(ev.row.amount_lyd || 0);
+          docNum = `SPAY-${ev.row.id}`;
+          desc = `سداد دفعة للمورد${ev.row.description ? ` — ${ev.row.description}` : ""}`;
+          running -= debit;
+        }
+        return {
+          date: safeIsoString(ev.date),
+          docType: ev.type,
+          docId: ev.row.id,
+          docNumber: docNum,
+          description: desc,
+          debitLyd: round2(debit),
+          creditLyd: round2(credit),
+          balanceLyd: round2(running),
+        };
+      });
+
+      res.json({
+        partnerType: "supplier",
+        partner: { id: supplier.id, name: supplier.name, contact: supplier.contact },
+        currentBalanceLyd: round2(running),
+        lines,
+      });
+    } else {
+      const [custRes, invRows, retRows, payRows] = await Promise.all([
+        sqliteClient.execute({ sql: "SELECT * FROM customers WHERE id = ?", args: [partnerId] }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, total_lyd, paid_lyd FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
+          args: [partnerId],
+        }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, invoice_id, value_lyd FROM invoice_returns WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId],
+        }),
+        sqliteClient.execute({
+          sql: "SELECT id, created_at, amount_lyd, description FROM customer_payments WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+          args: [partnerId],
+        }),
+      ]);
+      if (!custRes.rows.length) {
+        res.status(404).json({ error: "العميل غير موجود" });
+        return;
+      }
+      const customer = custRes.rows[0] as any;
+      const events: { date: string; type: "INVOICE" | "RETURN" | "PAYMENT"; row: any }[] = [];
+      for (const inv of invRows.rows as any[]) events.push({ date: inv.created_at, type: "INVOICE", row: inv });
+      for (const ret of retRows.rows as any[]) events.push({ date: ret.created_at, type: "RETURN", row: ret });
+      for (const pay of payRows.rows as any[]) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
+      events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+      let running = 0;
+      const lines = events.map((ev) => {
+        let debit = 0;
+        let credit = 0;
+        let desc = "";
+        let docNum = "";
+        if (ev.type === "INVOICE") {
+          debit = Number(ev.row.total_lyd || 0);
+          credit = Number(ev.row.paid_lyd || 0);
+          docNum = `INV-${ev.row.id}`;
+          desc = `فاتورة مبيعات #${ev.row.id}${credit > 0 ? ` (مدفوع: ${credit.toFixed(2)} د.ل)` : ""}`;
+          running += (debit - credit);
+        } else if (ev.type === "RETURN") {
+          credit = Number(ev.row.value_lyd || 0);
+          docNum = `RET-${ev.row.id}`;
+          desc = `مرتجع مبيعات عن فاتورة #${ev.row.invoice_id}`;
+          running -= credit;
+        } else if (ev.type === "PAYMENT") {
+          credit = Number(ev.row.amount_lyd || 0);
+          docNum = `PAY-${ev.row.id}`;
+          desc = `سداد دفعة نقدية${ev.row.description ? ` — ${ev.row.description}` : ""}`;
+          running -= credit;
+        }
+        return {
+          date: safeIsoString(ev.date),
+          docType: ev.type,
+          docId: ev.row.id,
+          docNumber: docNum,
+          description: desc,
+          debitLyd: round2(debit),
+          creditLyd: round2(credit),
+          balanceLyd: round2(running),
+        };
+      });
+
+      res.json({
+        partnerType: "customer",
+        partner: { id: customer.id, name: customer.name, phone: customer.phone },
+        currentBalanceLyd: round2(running),
+        lines,
+      });
+    }
+  } catch (err) {
+    req.log.error({ err }, "Partner ledger error");
     res.status(500).json({ error: "Server error" });
   }
 });

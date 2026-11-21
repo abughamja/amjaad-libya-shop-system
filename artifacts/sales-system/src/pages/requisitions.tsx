@@ -28,6 +28,9 @@ import {
   Pencil,
   X,
   Check,
+  Sparkles,
+  ShoppingCart,
+  Loader2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -53,6 +56,9 @@ type Requisition = {
   id: number;
   title: string;
   notes: string;
+  status?: string;
+  supplierId?: number;
+  purchaseId?: number;
   createdAt: string;
 };
 type RequisitionItem = {
@@ -310,6 +316,8 @@ export default function Requisitions() {
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [printReqId, setPrintReqId] = useState<number | null>(null);
   const [deleteReqId, setDeleteReqId] = useState<number | null>(null);
+  const [isAutoReplenishing, setIsAutoReplenishing] = useState(false);
+  const [isConverting, setIsConverting] = useState(false);
 
   const [newItemName, setNewItemName] = useState("");
   const [newItemQty, setNewItemQty] = useState<number>(1);
@@ -361,6 +369,59 @@ export default function Requisitions() {
       invalidate();
     } catch {
       toast({ variant: "destructive", title: "خطأ في الإنشاء" });
+    }
+  };
+
+  const handleAutoReplenish = async () => {
+    setIsAutoReplenishing(true);
+    try {
+      const res = await apiFetch<{ created: boolean; itemsCount?: number; message?: string }>(
+        "/api/requisitions/auto-replenish",
+        { method: "POST" },
+      );
+      if (res.created) {
+        toast({
+          title: "تم توليد طلب التموين التلقائي",
+          description: `تم حصر ${res.itemsCount} صنف ناقص بنجاح`,
+        });
+        invalidate();
+      } else {
+        toast({
+          title: "المخزون متوفر",
+          description: res.message || "لا توجد أصناف وصلت للحد الأدنى لإعادة الطلب",
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "خطأ في التوليد التلقائي",
+        description: err?.data?.error || "تعذر توليد الطلب",
+      });
+    } finally {
+      setIsAutoReplenishing(false);
+    }
+  };
+
+  const handleConvertToPurchase = async (reqId: number) => {
+    setIsConverting(true);
+    try {
+      const res = await apiFetch<{ success: boolean; purchaseId?: number; message?: string }>(
+        `/api/requisitions/${reqId}/convert-to-purchase`,
+        { method: "POST" },
+      );
+      toast({
+        title: "تم التحويل بنجاح",
+        description: res.message || `تم إنشاء فاتورة مشتريات #${res.purchaseId}`,
+      });
+      invalidate();
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "خطأ في التحويل",
+        description: err?.data?.error || "فشل تحويل الطلب إلى مشتريات",
+      });
+    } finally {
+      setIsConverting(false);
     }
   };
 
@@ -461,10 +522,25 @@ export default function Requisitions() {
             </p>
           </div>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
-          <Plus className="h-4 w-4" />
-          قائمة جديدة
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={handleAutoReplenish}
+            disabled={isAutoReplenishing}
+            className="gap-2 border-primary/50 text-primary hover:bg-primary/5 font-bold"
+          >
+            {isAutoReplenishing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4 text-amber-500" />
+            )}
+            توليد إعادة تموين تلقائي للنواقص
+          </Button>
+          <Button onClick={() => setIsCreateOpen(true)} className="gap-2 font-bold">
+            <Plus className="h-4 w-4" />
+            قائمة جديدة
+          </Button>
+        </div>
       </div>
 
       {/* List of requisitions */}
@@ -507,9 +583,16 @@ export default function Requisitions() {
                       </p>
                     )}
                   </div>
-                  <Badge variant="secondary" className="shrink-0 text-xs">
-                    #{req.id}
-                  </Badge>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {req.status === "converted" && (
+                      <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-300 text-[10px] font-bold">
+                        مشتريات #{req.purchaseId}
+                      </Badge>
+                    )}
+                    <Badge variant="secondary" className="text-xs">
+                      #{req.id}
+                    </Badge>
+                  </div>
                 </div>
                 <div className="flex gap-2 mt-auto">
                   <Button
@@ -602,15 +685,36 @@ export default function Requisitions() {
               <ClipboardList className="h-5 w-5 text-primary" />
               {openReq?.title ?? "..."}
               {openReq && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="mr-auto gap-1.5"
-                  onClick={() => openForPrint(openReq.id)}
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  طباعة
-                </Button>
+                <div className="flex items-center gap-2 mr-auto">
+                  {openReq.status === "converted" ? (
+                    <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-300 font-bold">
+                      تم التحويل لمشتريات #{openReq.purchaseId}
+                    </Badge>
+                  ) : (
+                    <Button
+                      size="sm"
+                      onClick={() => handleConvertToPurchase(openReq.id)}
+                      disabled={isConverting}
+                      className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                    >
+                      {isConverting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ShoppingCart className="h-3.5 w-3.5" />
+                      )}
+                      تحويل إلى فاتورة مشتريات (1-Click PO)
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={() => openForPrint(openReq.id)}
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    طباعة
+                  </Button>
+                </div>
               )}
             </DialogTitle>
           </DialogHeader>

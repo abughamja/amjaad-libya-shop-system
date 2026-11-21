@@ -8,6 +8,9 @@ export const requisitionsTable = sqliteTable("requisitions", {
     .notNull(),
   title: text("title").notNull(),
   notes: text("notes").notNull().default(""),
+  status: text("status").notNull().default("pending"), // 'pending' | 'approved' | 'converted' | 'cancelled'
+  supplierId: integer("supplier_id"),
+  purchaseId: integer("purchase_id"),
 });
 
 export const requisitionItemsTable = sqliteTable("requisition_items", {
@@ -17,6 +20,9 @@ export const requisitionItemsTable = sqliteTable("requisition_items", {
   quantity: real("quantity").notNull().default(1),
   unit: text("unit").notNull().default("قطعة"),
   notes: text("notes").notNull().default(""),
+  productId: integer("product_id"),
+  supplierId: integer("supplier_id"),
+  estimatedCostLyd: real("estimated_cost_lyd").notNull().default(0),
 });
 
 export type Requisition = typeof requisitionsTable.$inferSelect;

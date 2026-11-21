@@ -5,7 +5,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 ## Stack at a glance
 - **pnpm workspace**, TypeScript everywhere, Node 24.
 - **API**: `artifacts/api-server` — Express 5, bundled by esbuild (`build.mjs`) into `dist/index.mjs`. Entry `src/index.ts`: `migrateDatabase()` → `bootstrapDatabase()` → `initAuthSecret()` → `startBackupScheduler()` → listen on `127.0.0.1:38491`.
-- **DB**: `lib/db` — Drizzle ORM over `@libsql/client` (local SQLite file). Schema lives in `lib/db/src/sqlite-schema/*`. `MIGRATIONS` in `lib/db/src/index.ts` self-bootstraps all **36 SQLite tables** directly from a 0-byte SQLite file (no template DB required) and drops legacy cloud-sync triggers.
+- **DB**: `lib/db` — Drizzle ORM over `@libsql/client` (local SQLite file). Schema lives in `lib/db/src/sqlite-schema/*`. `MIGRATIONS` in `lib/db/src/index.ts` self-bootstraps all **47 SQLite tables** directly from a 0-byte SQLite file (no template DB required) and drops legacy cloud-sync triggers.
 - **Frontend**: `artifacts/sales-system` — React 19, Vite 7, Tailwind 4, shadcn/ui, TanStack Query, wouter (hash routing). Arabic UI, `dir="rtl"`. Non-blocking Radix `<Dialog>` / `<ConfirmDialog>` modals everywhere (zero native `window.alert`, `window.confirm`, or `window.prompt` so Electron never loses input focus), with role-aware entry routing (`getFirstPermittedRoute`).
 - **Desktop**: `desktop-app/main.js` — Electron; spawns `bundled/api-server/index.mjs`, loads `bundled/sales-system/index.html`, enforces in-window navigation guards, restores main-window keyboard/scanner focus after offscreen printing, and handles native spooler/raw thermal printing.
 - **Generated API client**: `lib/api-spec/openapi.yaml` → Orval → `lib/api-client-react` (hooks) and `lib/api-zod` (schemas). Newer endpoints are called directly via local `apiFetch` helpers.
@@ -14,19 +14,24 @@ Guide for coding agents and developers. Read this before changing code. `README.
 ## Where things are
 | Concern | File |
 |---|---|
-| Self-bootstrapping startup migrations (all 36 tables) | `lib/db/src/index.ts` → `MIGRATIONS` array + `migrateDatabase()` |
-| Drizzle SQLite tables (34 domain tables) | `lib/db/src/sqlite-schema/*.ts` |
+| Self-bootstrapping startup migrations (all 47 tables) | `lib/db/src/index.ts` → `MIGRATIONS` array + `migrateDatabase()` |
+| Drizzle SQLite tables (45 domain tables) | `lib/db/src/sqlite-schema/*.ts` |
 | Auth, JWT secret (`app_secrets`), permissions | `artifacts/api-server/src/middlewares/auth.ts` (`requireAuth`, `requirePermission`, `requireAdmin`) |
 | Pricing, rate, discounts, credit limit | `artifacts/api-server/src/lib/pricing.ts` |
 | Sales, quotes→sale, returns, delete | `artifacts/api-server/src/routes/invoices.ts` |
+| POS Sessions, drawer moves, split payments, float reconciliation | `artifacts/api-server/src/routes/register.ts`, `lib/db/src/sqlite-schema/pos_sessions.ts`, `artifacts/sales-system/src/components/pos-session-dialogs.tsx`, `components/pos-split-payment-dialog.tsx` |
+| Multi-level packaging barcodes (Box/Carton) | `artifacts/api-server/src/routes/packagings.ts`, `lib/db/src/sqlite-schema/product_packagings.ts`, `artifacts/sales-system/src/components/multi-packaging-dialog.tsx` |
+| Formal scrap/damage register & write-offs | `artifacts/api-server/src/routes/scraps.ts`, `lib/db/src/sqlite-schema/stock_scraps.ts`, `artifacts/sales-system/src/components/stock-scrap-dialog.tsx` |
+| Landed costs & penny-rounding AVCO allocation | `artifacts/api-server/src/routes/landed_costs.ts`, `lib/db/src/sqlite-schema/landed_costs.ts`, `artifacts/sales-system/src/components/landed-cost-dialog.tsx` |
+| Automated replenishment & 1-click PO conversion | `artifacts/api-server/src/routes/requisitions.ts`, `artifacts/sales-system/src/pages/requisitions.tsx` |
 | Purchases, returns to supplier, supplier credit use | `artifacts/api-server/src/routes/purchases.ts` |
-| Which payments settled each invoice (FIFO) | `artifacts/api-server/src/lib/settlements.ts` |
+| Persistent FIFO payment allocations & partner ledger | `artifacts/api-server/src/lib/settlements.ts`, `lib/db/src/sqlite-schema/customers.ts` (`invoice_payment_allocations`, `purchase_payment_allocations`) |
 | Returns ledger helpers for date-based reports | `artifacts/api-server/src/lib/returnsLedger.ts` |
 | Stock movement history helper | `artifacts/api-server/src/lib/stockLedger.ts` |
 | Local-date SQL helpers | `artifacts/api-server/src/lib/sqlDates.ts` |
 | Reports (ageing, reorder, dead stock, profit, tax register, FIFO vs AVCO valuation) | `artifacts/api-server/src/routes/insights.ts` |
 | Daily/period finance reports, multi-vaults, cash flow, budget, till | `artifacts/api-server/src/routes/finance.ts`, `routes/register.ts` (positional `$N` expansion in `query()`, `CASH_IN`/`CASH_OUT` inclusion, deduplicated supplier payments & payroll) |
-| Salaries, advances, deductions & atomic payroll | `artifacts/api-server/src/routes/salaries.ts`, `artifacts/sales-system/src/pages/salaries.tsx`, `lib/db/src/sqlite-schema/employees.ts` |
+| Salaries, advances, deductions, atomic payroll & printable payslips | `artifacts/api-server/src/routes/salaries.ts`, `artifacts/sales-system/src/pages/salaries.tsx`, `components/printable-payslip-dialog.tsx`, `components/salary-rules-dialog.tsx` |
 | Automatic snapshots & FK-safe `ALLOWED_TABLES` JSON backup/restore | `artifacts/api-server/src/lib/backups.ts`, `artifacts/api-server/src/routes/backup.ts` |
 | Audit log | `artifacts/api-server/src/audit.ts` (`logAudit`) |
 | POS screen | `artifacts/sales-system/src/pages/sales.tsx` |
@@ -38,7 +43,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 | Finance & Report tabs | `artifacts/sales-system/src/components/finance-tabs.tsx`, `components/insight-tabs.tsx` |
 | Excel UTF-8 BOM export & WhatsApp helpers | `artifacts/sales-system/src/lib/export.ts`, `lib/whatsapp.ts`, `lib/supplier-statement.ts` |
 | Role-aware route guards (UI) | `artifacts/sales-system/src/App.tsx` (`ProtectedRoute`, `getFirstPermittedRoute`) |
-| Live HTTP + SQLite 16-step E2E test suite | `scripts/full-system-test.mjs` (`pnpm run test:system`) |
+| Live HTTP + SQLite 18-step E2E test suite | `scripts/full-system-test.mjs` (`pnpm run test:system`) |
 | Day-1 reset & seed scripts | `scripts/src/reset.ts` (`CONFIRM_RESET=YES` guard), `scripts/src/seed.ts` |
 | Offline ZIP packager (excludes live DB/logs/env) | `scripts/build-offline-pack.mjs` |
 

@@ -6,8 +6,13 @@ import {
   expensesTable,
   transactionsTable,
   companySettingsTable,
+  posSessionsTable,
+  posCashMovesTable,
+  invoicePaymentsTable,
+  vaultsTable,
+  invoicesTable,
 } from "@workspace/db";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { returnsByDay, sumReturns } from "../lib/returnsLedger.js";
 import { safeIsoString } from "./customers.js";
@@ -499,5 +504,587 @@ router.delete(
     }
   },
 );
+
+/**
+ * Computes live real-time metrics for a POS session
+ * Implements certified formula: expected_cash = opening_float + cash_sales - cash_refunds + cash_in - cash_out
+ */
+export async function getSessionLiveMetrics(sessionId: number) {
+  const [session] = await db
+    .select()
+    .from(posSessionsTable)
+    .where(eq(posSessionsTable.id, sessionId));
+  if (!session) return null;
+
+  if (session.status === "closed") {
+    return {
+      session,
+      openingFloatLyd: session.openingFloatLyd,
+      cashSalesLyd: session.cashSalesLyd,
+      cashRefundsLyd: session.cashRefundsLyd,
+      cashInLyd: session.cashInLyd,
+      cashOutLyd: session.cashOutLyd,
+      expectedCashLyd: session.expectedCashLyd,
+      countedCashLyd: session.countedCashLyd,
+      differenceLyd: session.differenceLyd,
+      cardSalesLyd: 0,
+      transferSalesLyd: 0,
+      checkSalesLyd: 0,
+      invoiceCount: 0,
+    };
+  }
+
+  // 1. Sales by tender from invoice_payments
+  const payRes = await sqliteClient.execute({
+    sql: `
+      SELECT ip.payment_method, COALESCE(SUM(ip.amount_lyd), 0) AS total_amount
+      FROM invoice_payments ip
+      JOIN invoices i ON i.id = ip.invoice_id
+      WHERE i.session_id = ? AND i.type != 'Proforma'
+      GROUP BY ip.payment_method
+    `,
+    args: [sessionId],
+  });
+
+  let cashSalesLyd = 0;
+  let cardSalesLyd = 0;
+  let transferSalesLyd = 0;
+  let checkSalesLyd = 0;
+
+  if (payRes.rows.length > 0) {
+    for (const r of payRes.rows as any[]) {
+      const pm = normalizePaymentMethod(r.payment_method);
+      const amt = Number(r.total_amount || 0);
+      if (pm === "CASH") cashSalesLyd += amt;
+      else if (pm === "BANK_CARD") cardSalesLyd += amt;
+      else if (pm === "BANK_TRANSFER") transferSalesLyd += amt;
+      else if (pm === "CERTIFIED_CHECK") checkSalesLyd += amt;
+    }
+  } else {
+    // Fallback: invoices table directly
+    const invRes = await sqliteClient.execute({
+      sql: `
+        SELECT payment_method, COALESCE(SUM(paid_lyd), 0) AS total_paid
+        FROM invoices
+        WHERE session_id = ? AND type != 'Proforma'
+        GROUP BY payment_method
+      `,
+      args: [sessionId],
+    });
+    for (const r of invRes.rows as any[]) {
+      const pm = normalizePaymentMethod(r.payment_method);
+      const amt = Number(r.total_paid || 0);
+      if (pm === "CASH") cashSalesLyd += amt;
+      else if (pm === "BANK_CARD") cardSalesLyd += amt;
+      else if (pm === "BANK_TRANSFER") transferSalesLyd += amt;
+      else if (pm === "CERTIFIED_CHECK") checkSalesLyd += amt;
+    }
+  }
+
+  // 2. Cash refunds on invoices in this session
+  const refRes = await sqliteClient.execute({
+    sql: `
+      SELECT COALESCE(SUM(ir.refund_lyd), 0) AS total_refund
+      FROM invoice_returns ir
+      JOIN invoices i ON i.id = ir.invoice_id
+      WHERE i.session_id = ?
+    `,
+    args: [sessionId],
+  });
+  const cashRefundsLyd = Number((refRes.rows[0] as any)?.total_refund || 0);
+
+  // 3. Cash in / Cash out moves
+  const movesRes = await sqliteClient.execute({
+    sql: `
+      SELECT type, COALESCE(SUM(amount_lyd), 0) AS total_amount
+      FROM pos_cash_moves
+      WHERE session_id = ?
+      GROUP BY type
+    `,
+    args: [sessionId],
+  });
+  let cashInLyd = 0;
+  let cashOutLyd = 0;
+  for (const r of movesRes.rows as any[]) {
+    const t = String(r.type || "").toUpperCase();
+    const amt = Number(r.total_amount || 0);
+    if (t === "IN" || t === "CASH_IN") cashInLyd += amt;
+    else if (t === "OUT" || t === "CASH_OUT") cashOutLyd += amt;
+  }
+
+  // 4. Invoices count
+  const countRes = await sqliteClient.execute({
+    sql: `SELECT COUNT(*) AS cnt FROM invoices WHERE session_id = ? AND type != 'Proforma'`,
+    args: [sessionId],
+  });
+  const invoiceCount = Number((countRes.rows[0] as any)?.cnt || 0);
+
+  const openingFloatLyd = Number(session.openingFloatLyd || 0);
+  const expectedCashLyd = Math.round((openingFloatLyd + cashSalesLyd - cashRefundsLyd + cashInLyd - cashOutLyd) * 100) / 100;
+
+  return {
+    session,
+    openingFloatLyd,
+    cashSalesLyd,
+    cashRefundsLyd,
+    cashInLyd,
+    cashOutLyd,
+    expectedCashLyd,
+    cardSalesLyd,
+    transferSalesLyd,
+    checkSalesLyd,
+    invoiceCount,
+  };
+}
+
+/** Get the currently active open POS session with live metrics */
+router.get("/register/active-session", requireAuth, async (req, res) => {
+  try {
+    let session = null;
+    if (req.user?.userId) {
+      const userSessions = await db
+        .select()
+        .from(posSessionsTable)
+        .where(
+          and(
+            eq(posSessionsTable.status, "opened"),
+            eq(posSessionsTable.cashierUserId, req.user.userId),
+          ),
+        )
+        .orderBy(desc(posSessionsTable.id))
+        .limit(1);
+      if (userSessions.length > 0) session = userSessions[0];
+    }
+    if (!session) {
+      const anySessions = await db
+        .select()
+        .from(posSessionsTable)
+        .where(eq(posSessionsTable.status, "opened"))
+        .orderBy(desc(posSessionsTable.id))
+        .limit(1);
+      if (anySessions.length > 0) session = anySessions[0];
+    }
+
+    if (!session) {
+      res.json({ session: null });
+      return;
+    }
+
+    const liveMetrics = await getSessionLiveMetrics(session.id);
+    res.json({
+      session: {
+        ...session,
+        openedAt: safeIsoString(session.openedAt),
+        closedAt: session.closedAt ? safeIsoString(session.closedAt) : null,
+      },
+      liveMetrics,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Get active POS session error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/** Open a new POS shift session (Opening Float Modal) */
+router.post("/register/sessions/open", requireAuth, async (req, res) => {
+  try {
+    const cashierUserId = req.user?.userId || 1;
+    const cashierName = req.user?.username || "admin";
+
+    // Check if cashier already has an open session
+    const existing = await db
+      .select()
+      .from(posSessionsTable)
+      .where(
+        and(
+          eq(posSessionsTable.status, "opened"),
+          eq(posSessionsTable.cashierUserId, cashierUserId),
+        ),
+      )
+      .limit(1);
+
+    if (existing.length > 0) {
+      res.status(400).json({
+        error: "يوجد وردية مفتوحة بالفعل لهذا الكاشير",
+        session: existing[0],
+      });
+      return;
+    }
+
+    const openingFloatLyd = Math.max(0, Number(req.body.openingFloatLyd || 0));
+    let vaultId = req.body.vaultId ? Number(req.body.vaultId) : 0;
+    if (!vaultId) {
+      // Find cash till vault or default vault
+      const tills = await db
+        .select()
+        .from(vaultsTable)
+        .where(eq(vaultsTable.type, "CASH_TILL"))
+        .limit(1);
+      if (tills.length > 0) {
+        vaultId = tills[0].id;
+      } else {
+        const defaults = await db
+          .select()
+          .from(vaultsTable)
+          .where(eq(vaultsTable.isDefault, 1))
+          .limit(1);
+        vaultId = defaults.length > 0 ? defaults[0].id : 1;
+      }
+    }
+
+    // Generate unique session number POS-YYYYMMDD-XXXX
+    const countRes = await sqliteClient.execute("SELECT COUNT(*) AS cnt FROM pos_sessions");
+    const count = Number((countRes.rows[0] as any)?.cnt || 0) + 1;
+    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+    const sessionNumber = `POS-${datePart}-${String(count).padStart(4, "0")}`;
+
+    const [inserted] = await db
+      .insert(posSessionsTable)
+      .values({
+        sessionNumber,
+        cashierUserId,
+        cashierName,
+        vaultId,
+        status: "opened",
+        openingFloatLyd,
+        openedAt: new Date().toISOString(),
+      })
+      .returning();
+
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "نظام",
+      action: "pos_session_opened",
+      entityType: "pos_session",
+      entityId: inserted.id,
+      description: `افتتاح وردية نقطة البيع ${inserted.sessionNumber} — العهدة الافتتاحية: ${openingFloatLyd.toLocaleString("ar-LY")} د.ل`,
+      metadata: { sessionNumber, openingFloatLyd, vaultId },
+    });
+
+    res.status(201).json({
+      success: true,
+      session: {
+        ...inserted,
+        openedAt: safeIsoString(inserted.openedAt),
+      },
+    });
+  } catch (err) {
+    req.log.error({ err }, "Open POS session error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/** Record Cash In or Cash Out during an active session */
+router.post("/register/sessions/:id/cash-move", requireAuth, async (req, res) => {
+  const sessionId = parseInt(req.params.id as string);
+  if (isNaN(sessionId)) {
+    res.status(400).json({ error: "معرف الوردية غير صالح" });
+    return;
+  }
+  const { type, amountLyd, reason } = req.body;
+  if (!type || (type !== "IN" && type !== "OUT")) {
+    res.status(400).json({ error: "نوع الحركة غير صالح (IN أو OUT)" });
+    return;
+  }
+  const amt = Number(amountLyd);
+  if (isNaN(amt) || amt <= 0) {
+    res.status(400).json({ error: "المبلغ يجب أن يكون أكبر من صفر" });
+    return;
+  }
+  if (!reason || typeof reason !== "string" || !reason.trim()) {
+    res.status(400).json({ error: "سبب الحركة مطلوب" });
+    return;
+  }
+
+  try {
+    const [session] = await db
+      .select()
+      .from(posSessionsTable)
+      .where(eq(posSessionsTable.id, sessionId));
+    if (!session) {
+      res.status(404).json({ error: "الوردية غير موجودة" });
+      return;
+    }
+    if (session.status !== "opened") {
+      res.status(400).json({ error: "لا يمكن تسجيل حركة نقدية على وردية مغلقة" });
+      return;
+    }
+
+    const usdRate = await getCurrentRate();
+    const isCashIn = type === "IN";
+    const desc = `${isCashIn ? "إيداع نقدي في الوردية" : "سحب نقدي من الوردية"} (${session.sessionNumber}): ${reason.trim()}`;
+
+    // Atomic batch write (Rule 1, Rule 14): pos_cash_moves + transactions + vaults.balance + pos_sessions
+    await db.batch([
+      db.insert(posCashMovesTable).values({
+        sessionId,
+        type,
+        amountLyd: amt,
+        reason: reason.trim(),
+        userId: req.user?.userId ?? null,
+        createdAt: new Date().toISOString(),
+      }),
+      db.insert(transactionsTable).values({
+        type: isCashIn ? "CASH_IN" : "CASH_OUT",
+        amount: amt,
+        currency: "LYD",
+        amountLyd: amt,
+        amountUsd: usdRate > 0 ? amt / usdRate : 0,
+        exchangeRate: usdRate,
+        description: desc,
+        createdAt: new Date().toISOString(),
+      }),
+      db
+        .update(vaultsTable)
+        .set({
+          balance: isCashIn
+            ? sql`${vaultsTable.balance} + ${amt}`
+            : sql`${vaultsTable.balance} - ${amt}`,
+        })
+        .where(eq(vaultsTable.id, session.vaultId)),
+      db
+        .update(posSessionsTable)
+        .set({
+          cashInLyd: isCashIn ? sql`${posSessionsTable.cashInLyd} + ${amt}` : posSessionsTable.cashInLyd,
+          cashOutLyd: !isCashIn ? sql`${posSessionsTable.cashOutLyd} + ${amt}` : posSessionsTable.cashOutLyd,
+        })
+        .where(eq(posSessionsTable.id, sessionId)),
+    ] as any);
+
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "نظام",
+      action: isCashIn ? "pos_cash_in" : "pos_cash_out",
+      entityType: "pos_session",
+      entityId: sessionId,
+      description: desc,
+      metadata: { sessionId, type, amountLyd: amt, reason: reason.trim() },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "POS cash move error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/** Close an active POS session with Denominations and Variance Calculation */
+router.post("/register/sessions/:id/close", requireAuth, async (req, res) => {
+  const sessionId = parseInt(req.params.id as string);
+  if (isNaN(sessionId)) {
+    res.status(400).json({ error: "معرف الوردية غير صالح" });
+    return;
+  }
+  const countedCashLyd = Number(req.body.countedCashLyd);
+  if (isNaN(countedCashLyd) || countedCashLyd < 0) {
+    res.status(400).json({ error: "المبلغ المحسوب غير صحيح" });
+    return;
+  }
+
+  try {
+    const [session] = await db
+      .select()
+      .from(posSessionsTable)
+      .where(eq(posSessionsTable.id, sessionId));
+    if (!session) {
+      res.status(404).json({ error: "الوردية غير موجودة" });
+      return;
+    }
+    if (session.status !== "opened") {
+      res.status(400).json({ error: "الوردية مغلقة بالفعل" });
+      return;
+    }
+
+    const liveMetrics = await getSessionLiveMetrics(sessionId);
+    if (!liveMetrics) {
+      res.status(500).json({ error: "تعذر احتساب بيانات الوردية" });
+      return;
+    }
+
+    const expectedCashLyd = liveMetrics.expectedCashLyd;
+    const differenceLyd = Math.round((countedCashLyd - expectedCashLyd) * 100) / 100;
+    const denominationsJson =
+      typeof req.body.denominations === "string"
+        ? req.body.denominations
+        : JSON.stringify(req.body.denominations || {});
+    const closingNotes = String(req.body.closingNotes || "").trim();
+
+    const usdRate = await getCurrentRate();
+    const absDiff = Math.abs(differenceLyd);
+    const diffUsd = usdRate > 0 ? Math.round((absDiff / usdRate) * 100) / 100 : 0;
+
+    const batchStmts: any[] = [];
+
+    // Variance accounting
+    if (differenceLyd < -0.005) {
+      // Shortage / عجز
+      batchStmts.push(
+        db.insert(expensesTable).values({
+          description: `عجز كاشير - وردية ${session.sessionNumber}${closingNotes ? ` (${closingNotes})` : ""}`,
+          amountLyd: absDiff,
+          amountUsd: diffUsd,
+          exchangeRate: usdRate,
+          category: "عجز كاشير",
+          createdAt: new Date().toISOString(),
+        }),
+      );
+    } else if (differenceLyd > 0.005) {
+      // Surplus / فائض
+      batchStmts.push(
+        db.insert(transactionsTable).values({
+          type: "فائض كاشير",
+          amount: differenceLyd,
+          currency: "LYD",
+          amountLyd: differenceLyd,
+          amountUsd: diffUsd,
+          exchangeRate: usdRate,
+          description: `فائض كاشير - وردية ${session.sessionNumber}${closingNotes ? ` (${closingNotes})` : ""}`,
+          createdAt: new Date().toISOString(),
+        }),
+      );
+    }
+
+    // Update pos_sessions status to closed
+    batchStmts.push(
+      db
+        .update(posSessionsTable)
+        .set({
+          status: "closed",
+          closedAt: new Date().toISOString(),
+          cashSalesLyd: liveMetrics.cashSalesLyd,
+          cashRefundsLyd: liveMetrics.cashRefundsLyd,
+          cashInLyd: liveMetrics.cashInLyd,
+          cashOutLyd: liveMetrics.cashOutLyd,
+          expectedCashLyd,
+          countedCashLyd,
+          differenceLyd,
+          denominationsJson,
+          closingNotes,
+        })
+        .where(eq(posSessionsTable.id, sessionId)),
+    );
+
+    // Also record register_closures for historical continuity
+    const totalSales = liveMetrics.cashSalesLyd + liveMetrics.cardSalesLyd + liveMetrics.transferSalesLyd + liveMetrics.checkSalesLyd;
+    batchStmts.push(
+      db.insert(registerClosuresTable).values({
+        totalSales,
+        totalExpenses: 0,
+        netCash: expectedCashLyd - session.openingFloatLyd,
+        actualCash: countedCashLyd,
+        difference: differenceLyd,
+        notes: `إغلاق وردية ${session.sessionNumber}${closingNotes ? ` — ${closingNotes}` : ""}`,
+        linkedExpenseId: differenceLyd < -0.005 ? (sql`(SELECT MAX(id) FROM expenses)` as unknown as number) : null,
+        linkedTransactionId: differenceLyd > 0.005 ? (sql`(SELECT MAX(id) FROM transactions)` as unknown as number) : null,
+        shiftName: session.sessionNumber,
+        cashierName: session.cashierName,
+        denominations: denominationsJson,
+        cardTotal: liveMetrics.cardSalesLyd,
+        transferTotal: liveMetrics.transferSalesLyd,
+        checkTotal: liveMetrics.checkSalesLyd,
+        closedAt: new Date().toISOString(),
+      }),
+    );
+
+    await db.batch(batchStmts as any);
+
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "نظام",
+      action: "pos_session_closed",
+      entityType: "pos_session",
+      entityId: sessionId,
+      description: `إغلاق وردية نقطة البيع ${session.sessionNumber} — المتوقع: ${expectedCashLyd.toLocaleString("ar-LY")} د.ل — الفعلي: ${countedCashLyd.toLocaleString("ar-LY")} د.ل — الفارق: ${differenceLyd >= 0 ? "+" : ""}${differenceLyd.toLocaleString("ar-LY")} د.ل`,
+      metadata: {
+        sessionNumber: session.sessionNumber,
+        expectedCashLyd,
+        countedCashLyd,
+        differenceLyd,
+        denominationsJson,
+        closingNotes,
+      },
+    });
+
+    res.json({
+      success: true,
+      session: {
+        ...session,
+        status: "closed",
+        closedAt: new Date().toISOString(),
+        expectedCashLyd,
+        countedCashLyd,
+        differenceLyd,
+      },
+    });
+  } catch (err) {
+    req.log.error({ err }, "Close POS session error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/** List all POS sessions */
+router.get("/register/sessions", requireAuth, async (req, res) => {
+  try {
+    const sessions = await db
+      .select()
+      .from(posSessionsTable)
+      .orderBy(desc(posSessionsTable.id))
+      .limit(100);
+
+    res.json(
+      sessions.map((s) => ({
+        ...s,
+        openedAt: safeIsoString(s.openedAt),
+        closedAt: s.closedAt ? safeIsoString(s.closedAt) : null,
+      })),
+    );
+  } catch (err) {
+    req.log.error({ err }, "List POS sessions error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/** Get single POS session details with moves */
+router.get("/register/sessions/:id", requireAuth, async (req, res) => {
+  const sessionId = parseInt(req.params.id as string);
+  if (isNaN(sessionId)) {
+    res.status(400).json({ error: "معرف غير صالح" });
+    return;
+  }
+  try {
+    const [session] = await db
+      .select()
+      .from(posSessionsTable)
+      .where(eq(posSessionsTable.id, sessionId));
+    if (!session) {
+      res.status(404).json({ error: "الوردية غير موجودة" });
+      return;
+    }
+
+    const moves = await db
+      .select()
+      .from(posCashMovesTable)
+      .where(eq(posCashMovesTable.sessionId, sessionId))
+      .orderBy(desc(posCashMovesTable.id));
+
+    const metrics = await getSessionLiveMetrics(sessionId);
+
+    res.json({
+      session: {
+        ...session,
+        openedAt: safeIsoString(session.openedAt),
+        closedAt: session.closedAt ? safeIsoString(session.closedAt) : null,
+      },
+      moves: moves.map((m) => ({
+        ...m,
+        createdAt: safeIsoString(m.createdAt),
+      })),
+      metrics,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Get POS session details error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
 
 export default router;

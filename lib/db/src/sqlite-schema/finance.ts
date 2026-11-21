@@ -13,6 +13,7 @@ export const expensesTable = sqliteTable("expenses", {
   amountUsd: real("amount_usd").notNull().default(0),
   exchangeRate: real("exchange_rate").notNull().default(7.0),
   category: text("category").notNull(),
+  vaultId: integer("vault_id"),
 });
 
 export const transactionsTable = sqliteTable("transactions", {
@@ -89,6 +90,19 @@ export const budgetsTable = sqliteTable("budgets", {
     .notNull(),
 });
 
+export const salaryRulesTable = sqliteTable("salary_rules", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  categoryCode: text("category_code").notNull(), // 'ALW' (بدل/مكافأة) | 'DED' (خصم/استقطاع)
+  name: text("name").notNull(), // e.g. "بدل سكن", "بدل مواصلات", "ساعات إضافية", "خصم غياب", "خصم تأخير"
+  defaultAmountLyd: real("default_amount_lyd").notNull().default(0),
+  isPercentage: integer("is_percentage").notNull().default(0), // 1 if % of basic salary
+  percentageRate: real("percentage_rate").notNull().default(0),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: text("created_at")
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull(),
+});
+
 export const insertExpenseSchema = createInsertSchema(expensesTable).omit({
   id: true,
   createdAt: true,
@@ -110,6 +124,10 @@ export const insertBudgetSchema = createInsertSchema(budgetsTable).omit({
   id: true,
   createdAt: true,
 });
+export const insertSalaryRuleSchema = createInsertSchema(salaryRulesTable).omit({
+  id: true,
+  createdAt: true,
+});
 
 export type InsertExpense = z.infer<typeof insertExpenseSchema>;
 export type Expense = typeof expensesTable.$inferSelect;
@@ -119,3 +137,5 @@ export type Vault = typeof vaultsTable.$inferSelect;
 export type VaultTransfer = typeof vaultTransfersTable.$inferSelect;
 export type Budget = typeof budgetsTable.$inferSelect;
 export type InsertBudget = z.infer<typeof insertBudgetSchema>;
+export type SalaryRule = typeof salaryRulesTable.$inferSelect;
+export type InsertSalaryRule = z.infer<typeof insertSalaryRuleSchema>;

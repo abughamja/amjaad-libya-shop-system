@@ -67,6 +67,9 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { exportToExcel } from "@/lib/export";
 import { openWhatsApp } from "@/lib/whatsapp";
+import { PrintablePayslipDialog, type PayslipData } from "@/components/printable-payslip-dialog";
+import { SalaryRulesDialog } from "@/components/salary-rules-dialog";
+import { SlidersHorizontal } from "lucide-react";
 
 async function apiFetch<T = unknown>(path: string, opts?: RequestInit): Promise<T> {
   const token = localStorage.getItem("token");
@@ -563,6 +566,15 @@ function PaySalaryDialog({
   const [vaultId, setVaultId] = useState<string>(vaults?.[0]?.id ? String(vaults[0].id) : "1");
   const [paymentDate, setPaymentDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState<string>("");
+  const [selectedRuleIds, setSelectedRuleIds] = useState<{ [id: number]: boolean }>({});
+  const [customBonus, setCustomBonus] = useState<string>("");
+  const [customDeduction, setCustomDeduction] = useState<string>("");
+
+  const { data: salaryRules } = useQuery<any[]>({
+    queryKey: ["salary-rules"],
+    queryFn: () => apiFetch("/api/salaries/rules"),
+    enabled: open,
+  });
 
   React.useEffect(() => {
     if (vaults?.length && !vaultId) setVaultId(String(vaults[0].id));
@@ -574,20 +586,55 @@ function PaySalaryDialog({
   const advances = Number(item.advances || 0);
   const deductions = Number(item.deductions || 0);
   const bonuses = Number(item.bonuses || 0);
-  const netPayable = Math.max(0, basicSalary + bonuses - advances - deductions);
+
+  const activeRulesList = (salaryRules || []).filter((r) => r.isActive);
+  const extraAllowances =
+    activeRulesList
+      .filter((r) => r.categoryCode === "ALW" && selectedRuleIds[r.id])
+      .reduce(
+        (sum, r) =>
+          sum + (r.isPercentage ? (basicSalary * r.percentageRate) / 100 : Number(r.defaultAmountLyd || 0)),
+        0,
+      ) + Number(customBonus || 0);
+
+  const extraDeductions =
+    activeRulesList
+      .filter((r) => r.categoryCode === "DED" && selectedRuleIds[r.id])
+      .reduce(
+        (sum, r) =>
+          sum + (r.isPercentage ? (basicSalary * r.percentageRate) / 100 : Number(r.defaultAmountLyd || 0)),
+        0,
+      ) + Number(customDeduction || 0);
+
+  const totalBonuses = bonuses + extraAllowances;
+  const totalDeductions = deductions + extraDeductions;
+  const netPayable = Math.max(0, basicSalary + totalBonuses - advances - totalDeductions);
 
   const mut = useMutation({
-    mutationFn: () =>
-      apiFetch("/api/salaries/pay", {
+    mutationFn: () => {
+      const appliedRules = activeRulesList
+        .filter((r) => selectedRuleIds[r.id])
+        .map((r) => ({
+          ruleId: r.id,
+          ruleName: r.name,
+          categoryCode: r.categoryCode,
+          amountLyd: r.isPercentage ? (basicSalary * r.percentageRate) / 100 : Number(r.defaultAmountLyd || 0),
+        }));
+
+      return apiFetch("/api/salaries/pay", {
         method: "POST",
         body: JSON.stringify({
           employeeId: item.employeeId,
           paymentMonth: month,
           paymentDate,
           vaultId: Number(vaultId),
+          customBonus: Number(customBonus || 0),
+          customDeduction: Number(customDeduction || 0),
+          rules: appliedRules,
           notes,
         }),
-      }),
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["payroll-sheet"] });
       qc.invalidateQueries({ queryKey: ["salary-summary"] });
@@ -604,7 +651,7 @@ function PaySalaryDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-md dir-rtl text-right" dir="rtl">
+      <DialogContent className="max-w-lg dir-rtl text-right max-h-[90vh] overflow-y-auto" dir="rtl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-emerald-600">
             <Wallet className="h-5 w-5" />
@@ -632,17 +679,17 @@ function PaySalaryDialog({
               </div>
             )}
 
-            {deductions > 0 && (
+            {totalDeductions > 0 && (
               <div className="flex justify-between items-center text-xs text-red-600 font-semibold">
                 <span>🔻 خصومات وجزاءات (تُخصم):</span>
-                <span>-{fmt(deductions)}</span>
+                <span>-{fmt(totalDeductions)}</span>
               </div>
             )}
 
-            {bonuses > 0 && (
+            {totalBonuses > 0 && (
               <div className="flex justify-between items-center text-xs text-emerald-600 font-semibold">
                 <span>🔺 مكافآت وبدلات (تُضاف):</span>
-                <span>+{fmt(bonuses)}</span>
+                <span>+{fmt(totalBonuses)}</span>
               </div>
             )}
 
@@ -651,6 +698,46 @@ function PaySalaryDialog({
               <span className="text-emerald-600 text-lg">{fmt(netPayable)}</span>
             </div>
           </div>
+
+          {/* Optional Structured Rules Selection */}
+          {activeRulesList.length > 0 && (
+            <div className="border rounded-xl p-3 bg-card space-y-2 text-xs">
+              <span className="font-bold block text-foreground">تطبيق قواعد وبدلات إضافية:</span>
+              <div className="grid grid-cols-2 gap-2">
+                {activeRulesList.map((r) => {
+                  const ruleAmt = r.isPercentage ? (basicSalary * r.percentageRate) / 100 : Number(r.defaultAmountLyd || 0);
+                  return (
+                    <label
+                      key={r.id}
+                      className={`flex items-center justify-between p-2 rounded-lg border cursor-pointer text-[11px] transition-colors ${
+                        selectedRuleIds[r.id]
+                          ? r.categoryCode === "ALW"
+                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-bold"
+                            : "bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-300 font-bold"
+                          : "bg-muted/30 border-muted hover:bg-muted/50 text-muted-foreground"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={!!selectedRuleIds[r.id]}
+                          onChange={(e) =>
+                            setSelectedRuleIds({ ...selectedRuleIds, [r.id]: e.target.checked })
+                          }
+                          className="rounded border-gray-300"
+                        />
+                        <span>{r.name}</span>
+                      </div>
+                      <span className="font-mono">
+                        {r.categoryCode === "ALW" ? "+" : "-"}
+                        {ruleAmt.toFixed(2)} د.ل
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -894,6 +981,11 @@ export default function Salaries() {
   const [stmtEmpId, setStmtEmpId] = useState<number | null>(null);
   const [cancelAdvId, setCancelAdvId] = useState<number | null>(null);
   const [deleteEmpTarget, setDeleteEmpTarget] = useState<{ id: number; name: string } | null>(null);
+  const [rulesModal, setRulesModal] = useState<boolean>(false);
+  const [payslipModal, setPayslipModal] = useState<{ open: boolean; slip: PayslipData | null }>({
+    open: false,
+    slip: null,
+  });
 
   // Queries
   const { data: summary, isLoading: sumLoading } = useQuery<any>({
@@ -1014,6 +1106,15 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
           >
             <TrendingDown className="h-4 w-4" />
             خصم / مكافأة
+          </Button>
+
+          <Button
+            onClick={() => setRulesModal(true)}
+            variant="outline"
+            className="border-primary/40 text-primary hover:bg-primary/10 font-bold gap-1.5 h-9"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            قواعد البدلات والاستقطاعات
           </Button>
 
           <Button
@@ -1244,16 +1345,39 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
                               صرف الصافي
                             </Button>
                           ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleShareWhatsAppSlip(row)}
-                              className="h-7 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-                              title="إرسال قسيمة الراتب عبر واتساب"
-                            >
-                              <Send className="h-3 w-3" />
-                              واتساب
-                            </Button>
+                            <>
+                              {row.paymentId && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={async () => {
+                                    try {
+                                      const data = await apiFetch<PayslipData>(
+                                        `/api/salaries/payments/${row.paymentId}/payslip`,
+                                      );
+                                      setPayslipModal({ open: true, slip: data });
+                                    } catch {
+                                      toast({ title: "تعذر تحميل قسيمة الراتب", variant: "destructive" });
+                                    }
+                                  }}
+                                  className="h-7 text-xs gap-1 border-primary/40 text-primary hover:bg-primary/10"
+                                  title="طباعة قسيمة الراتب الرسمية"
+                                >
+                                  <Printer className="h-3 w-3" />
+                                  قسيمة
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleShareWhatsAppSlip(row)}
+                                className="h-7 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                                title="إرسال قسيمة الراتب عبر واتساب"
+                              >
+                                <Send className="h-3 w-3" />
+                                واتساب
+                              </Button>
+                            </>
                           )}
                           <Button
                             size="sm"
@@ -1521,6 +1645,17 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
             setDeleteEmpTarget(null);
           }
         }}
+      />
+
+      <SalaryRulesDialog
+        open={rulesModal}
+        onOpenChange={setRulesModal}
+      />
+
+      <PrintablePayslipDialog
+        open={payslipModal.open}
+        onOpenChange={(v) => setPayslipModal({ open: v, slip: v ? payslipModal.slip : null })}
+        slip={payslipModal.slip}
       />
     </div>
   );

@@ -393,12 +393,17 @@ router.delete(
         sql: "UPDATE salary_advances SET status = 'pending', settled_in_payment_id = NULL WHERE settled_in_payment_id = ?",
         args: [id],
       });
-      // (c) Delete salary_payments row
+      // (c) Delete payslip lines
+      batchStmts.push({
+        sql: "DELETE FROM payslip_lines WHERE payment_id = ?",
+        args: [id],
+      });
+      // (d) Delete salary_payments row
       batchStmts.push({
         sql: "DELETE FROM salary_payments WHERE id = ?",
         args: [id],
       });
-      // (d) Delete linked expense
+      // (e) Delete linked expense
       if (expId) {
         batchStmts.push({
           sql: "DELETE FROM expenses WHERE id = ?",
@@ -859,6 +864,18 @@ router.post(
         else if (row.type === "bonus") bonusesSum += Number(row.total);
       }
 
+      // Add dynamic rules (allowances and deductions)
+      const inputRules = Array.isArray(req.body.rules) ? req.body.rules : [];
+      let rulesAllowances = 0;
+      let rulesDeductions = 0;
+      for (const r of inputRules) {
+        const amt = Number(r.amountLyd || r.amount || 0);
+        if (r.categoryCode === "ALW") rulesAllowances += amt;
+        else if (r.categoryCode === "DED") rulesDeductions += amt;
+      }
+      bonusesSum += rulesAllowances;
+      deductionsSum += rulesDeductions;
+
       const netToPay = Math.max(0, basicSalary + bonusesSum - advancesSum - deductionsSum);
 
       // Verify vault
@@ -905,6 +922,43 @@ router.post(
           notes?.trim() || "",
         ],
       });
+
+      batchStmts.push({
+        sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+              VALUES ((SELECT MAX(id) FROM salary_payments), 'المرتب الأساسي', 'BASIC', ?)`,
+        args: [basicSalary],
+      });
+      if (advancesSum > 0) {
+        batchStmts.push({
+          sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                VALUES ((SELECT MAX(id) FROM salary_payments), 'سلفيات مستردة', 'DED', ?)`,
+          args: [advancesSum],
+        });
+      }
+      if (Number(customBonus || 0) > 0) {
+        batchStmts.push({
+          sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                VALUES ((SELECT MAX(id) FROM salary_payments), 'مكافأة إضافية', 'ALW', ?)`,
+          args: [Number(customBonus)],
+        });
+      }
+      if (Number(customDeduction || 0) > 0) {
+        batchStmts.push({
+          sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                VALUES ((SELECT MAX(id) FROM salary_payments), 'خصومات إضافية', 'DED', ?)`,
+          args: [Number(customDeduction)],
+        });
+      }
+      for (const r of inputRules) {
+        const amt = Number(r.amountLyd || r.amount || 0);
+        if (amt > 0) {
+          batchStmts.push({
+            sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                  VALUES ((SELECT MAX(id) FROM salary_payments), ?, ?, ?)`,
+            args: [String(r.ruleName || r.name || "بند راتب"), r.categoryCode === "ALW" ? "ALW" : "DED", amt],
+          });
+        }
+      }
 
       batchStmts.push({
         sql: `UPDATE salary_advances 
@@ -1015,5 +1069,169 @@ router.get(
     }
   },
 );
+
+/* ── Get Printable Payslip (قسيمة راتب معتمدة) ── */
+router.get(
+  "/salaries/payments/:id/payslip",
+  requireAuth,
+  requirePermission("salaries"),
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const payRes = await query(`
+        SELECT p.*, e.name AS employee_name, e.position AS employee_position,
+               e.phone AS employee_phone, e.hire_date, v.name AS vault_name
+        FROM salary_payments p
+        JOIN employees e ON p.employee_id = e.id
+        LEFT JOIN vaults v ON p.vault_id = v.id
+        WHERE p.id = $1
+      `, [id]);
+      if (!payRes.rows.length) {
+        res.status(404).json({ error: "قسيمة الراتب غير موجودة" });
+        return;
+      }
+      const payment = payRes.rows[0] as any;
+      const linesRes = await query("SELECT * FROM payslip_lines WHERE payment_id = $1 ORDER BY id ASC", [id]);
+
+      const [settingRes] = (await query("SELECT name FROM company_settings WHERE id = 1")).rows as any[];
+      const companyName = settingRes?.name || "شركة الأمجاد للمبيعات";
+
+      const lines = linesRes.rows as any[];
+      const allowances = lines
+        .filter((l) => l.category_code === "ALW")
+        .map((l) => ({ label: l.rule_name, amount: Number(l.amount_lyd) }));
+      const penalties = lines
+        .filter((l) => l.category_code === "DED" && l.rule_name !== "سلفيات مستردة")
+        .map((l) => ({ label: l.rule_name, amount: Number(l.amount_lyd) }));
+
+      res.json({
+        slipNumber: String(payment.id).padStart(5, "0"),
+        month: payment.payment_month,
+        employeeName: payment.employee_name,
+        employeeCode: `EMP-${String(payment.employee_id).padStart(4, "0")}`,
+        department: payment.employee_position || "موظف",
+        basicSalary: Number(payment.basic_salary_lyd || 0),
+        allowances,
+        bonuses: [],
+        advancesDeducted: Number(payment.advances_deducted_lyd || 0),
+        penaltiesDeducted: Number(payment.deductions_lyd || 0),
+        netPaid: Number(payment.net_paid_lyd || payment.amount_lyd || 0),
+        vaultName: payment.vault_name || "الخزينة الرئيسية",
+        paidAt: payment.payment_date,
+        companyName,
+        lines: lines.map((l) => ({
+          id: l.id,
+          ruleName: l.rule_name,
+          categoryCode: l.category_code,
+          amountLyd: Number(l.amount_lyd),
+        })),
+      });
+    } catch (err) {
+      req.log.error({ err }, "Get payslip error");
+      res.status(500).json({ error: "Server error" });
+    }
+  },
+);
+
+/* ── Salary Rules (إدارة البدلات والاستقطاعات) ── */
+router.get("/salaries/rules", requireAuth, async (req, res) => {
+  try {
+    const rules = await query("SELECT * FROM salary_rules ORDER BY category_code ASC, id ASC");
+    res.json(rules.rows.map((r: any) => ({
+      id: r.id,
+      categoryCode: r.category_code,
+      name: r.name,
+      defaultAmountLyd: Number(r.default_amount_lyd || 0),
+      isPercentage: Boolean(r.is_percentage),
+      percentageRate: Number(r.percentage_rate || 0),
+      isActive: Boolean(r.is_active),
+      createdAt: r.created_at,
+    })));
+  } catch (err) {
+    req.log.error({ err }, "List salary rules error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/salaries/rules", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+  try {
+    const { categoryCode, name, defaultAmountLyd, isPercentage, percentageRate } = req.body;
+    if (!name?.trim()) {
+      res.status(400).json({ error: "اسم البند مطلوب" });
+      return;
+    }
+    const cat = categoryCode === "DED" ? "DED" : "ALW";
+    const resRow = await query(`
+      INSERT INTO salary_rules (category_code, name, default_amount_lyd, is_percentage, percentage_rate, is_active)
+      VALUES ($1, $2, $3, $4, $5, 1) RETURNING *
+    `, [cat, name.trim(), Number(defaultAmountLyd || 0), isPercentage ? 1 : 0, Number(percentageRate || 0)]);
+    const r = resRow.rows[0] as any;
+    res.status(201).json({
+      id: r.id,
+      categoryCode: r.category_code,
+      name: r.name,
+      defaultAmountLyd: Number(r.default_amount_lyd),
+      isPercentage: Boolean(r.is_percentage),
+      percentageRate: Number(r.percentage_rate),
+      isActive: Boolean(r.is_active),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Create salary rule error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { name, categoryCode, defaultAmountLyd, isPercentage, percentageRate, isActive } = req.body;
+    const resRow = await query(`
+      UPDATE salary_rules
+      SET name = COALESCE($1, name),
+          category_code = COALESCE($2, category_code),
+          default_amount_lyd = COALESCE($3, default_amount_lyd),
+          is_percentage = COALESCE($4, is_percentage),
+          percentage_rate = COALESCE($5, percentage_rate),
+          is_active = COALESCE($6, is_active)
+      WHERE id = $7 RETURNING *
+    `, [
+      name?.trim() || null,
+      categoryCode || null,
+      defaultAmountLyd !== undefined ? Number(defaultAmountLyd) : null,
+      isPercentage !== undefined ? (isPercentage ? 1 : 0) : null,
+      percentageRate !== undefined ? Number(percentageRate) : null,
+      isActive !== undefined ? (isActive ? 1 : 0) : null,
+      id,
+    ]);
+    if (!resRow.rows.length) {
+      res.status(404).json({ error: "البند غير موجود" });
+      return;
+    }
+    const r = resRow.rows[0] as any;
+    res.json({
+      id: r.id,
+      categoryCode: r.category_code,
+      name: r.name,
+      defaultAmountLyd: Number(r.default_amount_lyd),
+      isPercentage: Boolean(r.is_percentage),
+      percentageRate: Number(r.percentage_rate),
+      isActive: Boolean(r.is_active),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Update salary rule error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.delete("/salaries/rules/:id", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    await query("DELETE FROM salary_rules WHERE id = $1", [id]);
+    res.json({ success: true });
+  } catch (err) {
+    req.log.error({ err }, "Delete salary rule error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
 
 export default router;

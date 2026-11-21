@@ -149,6 +149,9 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, 5);
     const unit = String(req.body.unit || "قطعة");
     const costCurrency = String(req.body.costCurrency || req.body.cost_currency || (costUsd > 0 ? "USD" : "LYD"));
+    const preferredSupplierId = req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null;
+    const maxStock = req.body.maxStock !== undefined ? toFiniteNumber(req.body.maxStock, minStock * 3) : null;
+    const reorderMultiple = req.body.reorderMultiple !== undefined ? toFiniteNumber(req.body.reorderMultiple, 1) : 1;
 
     const [inserted] = await db.batch([
       db
@@ -167,6 +170,9 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
           minSellPriceUsd,
           stock,
           minStock,
+          preferredSupplierId,
+          maxStock,
+          reorderMultiple,
         })
         .returning(),
       // Opening balance in the stock history
@@ -259,6 +265,15 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, existing.minStock);
     const unit = String(req.body.unit ?? existing.unit ?? "قطعة");
     const costCurrency = String(req.body.costCurrency ?? existing.costCurrency ?? "LYD");
+    const preferredSupplierId = req.body.preferredSupplierId !== undefined
+      ? (req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null)
+      : (existing as any).preferredSupplierId;
+    const maxStock = req.body.maxStock !== undefined
+      ? toFiniteNumber(req.body.maxStock, null as any)
+      : (existing as any).maxStock;
+    const reorderMultiple = req.body.reorderMultiple !== undefined
+      ? toFiniteNumber(req.body.reorderMultiple, 1)
+      : (existing as any).reorderMultiple;
 
     const stockChange = stock - Number(existing.stock);
     const [updated] = await db.batch([
@@ -278,6 +293,9 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
         minSellPriceUsd,
         stock,
         minStock,
+        preferredSupplierId,
+        maxStock,
+        reorderMultiple,
       })
       .where(eq(productsTable.id, id))
       .returning(),
