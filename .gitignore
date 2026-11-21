@@ -69,3 +69,7 @@ artifacts/scratch_inspect.ts
 
 # Automatic database backups (contain shop data)
 backups/
+
+# Cloned external projects
+odoo/
+
