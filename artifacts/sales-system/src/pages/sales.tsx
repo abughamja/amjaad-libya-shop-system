@@ -2122,7 +2122,7 @@ export default function Sales() {
       )}
 
       {/* Tab Bar */}
-      <div className="flex items-center gap-2 px-6 py-3 border-b bg-card no-print shrink-0">
+      <div className="flex items-center gap-2 px-4 md:px-6 py-2.5 md:py-3 border-b bg-card no-print shrink-0 flex-wrap">
         <h1 className="text-xl font-bold text-foreground ml-4">المبيعات</h1>
         <button
           onClick={() => setTab("pos")}
@@ -2143,7 +2143,7 @@ export default function Sales() {
             </Badge>
           )}
         </button>
-        <div className="mr-auto flex items-center gap-2">
+        <div className="mr-auto flex items-center gap-2 flex-wrap">
           {/* USD Exchange Rate Quick Button */}
           <button
             type="button"
