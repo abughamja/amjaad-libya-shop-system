@@ -103,6 +103,35 @@ export const salaryRulesTable = sqliteTable("salary_rules", {
     .notNull(),
 });
 
+export const dailyFinanceSummariesTable = sqliteTable("daily_finance_summaries", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  date: text("date").notNull().unique(), // YYYY-MM-DD
+  totalSalesLyd: real("total_sales_lyd").notNull().default(0),
+  totalSalesUsd: real("total_sales_usd").notNull().default(0),
+  cashSalesLyd: real("cash_sales_lyd").notNull().default(0),
+  cardSalesLyd: real("card_sales_lyd").notNull().default(0),
+  transferSalesLyd: real("transfer_sales_lyd").notNull().default(0),
+  checkSalesLyd: real("check_sales_lyd").notNull().default(0),
+  returnsLyd: real("returns_lyd").notNull().default(0),
+  cashRefundsLyd: real("cash_refunds_lyd").notNull().default(0),
+  customerPaymentsLyd: real("customer_payments_lyd").notNull().default(0),
+  expensesLyd: real("expenses_lyd").notNull().default(0),
+  purchasesPaidLyd: real("purchases_paid_lyd").notNull().default(0),
+  supplierPaymentsLyd: real("supplier_payments_lyd").notNull().default(0),
+  netCashFlowLyd: real("net_cash_flow_lyd").notNull().default(0),
+  cogsLyd: real("cogs_lyd").notNull().default(0),
+  grossProfitLyd: real("gross_profit_lyd").notNull().default(0),
+  netProfitLyd: real("net_profit_lyd").notNull().default(0),
+  invoiceCount: integer("invoice_count").notNull().default(0),
+  notes: text("notes").notNull().default(""),
+  createdAt: text("created_at")
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull(),
+  updatedAt: text("updated_at")
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull(),
+});
+
 export const insertExpenseSchema = createInsertSchema(expensesTable).omit({
   id: true,
   createdAt: true,
@@ -128,6 +157,11 @@ export const insertSalaryRuleSchema = createInsertSchema(salaryRulesTable).omit(
   id: true,
   createdAt: true,
 });
+export const insertDailyFinanceSummarySchema = createInsertSchema(dailyFinanceSummariesTable).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
 
 export type InsertExpense = z.infer<typeof insertExpenseSchema>;
 export type Expense = typeof expensesTable.$inferSelect;
@@ -139,3 +173,5 @@ export type Budget = typeof budgetsTable.$inferSelect;
 export type InsertBudget = z.infer<typeof insertBudgetSchema>;
 export type SalaryRule = typeof salaryRulesTable.$inferSelect;
 export type InsertSalaryRule = z.infer<typeof insertSalaryRuleSchema>;
+export type DailyFinanceSummary = typeof dailyFinanceSummariesTable.$inferSelect;
+export type InsertDailyFinanceSummary = z.infer<typeof insertDailyFinanceSummarySchema>;

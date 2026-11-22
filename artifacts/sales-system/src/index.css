@@ -1,4 +1,27 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap");
+
+/* Offline local font fallbacks for standalone Electron execution */
+@font-face {
+  font-family: "Cairo";
+  src: local("Cairo"), local("Cairo-Regular"), local("Segoe UI"), local("Tahoma");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cairo";
+  src: local("Cairo SemiBold"), local("Cairo-SemiBold"), local("Segoe UI Semibold"), local("Tahoma");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cairo";
+  src: local("Cairo Bold"), local("Cairo-Bold"), local("Segoe UI Bold"), local("Tahoma");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -215,7 +238,7 @@
   --secondary-foreground: 210 40% 98%;
 
   --muted: 217 32% 17%;
-  --muted-foreground: 215 20.2% 65.1%;
+  --muted-foreground: 215 25% 75%;
 
   --accent: 217 32% 17%;
   --accent-foreground: 210 40% 98%;
@@ -400,8 +423,11 @@
 
 @media print {
   @page {
-    size: A4 portrait;
-    margin: 12mm;
+    size: auto;
+    margin: 6mm;
+  }
+  @page :first {
+    margin-top: 0;
   }
   body {
     background: white !important;
@@ -446,8 +472,9 @@
   }
   #print-invoice.print-receipt-mode {
     max-width: 78mm !important;
+    width: 78mm !important;
     margin: 0 auto !important;
-    padding: 2mm !important;
+    padding: 1.5mm !important;
   }
   .no-print,
   nav,

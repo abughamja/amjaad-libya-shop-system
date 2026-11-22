@@ -317,4 +317,128 @@ router.post("/hardware/print-test", requireAuth, async (req, res) => {
   }
 });
 
+// --- RS-232 Serial Scale Support ---
+export function parseScaleWeight(rawText: string): { weightKg: number; isStable: boolean; raw: string } {
+  const clean = rawText.trim();
+  const isStable = !/US|UNSTABLE|M/i.test(clean);
+  const match = clean.match(/([-+]?\s*\d+(?:\.\d+)?)\s*(kg|g|grm)?/i);
+  if (!match) {
+    return { weightKg: 0, isStable: false, raw: clean };
+  }
+  let val = parseFloat(match[1].replace(/\s+/g, ""));
+  if (isNaN(val)) val = 0;
+  const unit = (match[2] || "kg").toLowerCase();
+  if (unit === "g" || unit === "grm") {
+    val = val / 1000;
+  }
+  return { weightKg: Math.round(val * 1000) / 1000, isStable, raw: clean };
+}
+
+router.get("/hardware/scale/ports", requireAuth, async (req, res) => {
+  try {
+    const psScript = `[System.IO.Ports.SerialPort]::GetPortNames() | ConvertTo-Json`;
+    const { stdout } = await execFileAsync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript],
+      { timeout: 3000 }
+    );
+    let ports: string[] = [];
+    if (stdout && stdout.trim()) {
+      try {
+        const parsed = JSON.parse(stdout.trim());
+        ports = Array.isArray(parsed) ? parsed : [parsed];
+      } catch {
+        ports = stdout.trim().split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      }
+    }
+    res.json({ success: true, ports });
+  } catch (err: any) {
+    res.json({ success: true, ports: [] });
+  }
+});
+
+router.post("/hardware/scale/read", requireAuth, async (req, res) => {
+  await handleScaleRead(req, res);
+});
+
+router.all("/hardware/scale-weight", requireAuth, async (req, res) => {
+  await handleScaleRead(req, res);
+});
+
+async function handleScaleRead(req: any, res: any) {
+  const portName = String(req.body?.portName || req.query?.portName || "").trim();
+  const baudRate = Number(req.body?.baudRate || req.query?.baudRate) || 9600;
+  const timeoutMs = Math.min(5000, Math.max(500, Number(req.body?.timeoutMs || req.query?.timeoutMs) || 1500));
+
+  try {
+    let targetPort = portName;
+    if (!targetPort) {
+      const { stdout: portOut } = await execFileAsync(
+        "powershell.exe",
+        ["-NoProfile", "-Command", "[System.IO.Ports.SerialPort]::GetPortNames() | Select-Object -First 1"],
+        { timeout: 2000 }
+      );
+      targetPort = (portOut || "").trim();
+    }
+
+    if (!targetPort) {
+      res.status(404).json({ error: "لم يتم العثور على أي منفذ تسلسلي (COM Port) متصل بالميزان", weightKg: 0 });
+      return;
+    }
+
+    const psScript = `
+      $portName = "${targetPort}"
+      $baud = ${baudRate}
+      $to = ${timeoutMs}
+      $sp = New-Object System.IO.Ports.SerialPort $portName, $baud, [System.IO.Ports.Parity]::None, 8, [System.IO.Ports.StopBits]::One
+      $sp.ReadTimeout = $to
+      $sp.WriteTimeout = 1000
+      try {
+        $sp.Open()
+        $sp.DiscardInBuffer()
+        $sp.Write("W\`r\`n")
+        Start-Sleep -Milliseconds 150
+        $line = ""
+        try {
+          $line = $sp.ReadLine()
+        } catch {
+          $count = $sp.BytesToRead
+          if ($count -gt 0) {
+            $buf = New-Object byte[] $count
+            [void]$sp.Read($buf, 0, $count)
+            $line = [System.Text.Encoding]::ASCII.GetString($buf)
+          }
+        }
+        $line.Trim()
+      } finally {
+        if ($sp.IsOpen) { $sp.Close() }
+      }
+    `;
+
+    const { stdout } = await execFileAsync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript],
+      { timeout: timeoutMs + 2500 }
+    );
+
+    const raw = (stdout || "").trim();
+    const parsed = parseScaleWeight(raw);
+
+    res.json({
+      success: true,
+      port: targetPort,
+      raw,
+      weightKg: parsed.weightKg,
+      isStable: parsed.isStable,
+      unit: "kg",
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      error: "فشل قراءة الوزن من الميزان التسلسلي",
+      details: err.message,
+      weightKg: 0,
+    });
+  }
+}
+
 export default router;

@@ -98,7 +98,9 @@ router.post(
             status: "pending",
           })
           .returning(),
-        ...itemValues.map((iv) => db.insert(requisitionItemsTable).values(iv)),
+        ...(itemValues.length > 0
+          ? [db.insert(requisitionItemsTable).values(itemValues as any)]
+          : []),
       ] as any);
 
       const created = (insertedReq as (typeof requisitionsTable.$inferSelect)[])[0];

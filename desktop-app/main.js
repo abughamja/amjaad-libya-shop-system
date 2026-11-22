@@ -212,6 +212,107 @@ ipcMain.handle("get-printers", async (event) => {
   }
 });
 
+ipcMain.handle("read-scale-weight", async (event, args = {}) => {
+  return handleElectronScaleRead(args);
+});
+
+ipcMain.handle("scale-read-weight", async (event, args = {}) => {
+  return handleElectronScaleRead(args);
+});
+
+ipcMain.handle("scale-get-ports", async () => {
+  try {
+    const { stdout } = await execFileAsync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "[System.IO.Ports.SerialPort]::GetPortNames() | ConvertTo-Json"],
+      { timeout: 3000 }
+    );
+    let ports = [];
+    if (stdout && stdout.trim()) {
+      try {
+        const parsed = JSON.parse(stdout.trim());
+        ports = Array.isArray(parsed) ? parsed : [parsed];
+      } catch (e) {
+        ports = stdout.trim().split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      }
+    }
+    return { success: true, ports };
+  } catch (err) {
+    return { success: false, ports: [], error: err.message };
+  }
+});
+
+async function handleElectronScaleRead(args) {
+  const portName = String(args.portName || "").trim();
+  const baudRate = Number(args.baudRate) || 9600;
+  const timeoutMs = Math.min(5000, Math.max(500, Number(args.timeoutMs) || 1500));
+  try {
+    let targetPort = portName;
+    if (!targetPort) {
+      const { stdout: portOut } = await execFileAsync(
+        "powershell.exe",
+        ["-NoProfile", "-Command", "[System.IO.Ports.SerialPort]::GetPortNames() | Select-Object -First 1"],
+        { timeout: 2000 }
+      );
+      targetPort = (portOut || "").trim();
+    }
+    if (!targetPort) return { success: false, error: "No COM ports found", weightKg: 0 };
+
+    const psScript = `
+      $portName = "${targetPort}"
+      $baud = ${baudRate}
+      $to = ${timeoutMs}
+      $sp = New-Object System.IO.Ports.SerialPort $portName, $baud, [System.IO.Ports.Parity]::None, 8, [System.IO.Ports.StopBits]::One
+      $sp.ReadTimeout = $to
+      $sp.WriteTimeout = 1000
+      try {
+        $sp.Open()
+        $sp.DiscardInBuffer()
+        $sp.Write("W\`r\`n")
+        Start-Sleep -Milliseconds 150
+        $line = ""
+        try {
+          $line = $sp.ReadLine()
+        } catch {
+          $count = $sp.BytesToRead
+          if ($count -gt 0) {
+            $buf = New-Object byte[] $count
+            [void]$sp.Read($buf, 0, $count)
+            $line = [System.Text.Encoding]::ASCII.GetString($buf)
+          }
+        }
+        $line.Trim()
+      } finally {
+        if ($sp.IsOpen) { $sp.Close() }
+      }
+    `;
+
+    const { stdout } = await execFileAsync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript],
+      { timeout: timeoutMs + 2500 }
+    );
+    const raw = (stdout || "").trim();
+    const match = raw.match(/([-+]?\s*\d+(?:\.\d+)?)\s*(kg|g|grm)?/i);
+    let val = match ? parseFloat(match[1].replace(/\s+/g, "")) : 0;
+    if (isNaN(val)) val = 0;
+    const unit = (match && match[2] ? match[2] : "kg").toLowerCase();
+    if (unit === "g" || unit === "grm") val = val / 1000;
+    const isStable = !/US|UNSTABLE/i.test(raw);
+
+    return {
+      success: true,
+      port: targetPort,
+      raw,
+      weightKg: Math.round(val * 1000) / 1000,
+      isStable,
+      unit: "kg",
+    };
+  } catch (err) {
+    return { success: false, error: err.message, weightKg: 0 };
+  }
+}
+
   ipcMain.handle("print-silent", async (event, args = {}) => {
     const {
       printerName,

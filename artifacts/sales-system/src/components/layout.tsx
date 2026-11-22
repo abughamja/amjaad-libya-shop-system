@@ -445,9 +445,28 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-auto">
-          <div className="p-4 md:p-8 pb-24 md:pb-8">
-            <div className="max-w-6xl mx-auto">{children}</div>
+        <main
+          className={cn(
+            "flex-1 overflow-auto",
+            location === "/sales" && "overflow-hidden flex flex-col",
+          )}
+        >
+          <div
+            className={cn(
+              "p-4 md:p-8 pb-24 md:pb-8",
+              location === "/sales" &&
+                "p-2 md:p-3 pb-20 md:pb-3 max-w-none flex-1 flex flex-col min-h-0",
+            )}
+          >
+            <div
+              className={cn(
+                "max-w-6xl mx-auto",
+                location === "/sales" &&
+                  "max-w-none flex-1 flex flex-col min-h-0 w-full",
+              )}
+            >
+              {children}
+            </div>
           </div>
         </main>
 

@@ -202,8 +202,8 @@ async function runTest() {
     );
     const tableNames = tableRows.map((r) => String(r.name));
     assert(
-      tableNames.length === 47,
-      `Expected all 47 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
+      tableNames.length === 52,
+      `Expected all 52 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
     );
     const vaultsInit = dbQuery("SELECT COUNT(*) as c FROM vaults");
     assert(Number(vaultsInit[0].c) === 5, "5 default vaults seeded automatically");
@@ -857,7 +857,7 @@ async function runTest() {
     // STEP 18: JSON Backup Roundtrip, Clean `reset.ts` Truncation & Live-DB Safety Guard
     console.log("Step 18: Verifying JSON backup export/import, clean reset.ts & live-DB safety guard...");
     const backupExport = await apiFetch("/api/backup", token);
-    assert(backupExport.ok && backupExport.data?.data?.invoices?.length >= 3, "Full 47-table JSON backup exported");
+    assert(backupExport.ok && backupExport.data?.data?.invoices?.length >= 3, "Full 52-table JSON backup exported");
     const backupImport = await apiFetch("/api/backup/import", token, {
       method: "POST",
       body: backupExport.data,
@@ -924,7 +924,7 @@ async function runTest() {
       "reset.ts re-seeded admin, walk-in customer & all 5 default vaults",
     );
     passedSteps++;
-    console.log("  ✅ Step 18 Passed: JSON backup roundtrip, clean 47-table reset & safety guard verified.\n");
+    console.log("  ✅ Step 18 Passed: JSON backup roundtrip, clean 52-table reset & safety guard verified.\n");
 
     console.log("=================================================");
     console.log(`🎉 ALL ${passedSteps} INTEGRATION TEST STEPS PASSED (${passedSteps}/18)`);

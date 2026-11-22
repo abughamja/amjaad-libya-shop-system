@@ -780,6 +780,106 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE supplier_payments ADD COLUMN vault_id INTEGER;",
   "ALTER TABLE purchases ADD COLUMN vault_id INTEGER;",
   "ALTER TABLE invoice_returns ADD COLUMN vault_id INTEGER;",
+
+  // Multi-Warehouse & Internal Stock Transfers Schema Foundation (P2)
+  `CREATE TABLE IF NOT EXISTS warehouses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    code TEXT NOT NULL UNIQUE,
+    address TEXT,
+    phone TEXT,
+    is_default INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_warehouses_code ON warehouses(code);",
+
+  `CREATE TABLE IF NOT EXISTS warehouse_stock (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    warehouse_id INTEGER NOT NULL REFERENCES warehouses(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    stock REAL NOT NULL DEFAULT 0,
+    min_stock REAL NOT NULL DEFAULT 5,
+    max_stock REAL DEFAULT 100,
+    location_rack TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_wh_stock_unique ON warehouse_stock(warehouse_id, product_id);",
+  "CREATE INDEX IF NOT EXISTS idx_wh_stock_prod ON warehouse_stock(product_id);",
+
+  `CREATE TABLE IF NOT EXISTS stock_transfers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    transfer_number TEXT NOT NULL UNIQUE,
+    from_warehouse_id INTEGER NOT NULL REFERENCES warehouses(id),
+    to_warehouse_id INTEGER NOT NULL REFERENCES warehouses(id),
+    status TEXT NOT NULL DEFAULT 'draft',
+    notes TEXT NOT NULL DEFAULT '',
+    dispatched_by TEXT,
+    dispatched_at TEXT,
+    received_by TEXT,
+    received_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_transfers_num ON stock_transfers(transfer_number);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_transfers_from ON stock_transfers(from_warehouse_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_transfers_to ON stock_transfers(to_warehouse_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_transfers_status ON stock_transfers(status);",
+
+  `CREATE TABLE IF NOT EXISTS stock_transfer_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    transfer_id INTEGER NOT NULL REFERENCES stock_transfers(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(id),
+    quantity REAL NOT NULL DEFAULT 1,
+    unit_cost_lyd REAL NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT ''
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_transfer_items_trans ON stock_transfer_items(transfer_id);",
+  "CREATE INDEX IF NOT EXISTS idx_transfer_items_prod ON stock_transfer_items(product_id);",
+
+  // Seed default main warehouse if none exists
+  `INSERT OR IGNORE INTO warehouses (id, name, code, is_default, is_active)
+   VALUES (1, 'المستودع الرئيسي', 'WH-MAIN', 1, 1);`,
+
+  // Daily Financial Summaries Rollup Table (P2)
+  `CREATE TABLE IF NOT EXISTS daily_finance_summaries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL UNIQUE,
+    total_sales_lyd REAL NOT NULL DEFAULT 0,
+    total_sales_usd REAL NOT NULL DEFAULT 0,
+    cash_sales_lyd REAL NOT NULL DEFAULT 0,
+    card_sales_lyd REAL NOT NULL DEFAULT 0,
+    transfer_sales_lyd REAL NOT NULL DEFAULT 0,
+    check_sales_lyd REAL NOT NULL DEFAULT 0,
+    returns_lyd REAL NOT NULL DEFAULT 0,
+    cash_refunds_lyd REAL NOT NULL DEFAULT 0,
+    customer_payments_lyd REAL NOT NULL DEFAULT 0,
+    expenses_lyd REAL NOT NULL DEFAULT 0,
+    purchases_paid_lyd REAL NOT NULL DEFAULT 0,
+    supplier_payments_lyd REAL NOT NULL DEFAULT 0,
+    net_cash_flow_lyd REAL NOT NULL DEFAULT 0,
+    cogs_lyd REAL NOT NULL DEFAULT 0,
+    gross_profit_lyd REAL NOT NULL DEFAULT 0,
+    net_profit_lyd REAL NOT NULL DEFAULT 0,
+    invoice_count INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_finance_date ON daily_finance_summaries(date);",
+
+  // High-Performance Composite & Foreign Key Indexes (Audit P1 Optimizations)
+  "CREATE INDEX IF NOT EXISTS idx_pos_sessions_cashier_status ON pos_sessions(cashier_user_id, status);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_payments_vault ON invoice_payments(vault_id, created_at);",
+  "CREATE INDEX IF NOT EXISTS idx_transactions_created_type ON transactions(created_at, type, currency);",
+  "CREATE INDEX IF NOT EXISTS idx_transactions_type_currency ON transactions(type, currency, amount_lyd);",
+  "CREATE INDEX IF NOT EXISTS idx_expenses_created_category ON expenses(created_at, category);",
+  "CREATE INDEX IF NOT EXISTS idx_invoices_cust_type_created ON invoices(customer_id, type, created_at);",
+  "CREATE INDEX IF NOT EXISTS idx_purchases_created ON purchases(created_at);",
+  "CREATE INDEX IF NOT EXISTS idx_requisition_items_req ON requisition_items(requisition_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_movements_created ON stock_movements(created_at DESC);",
+  "CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);",
+  "CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(preferred_supplier_id);",
+  "CREATE INDEX IF NOT EXISTS idx_purchase_items_product ON purchase_items(product_id);",
 ];
 
 /**

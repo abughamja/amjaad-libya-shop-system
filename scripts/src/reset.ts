@@ -33,6 +33,11 @@ async function reset() {
 
   // SQLite tables in child-before-parent foreign-key order
   const tables = [
+    "daily_finance_summaries",
+    "stock_transfer_items",
+    "stock_transfers",
+    "warehouse_stock",
+    "warehouses",
     "purchase_landed_cost_lines",
     "purchase_landed_costs",
     "stock_scraps",
@@ -198,6 +203,12 @@ async function reset() {
       (5, 'DED', 'خصم غياب', 0, 0, 0),
       (6, 'DED', 'خصم تأخير', 0, 0, 0),
       (7, 'DED', 'جزاءات إدارية', 0, 0, 0)
+  `).catch(() => {});
+
+  // 6. Seed default main warehouse
+  await sqliteClient.execute(`
+    INSERT OR IGNORE INTO warehouses (id, name, code, is_default, is_active) VALUES
+      (1, 'المستودع الرئيسي', 'WH-MAIN', 1, 1)
   `).catch(() => {});
 
   // Ensure offline_sync_queue remains empty and compact into a single standalone .sqlite file

@@ -58,6 +58,7 @@ import {
   AlertTriangle,
   UserCheck,
   CreditCard,
+  Scale,
 } from "lucide-react";
 import { openWhatsApp, posInvoiceMessage } from "@/lib/whatsapp";
 import { useIsAdmin } from "@/lib/auth";
@@ -342,7 +343,7 @@ function CartQtyInput({
           onUpdateQty(item.product.id, parsed, item.packagingId);
         }
       }}
-      className="w-14 text-center text-xs border-x py-0.5 focus:outline-none pointer-events-auto font-mono font-bold"
+      className="h-9 w-14 text-center text-xs border-x py-1 focus:outline-none focus:ring-1 focus:ring-primary pointer-events-auto font-mono font-bold bg-background"
     />
   );
 }
@@ -776,18 +777,18 @@ export default function Sales() {
     [toast],
   );
 
-  const handleSearchKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key !== "Enter" || !products || !productSearch.trim()) return;
-      const q = productSearch.trim().toLowerCase();
+  const handleDirectBarcodeScan = useCallback(
+    async (rawCode: string) => {
+      if (!products || !rawCode.trim()) return;
+      const q = normalizeNumerals(rawCode).trim().toLowerCase();
 
-      // Check if the scanned barcode is an invoice barcode (e.g., INV00000001)
+      // 1. Check if the scanned barcode is an invoice barcode (e.g., INV00000001)
       if (q.startsWith("inv") && invoices) {
         const cleanId = q.replace(/^inv0*/i, "");
         const foundInv = invoices.find(
           (inv) =>
             String(inv.id) === cleanId ||
-            `inv${String(inv.id).padStart(8, "0")}` === q
+            `inv${String(inv.id).padStart(8, "0")}` === q,
         );
         if (foundInv) {
           setViewInvoiceId(foundInv.id);
@@ -801,7 +802,7 @@ export default function Sales() {
         }
       }
 
-      // Check if weight scale barcode (e.g. 9900012015004 -> prefix 99, item 12, weight 1.500kg)
+      // 2. Check if weight scale barcode (e.g. 9900012015004 -> prefix 99, item 12, weight 1.500kg)
       const scalePrefix = (localStorage.getItem("scale_barcode_prefix") || "99").toLowerCase();
       if (q.startsWith(scalePrefix) && q.length >= 12 && /^\d+$/.test(q)) {
         const itemCode = q.substring(scalePrefix.length, scalePrefix.length + 5).replace(/^0+/, "") || "0";
@@ -811,7 +812,7 @@ export default function Sales() {
           (p) =>
             (p.barcode && p.barcode.toLowerCase() === itemCode.toLowerCase()) ||
             ((p as any).sku && String((p as any).sku).toLowerCase() === itemCode.toLowerCase()) ||
-            String(p.id) === itemCode
+            String(p.id) === itemCode,
         );
         if (scaleMatch && weightKg > 0) {
           addToCart(scaleMatch, weightKg);
@@ -827,51 +828,169 @@ export default function Sales() {
         }
       }
 
+      // 3. Exact product barcode check
       const exactBarcode = products.find(
         (p) => p.barcode && p.barcode.toLowerCase() === q,
       );
-      const match =
-        exactBarcode ??
-        (filteredProducts.length === 1 ? filteredProducts[0] : null);
-      if (match) {
+      if (exactBarcode) {
+        addToCart(exactBarcode);
+        setProductSearch("");
+        setTimeout(() => searchRef.current?.focus(), 0);
+        setScanFlash(exactBarcode.name);
+        setTimeout(() => setScanFlash(null), 1200);
+        return;
+      }
+
+      // 4. Multi-packaging barcode check (PRIORITIZED BEFORE SUBSTRING MATCH!)
+      try {
+        const res: any = await apiFetch(`/packagings/by-barcode/${encodeURIComponent(q)}`).catch(() => null);
+        if (res?.packaging && res?.product) {
+          addPackagingToCart(res.product, res.packaging);
+          setProductSearch("");
+          setTimeout(() => searchRef.current?.focus(), 0);
+          setScanFlash(`${res.product.name} [${res.packaging.packageName}]`);
+          setTimeout(() => setScanFlash(null), 1200);
+          toast({
+            title: "تم مسح العبوة بنجاح",
+            description: `${res.product.name} — ${res.packaging.packageName} (${res.packaging.salePriceLyd} د.ل)`,
+          });
+          return;
+        }
+      } catch {
+        // Fall through to substring match
+      }
+
+      // 5. Fallback: single matching filtered product
+      if (filteredProducts.length === 1) {
+        const match = filteredProducts[0];
         addToCart(match);
         setProductSearch("");
         setTimeout(() => searchRef.current?.focus(), 0);
         setScanFlash(match.name);
         setTimeout(() => setScanFlash(null), 1200);
-      } else {
-        // Check multi-packaging barcode
-        apiFetch<any>(`/packagings/by-barcode/${encodeURIComponent(q)}`)
-          .then((res) => {
-            if (res?.packaging && res?.product) {
-              addPackagingToCart(res.product, res.packaging);
-              setProductSearch("");
-              setTimeout(() => searchRef.current?.focus(), 0);
-              setScanFlash(`${res.product.name} [${res.packaging.packageName}]`);
-              setTimeout(() => setScanFlash(null), 1200);
-              toast({
-                title: "تم مسح العبوة بنجاح",
-                description: `${res.product.name} — ${res.packaging.packageName} (${res.packaging.salePriceLyd} د.ل)`,
-              });
-              return;
-            }
-            toast({
-              variant: "destructive",
-              title: "لم يُعثر على المنتج أو الفاتورة",
-              description: `لا توجد نتيجة مطابقة للباركود: ${productSearch.trim()}`,
-            });
-          })
-          .catch(() => {
-            toast({
-              variant: "destructive",
-              title: "لم يُعثر على المنتج أو الفاتورة",
-              description: `لا توجد نتيجة مطابقة للباركود: ${productSearch.trim()}`,
-            });
-          });
+        return;
       }
+
+      toast({
+        variant: "destructive",
+        title: "لم يُعثر على المنتج أو الفاتورة",
+        description: `لا توجد نتيجة مطابقة للرمز: ${rawCode.trim()}`,
+      });
     },
-    [products, invoices, productSearch, filteredProducts, addToCart, addPackagingToCart, toast],
+    [products, invoices, filteredProducts, addToCart, addPackagingToCart, toast],
   );
+
+  const handleSearchKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== "Enter" || !productSearch.trim()) return;
+      void handleDirectBarcodeScan(productSearch.trim());
+    },
+    [handleDirectBarcodeScan, productSearch],
+  );
+
+  // Global rapid keypress listener for hardware barcode scanners (<45ms interval)
+  useEffect(() => {
+    if (tab !== "pos") return;
+    let scannerBuffer = "";
+    let lastKeyTimestamp = 0;
+
+    const onGlobalScannerKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const isSearchFocused = activeEl === searchRef.current;
+      const isOtherInput =
+        activeEl &&
+        !isSearchFocused &&
+        (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.isContentEditable);
+
+      const now = Date.now();
+      const interval = now - lastKeyTimestamp;
+      lastKeyTimestamp = now;
+
+      // Hardware scanners type at extremely high speeds (<45ms per keystroke)
+      if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (interval < 45) {
+          scannerBuffer += e.key;
+        } else {
+          scannerBuffer = e.key;
+        }
+      }
+
+      if (e.key === "Enter" && scannerBuffer.length >= 3) {
+        if (!isOtherInput && !isSearchFocused) {
+          e.preventDefault();
+          const scannedCode = scannerBuffer;
+          scannerBuffer = "";
+          void handleDirectBarcodeScan(scannedCode);
+        } else {
+          scannerBuffer = "";
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onGlobalScannerKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalScannerKeyDown);
+  }, [tab, handleDirectBarcodeScan]);
+
+  const [isReadingScale, setIsReadingScale] = useState(false);
+  const handleReadSerialScale = async (targetItem?: CartItem) => {
+    setIsReadingScale(true);
+    try {
+      let weightKg = 0;
+      // 1. Try Electron IPC
+      if (typeof window !== "undefined" && (window as any).require) {
+        try {
+          const { ipcRenderer } = (window as any).require("electron");
+          const res = await ipcRenderer.invoke("read-scale-weight");
+          if (res && res.success && Number(res.weightKg) > 0) {
+            weightKg = Number(res.weightKg);
+          }
+        } catch (e) {
+          console.warn("Electron scale IPC error, fallback to HTTP:", e);
+        }
+      }
+
+      // 2. Fallback to API route
+      if (weightKg <= 0) {
+        const res: any = await apiFetch("/api/hardware/scale-weight").catch(() => null);
+        if (res && Number(res.weightKg) > 0) {
+          weightKg = Number(res.weightKg);
+        }
+      }
+
+      if (weightKg > 0) {
+        const candidateItem =
+          targetItem ||
+          [...cart].reverse().find((i) => (i.product as any).unit === "كيلو جرام");
+
+        if (candidateItem) {
+          updateQty(candidateItem.product.id, weightKg, candidateItem.packagingId);
+          toast({
+            title: "تمت قراءة الوزن من الميزان ⚖️",
+            description: `${candidateItem.product.name}: ${weightKg.toFixed(3)} كجم`,
+          });
+        } else {
+          toast({
+            title: "تمت قراءة الوزن من الميزان ⚖️",
+            description: `الوزن المقروء: ${weightKg.toFixed(3)} كجم (اختر صنفاً يباع بالكيلو جرام لتطبيق الوزن)`,
+          });
+        }
+      } else {
+        toast({
+          title: "الميزان الإلكتروني",
+          description: "تعذر قراءة الوزن تلقائياً (تأكد من توصيل الميزان عبر منفذ RS-232 / USB وثبات الوزن على الصينية)",
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "خطأ في قراءة الميزان",
+        description: err?.message || "تأكد من إعدادات المنفذ التسلسلي للميزان",
+      });
+    } finally {
+      setIsReadingScale(false);
+      setTimeout(() => searchRef.current?.focus(), 50);
+    }
+  };
 
   const updateQty = (id: number, qty: number, packagingId?: number) => {
     if (isNaN(qty) || qty <= 0) return;
@@ -2143,6 +2262,16 @@ export default function Sales() {
                 >
                   <kbd className="font-mono">F10</kbd> فتح الدرج
                 </button>
+                <button
+                  type="button"
+                  onClick={() => void handleReadSerialScale()}
+                  disabled={isReadingScale}
+                  className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-300/40 cursor-pointer transition-colors font-semibold active:scale-95"
+                  title="قراءة الوزن مباشرة من ميزان الكاشير الإلكتروني (RS-232 / USB)"
+                >
+                  <Scale className="h-3 w-3" />
+                  <span>{isReadingScale ? "جاري الوزن..." : "قراءة الميزان ⚖️"}</span>
+                </button>
               </div>
               {categories && categories.length > 0 && (
                 <div className="flex gap-1.5 flex-wrap">
@@ -2305,16 +2434,17 @@ export default function Sales() {
                       </div>
                       <button
                         onClick={() => removeFromCart(item.product.id, item.packagingId)}
-                        className="text-red-400 hover:text-red-600 shrink-0"
+                        className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 hover:text-red-700 shrink-0 transition-colors active:scale-95"
+                        title="حذف من السلة"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="flex items-center border rounded overflow-hidden">
+                    <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
+                      <div className="flex items-center border rounded-lg overflow-hidden bg-background shadow-xs">
                         <button
                           type="button"
-                          className="px-1.5 py-0.5 bg-gray-200 hover:bg-gray-300 text-foreground"
+                          className="h-9 w-9 flex items-center justify-center bg-muted/60 hover:bg-muted active:scale-95 text-foreground transition-all cursor-pointer"
                           onClick={() => {
                             const step =
                               (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر"
@@ -2328,12 +2458,12 @@ export default function Sales() {
                             }
                           }}
                         >
-                          <Minus className="h-3 w-3" />
+                          <Minus className="h-3.5 w-3.5" />
                         </button>
                         <CartQtyInput item={item} onUpdateQty={updateQty} />
                         <button
                           type="button"
-                          className="px-1.5 py-0.5 bg-gray-200 hover:bg-gray-300 text-foreground"
+                          className="h-9 w-9 flex items-center justify-center bg-muted/60 hover:bg-muted active:scale-95 text-foreground transition-all cursor-pointer"
                           onClick={() => {
                             const step =
                               (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر"
@@ -2346,9 +2476,21 @@ export default function Sales() {
                             );
                           }}
                         >
-                          <Plus className="h-3 w-3" />
+                          <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
+                      {(item.product as any).unit === "كيلو جرام" && (
+                        <button
+                          type="button"
+                          onClick={() => void handleReadSerialScale(item)}
+                          disabled={isReadingScale}
+                          className="h-9 px-2 text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 border border-emerald-300/40 rounded-lg flex items-center gap-1 transition-all active:scale-95 cursor-pointer shrink-0"
+                          title="قراءة الوزن من ميزان الكاشير لهذا الصنف"
+                        >
+                          <Scale className="h-3.5 w-3.5" />
+                          <span>وزن ⚖️</span>
+                        </button>
+                      )}
                       <span className="text-xs text-muted-foreground">
                         {(item.product as any).unit === "كيلو جرام"
                           ? "كغ ×"

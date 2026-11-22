@@ -18,7 +18,7 @@ An Arabic (right-to-left), 100% offline point-of-sale and shop management system
 | **Finance (المالية المتقدمة والخزائن الموحدة)** | • **Unified Vault Cash Binding (محرك الخزائن الموحد)**: Zero cash leakage connecting all expenses, customer debt receipts, supplier disbursements, and POS cash sales/returns directly to `vaults.balance` atomically in `db.batch` with symmetric `transactions` audit records.<br>• **كشف حساب الشريك الموحد (Running Partner Statements)**: Real-time chronological statements with debit, credit, and running balance.<br>• **الميزانية التقديرية والمصروف الفعلي (Budget vs Actuals)**: Monthly budgets compared against deduplicated expenses, purchases, and payroll.<br>• **قائمة الدخل والأرباح الشاملة (P&L Income Statement)**: Gross sales, returns on return day, net revenue, AVCO COGS, gross profit, categorized operating expenses, and net profit.<br>• **الخزائن المتعددة والحسابات المصرفية (Multi-Vaults)**: 5 default vaults with atomic transfers.<br>• **كشف التدفقات النقدية (Cash Flow Statement)**: Deduplicated inflows and outflows. |
 | **Salaries, Payroll & Payslips (الرواتب وقسائم القبض)** | • **Dynamic Salary Rules (هيكل قواعد الرواتب)**: Configurable allowance and deduction rules (`salary_rules`, `payslip_lines`).<br>• **Official Printable Arabic Payslip (قسيمة راتب عربية رسمية)**: Dual-mode A4 and 80mm thermal receipt views with itemized gross earnings, deductions breakdown, net pay in Libyan Dinars (words and numbers), and dual signature blocks.<br>• **صرف السلف النقدية (Cash Advances)**: Atomic vault disbursement + `CASH_OUT` ledger entry (and full vault refund + `CASH_IN` if cancelled before settlement).<br>• **كشف حساب الموظف وتصدير Excel / واتساب**. |
 | **Reports (التقارير التحليلية)** | Inventory valuation (**FIFO vs AVCO**), **Tax Register** (Output vs Input tax), **Customer & Category Profitability**, **Customer & Supplier Ageing**, item profitability, cashier & peak-hour analytics, reorder suggestions, dead stock, and universal **UTF-8 BOM Excel (`.csv`)** + print exports. |
-| **Users, Security & Backups** | Mandatory JWT authentication (`app_secrets`); granular role-aware permissions (`getFirstPermittedRoute`) mirrored on the server; non-blocking Radix UI dialogs everywhere; full audit log; automatic daily `VACUUM INTO` database snapshots plus FK-safe 45-table JSON backup export and restore across all **47 SQLite tables**. |
+| **Users, Security & Backups** | Mandatory JWT authentication (`app_secrets`); granular role-aware permissions (`getFirstPermittedRoute`) mirrored on the server; non-blocking Radix UI dialogs everywhere; full audit log; automatic daily `VACUUM INTO` database snapshots + emergency pre-restore snapshot with auto-rollback, plus FK-safe JSON backup export and restore across all **52 SQLite tables**. |
 
 ---
 
@@ -64,7 +64,7 @@ artifacts/
 desktop-app/         Electron shell: starts the bundled API, loads the bundled frontend, handles native IPC
   bundled/           Built API + frontend synced here before packaging (never contains .sqlite or .env)
 lib/
-  db/                Drizzle SQLite schema (`sqlite-schema/*`) + 47-table self-bootstrapping `MIGRATIONS`
+  db/                Drizzle SQLite schema (`sqlite-schema/*`) + 52-table self-bootstrapping `MIGRATIONS`
   api-spec/          OpenAPI spec + Orval codegen config
   api-client-react/  Generated React Query hooks + fetch client
   api-zod/           Generated Zod validation schemas
@@ -93,12 +93,12 @@ pnpm.cmd run dev:frontend
    ```bash
    pnpm.cmd run test:system
    ```
-   *Boots the built API server on an ephemeral free port against an isolated 0-byte SQLite file in `os.tmpdir()`, verifying 47-table self-bootstrapping, JWT auth, GS1 EAN-13 check digits, package unpack, stock movement ledger integrity, metric decimal sales (`متر`), USD price tiers, `WALKIN_MUST_PAY`, `CREDIT_LIMIT`, Proforma non-deduction, FIFO debt settlements, rate repricing vs historical freezing, fractional returns, supplier overpayment `credit_lyd`, vault transfers, salary advances/payroll/settled locks, POS shift sessions & cash control, multi-tender split checkout, multi-packaging barcodes, scrap write-offs, auto-replenishment, penny-rounding landed costs, cash-flow & budget reports, JSON backup roundtrip, `reset.ts`, and deterministic temp-file cleanup.*
+   *Boots the built API server on an ephemeral free port against an isolated 0-byte SQLite file in `os.tmpdir()`, verifying 52-table self-bootstrapping, JWT auth, GS1 EAN-13 check digits, package unpack, stock movement ledger integrity, metric decimal sales (`متر`), USD price tiers, `WALKIN_MUST_PAY`, `CREDIT_LIMIT`, Proforma non-deduction, FIFO debt settlements, rate repricing vs historical freezing, fractional returns, supplier overpayment `credit_lyd`, vault transfers, salary advances/payroll/settled locks, POS shift sessions & cash control, multi-tender split checkout, multi-packaging barcodes, scrap write-offs, auto-replenishment, penny-rounding landed costs, cash-flow & budget reports, JSON backup roundtrip, `reset.ts`, and deterministic temp-file cleanup.*
 3. **Resetting to a clean Day-1 shop database** (protected by `CONFIRM_RESET=YES`):
    ```bash
    cross-env CONFIRM_RESET=YES pnpm.cmd run reset
    ```
-   *Truncates all 47 tables, resets `sqlite_sequence`, runs `VACUUM`, and seeds only `admin` (`admin123`), walk-in customer (`زبون نقدي (عام)`), default `company_settings`, and the 5 zero-balance `vaults`.*
+   *Truncates all 52 tables, resets `sqlite_sequence`, runs `VACUUM`, and seeds only `admin` (`admin123`), walk-in customer (`زبون نقدي (عام)`), default `company_settings`, and the 5 zero-balance `vaults`.*
 
 ### Building and updating the desktop app
 ```bash
@@ -116,7 +116,7 @@ node scripts/build-offline-pack.mjs
 `lib/db/src/index.ts` resolves the SQLite file in this order:
 1. `DATABASE_URL=file:<path>` (or `file:///...`)
 2. First existing non-empty `local_database.sqlite` walking up from the working directory (stopping at workspace root in dev).
-3. New `local_database.sqlite` in the application directory — automatically initialized from 0 bytes by `migrateDatabase()` (all 47 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
+3. New `local_database.sqlite` in the application directory — automatically initialized from 0 bytes by `migrateDatabase()` (all 52 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
 
 ### Environment variables
 | Variable | Purpose |

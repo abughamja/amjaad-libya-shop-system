@@ -12,6 +12,7 @@ import {
   invoicePaymentsTable,
   invoicePaymentAllocationsTable,
   vaultsTable,
+  transactionsTable,
 } from "@workspace/db";
 import { eq, asc, desc, sql, and, ne, inArray, type SQL } from "drizzle-orm";
 import { requireAuth, requirePermission, type AuthPayload } from "../middlewares/auth.js";
@@ -815,23 +816,46 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
         ? []
         : items
             .filter((item) => item.quantity - item.returnedQuantity > 0)
-            .flatMap((item) => [
-              db
-                .update(productsTable)
-                .set({ stock: sql`${productsTable.stock} + ${item.quantity - item.returnedQuantity}` })
-                .where(eq(productsTable.id, item.productId)),
-              stockMovement({
-                productId: item.productId,
-                change: item.quantity - item.returnedQuantity,
-                reason: "invoice_deleted",
-                refType: "invoice",
-                refId: id,
-                createdBy: req.user?.username,
-              }),
-            ])),
+            .flatMap((item) => {
+              const factor = item.containedUnits && Number(item.containedUnits) > 0 ? Number(item.containedUnits) : 1;
+              const remainingUnits = (item.quantity - item.returnedQuantity) * factor;
+              return [
+                db
+                  .update(productsTable)
+                  .set({ stock: sql`${productsTable.stock} + ${remainingUnits}` })
+                  .where(eq(productsTable.id, item.productId)),
+                stockMovement({
+                  productId: item.productId,
+                  change: remainingUnits,
+                  reason: "invoice_deleted",
+                  refType: "invoice",
+                  refId: id,
+                  createdBy: req.user?.username,
+                  note: item.packagingId ? `إلغاء بيع عبوة (معامل ${item.containedUnits || 1})` : "",
+                }),
+              ];
+            })),
       ...(returnIds.length
         ? [db.delete(invoiceReturnItemsTable).where(inArray(invoiceReturnItemsTable.returnId, returnIds))]
         : []),
+      ...(inv.type !== "Proforma" && Number(inv.paidLyd) > 0
+        ? [
+            db
+              .update(vaultsTable)
+              .set({ balance: sql`${vaultsTable.balance} - ${Number(inv.paidLyd)}` })
+              .where(eq(vaultsTable.id, inv.vaultId || 1)),
+            db.insert(transactionsTable).values({
+              type: "CASH_OUT",
+              amount: Number(inv.paidLyd),
+              currency: "LYD",
+              amountLyd: Number(inv.paidLyd),
+              amountUsd: Number(inv.exchangeRate) > 0 ? Number(inv.paidLyd) / Number(inv.exchangeRate) : 0,
+              exchangeRate: Number(inv.exchangeRate) || 7.0,
+              description: `إلغاء واسترداد مبيعات فاتورة محذوفة #${id}`,
+            }),
+          ]
+        : []),
+      db.delete(invoicePaymentAllocationsTable).where(eq(invoicePaymentAllocationsTable.invoiceId, id)),
       db.delete(invoicePaymentsTable).where(eq(invoicePaymentsTable.invoiceId, id)),
       db.delete(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id)),
       db.delete(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id)),
@@ -953,20 +977,25 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
           .set({ returnedQuantity: sql`${invoiceItemsTable.returnedQuantity} + ${l.qty}` })
           .where(eq(invoiceItemsTable.id, l.item.id)),
       ),
-      ...lines.flatMap((l) => [
-        db
-          .update(productsTable)
-          .set({ stock: sql`${productsTable.stock} + ${l.qty}` })
-          .where(eq(productsTable.id, l.item.productId)),
-        stockMovement({
-          productId: l.item.productId,
-          change: l.qty,
-          reason: "sale_return",
-          refType: "invoice",
-          refId: id,
-          createdBy: req.user?.username,
-        }),
-      ]),
+      ...lines.flatMap((l) => {
+        const factor = l.item.containedUnits && Number(l.item.containedUnits) > 0 ? Number(l.item.containedUnits) : 1;
+        const effectiveReturnUnits = l.qty * factor;
+        return [
+          db
+            .update(productsTable)
+            .set({ stock: sql`${productsTable.stock} + ${effectiveReturnUnits}` })
+            .where(eq(productsTable.id, l.item.productId)),
+          stockMovement({
+            productId: l.item.productId,
+            change: effectiveReturnUnits,
+            reason: "sale_return",
+            refType: "invoice",
+            refId: id,
+            createdBy: req.user?.username,
+            note: l.item.packagingId ? `إرجاع عبوة (معامل ${l.item.containedUnits || 1})` : "",
+          }),
+        ];
+      }),
       db
         .update(invoicesTable)
         .set({

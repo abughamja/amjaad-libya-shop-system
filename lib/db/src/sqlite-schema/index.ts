@@ -15,3 +15,4 @@ export * from "./product_packagings";
 export * from "./stock_scraps";
 export * from "./landed_costs";
 export * from "./pos_sessions";
+export * from "./warehouses";

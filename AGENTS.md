@@ -5,7 +5,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 ## Stack at a glance
 - **pnpm workspace**, TypeScript everywhere, Node 24.
 - **API**: `artifacts/api-server` — Express 5, bundled by esbuild (`build.mjs`) into `dist/index.mjs`. Entry `src/index.ts`: `migrateDatabase()` → `bootstrapDatabase()` → `initAuthSecret()` → `startBackupScheduler()` → listen on `127.0.0.1:38491`.
-- **DB**: `lib/db` — Drizzle ORM over `@libsql/client` (local SQLite file). Schema lives in `lib/db/src/sqlite-schema/*`. `MIGRATIONS` in `lib/db/src/index.ts` self-bootstraps all **47 SQLite tables** directly from a 0-byte SQLite file (no template DB required) and drops legacy cloud-sync triggers.
+- **DB**: `lib/db` — Drizzle ORM over `@libsql/client` (local SQLite file). Schema lives in `lib/db/src/sqlite-schema/*`. `MIGRATIONS` in `lib/db/src/index.ts` self-bootstraps all **52 SQLite tables** directly from a 0-byte SQLite file (no template DB required) and drops legacy cloud-sync triggers.
 - **Frontend**: `artifacts/sales-system` — React 19, Vite 7, Tailwind 4, shadcn/ui, TanStack Query, wouter (hash routing). Arabic UI, `dir="rtl"`. Non-blocking Radix `<Dialog>` / `<ConfirmDialog>` modals everywhere (zero native `window.alert`, `window.confirm`, or `window.prompt` so Electron never loses input focus), with role-aware entry routing (`getFirstPermittedRoute`).
 - **Desktop**: `desktop-app/main.js` — Electron; spawns `bundled/api-server/index.mjs`, loads `bundled/sales-system/index.html`, enforces in-window navigation guards, restores main-window keyboard/scanner focus after offscreen printing, and handles native spooler/raw thermal printing.
 - **Generated API client**: `lib/api-spec/openapi.yaml` → Orval → `lib/api-client-react` (hooks) and `lib/api-zod` (schemas). Newer endpoints are called directly via local `apiFetch` helpers.
@@ -14,8 +14,8 @@ Guide for coding agents and developers. Read this before changing code. `README.
 ## Where things are
 | Concern | File |
 |---|---|
-| Self-bootstrapping startup migrations (all 47 tables) | `lib/db/src/index.ts` → `MIGRATIONS` array + `migrateDatabase()` |
-| Drizzle SQLite tables (45 domain tables) | `lib/db/src/sqlite-schema/*.ts` |
+| Self-bootstrapping startup migrations (all 52 tables) | `lib/db/src/index.ts` → `MIGRATIONS` array + `migrateDatabase()` |
+| Drizzle SQLite tables (50 domain tables) | `lib/db/src/sqlite-schema/*.ts` |
 | Auth, JWT secret (`app_secrets`), permissions | `artifacts/api-server/src/middlewares/auth.ts` (`requireAuth`, `requirePermission`, `requireAdmin`) |
 | Pricing, rate, discounts, credit limit | `artifacts/api-server/src/lib/pricing.ts` |
 | Sales, quotes→sale, returns, delete | `artifacts/api-server/src/routes/invoices.ts` |

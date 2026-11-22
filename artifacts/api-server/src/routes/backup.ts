@@ -1,5 +1,7 @@
 import { Router } from "express";
-import { sqliteClient, migrateDatabase } from "@workspace/db";
+import fs from "fs";
+import path from "path";
+import { sqliteClient, migrateDatabase, localDbPath } from "@workspace/db";
 import { runBackup, getBackupStatus } from "../lib/backups.js";
 import { requireAuth, requireAdmin, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
@@ -55,6 +57,11 @@ const ALLOWED_TABLES = new Set([
   "payslip_lines",
   "invoice_payment_allocations",
   "purchase_payment_allocations",
+  "warehouses",
+  "warehouse_stock",
+  "stock_transfers",
+  "stock_transfer_items",
+  "daily_finance_summaries",
 ]);
 
 async function insertRows(tableName: string, rows?: any[]) {
@@ -218,6 +225,54 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
 });
 
 router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
+  let preRestoreSnapshotPath: string | null = null;
+  const tablesToDelete = [
+    "invoice_payment_allocations",
+    "purchase_payment_allocations",
+    "payslip_lines",
+    "salary_rules",
+    "purchase_landed_cost_lines",
+    "purchase_landed_costs",
+    "stock_scraps",
+    "product_packagings",
+    "invoice_payments",
+    "pos_cash_moves",
+    "pos_sessions",
+    "stocktaking_items",
+    "stocktaking_sessions",
+    "invoice_return_items",
+    "invoice_returns",
+    "product_price_tiers",
+    "parked_sales",
+    "exchange_rate_history",
+    "stock_movements",
+    "purchase_return_items",
+    "purchase_returns",
+    "invoice_items",
+    "purchase_items",
+    "requisition_items",
+    "salary_advances",
+    "salary_payments",
+    "customer_payments",
+    "supplier_payments",
+    "invoices",
+    "purchases",
+    "register_closures",
+    "transactions",
+    "expenses",
+    "budgets",
+    "vault_transfers",
+    "vaults",
+    "audit_logs",
+    "requisitions",
+    "employees",
+    "products",
+    "categories",
+    "suppliers",
+    "customers",
+    "company_settings",
+  ];
+
   try {
     const rawData = req.body.data || req.body;
     if (!rawData || typeof rawData !== "object") {
@@ -225,47 +280,20 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       return;
     }
 
+    // 1. Create emergency pre-restore snapshot before modifying database
+    try {
+      const backupDir = path.join(path.dirname(localDbPath), "backups");
+      fs.mkdirSync(backupDir, { recursive: true });
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      preRestoreSnapshotPath = path.join(backupDir, `pre-restore-${stamp}.sqlite`);
+      await sqliteClient.execute({ sql: `VACUUM INTO '${preRestoreSnapshotPath.replace(/'/g, "''")}'` });
+      req.log.info({ preRestoreSnapshotPath }, "Emergency pre-restore snapshot taken successfully");
+    } catch (snapErr) {
+      req.log.warn({ snapErr }, "Could not take pre-restore snapshot; proceeding with import");
+    }
+
     try {
       await query("PRAGMA foreign_keys = OFF");
-
-      const tablesToDelete = [
-        "invoice_payments",
-        "pos_cash_moves",
-        "pos_sessions",
-        "stocktaking_items",
-        "stocktaking_sessions",
-        "invoice_return_items",
-        "invoice_returns",
-        "product_price_tiers",
-        "parked_sales",
-        "exchange_rate_history",
-        "stock_movements",
-        "purchase_return_items",
-        "purchase_returns",
-        "invoice_items",
-        "purchase_items",
-        "requisition_items",
-        "salary_advances",
-        "salary_payments",
-        "customer_payments",
-        "supplier_payments",
-        "invoices",
-        "purchases",
-        "register_closures",
-        "transactions",
-        "expenses",
-        "budgets",
-        "vault_transfers",
-        "vaults",
-        "audit_logs",
-        "requisitions",
-        "employees",
-        "products",
-        "categories",
-        "suppliers",
-        "customers",
-        "company_settings",
-      ];
 
       if (Array.isArray(rawData.users) && rawData.users.length > 0) {
         tablesToDelete.push("users");
@@ -323,6 +351,14 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       await insertRows("pos_sessions", rawData.posSessions);
       await insertRows("pos_cash_moves", rawData.posCashMoves);
       await insertRows("invoice_payments", rawData.invoicePayments);
+      await insertRows("product_packagings", rawData.productPackagings);
+      await insertRows("stock_scraps", rawData.stockScraps);
+      await insertRows("purchase_landed_costs", rawData.purchaseLandedCosts);
+      await insertRows("purchase_landed_cost_lines", rawData.purchaseLandedCostLines);
+      await insertRows("salary_rules", rawData.salaryRules);
+      await insertRows("payslip_lines", rawData.payslipLines);
+      await insertRows("invoice_payment_allocations", rawData.invoicePaymentAllocations);
+      await insertRows("purchase_payment_allocations", rawData.purchasePaymentAllocations);
     } finally {
       await query("PRAGMA foreign_keys = ON");
     }
@@ -337,10 +373,41 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       description: "تم استيراد نسخة احتياطية واستعادة النظام بنجاح",
     });
 
-    res.json({ success: true, message: "تم استيراد النسخة الاحتياطية بنجاح" });
-  } catch (err) {
-    req.log.error(err);
-    res.status(500).json({ error: "فشل استيراد النسخة الاحتياطية" });
+    res.json({ success: true, message: "تم استيراد النسخة الاحتياطية بنجاح", preRestoreSnapshot: preRestoreSnapshotPath });
+  } catch (err: any) {
+    req.log.error(err, "Backup restore failed");
+
+    // Auto-revert from emergency pre-restore snapshot if available
+    let autoReverted = false;
+    if (preRestoreSnapshotPath && fs.existsSync(preRestoreSnapshotPath)) {
+      try {
+        await query("PRAGMA foreign_keys = OFF");
+        await query(`ATTACH DATABASE '${preRestoreSnapshotPath.replace(/'/g, "''")}' AS pre_restore_db`);
+        for (const tbl of tablesToDelete) {
+          try {
+            await query(`DELETE FROM main."${tbl}"`);
+            await query(`INSERT INTO main."${tbl}" SELECT * FROM pre_restore_db."${tbl}"`);
+          } catch (revertTblErr) {
+            console.error(`Error rolling back table ${tbl}:`, revertTblErr);
+          }
+        }
+        await query("DETACH DATABASE pre_restore_db");
+        await query("PRAGMA foreign_keys = ON");
+        autoReverted = true;
+        req.log.warn({ preRestoreSnapshotPath }, "Auto-reverted database from emergency pre-restore snapshot after import failure");
+      } catch (rollbackErr) {
+        req.log.error(rollbackErr, "Failed automatic rollback from pre-restore snapshot");
+      }
+    }
+
+    res.status(500).json({
+      error: autoReverted
+        ? "فشل استيراد النسخة الاحتياطية — تم التراجع التلقائي واستعادة قاعدة البيانات إلى حالتها السابقة بنجاح"
+        : "فشل استيراد النسخة الاحتياطية",
+      autoReverted,
+      preRestoreSnapshot: preRestoreSnapshotPath,
+      details: err?.message || String(err),
+    });
   }
 });
 

@@ -426,6 +426,24 @@ router.delete("/purchases/:id", requireAuth, requirePermission("purchases", "can
       ...(returnIds.length
         ? [db.delete(purchaseReturnItemsTable).where(inArray(purchaseReturnItemsTable.returnId, returnIds))]
         : []),
+      ...(Number(purchase.paidLyd) > 0
+        ? [
+            db
+              .update(vaultsTable)
+              .set({ balance: sql`${vaultsTable.balance} + ${Number(purchase.paidLyd)}` })
+              .where(eq(vaultsTable.id, purchase.vaultId || 1)),
+            db.insert(transactionsTable).values({
+              type: "CASH_IN",
+              amount: Number(purchase.paidLyd),
+              currency: "LYD",
+              amountLyd: Number(purchase.paidLyd),
+              amountUsd: Number(purchase.exchangeRate) > 0 ? Number(purchase.paidLyd) / Number(purchase.exchangeRate) : 0,
+              exchangeRate: Number(purchase.exchangeRate) || 7.0,
+              description: `استرداد نقدي لحذف فاتورة شراء #${id}`,
+            }),
+          ]
+        : []),
+      db.delete(purchasePaymentAllocationsTable).where(eq(purchasePaymentAllocationsTable.purchaseId, id)),
       db.delete(purchaseReturnsTable).where(eq(purchaseReturnsTable.purchaseId, id)),
       db.delete(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, id)),
       db.delete(purchasesTable).where(eq(purchasesTable.id, id)),

@@ -732,11 +732,12 @@ router.post("/register/sessions/open", requireAuth, async (req, res) => {
       }
     }
 
-    // Generate unique session number POS-YYYYMMDD-XXXX
-    const countRes = await sqliteClient.execute("SELECT COUNT(*) AS cnt FROM pos_sessions");
-    const count = Number((countRes.rows[0] as any)?.cnt || 0) + 1;
-    const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    const sessionNumber = `POS-${datePart}-${String(count).padStart(4, "0")}`;
+    // Generate unique resilient session number POS-YYYYMMDD-HHMMSS-XXX
+    const now = new Date();
+    const datePart = now.toISOString().slice(0, 10).replace(/-/g, "");
+    const timePart = now.toISOString().slice(11, 19).replace(/:/g, "");
+    const randomHex = Math.floor(Math.random() * 0xfff).toString(16).toUpperCase().padStart(3, "0");
+    const sessionNumber = `POS-${datePart}-${timePart}-${randomHex}`;
 
     const [inserted] = await db
       .insert(posSessionsTable)

@@ -2060,11 +2060,14 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
 
     // Returns on cash invoices
     const dayReturns = sumReturns(await returnsByDay(startDate, endDate, normalizePaymentMethod));
-    const cashRefundsLyd = dayReturns.refundByMethod.CASH?.lyd ?? 0;
-    const cashRefundsUsd = dayReturns.refundByMethod.CASH?.usd ?? 0;
+    const cashRefundsLyd = round2(dayReturns.refundByMethod.CASH?.lyd ?? 0);
+    const cashRefundsUsd = round2(dayReturns.refundByMethod.CASH?.usd ?? 0);
 
-    const netCashSalesLyd = Number((cashSalesRes.rows[0] as any)?.total_gross_cash || 0) - cashRefundsLyd;
-    const netCashSalesUsd = Number((cashSalesRes.rows[0] as any)?.total_gross_cash_usd || 0) - cashRefundsUsd;
+    const grossCashSalesLyd = round2(Number((cashSalesRes.rows[0] as any)?.total_gross_cash || 0));
+    const grossCashSalesUsd = round2(Number((cashSalesRes.rows[0] as any)?.total_gross_cash_usd || 0));
+
+    const netCashSalesLyd = round2(grossCashSalesLyd - cashRefundsLyd);
+    const netCashSalesUsd = round2(grossCashSalesUsd - cashRefundsUsd);
 
     // 2. Inflows from Customer Debt Cash Payments
     const debtCashRes = await sqliteClient.execute({
@@ -2111,9 +2114,10 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     const transferSalesLyd = Number((nonCashRes.rows.find((r: any) => r.payment_method === 'BANK_TRANSFER') as any)?.amount_lyd || 0);
     const checkSalesLyd = Number((nonCashRes.rows.find((r: any) => r.payment_method === 'CERTIFIED_CHECK') as any)?.amount_lyd || 0);
 
-    // Total Operating Inflows
-    const totalInflowLyd = netCashSalesLyd + debtCashLyd + txInLyd;
-    const totalInflowUsd = netCashSalesUsd + debtCashUsd + txInUsd;
+    // Total Operating Inflows (Gross cash sales + customer collections + manual deposits)
+    // cashRefundsLyd is accounted for under outflows, ensuring zero double-deduction.
+    const totalInflowLyd = round2(grossCashSalesLyd + debtCashLyd + txInLyd);
+    const totalInflowUsd = round2(grossCashSalesUsd + debtCashUsd + txInUsd);
 
     // 4. Outflows: Cash Expenses
     const expRes = await sqliteClient.execute({
@@ -2209,32 +2213,34 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     const txOutUsd = Number((txOutRes.rows[0] as any)?.total_tx_out_usd || 0);
 
     // Total Operating Outflows (Zero double-counting of supplier payments)
-    const purchasesPaidLyd = initialPurchasesPaidLyd;
-    const purchasesPaidUsd = initialPurchasesPaidUsd;
-    const totalOutflowLyd = expensesLyd + purchasesPaidLyd + suppPayLyd + txOutLyd + cashRefundsLyd;
-    const totalOutflowUsd = expensesUsd + purchasesPaidUsd + suppPayUsd + txOutUsd + cashRefundsUsd;
+    const purchasesPaidLyd = round2(initialPurchasesPaidLyd);
+    const purchasesPaidUsd = round2(initialPurchasesPaidUsd);
+    const totalOutflowLyd = round2(expensesLyd + purchasesPaidLyd + suppPayLyd + txOutLyd + cashRefundsLyd);
+    const totalOutflowUsd = round2(expensesUsd + purchasesPaidUsd + suppPayUsd + txOutUsd + cashRefundsUsd);
 
     // Net Cash Flow
-    const netCashFlowLyd = totalInflowLyd - totalOutflowLyd;
-    const netCashFlowUsd = totalInflowUsd - totalOutflowUsd;
+    const netCashFlowLyd = round2(totalInflowLyd - totalOutflowLyd);
+    const netCashFlowUsd = round2(totalInflowUsd - totalOutflowUsd);
 
     res.json({
       startDate,
       endDate,
       usdRate,
       inflows: {
-        salesCashLyd: netCashSalesLyd,
-        salesCardLyd: cardSalesLyd,
-        salesTransferLyd: transferSalesLyd,
-        salesCheckLyd: checkSalesLyd,
-        customerPaymentsLyd: debtCashLyd,
-        manualDepositsLyd: txInLyd,
+        salesCashLyd: grossCashSalesLyd,
+        grossCashSalesLyd,
+        grossCashSalesUsd,
+        salesCardLyd: round2(cardSalesLyd),
+        salesTransferLyd: round2(transferSalesLyd),
+        salesCheckLyd: round2(checkSalesLyd),
+        customerPaymentsLyd: round2(debtCashLyd),
+        manualDepositsLyd: round2(txInLyd),
         netCashSalesLyd,
         netCashSalesUsd,
-        debtCashLyd,
-        debtCashUsd,
-        txInLyd,
-        txInUsd,
+        debtCashLyd: round2(debtCashLyd),
+        debtCashUsd: round2(debtCashUsd),
+        txInLyd: round2(txInLyd),
+        txInUsd: round2(txInUsd),
         totalInflowLyd,
         totalInflowsLyd: totalInflowLyd,
         totalInflowUsd,
@@ -2242,15 +2248,15 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
       },
       outflows: {
         purchasesPaidLyd,
-        supplierPaymentsLyd: suppPayLyd,
-        expensesLyd,
-        manualWithdrawalsLyd: txOutLyd,
-        customerRefundsLyd: cashRefundsLyd,
-        expensesUsd,
-        suppPayLyd,
-        suppPayUsd,
-        txOutLyd,
-        txOutUsd,
+        supplierPaymentsLyd: round2(suppPayLyd),
+        expensesLyd: round2(expensesLyd),
+        manualWithdrawalsLyd: round2(txOutLyd),
+        customerRefundsLyd: round2(cashRefundsLyd),
+        expensesUsd: round2(expensesUsd),
+        suppPayLyd: round2(suppPayLyd),
+        suppPayUsd: round2(suppPayUsd),
+        txOutLyd: round2(txOutLyd),
+        txOutUsd: round2(txOutUsd),
         totalOutflowLyd,
         totalOutflowsLyd: totalOutflowLyd,
         totalOutflowUsd,
@@ -2449,7 +2455,7 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
     }
 
     if (partnerType === "supplier") {
-      const [supRes, purRows, retRows, payRows] = await Promise.all([
+      const [supRes, purRows, retRows, payRows, upfrontRows] = await Promise.all([
         sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [partnerId] }),
         sqliteClient.execute({
           sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
@@ -2463,12 +2469,21 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM supplier_payments WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
           args: [partnerId],
         }),
+        sqliteClient.execute({
+          sql: "SELECT purchase_id, amount_lyd FROM purchase_payment_allocations WHERE supplier_id = ? AND payment_id IS NULL",
+          args: [partnerId],
+        }),
       ]);
       if (!supRes.rows.length) {
         res.status(404).json({ error: "المورد غير موجود" });
         return;
       }
       const supplier = supRes.rows[0] as any;
+      const upfrontMap = new Map<number, number>();
+      for (const r of upfrontRows.rows as any[]) {
+        upfrontMap.set(Number(r.purchase_id), Number(r.amount_lyd || 0));
+      }
+
       const events: { date: string; type: "PURCHASE" | "RETURN" | "PAYMENT"; row: any }[] = [];
       for (const pur of purRows.rows as any[]) events.push({ date: pur.created_at, type: "PURCHASE", row: pur });
       for (const ret of retRows.rows as any[]) events.push({ date: ret.created_at, type: "RETURN", row: ret });
@@ -2483,9 +2498,13 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
         let docNum = "";
         if (ev.type === "PURCHASE") {
           credit = Number(ev.row.total_lyd || 0);
+          const upfrontPaid = upfrontMap.has(Number(ev.row.id))
+            ? (upfrontMap.get(Number(ev.row.id)) || 0)
+            : (payRows.rows.length === 0 ? Number(ev.row.paid_lyd || 0) : 0);
+          debit = round2(upfrontPaid);
           docNum = `PUR-${ev.row.id}`;
-          desc = `فاتورة مشتريات #${ev.row.id}`;
-          running += credit;
+          desc = `فاتورة مشتريات #${ev.row.id}${debit > 0 ? ` (مدفوع نقداً عند الشراء: ${debit.toFixed(2)} د.ل)` : ""}`;
+          running += (credit - debit);
         } else if (ev.type === "RETURN") {
           debit = Number(ev.row.value_lyd || 0);
           docNum = `PRET-${ev.row.id}`;
@@ -2586,6 +2605,174 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
     }
   } catch (err) {
     req.log.error({ err }, "Partner ledger error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+/* ─────────────── Daily Financial Rollup Summaries (P2) ─────────────── */
+
+router.get("/finance/daily-summaries", requireAuth, requirePermission("finance"), async (req, res) => {
+  try {
+    const from = String(req.query.from || req.query.startDate || "");
+    const to = String(req.query.to || req.query.endDate || "");
+    let sqlQuery = "SELECT * FROM daily_finance_summaries";
+    const args: any[] = [];
+    if (from && to) {
+      sqlQuery += " WHERE date >= ? AND date <= ?";
+      args.push(from, to);
+    } else if (from) {
+      sqlQuery += " WHERE date >= ?";
+      args.push(from);
+    }
+    sqlQuery += " ORDER BY date DESC LIMIT 100";
+    const rows = (await sqliteClient.execute({ sql: sqlQuery, args })).rows;
+    res.json(rows);
+  } catch (err) {
+    req.log.error({ err }, "Get daily finance summaries error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("finance"), async (req, res) => {
+  try {
+    const targetDate = String(req.body.date || new Date().toISOString().slice(0, 10));
+
+    // Calculate aggregated metrics for targetDate
+    const [salesRow] = (await sqliteClient.execute({
+      sql: `SELECT 
+              ROUND(COALESCE(SUM(total_lyd), 0), 2) as total_sales_lyd,
+              ROUND(COALESCE(SUM(total_usd), 0), 2) as total_sales_usd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd ELSE 0 END), 0), 2) as cash_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_CARD' THEN paid_lyd ELSE 0 END), 0), 2) as card_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_TRANSFER' THEN paid_lyd ELSE 0 END), 0), 2) as transfer_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CERTIFIED_CHECK' THEN paid_lyd ELSE 0 END), 0), 2) as check_sales_lyd,
+              COUNT(id) as invoice_count
+            FROM invoices 
+            WHERE ${localDate("created_at")} = ? AND type != 'Proforma'`,
+      args: [targetDate],
+    })).rows as any[];
+
+    const [returnsRow] = (await sqliteClient.execute({
+      sql: `SELECT 
+              ROUND(COALESCE(SUM(value_lyd), 0), 2) as returns_lyd,
+              ROUND(COALESCE(SUM(refund_lyd), 0), 2) as cash_refunds_lyd
+            FROM invoice_returns 
+            WHERE ${localDate("created_at")} = ?`,
+      args: [targetDate],
+    })).rows as any[];
+
+    const [cogsRow] = (await sqliteClient.execute({
+      sql: `SELECT 
+              ROUND(COALESCE(SUM(ii.quantity * ii.unit_cost_lyd), 0), 2) as cogs_lyd
+            FROM invoice_items ii
+            JOIN invoices i ON i.id = ii.invoice_id
+            WHERE ${localDate("i.created_at")} = ? AND i.type != 'Proforma'`,
+      args: [targetDate],
+    })).rows as any[];
+
+    const [custPayRow] = (await sqliteClient.execute({
+      sql: `SELECT ROUND(COALESCE(SUM(amount_lyd), 0), 2) as customer_payments_lyd
+            FROM customer_payments
+            WHERE ${localDate("created_at")} = ?`,
+      args: [targetDate],
+    })).rows as any[];
+
+    const [expRow] = (await sqliteClient.execute({
+      sql: `SELECT ROUND(COALESCE(SUM(amount_lyd), 0), 2) as expenses_lyd
+            FROM expenses
+            WHERE ${localDate("created_at")} = ?`,
+      args: [targetDate],
+    })).rows as any[];
+
+    const [purRow] = (await sqliteClient.execute({
+      sql: `SELECT ROUND(COALESCE(SUM(paid_lyd), 0), 2) as purchases_paid_lyd
+            FROM purchases
+            WHERE ${localDate("created_at")} = ?`,
+      args: [targetDate],
+    })).rows as any[];
+
+    const [suppPayRow] = (await sqliteClient.execute({
+      sql: `SELECT ROUND(COALESCE(SUM(amount_lyd), 0), 2) as supplier_payments_lyd
+            FROM supplier_payments
+            WHERE ${localDate("created_at")} = ?`,
+      args: [targetDate],
+    })).rows as any[];
+
+    const totalSalesLyd = Number(salesRow?.total_sales_lyd || 0);
+    const returnsLyd = Number(returnsRow?.returns_lyd || 0);
+    const cogsLyd = Number(cogsRow?.cogs_lyd || 0);
+    const expensesLyd = Number(expRow?.expenses_lyd || 0);
+    const grossProfitLyd = round2(totalSalesLyd - returnsLyd - cogsLyd);
+    const netProfitLyd = round2(grossProfitLyd - expensesLyd);
+
+    const cashSalesLyd = Number(salesRow?.cash_sales_lyd || 0);
+    const cashRefundsLyd = Number(returnsRow?.cash_refunds_lyd || 0);
+    const customerPaymentsLyd = Number(custPayRow?.customer_payments_lyd || 0);
+    const purchasesPaidLyd = Number(purRow?.purchases_paid_lyd || 0);
+    const supplierPaymentsLyd = Number(suppPayRow?.supplier_payments_lyd || 0);
+
+    const netCashFlowLyd = round2(
+      (cashSalesLyd + customerPaymentsLyd) - (expensesLyd + purchasesPaidLyd + supplierPaymentsLyd + cashRefundsLyd)
+    );
+
+    await sqliteClient.execute({
+      sql: `INSERT INTO daily_finance_summaries (
+              date, total_sales_lyd, total_sales_usd, cash_sales_lyd, card_sales_lyd,
+              transfer_sales_lyd, check_sales_lyd, returns_lyd, cash_refunds_lyd,
+              customer_payments_lyd, expenses_lyd, purchases_paid_lyd, supplier_payments_lyd,
+              net_cash_flow_lyd, cogs_lyd, gross_profit_lyd, net_profit_lyd, invoice_count,
+              notes, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            ON CONFLICT(date) DO UPDATE SET
+              total_sales_lyd = excluded.total_sales_lyd,
+              total_sales_usd = excluded.total_sales_usd,
+              cash_sales_lyd = excluded.cash_sales_lyd,
+              card_sales_lyd = excluded.card_sales_lyd,
+              transfer_sales_lyd = excluded.transfer_sales_lyd,
+              check_sales_lyd = excluded.check_sales_lyd,
+              returns_lyd = excluded.returns_lyd,
+              cash_refunds_lyd = excluded.cash_refunds_lyd,
+              customer_payments_lyd = excluded.customer_payments_lyd,
+              expenses_lyd = excluded.expenses_lyd,
+              purchases_paid_lyd = excluded.purchases_paid_lyd,
+              supplier_payments_lyd = excluded.supplier_payments_lyd,
+              net_cash_flow_lyd = excluded.net_cash_flow_lyd,
+              cogs_lyd = excluded.cogs_lyd,
+              gross_profit_lyd = excluded.gross_profit_lyd,
+              net_profit_lyd = excluded.net_profit_lyd,
+              invoice_count = excluded.invoice_count,
+              updated_at = datetime('now')`,
+      args: [
+        targetDate,
+        totalSalesLyd,
+        Number(salesRow?.total_sales_usd || 0),
+        cashSalesLyd,
+        Number(salesRow?.card_sales_lyd || 0),
+        Number(salesRow?.transfer_sales_lyd || 0),
+        Number(salesRow?.check_sales_lyd || 0),
+        returnsLyd,
+        cashRefundsLyd,
+        customerPaymentsLyd,
+        expensesLyd,
+        purchasesPaidLyd,
+        supplierPaymentsLyd,
+        netCashFlowLyd,
+        cogsLyd,
+        grossProfitLyd,
+        netProfitLyd,
+        Number(salesRow?.invoice_count || 0),
+        `Rollup generated on ${new Date().toISOString()}`,
+      ],
+    });
+
+    const [updatedRow] = (await sqliteClient.execute({
+      sql: "SELECT * FROM daily_finance_summaries WHERE date = ?",
+      args: [targetDate],
+    })).rows;
+
+    res.json(updatedRow);
+  } catch (err) {
+    req.log.error({ err }, "Rollup daily finance summary error");
     res.status(500).json({ error: "Server error" });
   }
 });

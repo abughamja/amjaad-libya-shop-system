@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import {
   productsTable,
+  productPackagingsTable,
   categoriesTable,
   productPriceTiersTable,
   stockMovementsTable,
@@ -35,13 +36,15 @@ function generateBarcode(): string {
 async function getUniqueBarcode(requested?: string): Promise<string> {
   if (requested && requested.trim().length > 0) {
     const trimmed = requested.trim();
-    const [exists] = await db.select().from(productsTable).where(eq(productsTable.barcode, trimmed));
-    if (!exists) return trimmed;
+    const [existsProd] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.barcode, trimmed));
+    const [existsPkg] = await db.select({ id: productPackagingsTable.id }).from(productPackagingsTable).where(eq(productPackagingsTable.barcode, trimmed));
+    if (!existsProd && !existsPkg) return trimmed;
   }
   while (true) {
     const candidate = generateBarcode();
-    const [exists] = await db.select().from(productsTable).where(eq(productsTable.barcode, candidate));
-    if (!exists) return candidate;
+    const [existsProd] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.barcode, candidate));
+    const [existsPkg] = await db.select({ id: productPackagingsTable.id }).from(productPackagingsTable).where(eq(productPackagingsTable.barcode, candidate));
+    if (!existsProd && !existsPkg) return candidate;
   }
 }
 
@@ -125,13 +128,21 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
     const inputBarcode = req.body.barcode ? String(req.body.barcode).trim() : "";
     let barcode: string;
     if (inputBarcode.length > 0) {
-      // Check if requested barcode is already taken
+      // Check if requested barcode is already taken by product or packaging
       const [existingWithBarcode] = await db
         .select()
         .from(productsTable)
         .where(eq(productsTable.barcode, inputBarcode));
       if (existingWithBarcode) {
         res.status(409).json({ error: `الباركود ${inputBarcode} مستخدم مسبقاً للمنتج "${existingWithBarcode.name}"` });
+        return;
+      }
+      const [existingPkg] = await db
+        .select()
+        .from(productPackagingsTable)
+        .where(eq(productPackagingsTable.barcode, inputBarcode));
+      if (existingPkg) {
+        res.status(409).json({ error: `الباركود ${inputBarcode} مستخدم مسبقاً لعبوة تغليف (${existingPkg.packageName})` });
         return;
       }
       barcode = inputBarcode;
@@ -252,6 +263,14 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
         .where(eq(productsTable.barcode, barcode));
       if (dup && dup.id !== id) {
         res.status(409).json({ error: `الباركود ${barcode} مستخدم مسبقاً للمنتج "${dup.name}"` });
+        return;
+      }
+      const [existingPkg] = await db
+        .select()
+        .from(productPackagingsTable)
+        .where(eq(productPackagingsTable.barcode, barcode));
+      if (existingPkg) {
+        res.status(409).json({ error: `الباركود ${barcode} مستخدم مسبقاً لعبوة تغليف (${existingPkg.packageName})` });
         return;
       }
     }
