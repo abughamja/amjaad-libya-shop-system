@@ -35,6 +35,9 @@ Guide for coding agents and developers. Read this before changing code. `README.
 | Automatic snapshots & FK-safe `ALLOWED_TABLES` JSON backup/restore | `artifacts/api-server/src/lib/backups.ts`, `artifacts/api-server/src/routes/backup.ts` |
 | Audit log | `artifacts/api-server/src/audit.ts` (`logAudit`) |
 | POS screen | `artifacts/sales-system/src/pages/sales.tsx` |
+| RS-232 serial weight scales (CAS / Mettler-Toledo) | `artifacts/api-server/src/routes/hardware.ts`, `desktop-app/main.js`, `artifacts/sales-system/src/pages/sales.tsx` |
+| Multi-warehouse stock transfers | `lib/db/src/sqlite-schema/warehouses.ts`, `lib/db/src/index.ts` |
+| High-scale daily financial summaries rollups | `artifacts/api-server/src/routes/finance.ts`, `lib/db/src/sqlite-schema/finance.ts` |
 | Non-blocking confirmation & numeric input primitives | `artifacts/sales-system/src/components/confirm-dialog.tsx`, `components/numeric-input.tsx` |
 | Open package / Break bulk (تجزئة العلب) | `artifacts/api-server/src/routes/products.ts` (`/products/:id/unpack`, `/unpack-info`), `artifacts/sales-system/src/components/unpack-dialog.tsx` |
 | Barcode generation & GS1 EAN-13 uniqueness | `artifacts/api-server/src/routes/products.ts` (`generateBarcode`, `getUniqueBarcode`, `GET /products/generate-barcode`) |
@@ -67,6 +70,10 @@ Guide for coding agents and developers. Read this before changing code. `README.
     - Symbology: 12/13-digit numeric barcodes encode as **EAN-13** (95 modules, +6-dot guard bar drop; firmware CPCL/TSPL slices 12 base digits so printer firmware computes digit 13 cleanly); other numeric pairs use **Code 128 Subset C**.
     - Trailing-edge Bar Width Reduction (`effectiveBwr = moduleWidth >= 2 ? Math.min(bwr, moduleWidth - 1) : 0` — never shave `moduleWidth === 1`!) preserves exact `1:2:3:4` ISO/IEC 15420 & 15417 edge-to-similar-edge module pitch (`2` or `3` dots/module).
     - Centering & Contrast: Centers `40mm` (`320`-dot) labels on `48mm` (`384`-dot) PT-260 portable printheads (`xOffset = 32` dots + fine `offsetMm`), vertically centers the active element stack on every label height, inverts bits (`0 = black`) solely for TSPL2 `BITMAP`, and defaults to `SPEED 2` / `TONE +8` (`DENSITY 9`) for jet-black contrast.
+16. **Packaging Reversals & Stock Multiplier**: When returning or deleting an invoice item sold as a multi-package (`containedUnits > 1`), always multiply `(quantity - returnedQuantity) * containedUnits` to restore the exact base piece stock to `products.stock` and log symmetric `stock_movements`.
+17. **Cash Flow & Vault Reversals**: `grossCashSalesLyd` is used in operating cash inflows, while refunds are tracked in outflows. Hard deletion of invoices/purchases atomically reverses vault balances with symmetric `CASH_IN`/`CASH_OUT` transaction logs.
+18. **Cross-Table Barcode Uniqueness**: Candidate barcodes must be cross-validated across both `products.barcode` and `product_packagings.barcode` before insertion or generation.
+19. **Disaster Recovery Pre-Restore Snapshots**: Database imports take an atomic `VACUUM INTO 'backups/pre-restore-<timestamp>.sqlite'` snapshot *before* touching any data, automatically rolling back via native SQLite `ATTACH DATABASE` if any restore operation encounters an error.
 
 ## Conventions
 - **Schema change** = add idempotent `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE` SQL to `MIGRATIONS` in `lib/db/src/index.ts` **and** update `lib/db/src/sqlite-schema/*.ts`. Run `npx.cmd tsc --build` at root so the API sees updated types, and add any new domain table to `ALLOWED_TABLES` + export/import in `routes/backup.ts` and `scripts/src/reset.ts`.
