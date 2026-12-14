@@ -81,3 +81,7 @@ external_repos/
 
 
 
+
+# Windows installer build (desktop-app/build-installer.mjs)
+installer-staging/
+installer-out/

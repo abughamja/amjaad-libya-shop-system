@@ -51,6 +51,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 | Live HTTP + SQLite 21-step E2E test suite | `scripts/full-system-test.mjs` (`pnpm run test:system`) |
 | Day-1 reset & seed scripts | `scripts/src/reset.ts` (`CONFIRM_RESET=YES` guard), `scripts/src/seed.ts` |
 | Offline ZIP packager (excludes live DB/logs/env) | `scripts/build-offline-pack.mjs` |
+| Windows NSIS installer (`pnpm run build:installer`; stages only runtime files + `@libsql/client` closure + VC++ DLLs, firewall rule in `installer.nsh`) | `desktop-app/build-installer.mjs`, `desktop-app/installer.nsh` |
 
 ## Rules that keep the money correct (do not break these)
 1. **Writes that belong together go in one `db.batch([...])` / `sqliteClient.batch([...], "write")`.** A sale = invoice + lines + stock updates + stock movements. Use `sql\`(SELECT MAX(id) FROM <table>)\`` to reference the row inserted earlier in the same batch. Do **not** use `db.transaction()`: libsql hands the transaction its own connection with no busy timeout, so other writes fail with "database is busy".

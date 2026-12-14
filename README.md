@@ -111,6 +111,18 @@ pnpm.cmd --filter @workspace/sales-system run build
 node desktop-app/copy-artifacts.js
 node desktop-app/sync-dist.js
 ```
+### Windows installer (new shop computer)
+```bash
+pnpm.cmd run build:installer
+```
+Builds the UI and API, then writes `desktop-app/installer-out/Amjaad-Sales-System-Setup-<version>.exe` (about 105 MB). Copy that one file to the new computer and double-click it; no Node.js, pnpm or internet is needed there. The installer:
+- asks "only for me" or "all users" and the install folder (Arabic, with English available), then adds desktop and Start-menu shortcuts and offers to start the app;
+- ships the Visual C++ runtime DLLs the SQLite engine needs, so it works on a freshly installed Windows;
+- for "all users" installs, opens TCP 38492 in Windows Firewall (private/domain networks) for the phone companion;
+- keeps the shop data on uninstall (`%APPDATA%\Amjaad Sales System\` is never deleted).
+
+Not included: printer / scale drivers (install the vendor's driver, e.g. XP-80) and the Cairo font (the UI uses Segoe UI/Tahoma when offline). The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" — click **More info → Run anyway**.
+
 To build a clean standalone offline ZIP installer (automatically excluding any `*.sqlite*`, `backups/`, logs, and `.env`):
 ```bash
 node scripts/build-offline-pack.mjs

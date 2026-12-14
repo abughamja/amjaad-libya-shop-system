@@ -11,6 +11,7 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "test:system": "node ./scripts/full-system-test.mjs",
+    "build:installer": "node ./desktop-app/build-installer.mjs",
     "dev:desktop": "dotenv -- pnpm --filter @workspace/desktop-app run start",
     "build:desktop": "pnpm --filter @workspace/desktop-app run build"
   },
