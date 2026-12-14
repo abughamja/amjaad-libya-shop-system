@@ -25,6 +25,36 @@ if (!gotTheLock) {
   });
 }
 
+// Shop data (database, backups, logs) lives in the per-user data folder, not next to
+// the exe, so it survives app updates/reinstalls and never needs admin write access.
+// The folder name is fixed so it never depends on which packager produced the build.
+function getDataDir() {
+  const dir = path.join(app.getPath("appData"), "Amjaad Sales System");
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+// One-time move of a database left next to the exe by older versions. The old files
+// are copied, not deleted, so they stay as a fallback until the shop confirms the move.
+function migrateLegacyDataDir(dataDir) {
+  const legacyDir = path.dirname(app.getPath("exe"));
+  const dbName = "local_database.sqlite";
+  const legacyDb = path.join(legacyDir, dbName);
+  const newDb = path.join(dataDir, dbName);
+  if (legacyDir === dataDir || fs.existsSync(newDb)) return null;
+  if (!fs.existsSync(legacyDb) || fs.statSync(legacyDb).size === 0) return null;
+
+  for (const suffix of ["", "-wal", "-shm"]) {
+    const src = legacyDb + suffix;
+    if (fs.existsSync(src)) fs.copyFileSync(src, newDb + suffix);
+  }
+  const legacyBackups = path.join(legacyDir, "backups");
+  if (fs.existsSync(legacyBackups)) {
+    fs.cpSync(legacyBackups, path.join(dataDir, "backups"), { recursive: true, force: false });
+  }
+  return `Copied existing database from ${legacyDb} to ${newDb}\n`;
+}
+
 // Helper to locate raw-printer.ps1 portably across dev and packaged distributions
 function getRawPrinterScriptPath() {
   const candidates = [
@@ -1110,10 +1140,8 @@ async function handleElectronScaleRead(args) {
       console.log("Running backend via pnpm dev...");
     } else {
       const active = await checkServerActive("http://127.0.0.1:38491/api/healthz");
-      const logFile = path.join(
-        path.dirname(app.getPath("exe")),
-        "backend-debug.log",
-      );
+      const dataDir = getDataDir();
+      const logFile = path.join(dataDir, "backend-debug.log");
       if (active) {
         fs.appendFileSync(logFile, "Backend already running and responding on port 38491. Using active server.\n");
         return;
@@ -1136,6 +1164,15 @@ async function handleElectronScaleRead(args) {
 
       const backendPath = path.join(__dirname, "bundled/api-server/index.mjs");
 
+      try {
+        const moved = migrateLegacyDataDir(dataDir);
+        if (moved) fs.appendFileSync(logFile, moved);
+      } catch (e) {
+        fs.appendFileSync(logFile, `Legacy database copy failed: ${e.message}\n`);
+      }
+      const databaseUrl =
+        process.env.DATABASE_URL || `file:${path.join(dataDir, "local_database.sqlite")}`;
+
       fs.appendFileSync(logFile, `Starting production backend: ${backendPath}\n`);
 
       global.backendLastError = "";
@@ -1149,7 +1186,7 @@ async function handleElectronScaleRead(args) {
             ELECTRON_RUN_AS_NODE: "1",
             NODE_ENV: "production",
             PORT: "38491",
-            DATABASE_URL: process.env.DATABASE_URL || "file:local_database.sqlite",
+            DATABASE_URL: databaseUrl,
             JWT_SECRET: envVars.JWT_SECRET || process.env.JWT_SECRET || "amjaad_sales_system_offline_jwt_secret_key_2026",
             SESSION_SECRET: envVars.SESSION_SECRET || process.env.SESSION_SECRET || "amjaad_sales_system_session_secret_2026",
           },

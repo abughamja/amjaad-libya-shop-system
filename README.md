@@ -43,7 +43,7 @@ An Arabic (right-to-left), 100% offline point-of-sale and shop management system
 | **Esc** | Clear search input |
 
 ### Where the data lives
-- The database is `local_database.sqlite` (automatically created and migrated on first startup).
+- The database is `local_database.sqlite` in `%APPDATA%\Amjaad Sales System\` (automatically created and migrated on first startup). Older installs that kept it next to the `.exe` are copied there once on first start; the old file is left in place as a fallback. `backend-debug.log` is in the same folder.
 - Automatic daily backups are stored in `backups/` alongside the database, or in the custom folder configured under **الإعدادات ← النسخ الاحتياطي التلقائي اليومي**.
 
 ### After an update
@@ -120,7 +120,7 @@ node scripts/build-offline-pack.mjs
 `lib/db/src/index.ts` resolves the SQLite file in this order:
 1. `DATABASE_URL=file:<path>` (or `file:///...`)
 2. First existing non-empty `local_database.sqlite` walking up from the working directory (stopping at workspace root in dev).
-3. New `local_database.sqlite` in the application directory — automatically initialized from 0 bytes by `migrateDatabase()` (all 54 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
+3. New `local_database.sqlite` in the working directory (the desktop app always passes `DATABASE_URL` pointing at `%APPDATA%\Amjaad Sales System\`) — automatically initialized from 0 bytes by `migrateDatabase()` (all 54 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
 
 ### Environment variables
 | Variable | Purpose |
