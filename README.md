@@ -128,7 +128,7 @@ node scripts/build-offline-pack.mjs
 | `DATABASE_URL` | `file:` path of the SQLite database |
 | `PORT` | API port (`38491` by default) |
 | `JWT_SECRET` | Auth secret. If unset, a 48-byte cryptographic secret is generated once and persisted in `app_secrets` |
-| `AMJAAD_DATA_DIR` | Desktop app only: folder for the database, backups and log instead of `%APPDATA%Amjaad Sales System` (portable installs, isolated testing) |
+| `AMJAAD_DATA_DIR` | Desktop app only: folder for the database, backups and log instead of `%APPDATA%\Amjaad Sales System` (portable installs, isolated testing) |
 | `ADMIN_INITIAL_PASSWORD` | Initial password for `admin` on a fresh/reset DB (`admin123` by default) |
 | `CONFIRM_RESET` | Must be set to `YES` to allow `scripts/src/reset.ts` to wipe the root `local_database.sqlite` |
 
