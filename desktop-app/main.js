@@ -31,7 +31,8 @@ if (!gotTheLock) {
 // the exe, so it survives app updates/reinstalls and never needs admin write access.
 // The folder name is fixed so it never depends on which packager produced the build.
 function getDataDir() {
-  const dir = path.join(app.getPath("appData"), "Amjaad Sales System");
+  // AMJAAD_DATA_DIR overrides it (portable installs, isolated testing)
+  const dir = process.env.AMJAAD_DATA_DIR || path.join(app.getPath("appData"), "Amjaad Sales System");
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
