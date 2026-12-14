@@ -28,6 +28,11 @@ export const companySettingsTable = sqliteTable("company_settings", {
   tax_rate: real("tax_rate").notNull().default(0),
   backup_dir: text("backup_dir").notNull().default(""),
   backup_keep_days: integer("backup_keep_days").notNull().default(30),
+  mobile_lan_enabled: integer("mobile_lan_enabled").notNull().default(0),
+  mobile_lan_port: integer("mobile_lan_port").notNull().default(38492),
+  mobile_remote_url: text("mobile_remote_url").notNull().default(""),
+  mobile_tunnel_enabled: integer("mobile_tunnel_enabled").notNull().default(0),
+  mobile_tunnel_token: text("mobile_tunnel_token").notNull().default(""),
   createdAt: text("created_at")
     .default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at")

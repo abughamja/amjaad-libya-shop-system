@@ -59,12 +59,26 @@ import {
   UserCheck,
   CreditCard,
   Scale,
+  Percent,
+  Warehouse as WarehouseIcon,
 } from "lucide-react";
 import { openWhatsApp, posInvoiceMessage } from "@/lib/whatsapp";
-import { useIsAdmin } from "@/lib/auth";
+import { useAuth, useHasPermission, useIsAdmin } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { PaidVia, SettlementList } from "@/components/paid-via";
 import { Badge } from "@/components/ui/badge";
+import { WarehouseBadge } from "@/components/warehouse-badge";
+import {
+  apiFetch,
+  getProductStockSplit,
+  getProductWarehouseStock,
+  getWarehouseDisplayName,
+  invalidateAllStockQueries,
+  isShopWarehouse,
+  isWarehouseActive,
+  Warehouse,
+  WAREHOUSES_QUERY_KEY,
+} from "@/lib/warehouses";
 import {
   POSShiftOpenDialog,
   POSCashMoveDialog,
@@ -105,24 +119,6 @@ import { getGetInvoiceQueryKey as _k } from "@workspace/api-client-react";
 import ReactBarcode from "react-barcode";
 import { NumericInput, normalizeNumerals } from "@/components/numeric-input";
 import { MultiPackagingDialog } from "@/components/multi-packaging-dialog";
-
-async function apiFetch<T = unknown>(
-  path: string,
-  options?: RequestInit,
-): Promise<T> {
-  const token = localStorage.getItem("token");
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options?.headers ?? {}),
-    },
-  });
-  const data = await res.json();
-  if (!res.ok) throw { data, status: res.status };
-  return data as T;
-}
 
 const invoiceSchema = z.object({
   customerId: z.coerce.number().min(1, "اختر العميل"),
@@ -351,11 +347,13 @@ function CartQtyInput({
 function CartPriceInput({
   item,
   isProForma,
+  canEditPrice,
   onUpdatePrice,
   toast,
 }: {
   item: CartItem;
   isProForma: boolean;
+  canEditPrice: boolean;
   onUpdatePrice: (id: number, price: number, packagingId?: number) => void;
   toast: any;
 }) {
@@ -364,6 +362,17 @@ function CartPriceInput({
   useEffect(() => {
     setVal(String(item.unitPriceLyd));
   }, [item.unitPriceLyd]);
+
+  if (!canEditPrice && !isProForma) {
+    return (
+      <span
+        title="تعديل السعر يتطلب صلاحية الخصم"
+        className="w-16 text-center text-xs border border-transparent rounded py-0.5 font-mono font-bold text-foreground bg-muted/40 select-none"
+      >
+        {Number(item.unitPriceLyd).toLocaleString("en-US", { maximumFractionDigits: 2 })}
+      </span>
+    );
+  }
 
   return (
     <input
@@ -390,11 +399,15 @@ function CartPriceInput({
       }}
       onBlur={() => {
         const parsed = parseFloat(normalizeNumerals(val));
-        const minSell = Number((item.product as any).minSellPriceLyd || 0);
+        const factor = item.containedUnits && item.containedUnits > 0 ? item.containedUnits : 1;
+        const baseMin = Number((item.product as any).minSellPriceLyd || 0);
+        const minSell = baseMin > 0 ? Math.round(baseMin * (item.packagingId ? factor : 1) * 100) / 100 : 0;
         if (isNaN(parsed) || parsed < 0) {
-          const defaultPrice = Number(item.product.sellPriceLyd) || 0;
+          const defaultPrice = item.packagingId
+            ? item.unitPriceLyd
+            : Number(item.product.sellPriceLyd) || 0;
           setVal(String(defaultPrice));
-          onUpdatePrice(item.product.id, defaultPrice);
+          onUpdatePrice(item.product.id, defaultPrice, item.packagingId);
         } else if (!isProForma && minSell > 0 && parsed < minSell) {
           toast({
             variant: "destructive",
@@ -402,10 +415,10 @@ function CartPriceInput({
             description: `سعر بيع "${item.product.name}" لا يمكن أن يقل عن الحد الأدنى المحدد (${minSell.toLocaleString("en-US")} د.ل)`,
           });
           setVal(String(minSell));
-          onUpdatePrice(item.product.id, minSell);
+          onUpdatePrice(item.product.id, minSell, item.packagingId);
         } else {
           setVal(String(parsed));
-          onUpdatePrice(item.product.id, parsed);
+          onUpdatePrice(item.product.id, parsed, item.packagingId);
         }
       }}
       className="w-16 text-center text-xs border rounded py-0.5 focus:outline-none focus:ring-1 focus:ring-primary font-mono font-bold pointer-events-auto"
@@ -558,6 +571,35 @@ export default function Sales() {
   const { data: customers } = useListCustomers();
   const { data: products } = useListProducts();
   const { data: categories } = useListCategories();
+  const { data: warehouses = [] } = useQuery<Warehouse[]>({
+    queryKey: WAREHOUSES_QUERY_KEY,
+    queryFn: () => apiFetch<Warehouse[]>("/api/warehouses"),
+  });
+  const activeWarehouses = useMemo(
+    () => warehouses.filter((w) => isWarehouseActive(w)),
+    [warehouses],
+  );
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<number>(1);
+  const selectedWarehouse = useMemo(
+    () =>
+      activeWarehouses.find((w) => w.id === selectedWarehouseId) ??
+      warehouses.find((w) => w.id === selectedWarehouseId) ?? {
+        id: selectedWarehouseId,
+        name: "المستودع الرئيسي",
+        isDefault: selectedWarehouseId === 1 ? 1 : 0,
+      },
+    [activeWarehouses, warehouses, selectedWarehouseId],
+  );
+  const isExternalFulfillment = !isShopWarehouse(selectedWarehouse);
+  const getAvailableStock = useCallback(
+    (product: any) => {
+      if (Array.isArray(product?.warehouseStocks) && product.warehouseStocks.length > 0) {
+        return getProductWarehouseStock(product, selectedWarehouseId);
+      }
+      return selectedWarehouseId === 1 ? Number(product?.stock || 0) : 0;
+    },
+    [selectedWarehouseId],
+  );
   const { data: viewInvoice } = useGetInvoice(viewInvoiceId!, {
     query: {
       enabled: viewInvoiceId !== null,
@@ -573,6 +615,19 @@ export default function Sales() {
   const createMutation = useCreateInvoice();
   const deleteMutation = useDeleteInvoice();
   const isAdmin = useIsAdmin();
+  const { user } = useAuth();
+  const canGiveDiscount = useHasPermission(["can_give_discount", "can_change_price"]);
+  const { data: meProfile } = useQuery<{ maxDiscountPct?: number }>({
+    queryKey: ["auth-me-discount"],
+    queryFn: () => apiFetch("/api/auth/me"),
+    staleTime: 1000 * 60,
+  });
+  const cashierMaxDiscountPct = isAdmin
+    ? 0
+    : Number(meProfile?.maxDiscountPct ?? user?.maxDiscountPct ?? 0);
+
+  const [discountMode, setDiscountMode] = useState<"lyd" | "pct">("lyd");
+  const [discountInput, setDiscountInput] = useState<string>("");
 
   const { data: priceTiers } = useQuery<PriceTier[]>({
     queryKey: ["price-tiers"],
@@ -605,7 +660,8 @@ export default function Sales() {
     queryFn: () => apiFetch("/api/parked-sales"),
   });
   const [isParkedOpen, setIsParkedOpen] = useState(false);
-  const [convertQuote, setConvertQuote] = useState<{ id: number; totalLyd: number } | null>(null);
+  const [convertQuote, setConvertQuote] = useState<{ id: number; totalLyd: number; warehouseId?: number } | null>(null);
+  const [convertWarehouseId, setConvertWarehouseId] = useState<number>(1);
   const [convertPaid, setConvertPaid] = useState(0);
   const [convertMethod, setConvertMethod] = useState("CASH");
   const [convertPricing, setConvertPricing] = useState<"quoted" | "current">("quoted");
@@ -670,7 +726,26 @@ export default function Sales() {
     });
   }, [invoices, invoiceSearch]);
 
-  const totalLyd = cart.reduce((s, i) => s + i.quantity * i.unitPriceLyd, 0);
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const subtotalLyd = round2(cart.reduce((s, i) => s + i.quantity * i.unitPriceLyd, 0));
+  const rawDiscountNum = parseFloat(normalizeNumerals(discountInput || "0"));
+  const safeDiscountNum = Number.isFinite(rawDiscountNum) && rawDiscountNum > 0 ? rawDiscountNum : 0;
+  const invoiceExtraDiscountLyd = !canGiveDiscount && !isProForma
+    ? 0
+    : discountMode === "pct"
+      ? round2(subtotalLyd * (Math.min(100, safeDiscountNum) / 100))
+      : round2(Math.min(subtotalLyd, safeDiscountNum));
+  const totalLyd = Math.max(0, round2(subtotalLyd - invoiceExtraDiscountLyd));
+
+  // Total discount across both per-item price drops & whole-invoice discount
+  const itemLevelDiscountLyd = round2(
+    cart.reduce((s, i) => {
+      if (i.packagingId) return s;
+      const list = listPriceFor(i.product, i.quantity);
+      return s + Math.max(0, list - i.unitPriceLyd) * i.quantity;
+    }, 0),
+  );
+  const combinedDiscountLyd = round2(itemLevelDiscountLyd + invoiceExtraDiscountLyd);
 
   // Auto-select walk-in customer and keep paidLyd synced with totalLyd for walk-ins
   useEffect(() => {
@@ -696,23 +771,32 @@ export default function Sales() {
   const addToCart = useCallback(
       (product: Product, customQty?: number) => {
         const addAmount = customQty !== undefined ? customQty : 1;
-        if (product.stock <= 0) {
+        const available = getAvailableStock(product);
+        const split = getProductStockSplit(product);
+        if (available <= 0) {
           toast({
             variant: "destructive",
-            title: "نفد المخزون",
-            description: `"${product.name}" غير متوفر`,
+            title: isExternalFulfillment ? "نفد الرصيد في المخزن المحدد" : "نفد المخزون في المحل",
+            description:
+              !isExternalFulfillment && split.externalStock > 0
+                ? `"${product.name}" غير متوفر بالمحل — يتوفر ${split.externalStock} في المخزن الخارجي (حوّل للمحل أو بدّل مخزن التسليم)`
+                : `"${product.name}" غير متوفر في ${getWarehouseDisplayName(selectedWarehouse)}`,
           });
           return;
         }
         setCart((prev) => {
-          const ex = prev.find((i) => i.product.id === product.id);
+          const ex = prev.find((i) => i.product.id === product.id && !i.packagingId);
           if (ex) {
-              if (ex.quantity + addAmount > product.stock) {
-                toast({ variant: "destructive", title: "لا يوجد مخزون كافٍ" });
+              if (ex.quantity + addAmount > available) {
+                toast({
+                  variant: "destructive",
+                  title: "لا يوجد مخزون كافٍ",
+                  description: `المتوفر في ${getWarehouseDisplayName(selectedWarehouse)}: ${available}`,
+                });
                 return prev;
               }
               return prev.map((i) =>
-                i.product.id === product.id
+                i.product.id === product.id && !i.packagingId
                   ? {
                     ...i,
                     quantity: Number((i.quantity + addAmount).toFixed(3)),
@@ -727,7 +811,7 @@ export default function Sales() {
             ];
           });
       },
-        [toast, listPriceFor],
+        [toast, listPriceFor, getAvailableStock, isExternalFulfillment, selectedWarehouse],
   );
 
   const addPackagingToCart = useCallback(
@@ -735,11 +819,12 @@ export default function Sales() {
       const addAmount = customQty !== undefined ? customQty : 1;
       const contained = Number(pkg.containedUnits || 1);
       const neededUnits = addAmount * contained;
-      if (neededUnits > product.stock) {
+      const available = getAvailableStock(product);
+      if (neededUnits > available) {
         toast({
           variant: "destructive",
           title: "لا يوجد مخزون كافٍ",
-          description: `الرصيد المتاح (${product.stock}) لا يكفي لصرف ${neededUnits} قطعة`,
+          description: `الرصيد المتاح في ${getWarehouseDisplayName(selectedWarehouse)} (${available}) لا يكفي لصرف ${neededUnits} قطعة`,
         });
         return;
       }
@@ -748,7 +833,7 @@ export default function Sales() {
         const ex = prev.find((i) => i.packagingId === pkg.id);
         if (ex) {
           const totalUnitsIfAdded = (ex.quantity + addAmount) * contained;
-          if (totalUnitsIfAdded > product.stock) {
+          if (totalUnitsIfAdded > available) {
             toast({ variant: "destructive", title: "لا يوجد مخزون كافٍ" });
             return prev;
           }
@@ -774,7 +859,7 @@ export default function Sales() {
         ];
       });
     },
-    [toast],
+    [toast, getAvailableStock, selectedWarehouse],
   );
 
   const handleDirectBarcodeScan = useCallback(
@@ -845,7 +930,9 @@ export default function Sales() {
       try {
         const res: any = await apiFetch(`/packagings/by-barcode/${encodeURIComponent(q)}`).catch(() => null);
         if (res?.packaging && res?.product) {
-          addPackagingToCart(res.product, res.packaging);
+          const enrichedProduct =
+            products.find((p) => p.id === res.product.id) ?? res.product;
+          addPackagingToCart(enrichedProduct, res.packaging);
           setProductSearch("");
           setTimeout(() => searchRef.current?.focus(), 0);
           setScanFlash(`${res.product.name} [${res.packaging.packageName}]`);
@@ -1046,13 +1133,17 @@ export default function Sales() {
         });
         return;
       }
+      const scaleFactor = subtotalLyd > 0 && invoiceExtraDiscountLyd > 0 ? totalLyd / subtotalLyd : 1;
       for (const item of cart) {
-        const minSell = Number((item.product as any).minSellPriceLyd || 0);
-        if (minSell > 0 && item.unitPriceLyd < minSell) {
+        const factor = item.containedUnits && item.containedUnits > 0 ? item.containedUnits : 1;
+        const baseMin = Number((item.product as any).minSellPriceLyd || 0);
+        const minSell = baseMin > 0 ? Math.round(baseMin * (item.packagingId ? factor : 1) * 100) / 100 : 0;
+        const effectiveUnit = item.unitPriceLyd * scaleFactor;
+        if (minSell > 0 && effectiveUnit < minSell - 0.01) {
           toast({
             variant: "destructive",
             title: "تجاوز الحد الأدنى للبيع",
-            description: `سعر بيع "${item.product.name}" (${item.unitPriceLyd.toLocaleString("en-US")} د.ل) أقل من الحد الأدنى (${minSell.toLocaleString("en-US")} د.ل)`,
+            description: `سعر بيع "${item.product.name}" بعد الخصم (${effectiveUnit.toFixed(2)} د.ل) أقل من الحد الأدنى (${minSell.toLocaleString("en-US")} د.ل)`,
           });
           return;
         }
@@ -1075,8 +1166,12 @@ export default function Sales() {
           exchangeRate: activeSaleRate,
           type: isProformaSubmit ? "Proforma" : "Standard",
           overrideCreditLimit,
+          discountMode,
+          discountPct: discountMode === "pct" ? Math.min(100, safeDiscountNum) : 0,
+          invoiceDiscountLyd: invoiceExtraDiscountLyd,
           sessionId: activeSession?.id,
           vaultId: activeSession?.vaultId,
+          warehouseId: selectedWarehouseId || 1,
           payments:
             splitPaymentLines && splitPaymentLines.length > 0
               ? splitPaymentLines
@@ -1098,11 +1193,13 @@ export default function Sales() {
           });
           setLastInvoiceId(inv.id);
           setCart([]);
+          setDiscountInput("");
+          setDiscountMode("lyd");
           setProductSearch("");
           setSplitPaymentLines(null);
           form.reset();
           invalidateDebtQueries(inv?.customerId ?? Number(form.getValues("customerId")));
-          queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+          invalidateAllStockQueries(queryClient);
           void refetchActiveSession();
           setIsPrintOpen(true);
         },
@@ -1152,6 +1249,8 @@ export default function Sales() {
         }),
       });
       setCart([]);
+      setDiscountInput("");
+      setDiscountMode("lyd");
       form.reset();
       queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
       toast({ title: "تم تعليق البيع", description: "يمكنك استرجاعه لاحقاً (F6)" });
@@ -1179,6 +1278,8 @@ export default function Sales() {
       });
     }
     setCart(restored);
+    setDiscountInput("");
+    setDiscountMode("lyd");
     form.reset({ customerId: parked.customerId ?? 0, paymentMethod: "CASH", paidLyd: 0 });
     try {
       await apiFetch(`/api/parked-sales/${parked.id}`, { method: "DELETE" });
@@ -1224,6 +1325,7 @@ export default function Sales() {
           paidLyd: convertPaid,
           paymentMethod: convertMethod,
           pricing: convertPricing,
+          warehouseId: convertWarehouseId || 1,
           overrideCreditLimit: override,
         }),
       });
@@ -1232,7 +1334,7 @@ export default function Sales() {
       setIsViewOpen(false);
       invalidateDebtQueries();
       queryClient.invalidateQueries({ queryKey: getGetInvoiceQueryKey(res.id) });
-      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      invalidateAllStockQueries(queryClient);
       setLastInvoiceId(res.id);
       setIsPrintOpen(true);
     } catch (err: any) {
@@ -1252,8 +1354,9 @@ export default function Sales() {
       setIsConverting(false);
     }
   };
-  const openConvert = (inv: { id: number; totalLyd: number }) => {
-    setConvertQuote({ id: inv.id, totalLyd: Number(inv.totalLyd) });
+  const openConvert = (inv: { id: number; totalLyd: number; warehouseId?: number }) => {
+    setConvertQuote({ id: inv.id, totalLyd: Number(inv.totalLyd), warehouseId: inv.warehouseId });
+    setConvertWarehouseId(Number(inv.warehouseId || selectedWarehouseId || 1));
     setConvertPaid(Number(inv.totalLyd));
     setConvertMethod("CASH");
     setConvertPricing("quoted");
@@ -1316,6 +1419,7 @@ export default function Sales() {
         onSuccess: () => {
           toast({ title: "تم حذف الفاتورة" });
           invalidateDebtQueries(targetInv?.customerId);
+          invalidateAllStockQueries(queryClient);
           setDeleteInvoiceId(null);
         },
         onError: () => {
@@ -1386,6 +1490,7 @@ export default function Sales() {
       setReturnItems([]);
       setReturnInvoiceInfo(null);
       invalidateDebtQueries();
+      invalidateAllStockQueries(queryClient);
     } catch (err: any) {
       toast({
         variant: "destructive",
@@ -1457,7 +1562,7 @@ export default function Sales() {
   const viewInvoiceData = viewInvoice as any;
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-3.5rem)] md:h-[calc(100dvh)] -mx-4 -mt-4 md:-mx-8 md:-mt-8 md:-mb-8 overflow-hidden">
+    <div className="flex flex-col flex-1 min-h-0 rounded-xl border bg-card shadow-xs overflow-hidden">
       {/* Print-only invoice — hidden on screen */}
       {printInvoiceData && (
         <div className={`print-only ${printFormat === "receipt" ? "print-receipt-mode" : "print-a4-mode"}`} id="print-invoice">
@@ -1629,6 +1734,7 @@ export default function Sales() {
                       >
                         {(item.quantity * item.unitPriceLyd).toLocaleString(
                           "ar-LY",
+                          { maximumFractionDigits: 2 },
                         )}
                       </td>
                     </tr>
@@ -1642,6 +1748,42 @@ export default function Sales() {
                   fontSize: "14px",
                 }}
               >
+                {Number(printInvoiceData.discountLyd || 0) > 0.005 && (
+                  <>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: "12px",
+                        marginBottom: "2px",
+                      }}
+                    >
+                      <span>المجموع قبل الخصم:</span>
+                      <span>
+                        {(
+                          Number(printInvoiceData.totalLyd || 0) +
+                          Number(printInvoiceData.discountLyd || 0)
+                        ).toLocaleString("en-US", { maximumFractionDigits: 2 })}{" "}
+                        د.ل
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        fontSize: "12px",
+                        fontWeight: "bold",
+                        marginBottom: "3px",
+                      }}
+                    >
+                      <span>الخصم:</span>
+                      <span>
+                        -{Number(printInvoiceData.discountLyd).toLocaleString("en-US", { maximumFractionDigits: 2 })}{" "}
+                        د.ل
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div
                   style={{
                     display: "flex",
@@ -1991,7 +2133,7 @@ export default function Sales() {
                           border: "1px solid #ddd",
                         }}
                       >
-                        {Number(item.unitPriceLyd).toLocaleString("en-US")} د.ل
+                        {Number(item.unitPriceLyd).toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل
                       </td>
                       <td
                         style={{
@@ -2002,6 +2144,7 @@ export default function Sales() {
                       >
                         {(item.quantity * item.unitPriceLyd).toLocaleString(
                           "ar-LY",
+                          { maximumFractionDigits: 2 },
                         )}{" "}
                         د.ل
                       </td>
@@ -2021,14 +2164,38 @@ export default function Sales() {
                       borderBottom: "1px solid #eee",
                     }}
                   >
-                    <span>المجموع الفرعي:</span>
                     <span>
-                      {Number(printInvoiceData.totalLyd).toLocaleString(
-                        "ar-LY",
-                      )}{" "}
+                      {Number(printInvoiceData.discountLyd || 0) > 0.005
+                        ? "المجموع قبل الخصم:"
+                        : "المجموع الفرعي:"}
+                    </span>
+                    <span>
+                      {(
+                        Number(printInvoiceData.totalLyd || 0) +
+                        Number(printInvoiceData.discountLyd || 0)
+                      ).toLocaleString("ar-LY", { maximumFractionDigits: 2 })}{" "}
                       د.ل
                     </span>
                   </div>
+                  {Number(printInvoiceData.discountLyd || 0) > 0.005 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        padding: "4px 6px",
+                        fontSize: "14px",
+                        color: "#b91c1c",
+                        fontWeight: "bold",
+                        borderBottom: "1px solid #eee",
+                      }}
+                    >
+                      <span>الخصم:</span>
+                      <span>
+                        -{Number(printInvoiceData.discountLyd).toLocaleString("en-US", { maximumFractionDigits: 2 })}{" "}
+                        د.ل
+                      </span>
+                    </div>
+                  )}
                   <div
                     style={{
                       display: "flex",
@@ -2122,27 +2289,41 @@ export default function Sales() {
       )}
 
       {/* Tab Bar */}
-      <div className="flex items-center gap-2 px-4 md:px-6 py-2.5 md:py-3 border-b bg-card no-print shrink-0 flex-wrap">
-        <h1 className="text-xl font-bold text-foreground ml-4">المبيعات</h1>
-        <button
-          onClick={() => setTab("pos")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === "pos" ? "bg-primary text-white" : "text-muted-foreground hover:bg-muted"}`}
-        >
-          <LayoutGrid className="h-4 w-4" />
-          نقطة البيع
-        </button>
-        <button
-          onClick={() => setTab("history")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${tab === "history" ? "bg-primary text-white" : "text-muted-foreground hover:bg-muted"}`}
-        >
-          <History className="h-4 w-4" />
-          سجل الفواتير
-          {invoices && invoices.length > 0 && (
-            <Badge variant="secondary" className="text-xs py-0 px-1.5">
-              {invoices.length}
-            </Badge>
-          )}
-        </button>
+      <div className="flex items-center gap-3 px-4 py-2.5 border-b bg-card no-print shrink-0 flex-wrap">
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-extrabold text-foreground tracking-tight">المبيعات</h1>
+          <div className="inline-flex items-center p-1 rounded-lg bg-muted border border-border/70">
+            <button
+              type="button"
+              onClick={() => setTab("pos")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                tab === "pos"
+                  ? "bg-primary text-primary-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              نقطة البيع
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("history")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer ${
+                tab === "history"
+                  ? "bg-primary text-primary-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              سجل الفواتير
+              {invoices && invoices.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-background/20 tabular-nums">
+                  {invoices.length}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
         <div className="mr-auto flex items-center gap-2 flex-wrap">
           {/* USD Exchange Rate Quick Button */}
           <button
@@ -2151,65 +2332,62 @@ export default function Sales() {
               setNewUsdRate(String((companySettings as any)?.usd_exchange_rate || usdRate || 7.0));
               setIsUsdRateOpen(true);
             }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 transition-all font-medium text-xs shadow-sm hover:shadow active:scale-95 cursor-pointer group"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-700/70 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 transition-colors font-semibold text-xs cursor-pointer group"
             title="انقر لتعديل سعر صرف الدولار وتحديث أسعار المنتجات"
           >
-            <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
-            <span className="font-bold hidden sm:inline">سعر الدولار:</span>
-            <span className="font-mono font-black text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-950 px-1.5 py-0.5 rounded border border-amber-300/60 dark:border-amber-700/60 text-xs">
-              1 $ = {usdRate} د.ل
-            </span>
-            <span className="text-[10px] bg-amber-200/80 dark:bg-amber-900/80 text-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded font-bold">
-              تعديل
+            <Coins className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span className="hidden lg:inline">سعر الصرف:</span>
+            <span className="font-bold text-amber-800 dark:text-amber-300 tabular-nums" dir="ltr">
+              1$ = {usdRate} د.ل
             </span>
           </button>
 
           <Button
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 h-8 text-xs"
             onClick={() => void parkSale()}
             disabled={cart.length === 0}
             title="تعليق البيع الحالي (F4)"
           >
-            <PauseCircle className="h-4 w-4" />
+            <PauseCircle className="h-3.5 w-3.5" />
             تعليق
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 h-8 text-xs"
             onClick={() => setIsParkedOpen(true)}
             title="المبيعات المعلقة (F6)"
           >
-            <PlayCircle className="h-4 w-4" />
+            <PlayCircle className="h-3.5 w-3.5" />
             المعلقة
             {(parkedSales?.length ?? 0) > 0 && (
-              <Badge variant="secondary" className="text-xs py-0 px-1.5">{parkedSales!.length}</Badge>
+              <Badge variant="secondary" className="text-xs py-0 px-1.5 tabular-nums">{parkedSales!.length}</Badge>
             )}
           </Button>
           <Button
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 h-8 text-xs"
             onClick={() => {
               setIsReturnOpen(true);
               setReturnItems([]);
               setReturnInvoiceId("");
             }}
           >
-            <RotateCcw className="h-4 w-4" />
+            <RotateCcw className="h-3.5 w-3.5" />
             إرجاع
           </Button>
           {lastInvoiceId && (
             <Button
               variant="outline"
               size="sm"
-              className="gap-1.5"
+              className="gap-1.5 h-8 text-xs"
               onClick={() => setIsPrintOpen(true)}
             >
-              <Printer className="h-4 w-4" />
-              طباعة آخر فاتورة
+              <Printer className="h-3.5 w-3.5" />
+              آخر فاتورة
             </Button>
           )}
         </div>
@@ -2217,10 +2395,10 @@ export default function Sales() {
 
       {/* POS TAB */}
       {tab === "pos" && (
-        <div className="flex flex-col md:flex-row flex-1 overflow-hidden no-print">
-          {/* TOP/LEFT: Product Grid */}
-          <div className="flex flex-col flex-1 overflow-hidden bg-muted/50 md:border-l min-h-0">
-            <div className="p-2.5 border-b bg-card">
+        <div className="flex flex-col md:flex-row flex-1 overflow-hidden no-print min-h-0">
+          {/* TOP/RIGHT: Product Grid */}
+          <div className="flex flex-col flex-1 overflow-hidden bg-background/60 md:border-l min-h-0">
+            <div className="px-3.5 py-2 border-b bg-card/80 shrink-0">
               <POSSessionStatusBanner
                 session={activeSession}
                 liveMetrics={liveMetrics}
@@ -2229,48 +2407,51 @@ export default function Sales() {
                 onCloseShift={() => setIsShiftCloseOpen(true)}
               />
             </div>
-            <div className="p-3 bg-card border-b shrink-0 space-y-2">
+            <div className="p-3 bg-card border-b shrink-0 space-y-2.5">
               {scanFlash && (
-                <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-300 text-emerald-700 text-xs font-medium px-3 py-1.5 rounded-lg animate-pulse">
-                  <ScanLine className="h-3.5 w-3.5 shrink-0" />
+                <div className="flex items-center gap-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold px-3 py-1.5 rounded-lg">
+                  <ScanLine className="h-4 w-4 shrink-0" />
                   <span>تمت الإضافة: {scanFlash}</span>
                 </div>
               )}
-              <div className="relative">
-                <ScanLine className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  ref={searchRef}
-                  placeholder="بحث أو مسح باركود ثم Enter..."
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
-                  onKeyDown={handleSearchKeyDown}
-                  className="pr-9"
-                  dir="auto"
-                />
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <ScanLine className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    ref={searchRef}
+                    placeholder="مسح باركود أو بحث باسم الصنف ثم Enter (F2)..."
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    onKeyDown={handleSearchKeyDown}
+                    className="pr-9 h-10 bg-background border-input focus-visible:ring-emerald-500"
+                    dir="auto"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleReadSerialScale()}
+                  disabled={isReadingScale}
+                  className="h-10 px-3.5 rounded-lg inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition-colors cursor-pointer disabled:opacity-60"
+                  title="قراءة الوزن مباشرة من ميزان الكاشير الإلكتروني (RS-232 / USB)"
+                >
+                  <Scale className="h-4 w-4" />
+                  <span>{isReadingScale ? "جاري الوزن..." : "قراءة الميزان"}</span>
+                </button>
               </div>
-              <div className="flex items-center gap-2 text-[10px] text-muted-foreground flex-wrap">
-                <Keyboard className="h-3 w-3" />
-                <span><kbd className="font-mono">F2</kbd> البحث</span>
-                <span><kbd className="font-mono">F4</kbd> تعليق</span>
-                <span><kbd className="font-mono">F6</kbd> المعلقة</span>
-                <span><kbd className="font-mono">F8</kbd> تسديد كامل</span>
-                <span><kbd className="font-mono">F9</kbd> إصدار</span>
+              <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+                <span className="inline-flex items-center gap-1">
+                  <Keyboard className="h-3.5 w-3.5" />
+                  <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F2</kbd> بحث</span>
+                </span>
+                <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F4</kbd> تعليق</span>
+                <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F8</kbd> كامل</span>
+                <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F9</kbd> إصدار</span>
                 <button
                   type="button"
                   onClick={handleManualKickDrawer}
                   className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer transition-colors"
                 >
-                  <kbd className="font-mono">F10</kbd> فتح الدرج
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleReadSerialScale()}
-                  disabled={isReadingScale}
-                  className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-300/40 cursor-pointer transition-colors font-semibold active:scale-95"
-                  title="قراءة الوزن مباشرة من ميزان الكاشير الإلكتروني (RS-232 / USB)"
-                >
-                  <Scale className="h-3 w-3" />
-                  <span>{isReadingScale ? "جاري الوزن..." : "قراءة الميزان ⚖️"}</span>
+                  <kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F10</kbd> فتح الدرج
                 </button>
               </div>
               {categories && categories.length > 0 && (
@@ -2278,7 +2459,7 @@ export default function Sales() {
                   <button
                     type="button"
                     onClick={() => setCategoryFilter("all")}
-                    className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border ${categoryFilter === "all" ? "bg-primary text-white border-primary" : "bg-muted text-muted-foreground border-border hover:border-primary hover:text-primary"}`}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors border cursor-pointer ${categoryFilter === "all" ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border hover:border-primary/50 hover:text-foreground"}`}
                   >
                     الكل
                   </button>
@@ -2291,7 +2472,7 @@ export default function Sales() {
                           prev === cat.name ? "all" : cat.name,
                         )
                       }
-                      className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border ${categoryFilter === cat.name ? "bg-primary text-white border-primary" : "bg-muted text-muted-foreground border-border hover:border-primary hover:text-primary"}`}
+                      className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors border cursor-pointer ${categoryFilter === cat.name ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border hover:border-primary/50 hover:text-foreground"}`}
                     >
                       {cat.name}
                     </button>
@@ -2310,79 +2491,100 @@ export default function Sales() {
                   <span>لا توجد منتجات مطابقة</span>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 xl:grid-cols-3 gap-2">
-                  {filteredProducts.map((product) => (
+                <div className="grid grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5">
+                  {filteredProducts.map((product) => {
+                    const available = getAvailableStock(product);
+                    const split = getProductStockSplit(product);
+                    return (
                     <button
                       key={product.id}
                       type="button"
                       onClick={() => addToCart(product)}
-                      disabled={product.stock <= 0}
-                      className={`text-right p-3 rounded-xl border transition-all select-none
-                        ${product.stock <= 0
-                          ? "opacity-40 cursor-not-allowed bg-muted border-border"
-                          : "bg-card hover:bg-primary/5 hover:border-primary/50 hover:shadow-md cursor-pointer border-border active:scale-[.98]"
+                      disabled={available <= 0}
+                      className={`text-right p-3.5 rounded-xl border transition-colors transition-transform duration-150 select-none flex flex-col justify-between gap-2.5
+                        ${available <= 0
+                          ? "opacity-55 cursor-not-allowed bg-muted/60 border-border"
+                          : "bg-card hover:border-emerald-500/60 hover:bg-emerald-500/[0.03] cursor-pointer border-border active:scale-[.98]"
                         }`}
                     >
-                      <div className="flex items-start justify-between gap-1 mb-2">
-                        <span className="font-semibold text-foreground text-sm leading-tight line-clamp-2">
+                      <div className="flex items-start justify-between gap-2 w-full">
+                        <span className="font-bold text-foreground text-sm leading-snug line-clamp-2">
                           {product.name}
                         </span>
                         <span
-                          className={`text-xs font-bold px-1.5 py-0.5 rounded-full shrink-0 ${product.stock <= 5 ? "bg-red-100 text-red-700" : "bg-emerald-500/15 text-emerald-700"}`}
+                          className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
+                            available <= 0
+                              ? "bg-rose-500/12 text-rose-700 dark:text-rose-400"
+                              : available <= 5
+                                ? "bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                                : isExternalFulfillment
+                                  ? "bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                                  : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+                          }`}
                         >
-                          {Number(product.stock).toLocaleString("en-US")}{" "}
-                          {(product as any).unit === "كيلو جرام" ? "كغ" : (product as any).unit === "متر" ? "م" : ""}
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              available <= 0
+                                ? "bg-rose-500"
+                                : available <= 5
+                                  ? "bg-amber-500"
+                                  : isExternalFulfillment
+                                    ? "bg-sky-500"
+                                    : "bg-emerald-500"
+                            }`}
+                          />
+                          {Number(available).toLocaleString("en-US")}
+                          {(product as any).unit === "كيلو جرام" ? " كغ" : (product as any).unit === "متر" ? " م" : ""}
                         </span>
                       </div>
-                      {product.barcode && (
-                        <div className="text-xs text-muted-foreground font-mono mb-1 truncate">
-                          {product.barcode}
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between mt-1">
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+
+                      <div className="flex items-end justify-between gap-2 w-full pt-1 border-t border-border/50">
+                        <div className="flex flex-col items-start min-w-0 gap-0.5">
+                          <span className="text-xs text-muted-foreground truncate max-w-full">
                             {product.category}
                           </span>
-                          {(product as any).unit &&
-                            (product as any).unit !== "قطعة" && (
-                              <span className="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full font-medium">
-                                {(product as any).unit === "كيلو جرام"
-                                  ? "كغ"
-                                  : (product as any).unit}
-                              </span>
-                            )}
-                        </div>
-                        <div className="flex flex-col items-end">
-                          <span className="text-sm font-bold text-primary">
-                            {product.sellPriceLyd.toLocaleString("en-US")}{" "}
-                            <span className="text-xs font-normal">د.ل</span>
-                          </span>
-                          {Number((product as any).sellPriceUsd || 0) > 0 ? (
-                            <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                              (${Number((product as any).sellPriceUsd).toFixed(2)})
+                          {(product as any).unit && (product as any).unit !== "قطعة" && (
+                            <span className="text-xs font-medium text-sky-700 dark:text-sky-400">
+                              {(product as any).unit}
                             </span>
-                          ) : usdRate > 0 && product.sellPriceLyd > 0 ? (
-                            <span className="text-[10px] font-mono font-bold text-muted-foreground">
-                              (≈ ${(product.sellPriceLyd / usdRate).toFixed(2)})
+                          )}
+                          {!isExternalFulfillment && split.externalStock > 0 && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 tabular-nums">
+                              خارجي: {Number(split.externalStock).toLocaleString("en-US")}
                             </span>
-                          ) : null}
-                          {Number((product as any).minSellPriceLyd || 0) > 0 && (
-                            <span className="text-[10px] text-amber-600 dark:text-amber-400">
-                              الحد الأدنى: {Number((product as any).minSellPriceLyd).toLocaleString("en-US")} د.ل
+                          )}
+                          {isExternalFulfillment && split.shopStock > 0 && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 tabular-nums">
+                              المحل: {Number(split.shopStock).toLocaleString("en-US")}
                             </span>
                           )}
                         </div>
+                        <div className="flex flex-col items-end shrink-0">
+                          <span className="text-base font-extrabold text-primary dark:text-emerald-400 tabular-nums leading-none">
+                            {product.sellPriceLyd.toLocaleString("en-US")}{" "}
+                            <span className="text-xs font-semibold">د.ل</span>
+                          </span>
+                          {Number((product as any).sellPriceUsd || 0) > 0 ? (
+                            <span className="text-xs text-muted-foreground tabular-nums mt-1" dir="ltr">
+                              ${Number((product as any).sellPriceUsd).toFixed(2)}
+                            </span>
+                          ) : usdRate > 0 && product.sellPriceLyd > 0 ? (
+                            <span className="text-xs text-muted-foreground tabular-nums mt-1" dir="ltr">
+                              ≈ ${(product.sellPriceLyd / usdRate).toFixed(2)}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
           </div>
 
-          {/* BOTTOM/RIGHT: Cart + Form */}
-          <div className="md:w-80 xl:w-96 flex flex-col bg-card overflow-hidden shrink-0 border-t md:border-t-0 max-h-[45vh] md:max-h-none">
+          {/* BOTTOM/LEFT: Cart + Form */}
+          <div className="md:w-[360px] xl:w-[410px] flex flex-col bg-card overflow-hidden shrink-0 border-t md:border-t-0 max-h-[48vh] md:max-h-none">
             {/* Cart Items */}
             <div className="flex-1 overflow-y-auto p-3 space-y-2">
               <div className="flex items-center gap-2 mb-2">
@@ -2403,12 +2605,54 @@ export default function Sales() {
                 {cart.length > 0 && (
                   <button
                     onClick={() => setCart([])}
-                    className="text-xs text-red-400 hover:text-red-600 mr-auto"
+                    className="text-xs text-rose-500 hover:text-rose-600 mr-auto cursor-pointer"
                   >
                     مسح الكل
                   </button>
                 )}
               </div>
+
+              {/* Compact Fulfillment Warehouse Selector */}
+              {activeWarehouses.length > 0 && (
+                <div className="space-y-1.5 mb-2">
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-muted/40 px-2.5 py-1.5">
+                    <span className="text-[11px] font-bold text-muted-foreground shrink-0 flex items-center gap-1">
+                      <WarehouseIcon className="h-3.5 w-3.5 text-primary" />
+                      مخزن الصرف:
+                    </span>
+                    <Select
+                      value={String(selectedWarehouseId)}
+                      onValueChange={(val) => setSelectedWarehouseId(Number(val))}
+                    >
+                      <SelectTrigger className="h-7 text-xs font-bold bg-card border-border flex-1 min-w-0">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {activeWarehouses.map((w) => (
+                          <SelectItem key={w.id} value={String(w.id)}>
+                            {getWarehouseDisplayName(w)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {isExternalFulfillment && (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-sky-500/35 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-800 dark:text-sky-200">
+                      <span className="flex items-center gap-1.5 min-w-0 truncate">
+                        <WarehouseIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">التسليم من: {selectedWarehouse.name}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedWarehouseId(1)}
+                        className="underline hover:opacity-80 shrink-0 cursor-pointer"
+                      >
+                        رجوع للمحل
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {cart.length === 0 ? (
                 <div className="text-center py-10 text-muted-foreground text-sm flex flex-col items-center gap-2">
@@ -2501,6 +2745,7 @@ export default function Sales() {
                       <CartPriceInput
                         item={item}
                         isProForma={isProForma}
+                        canEditPrice={canGiveDiscount}
                         onUpdatePrice={updatePrice}
                         toast={toast}
                       />
@@ -2545,14 +2790,165 @@ export default function Sales() {
                         <span className="font-semibold">{Number((item.product as any).minSellPriceLyd).toLocaleString("en-US")} د.ل</span>
                       </div>
                     )}
+                    {(() => {
+                      if (isProForma) return null;
+                      const avail = getAvailableStock(item.product);
+                      const needed = item.quantity * (item.containedUnits && item.containedUnits > 0 ? item.containedUnits : 1);
+                      if (needed > avail) {
+                        return (
+                          <div className="text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 rounded flex items-center justify-between">
+                            <span>المطلوب ({needed}) أكبر من المتوفر في {getWarehouseDisplayName(selectedWarehouse)}</span>
+                            <span className="font-mono tabular-nums">{avail}</span>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
                   </div>
                 ))
               )}
             </div>
 
-            {/* Total */}
+            {/* Whole-Invoice Discount & Total */}
             {cart.length > 0 && (
               <div className="px-3 py-2.5 bg-primary/5 border-t border-b space-y-2">
+                {canGiveDiscount ? (
+                  <div className="rounded-lg border border-border/80 bg-card/80 p-2 space-y-1.5">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
+                        <Percent className="h-3 w-3 text-emerald-600" />
+                        خصم على إجمالي الفاتورة
+                      </span>
+                      {cashierMaxDiscountPct > 0 && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono">
+                          حد {cashierMaxDiscountPct}%
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="inline-flex rounded-md border bg-muted/50 p-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDiscountMode("lyd");
+                            setDiscountInput("");
+                          }}
+                          className={cn(
+                            "px-2 py-0.5 text-[11px] font-bold rounded transition-colors cursor-pointer",
+                            discountMode === "lyd"
+                              ? "bg-background text-foreground shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          د.ل
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDiscountMode("pct");
+                            setDiscountInput("");
+                          }}
+                          className={cn(
+                            "px-2 py-0.5 text-[11px] font-bold rounded transition-colors cursor-pointer",
+                            discountMode === "pct"
+                              ? "bg-background text-foreground shadow-2xs"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          %
+                        </button>
+                      </div>
+                      <Input
+                        type="text"
+                        inputMode="decimal"
+                        value={discountInput}
+                        onChange={(e) => {
+                          const raw = normalizeNumerals(e.target.value);
+                          let clean = "";
+                          let hasDot = false;
+                          for (let i = 0; i < raw.length; i++) {
+                            const ch = raw[i];
+                            if (ch >= "0" && ch <= "9") clean += ch;
+                            else if (ch === "." && !hasDot) {
+                              clean += ".";
+                              hasDot = true;
+                            }
+                          }
+                          setDiscountInput(clean);
+                        }}
+                        placeholder={discountMode === "pct" ? "0%" : "0.00 د.ل"}
+                        className="h-7 text-xs font-mono font-bold text-center flex-1"
+                        dir="ltr"
+                      />
+                      {invoiceExtraDiscountLyd > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setDiscountInput("")}
+                          title="تصفير الخصم"
+                          className="h-7 px-2 rounded-md border text-[11px] text-rose-600 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-center gap-1">
+                        {[5, 10, 15].map((pct) => {
+                          const active = discountMode === "pct" && Number(discountInput) === pct;
+                          return (
+                            <button
+                              key={pct}
+                              type="button"
+                              onClick={() => {
+                                if (active) {
+                                  setDiscountInput("");
+                                } else {
+                                  setDiscountMode("pct");
+                                  setDiscountInput(String(pct));
+                                }
+                              }}
+                              className={cn(
+                                "px-2 py-0.5 rounded border text-[10px] font-mono font-bold transition-colors cursor-pointer",
+                                active
+                                  ? "bg-emerald-600 text-white border-emerald-600"
+                                  : "bg-background hover:bg-muted text-muted-foreground",
+                              )}
+                            >
+                              {pct}%
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {invoiceExtraDiscountLyd > 0 && (
+                        <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 font-mono">
+                          -{invoiceExtraDiscountLyd.toLocaleString("en-US")} د.ل
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground bg-muted/40 rounded px-2 py-1">
+                    <span>الخصم متاح لصاحب الصلاحية فقط</span>
+                  </div>
+                )}
+
+                {combinedDiscountLyd > 0.005 && (
+                  <div className="space-y-0.5 text-xs border-b border-border/60 pb-1.5">
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>المجموع قبل الخصم</span>
+                      <span className="font-mono">
+                        {round2(totalLyd + combinedDiscountLyd).toLocaleString("en-US")} د.ل
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-rose-600 dark:text-rose-400 font-bold">
+                      <span>إجمالي الخصم</span>
+                      <span className="font-mono">
+                        -{combinedDiscountLyd.toLocaleString("en-US")} د.ل
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex justify-between items-center">
                   <div className="flex flex-col">
                     <span className="text-sm font-semibold text-foreground">
@@ -2758,27 +3154,27 @@ export default function Sales() {
                       )}
                     />
                   )}
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex gap-2 pt-1.5">
                     <Button
                       type="button"
                       onClick={form.handleSubmit((data) => onSubmit(data, false))}
-                      className="flex-1 gap-2"
+                      className="flex-1 gap-2 h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs cursor-pointer"
                       disabled={createMutation.isPending || cart.length === 0}
                     >
                       <Printer className="h-4 w-4" />
                       {createMutation.isPending
                         ? "جاري الإصدار..."
-                        : `إصدار المبيعات${cart.length > 0 ? ` (${cart.length})` : ""}`}
+                        : `إصدار وطباعة (F9)${cart.length > 0 ? ` (${cart.length})` : ""}`}
                     </Button>
                     <Button
                       type="button"
                       onClick={form.handleSubmit((data) => onSubmit(data, true))}
                       variant="outline"
-                      className="flex-1 gap-2 text-orange-600 border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+                      className="gap-1.5 h-10 text-amber-700 dark:text-amber-300 border-amber-300/70 dark:border-amber-700/60 hover:bg-amber-500/10 cursor-pointer"
                       disabled={createMutation.isPending || cart.length === 0}
                     >
                       <Printer className="h-4 w-4" />
-                      فاتورة مبدئية
+                      عرض سعر
                     </Button>
                   </div>
                 </form>
@@ -2851,7 +3247,21 @@ export default function Sales() {
                         <TableCell className="text-xs">
                           {new Date(inv.createdAt).toLocaleDateString("ar-LY")}
                         </TableCell>
-                        <TableCell className="font-medium">{inv.customerName}</TableCell>
+                        <TableCell className="font-medium">
+                          <div>{inv.customerName}</div>
+                          {inv.warehouseId && inv.warehouseId !== 1 && (
+                            <div className="mt-1">
+                              <WarehouseBadge
+                                warehouse={{
+                                  id: inv.warehouseId,
+                                  name: inv.warehouseName,
+                                  isDefault: 0,
+                                }}
+                                compact
+                              />
+                            </div>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <div className="font-semibold text-foreground font-mono">{invTotalLyd.toLocaleString("en-US")} د.ل</div>
                           <div className="text-[10px] text-muted-foreground font-mono">
@@ -3006,6 +3416,27 @@ export default function Sales() {
                   </tbody>
                 </table>
                 <div className="border-t pt-2 space-y-1 text-sm">
+                  {Number(printInvoiceData.discountLyd || 0) > 0.005 && (
+                    <>
+                      <div className="flex justify-between text-muted-foreground text-xs">
+                        <span>المجموع قبل الخصم:</span>
+                        <span>
+                          {(
+                            Number(printInvoiceData.totalLyd || 0) +
+                            Number(printInvoiceData.discountLyd || 0)
+                          ).toLocaleString("en-US", { maximumFractionDigits: 2 })}{" "}
+                          د.ل
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-rose-600 dark:text-rose-400 font-bold text-xs">
+                        <span>الخصم:</span>
+                        <span>
+                          -{Number(printInvoiceData.discountLyd).toLocaleString("en-US", { maximumFractionDigits: 2 })}{" "}
+                          د.ل
+                        </span>
+                      </div>
+                    </>
+                  )}
                   <div className="flex justify-between font-bold text-base">
                     <span>الإجمالي:</span>
                     <span className="text-primary">
@@ -3071,6 +3502,7 @@ export default function Sales() {
                         totalLyd: it.quantity * it.unitPriceLyd,
                       })),
                       totalLyd: Number(printInvoiceData.totalLyd),
+                      discountLyd: Number(printInvoiceData.discountLyd || 0),
                       taxLyd: Number(printInvoiceData.taxLyd || 0),
                       paidLyd: Number(printInvoiceData.paidLyd),
                       debtLyd: Math.max(0, Number(printInvoiceData.totalLyd) - Number(printInvoiceData.paidLyd)),
@@ -3148,11 +3580,26 @@ export default function Sales() {
 
       {/* CONVERT QUOTE DIALOG */}
       <Dialog open={convertQuote !== null} onOpenChange={(o) => !o && setConvertQuote(null)}>
-        <DialogContent className="sm:max-w-[440px] no-print">
-          <DialogHeader>
-            <DialogTitle>تحويل عرض السعر #{convertQuote?.id} إلى فاتورة بيع</DialogTitle>
+        <DialogContent className="sm:max-w-[440px] no-print" dir="rtl">
+          <DialogHeader className="text-right pr-8">
+            <DialogTitle className="text-right">تحويل عرض السعر #{convertQuote?.id} إلى فاتورة بيع</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-sm">
+            {activeWarehouses.length > 0 && (
+              <div className="space-y-1">
+                <div className="font-medium">مخزن الصرف</div>
+                <Select value={String(convertWarehouseId)} onValueChange={(v) => setConvertWarehouseId(Number(v))}>
+                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {activeWarehouses.map((w) => (
+                      <SelectItem key={w.id} value={String(w.id)}>
+                        {getWarehouseDisplayName(w)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             <div className="space-y-1">
               <div className="font-medium">التسعير</div>
               <Select value={convertPricing} onValueChange={(v) => setConvertPricing(v as "quoted" | "current")}>
@@ -3206,7 +3653,7 @@ export default function Sales() {
                   <Button
                     size="sm"
                     className="h-7 gap-1 mr-auto"
-                    onClick={() => openConvert({ id: viewInvoiceData.id, totalLyd: viewInvoiceData.totalLyd })}
+                    onClick={() => openConvert({ id: viewInvoiceData.id, totalLyd: viewInvoiceData.totalLyd, warehouseId: viewInvoiceData.warehouseId })}
                   >
                     <FileCheck2 className="h-3.5 w-3.5" />
                     تحويل إلى فاتورة بيع
@@ -3232,6 +3679,19 @@ export default function Sales() {
                     )}
                   </span>
                 </div>
+                {viewInvoiceData.warehouseId && (
+                  <div className="col-span-2 flex items-center gap-2">
+                    <span className="text-muted-foreground">مخزن الصرف:</span>
+                    <WarehouseBadge
+                      warehouse={{
+                        id: viewInvoiceData.warehouseId,
+                        name: viewInvoiceData.warehouseName,
+                        isDefault: viewInvoiceData.warehouseId === 1 ? 1 : 0,
+                      }}
+                      compact
+                    />
+                  </div>
+                )}
                 <div>
                   <span className="text-muted-foreground">طريقة الدفع: </span>
                   <span className="font-medium">
@@ -3302,6 +3762,11 @@ export default function Sales() {
                   </span>
                 </div>
                 <div className="flex flex-col items-end">
+                  {Number(viewInvoiceData.discountLyd || 0) > 0.005 && (
+                    <span className="text-xs font-bold text-rose-600 dark:text-rose-400 font-mono">
+                      الخصم: -{Number(viewInvoiceData.discountLyd).toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل
+                    </span>
+                  )}
                   <span className="text-xs text-muted-foreground">الإجمالي الكلي</span>
                   <span className="font-black text-primary text-base font-mono">
                     {Number(viewInvoiceData.totalLyd).toLocaleString("en-US")} د.ل
@@ -3348,6 +3813,7 @@ export default function Sales() {
                         totalLyd: it.quantity * it.unitPriceLyd,
                       })),
                       totalLyd: Number(viewInvoiceData.totalLyd),
+                      discountLyd: Number(viewInvoiceData.discountLyd || 0),
                       taxLyd: Number(viewInvoiceData.taxLyd || 0),
                       paidLyd: Number(viewInvoiceData.paidLyd),
                       debtLyd: Math.max(0, Number(viewInvoiceData.totalLyd) - Number(viewInvoiceData.paidLyd)),

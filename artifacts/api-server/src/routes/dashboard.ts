@@ -11,6 +11,10 @@ import {
 import { eq, sql, desc, ne } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth.js";
 import { safeIsoString } from "./customers.js";
+import {
+  getAllWarehouseStocksForProducts,
+  computeProductWarehouseSplit,
+} from "../lib/warehouseStock.js";
 
 const router = Router();
 
@@ -133,18 +137,51 @@ router.get("/dashboard/top-products", requireAuth, async (req, res) => {
 
 router.get("/dashboard/low-stock", requireAuth, async (req, res) => {
   try {
-    const products = await db
+    const allProducts = await db
       .select({
         id: productsTable.id,
         name: productsTable.name,
         category: productsTable.category,
+        unit: productsTable.unit,
+        barcode: productsTable.barcode,
         stock: productsTable.stock,
         minStock: productsTable.minStock,
       })
       .from(productsTable)
-      .where(sql`${productsTable.stock} <= ${productsTable.minStock}`)
       .orderBy(productsTable.stock);
-    res.json(products);
+
+    const { byProduct } = await getAllWarehouseStocksForProducts(
+      allProducts.map((p) => p.id),
+    );
+
+    const enriched = [];
+    for (const p of allProducts) {
+      const totalStock = Number(p.stock ?? 0);
+      const minStock = Number(p.minStock ?? 0);
+      const entries = byProduct.get(p.id) ?? [];
+      const split = computeProductWarehouseSplit(entries, totalStock, minStock);
+
+      if (!split.supplierReorderNeeded && !split.shopTransferNeeded) continue;
+
+      enriched.push({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        unit: p.unit,
+        barcode: p.barcode ?? null,
+        stock: totalStock,
+        minStock,
+        shopStock: split.shopStock,
+        externalStock: split.externalStock,
+        shopTransferNeeded: split.shopTransferNeeded,
+        supplierReorderNeeded: split.supplierReorderNeeded,
+        warehouseAlerts: split.warehouseAlerts,
+        warehouseStocks: entries,
+      });
+    }
+
+    enriched.sort((a, b) => a.shopStock - b.shopStock || a.stock - b.stock);
+    res.json(enriched);
   } catch (err) {
     req.log.error({ err }, "Low stock error");
     res.status(500).json({ error: "Server error" });

@@ -4,6 +4,7 @@ import { eq, desc } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { repriceProductsForRate, recordRateChange } from "../lib/pricing.js";
 import { logAudit } from "../audit.js";
+import { emitLiveEvent } from "../lib/liveBus.js";
 
 const router = Router();
 
@@ -133,12 +134,26 @@ router.put("/settings", requireAuth, requirePermission("settings"), async (req, 
       });
     }
 
-    if (existing && rate !== Number(existing.usd_exchange_rate)) {
+    const rateChanged = Boolean(existing && rate !== Number(existing.usd_exchange_rate));
+    if (rateChanged) {
       await recordRateChange(rate, req.user?.username ?? "");
     }
     // If requested, synchronize all products tied to USD pricing
     if (syncProducts && rate > 0) {
       await repriceProductsForRate(rate);
+    }
+    if (rateChanged) {
+      emitLiveEvent({
+        type: "exchange_rate_changed",
+        severity: "warning",
+        title: `تحديث سعر صرف الدولار إلى ${rate} د.ل`,
+        description: `تم تعديل سعر الصرف من ${Number(existing?.usd_exchange_rate ?? 0)} إلى ${rate} د.ل`,
+        newUsdRate: rate,
+        actor: req.user?.username ?? "نظام",
+        sourceDevice: req.user?.deviceId ? "mobile" : "pc",
+        entityType: "settings",
+        entityId: 1,
+      });
     }
 
     const [updated] = await db
@@ -230,6 +245,8 @@ router.post("/settings/exchange-rate", requireAuth, requirePermission("settings"
     }
 
     await recordRateChange(rate, req.user?.username ?? "");
+    const updatedCount = req.body.syncProducts !== false ? await repriceProductsForRate(rate) : 0;
+
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "نظام",
@@ -237,9 +254,12 @@ router.post("/settings/exchange-rate", requireAuth, requirePermission("settings"
       entityType: "settings",
       entityId: 1,
       description: `تغيير سعر صرف الدولار من ${Number(existing?.usd_exchange_rate ?? 0)} إلى ${rate} د.ل`,
-      metadata: { from: Number(existing?.usd_exchange_rate ?? 0), to: rate },
+      metadata: {
+        from: Number(existing?.usd_exchange_rate ?? 0),
+        to: rate,
+        sourceDevice: req.user?.deviceId ? "mobile" : "pc",
+      },
     });
-    const updatedCount = req.body.syncProducts !== false ? await repriceProductsForRate(rate) : 0;
 
     res.json({
       success: true,

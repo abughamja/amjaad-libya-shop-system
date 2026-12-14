@@ -42,12 +42,23 @@ import {
   Cpu,
   Sliders,
   AlertTriangle,
+  Warehouse,
 } from "lucide-react";
 import { PriceTiersDialog } from "@/components/price-tiers-dialog";
 import { StockMovementsDialog } from "@/components/stock-movements-dialog";
 import { UnpackDialog } from "@/components/unpack-dialog";
 import { MultiPackagingDialog } from "@/components/multi-packaging-dialog";
 import { StockScrapDialog } from "@/components/stock-scrap-dialog";
+import { WarehouseBadge } from "@/components/warehouse-badge";
+import {
+  apiFetch,
+  getProductStockSplit,
+  getWarehouseDisplayName,
+  invalidateAllStockQueries,
+  isWarehouseActive,
+  Warehouse as WarehouseType,
+  WAREHOUSES_QUERY_KEY,
+} from "@/lib/warehouses";
 
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -107,29 +118,12 @@ function resolveAutoProtocol(protocol: string, printerName: string): "cpcl" | "t
   return "cpcl";
 }
 
-async function apiFetch<T = unknown>(
-  path: string,
-  opts?: RequestInit,
-): Promise<T> {
-  const token = localStorage.getItem("token");
-  const res = await fetch(path, {
-    ...opts,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(opts?.headers ?? {}),
-    },
-  });
-  const data = await res.json();
-  if (!res.ok) throw data;
-  return data as T;
-}
-
 const productSchema = z.object({
   name: z.string().min(1, "اسم المنتج مطلوب"),
   category: z.string().min(1, "التصنيف مطلوب"),
   unit: z.string().min(1, "وحدة القياس مطلوبة"),
   barcode: z.string().optional(),
+  warehouseId: z.coerce.number().optional(),
   costLyd: z.coerce.number().min(0).optional(),
   costUsd: z.coerce.number().min(0).optional(),
   sellPriceLyd: z.coerce.number().min(0, "سعر البيع مطلوب"),
@@ -398,6 +392,11 @@ export default function Inventory() {
     queryKey: ["company-settings"],
     queryFn: () => apiFetch("/api/settings"),
   });
+  const { data: warehouses = [] } = useQuery<WarehouseType[]>({
+    queryKey: WAREHOUSES_QUERY_KEY,
+    queryFn: () => apiFetch<WarehouseType[]>("/api/warehouses"),
+  });
+  const activeWarehouses = warehouses.filter((w) => isWarehouseActive(w));
   const usdRate = Number(companySettings?.usd_exchange_rate || 7.0);
   const [tiersProduct, setTiersProduct] = useState<any | null>(null);
   const [movementsProductId, setMovementsProductId] = useState<number | null>(null);
@@ -466,6 +465,7 @@ export default function Inventory() {
       category: "",
       unit: "قطعة",
       barcode: "",
+      warehouseId: 1,
       costLyd: 0,
       costUsd: 0,
       sellPriceLyd: 0,
@@ -538,9 +538,7 @@ export default function Inventory() {
         onSuccess: () => {
           toast({ title: "تم تعديل المنتج بنجاح" });
           setEditingProduct(null);
-          queryClient.invalidateQueries({
-            queryKey: getListProductsQueryKey(),
-          });
+          invalidateAllStockQueries(queryClient);
         },
         onError: (err: any) => {
           toast({
@@ -570,6 +568,7 @@ export default function Inventory() {
           minSellPriceUsd: data.minSellPriceUsd ?? 0,
           stock: data.stock,
           minStock: data.minStock ?? 5,
+          warehouseId: data.warehouseId ?? 1,
         } as any,
       },
       {
@@ -577,9 +576,7 @@ export default function Inventory() {
           toast({ title: "تم إضافة المنتج بنجاح" });
           setIsAddOpen(false);
           form.reset();
-          queryClient.invalidateQueries({
-            queryKey: getListProductsQueryKey(),
-          });
+          invalidateAllStockQueries(queryClient);
         },
         onError: (err: any) => {
           toast({
@@ -599,9 +596,7 @@ export default function Inventory() {
         onSuccess: () => {
           toast({ title: "تم حذف المنتج بنجاح" });
           setConfirmProductId(null);
-          queryClient.invalidateQueries({
-            queryKey: getListProductsQueryKey(),
-          });
+          invalidateAllStockQueries(queryClient);
         },
         onError: (err: any) => {
           console.error("Delete product error:", err);
@@ -977,9 +972,19 @@ export default function Inventory() {
         : products?.filter((p) => p.category === categoryFilter);
 
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <h1 className="text-2xl font-bold text-foreground">المخزون</h1>
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-2xl font-extrabold text-foreground tracking-tight">المخزون والمنتجات</h1>
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums bg-secondary text-secondary-foreground border border-border">
+                {(Array.isArray(filteredProducts) ? filteredProducts : []).length.toLocaleString("en-US")} صنف
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              إدارة الأصناف، الأسعار المزدوجة، مستويات التعبئة وطباعة ملصقات الباركود.
+            </p>
+          </div>
           <div className="flex w-full sm:w-auto items-center gap-2 flex-wrap">
             <div className="relative flex-1 sm:w-64">
               <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -987,39 +992,57 @@ export default function Inventory() {
                 placeholder="بحث باسم المنتج أو الباركود..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pr-9"
+                className="pr-9 h-9 bg-card border-border rounded-xl"
               />
             </div>
             <Button
               variant="outline"
-              className="gap-2 shrink-0 border-primary/40 text-primary hover:bg-primary/10"
+              size="sm"
+              className="gap-2 shrink-0 h-9 rounded-xl border-border hover:border-primary/40 hover:bg-primary/5"
+              onClick={() => setLocation("/warehouses")}
+            >
+              <Warehouse className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+              المخازن والتحويلات
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 shrink-0 h-9 rounded-xl border-border hover:border-primary/40 hover:bg-primary/5"
               onClick={() => setLocation("/stocktaking")}
             >
-              <Boxes className="h-4 w-4" />
+              <Boxes className="h-4 w-4 text-primary" />
               جرد المخزون
             </Button>
             <Button
               variant="outline"
-              className="gap-2 shrink-0"
+              size="sm"
+              className="gap-2 shrink-0 h-9 rounded-xl"
               onClick={() => setIsCatOpen(true)}
             >
               <Tag className="h-4 w-4" />
               التصنيفات
             </Button>
-            <Button className="gap-2 shrink-0" onClick={() => setIsAddOpen(true)}>
+            <Button
+              size="sm"
+              className="gap-2 shrink-0 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs"
+              onClick={() => setIsAddOpen(true)}
+            >
               <Plus className="h-4 w-4" />
               منتج جديد
             </Button>
-
           </div>
         </div>
 
         {/* Category filter pills */}
         {categories && categories.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5 bg-card/60 p-1.5 rounded-xl border border-border w-fit max-w-full">
             <button
               onClick={() => setCategoryFilter("all")}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border ${categoryFilter === "all" ? "bg-primary text-white border-primary" : "bg-card text-muted-foreground border-border hover:border-primary hover:text-primary"}`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                categoryFilter === "all"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              }`}
             >
               الكل
             </button>
@@ -1028,7 +1051,11 @@ export default function Inventory() {
                 <button
                   key={cat.id}
                   onClick={() => setCategoryFilter(cat.name)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border ${categoryFilter === cat.name ? "bg-primary text-white border-primary" : "bg-card text-muted-foreground border-border hover:border-primary hover:text-primary"}`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                    categoryFilter === cat.name
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
                 >
                   {cat.name}
                 </button>
@@ -1036,18 +1063,18 @@ export default function Inventory() {
           </div>
         )}
 
-        <div className="bg-card rounded-lg border shadow-sm overflow-x-auto">
+        <div className="bg-card rounded-2xl border border-border shadow-xs overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead className="text-right">الباركود</TableHead>
-                <TableHead className="text-right">اسم المنتج</TableHead>
-                <TableHead className="text-right">التصنيف</TableHead>
-                <TableHead className="text-right">الوحدة</TableHead>
-                <TableHead className="text-right">التكلفة (د.ل)</TableHead>
-                <TableHead className="text-right">سعر البيع (د.ل)</TableHead>
-                <TableHead className="text-right">الحد الأدنى للبيع</TableHead>
-                <TableHead className="text-right">المخزون</TableHead>
+              <TableRow className="bg-muted/40 hover:bg-muted/40 border-b border-border">
+                <TableHead className="text-right font-bold text-xs text-muted-foreground">الباركود</TableHead>
+                <TableHead className="text-right font-bold text-xs text-muted-foreground">اسم المنتج</TableHead>
+                <TableHead className="text-right font-bold text-xs text-muted-foreground">التصنيف</TableHead>
+                <TableHead className="text-right font-bold text-xs text-muted-foreground">الوحدة</TableHead>
+                <TableHead className="text-right font-bold text-xs text-muted-foreground">التكلفة</TableHead>
+                <TableHead className="text-right font-bold text-xs text-muted-foreground">سعر البيع</TableHead>
+                <TableHead className="text-right font-bold text-xs text-muted-foreground">الحد الأدنى</TableHead>
+                <TableHead className="text-right font-bold text-xs text-muted-foreground">حالة المخزون</TableHead>
                 <TableHead className="w-[100px]"></TableHead>
               </TableRow>
             </TableHeader>
@@ -1072,57 +1099,71 @@ export default function Inventory() {
                 </TableRow>
               ) : (
                 (Array.isArray(filteredProducts) ? filteredProducts : []).map(
-                  (product) => (
-                    <TableRow key={product.id} className="hover:bg-muted/50">
-                      <TableCell className="font-mono text-xs text-muted-foreground">
+                  (product) => {
+                    const { shopStock, externalStock, totalStock, hasWarehouseData, entries } =
+                      getProductStockSplit(product);
+                    const curStk = totalStock;
+                    const minStk = Math.max(0, Number((product as any).minStock || 0));
+                    const isLowStock = curStk <= minStk;
+                    const isWarningStock = !isLowStock && minStk > 0 && curStk <= minStk * 1.5;
+                    const stockPct =
+                      minStk > 0
+                        ? Math.min(100, Math.round((curStk / (minStk * 2.5)) * 100))
+                        : curStk > 0
+                          ? 100
+                          : 0;
+
+                    return (
+                    <TableRow key={product.id} className="hover:bg-muted/35 transition-colors border-b border-border/60">
+                      <TableCell className="tabular-nums text-xs text-muted-foreground font-medium" dir="ltr">
                         {product.barcode || "—"}
                       </TableCell>
-                      <TableCell className="font-medium">
+                      <TableCell className="font-bold text-foreground">
                         {product.name}
                       </TableCell>
                       <TableCell>
-                        <span className="text-xs bg-muted px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-medium bg-secondary text-secondary-foreground px-2.5 py-0.5 rounded-full">
                           {product.category}
                         </span>
                       </TableCell>
                       <TableCell>
                         <span
-                          className={`text-xs px-2 py-0.5 rounded-full ${(product as any).unit === "كيلو جرام" ? "bg-amber-100 text-amber-700" : (product as any).unit === "متر" ? "bg-purple-100 text-purple-700" : (product as any).unit === "علبة" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}`}
+                          className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${(product as any).unit === "كيلو جرام" ? "bg-amber-500/10 text-amber-700 dark:text-amber-300" : (product as any).unit === "متر" ? "bg-purple-500/10 text-purple-700 dark:text-purple-300" : (product as any).unit === "علبة" ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-blue-500/10 text-blue-700 dark:text-blue-300"}`}
                         >
                           {(product as any).unit ?? "قطعة"}
                         </span>
                       </TableCell>
-                      <TableCell>
-                        <div>
-                          <span>{Number(product.costLyd).toLocaleString("en-US")}</span>{" "}
-                          <span className="text-xs text-muted-foreground">د.ل</span>
+                      <TableCell className="tabular-nums">
+                        <div className="font-semibold text-foreground">
+                          {Number(product.costLyd).toLocaleString("en-US")}{" "}
+                          <span className="text-xs text-muted-foreground font-normal">د.ل</span>
                         </div>
                         {Number((product as any).costUsd || 0) > 0 && (
-                          <div className="text-[10px] text-muted-foreground font-mono">
-                            (${Number((product as any).costUsd).toFixed(2)})
+                          <div className="text-xs text-muted-foreground tabular-nums">
+                            ${Number((product as any).costUsd).toFixed(2)}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className="font-semibold">
-                        <div>
-                          <span>{Number(product.sellPriceLyd).toLocaleString("en-US")}</span>{" "}
-                          <span className="text-xs text-muted-foreground">د.ل</span>
+                      <TableCell className="tabular-nums">
+                        <div className="font-bold text-foreground">
+                          {Number(product.sellPriceLyd).toLocaleString("en-US")}{" "}
+                          <span className="text-xs text-muted-foreground font-normal">د.ل</span>
                         </div>
                         {Number((product as any).sellPriceUsd || 0) > 0 && (
-                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold">
-                            (${Number((product as any).sellPriceUsd).toFixed(2)})
+                          <div className="text-xs text-emerald-600 dark:text-emerald-400 tabular-nums font-bold">
+                            ${Number((product as any).sellPriceUsd).toFixed(2)}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="tabular-nums">
                         {Number((product as any).minSellPriceLyd || 0) > 0 ? (
                           <div>
-                            <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-200/50">
+                            <span className="text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
                               {Number((product as any).minSellPriceLyd).toLocaleString("en-US")} د.ل
                             </span>
                             {Number((product as any).minSellPriceUsd || 0) > 0 && (
-                              <div className="text-[10px] text-amber-600 dark:text-amber-400 font-mono mt-0.5">
-                                (${Number((product as any).minSellPriceUsd).toFixed(2)})
+                              <div className="text-xs text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">
+                                ${Number((product as any).minSellPriceUsd).toFixed(2)}
                               </div>
                             )}
                           </div>
@@ -1131,17 +1172,70 @@ export default function Inventory() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-xs font-bold ${product.stock <= (product as any).minStock ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}
-                        >
-                          {Number(product.stock).toLocaleString("en-US")}{" "}
-                          {(product as any).unit === "كيلو جرام" ? "كغ" : (product as any).unit === "متر" ? "م" : ""}
-                        </span>
-                        {(product as any).minStock !== undefined && (
-                          <span className="text-xs text-muted-foreground mr-1">
-                            / {(product as any).minStock}
-                          </span>
-                        )}
+                        <div className="flex flex-col gap-1 min-w-[96px]">
+                          <div className="flex items-center gap-1.5 tabular-nums">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                                isLowStock
+                                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                  : isWarningStock
+                                    ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                    : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                              }`}
+                            >
+                              {curStk.toLocaleString("en-US")}{" "}
+                              {(product as any).unit === "كيلو جرام" ? "كغ" : (product as any).unit === "متر" ? "م" : ""}
+                            </span>
+                            {(product as any).minStock !== undefined && (
+                              <span className="text-xs text-muted-foreground">
+                                / {(product as any).minStock}
+                              </span>
+                            )}
+                          </div>
+                          <div className="w-20 h-1.5 rounded-full bg-muted overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                isLowStock
+                                  ? "bg-rose-500"
+                                  : isWarningStock
+                                    ? "bg-amber-500"
+                                    : "bg-emerald-500"
+                              }`}
+                              style={{ width: `${stockPct}%` }}
+                            />
+                          </div>
+                          {(hasWarehouseData || warehouses.length > 1 || externalStock > 0) && (
+                            <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                              <span
+                                className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums border ${
+                                  shopStock <= 0 && externalStock > 0
+                                    ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30"
+                                    : shopStock <= 0
+                                      ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                      : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                                }`}
+                                title="رصيد المحل الرئيسي"
+                              >
+                                المحل: {shopStock.toLocaleString("en-US")}
+                              </span>
+                              <span
+                                className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums border ${
+                                  externalStock > 0
+                                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30"
+                                    : "bg-muted text-muted-foreground border-border"
+                                }`}
+                                title={
+                                  entries
+                                    .filter((e) => e.warehouseId !== 1)
+                                    .map((e) => `${e.warehouseName}: ${e.stock}`)
+                                    .join(" • ") || "المخزن الخارجي"
+                                }
+                              >
+                                خارجي: {externalStock.toLocaleString("en-US")}
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
@@ -1253,7 +1347,8 @@ export default function Inventory() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ),
+                    );
+                  },
                 )
               )}
             </TableBody>
@@ -1266,28 +1361,38 @@ export default function Inventory() {
           product={unpackProduct}
           onClose={() => setUnpackProduct(null)}
           onSuccess={() => {
-            queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+            invalidateAllStockQueries(queryClient);
           }}
         />
         <MultiPackagingDialog
           open={packagingProduct !== null}
           onOpenChange={(open) => !open && setPackagingProduct(null)}
           product={packagingProduct}
+          onPrintLabel={(payload) => {
+            if (!packagingProduct) return;
+            setPackagingProduct(null);
+            setBarcodeProduct({
+              id: packagingProduct.id,
+              name: payload.name,
+              barcode: payload.barcode,
+              sellPriceLyd: payload.sellPriceLyd,
+            });
+          }}
         />
         <StockScrapDialog
           open={scrapProduct !== null}
           onOpenChange={(open) => !open && setScrapProduct(null)}
           product={scrapProduct}
           onScrapSuccess={() => {
-            queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+            invalidateAllStockQueries(queryClient);
           }}
         />
 
         {/* ADD PRODUCT DIALOG */}
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-          <DialogContent className="sm:max-w-[480px]">
-            <DialogHeader>
-              <DialogTitle>إضافة منتج جديد</DialogTitle>
+          <DialogContent className="sm:max-w-[480px] max-h-[90vh] overflow-y-auto" dir="rtl">
+            <DialogHeader className="text-right pr-8">
+              <DialogTitle className="text-right">إضافة منتج جديد</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -1385,6 +1490,35 @@ export default function Inventory() {
                       </FormItem>
                     )}
                   />
+                  {activeWarehouses.length > 0 && (
+                    <FormField
+                      control={form.control}
+                      name="warehouseId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>مخزن الرصيد الابتدائي</FormLabel>
+                          <Select
+                            onValueChange={(v) => field.onChange(Number(v))}
+                            value={String(field.value ?? 1)}
+                          >
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="اختر المخزن" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {activeWarehouses.map((w) => (
+                                <SelectItem key={w.id} value={String(w.id)}>
+                                  {getWarehouseDisplayName(w)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
@@ -1596,9 +1730,9 @@ export default function Inventory() {
             if (!open) setEditingProduct(null);
           }}
         >
-          <DialogContent className="sm:max-w-[480px]">
-            <DialogHeader>
-              <DialogTitle>تعديل المنتج</DialogTitle>
+          <DialogContent className="sm:max-w-[480px] max-h-[90vh] overflow-y-auto" dir="rtl">
+            <DialogHeader className="text-right pr-8">
+              <DialogTitle className="text-right">تعديل المنتج</DialogTitle>
             </DialogHeader>
             <Form {...editForm}>
               <form
@@ -1729,6 +1863,44 @@ export default function Inventory() {
                     )}
                   />
                 </div>
+                {(() => {
+                  const split = getProductStockSplit(editingProduct);
+                  if (!split.hasWarehouseData && warehouses.length <= 1) return null;
+                  return (
+                    <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-foreground">توزيع الأرصدة الحالي:</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProduct(null);
+                            setLocation("/warehouses");
+                          }}
+                          className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                        >
+                          نقل بين المخازن
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {split.entries.length > 0 ? (
+                          split.entries.map((ws) => (
+                            <WarehouseBadge
+                              key={ws.warehouseId}
+                              warehouse={ws}
+                              label={`${ws.warehouseId === 1 || ws.isDefault ? "المحل" : ws.warehouseName}: ${Number(ws.stock || 0).toLocaleString("en-US")}`}
+                              compact
+                            />
+                          ))
+                        ) : (
+                          <>
+                            <WarehouseBadge warehouse={{ id: 1, isDefault: 1 }} label={`المحل: ${split.shopStock}`} compact />
+                            <WarehouseBadge warehouse={{ id: 2, isDefault: 0 }} label={`خارجي: ${split.externalStock}`} compact />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
                 {/* Pricing Section with Real-Time USD / LYD Sync */}
                 <div className="p-3 bg-amber-500/5 border border-amber-200 dark:border-amber-900/40 rounded-lg space-y-3">
                   <div className="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center justify-between">

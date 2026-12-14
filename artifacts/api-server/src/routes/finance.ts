@@ -46,7 +46,7 @@ const query = async (sqlText: string, params: any[] = []) => {
 
 import { safeIsoString } from "./customers.js";
 import { returnsByDay, sumReturns, returnedItemsByProduct } from "../lib/returnsLedger.js";
-import { localDate } from "../lib/sqlDates.js";
+import { localDate, today } from "../lib/sqlDates.js";
 
 function normalizePaymentMethod(method?: string | null): string {
   const m = String(method || "").toUpperCase();
@@ -2058,13 +2058,32 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
       args: [startDate, endDate],
     });
 
+    // Multi-tender split payment portions (cash & non-cash breakdown)
+    const splitPayRes = await sqliteClient.execute({
+      sql: `
+        SELECT ip.payment_method,
+               COALESCE(SUM(ip.amount_lyd), 0) AS amount_lyd,
+               COALESCE(SUM(CASE WHEN i.exchange_rate > 0 THEN ip.amount_lyd / i.exchange_rate ELSE 0 END), 0) AS amount_usd
+        FROM invoice_payments ip
+        JOIN invoices i ON i.id = ip.invoice_id
+        WHERE ${localDate("i.created_at")} >= ? AND ${localDate("i.created_at")} <= ?
+          AND i.payment_method = 'MULTI' AND i.type != 'Proforma'
+        GROUP BY ip.payment_method
+      `,
+      args: [startDate, endDate],
+    });
+
+    const splitCashRow = (splitPayRes.rows as any[]).find((r) => normalizePaymentMethod(r.payment_method) === "CASH");
+    const splitCashLyd = Number(splitCashRow?.amount_lyd || 0);
+    const splitCashUsd = Number(splitCashRow?.amount_usd || 0);
+
     // Returns on cash invoices
     const dayReturns = sumReturns(await returnsByDay(startDate, endDate, normalizePaymentMethod));
     const cashRefundsLyd = round2(dayReturns.refundByMethod.CASH?.lyd ?? 0);
     const cashRefundsUsd = round2(dayReturns.refundByMethod.CASH?.usd ?? 0);
 
-    const grossCashSalesLyd = round2(Number((cashSalesRes.rows[0] as any)?.total_gross_cash || 0));
-    const grossCashSalesUsd = round2(Number((cashSalesRes.rows[0] as any)?.total_gross_cash_usd || 0));
+    const grossCashSalesLyd = round2(Number((cashSalesRes.rows[0] as any)?.total_gross_cash || 0) + splitCashLyd);
+    const grossCashSalesUsd = round2(Number((cashSalesRes.rows[0] as any)?.total_gross_cash_usd || 0) + splitCashUsd);
 
     const netCashSalesLyd = round2(grossCashSalesLyd - cashRefundsLyd);
     const netCashSalesUsd = round2(grossCashSalesUsd - cashRefundsUsd);
@@ -2097,7 +2116,7 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     const txInLyd = Number((txInRes.rows[0] as any)?.total_tx_in || 0);
     const txInUsd = Number((txInRes.rows[0] as any)?.total_tx_in_usd || 0);
 
-    // Non-cash electronic collections (Bank Cards, Transfers, Checks)
+    // Non-cash electronic collections (Bank Cards, Transfers, Checks — single + split tenders)
     const nonCashRes = await sqliteClient.execute({
       sql: `
         SELECT payment_method,
@@ -2105,14 +2124,19 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
                COALESCE(SUM(case when paid_usd > 0 then paid_usd when exchange_rate > 0 then paid_lyd / exchange_rate else 0 end), 0) AS amount_usd
         FROM invoices
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
-          AND payment_method != 'CASH' AND type != 'Proforma'
+          AND payment_method != 'CASH' AND payment_method != 'MULTI' AND type != 'Proforma'
         GROUP BY payment_method
       `,
       args: [startDate, endDate],
     });
-    const cardSalesLyd = Number((nonCashRes.rows.find((r: any) => r.payment_method === 'BANK_CARD') as any)?.amount_lyd || 0);
-    const transferSalesLyd = Number((nonCashRes.rows.find((r: any) => r.payment_method === 'BANK_TRANSFER') as any)?.amount_lyd || 0);
-    const checkSalesLyd = Number((nonCashRes.rows.find((r: any) => r.payment_method === 'CERTIFIED_CHECK') as any)?.amount_lyd || 0);
+    const nonCashTotalFor = (method: string) => {
+      const single = Number((nonCashRes.rows as any[]).find((r) => r.payment_method === method)?.amount_lyd || 0);
+      const split = Number((splitPayRes.rows as any[]).find((r) => normalizePaymentMethod(r.payment_method) === method)?.amount_lyd || 0);
+      return single + split;
+    };
+    const cardSalesLyd = nonCashTotalFor("BANK_CARD");
+    const transferSalesLyd = nonCashTotalFor("BANK_TRANSFER");
+    const checkSalesLyd = nonCashTotalFor("CERTIFIED_CHECK");
 
     // Total Operating Inflows (Gross cash sales + customer collections + manual deposits)
     // cashRefundsLyd is accounted for under outflows, ensuring zero double-deduction.
@@ -2458,7 +2482,7 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
       const [supRes, purRows, retRows, payRows, upfrontRows] = await Promise.all([
         sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [partnerId] }),
         sqliteClient.execute({
-          sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+          sql: "SELECT id, created_at, total_lyd, paid_lyd, returned_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
           args: [partnerId],
         }),
         sqliteClient.execute({
@@ -2470,7 +2494,7 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           args: [partnerId],
         }),
         sqliteClient.execute({
-          sql: "SELECT purchase_id, amount_lyd FROM purchase_payment_allocations WHERE supplier_id = ? AND payment_id IS NULL",
+          sql: "SELECT purchase_id, amount_lyd FROM purchase_payment_allocations WHERE supplier_id = ? AND payment_id IS NULL AND allocated_by = 'purchase_creation'",
           args: [partnerId],
         }),
       ]);
@@ -2497,7 +2521,7 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
         let desc = "";
         let docNum = "";
         if (ev.type === "PURCHASE") {
-          credit = Number(ev.row.total_lyd || 0);
+          credit = Number(ev.row.total_lyd || 0) + Number(ev.row.returned_lyd || 0);
           const upfrontPaid = upfrontMap.has(Number(ev.row.id))
             ? (upfrontMap.get(Number(ev.row.id)) || 0)
             : (payRows.rows.length === 0 ? Number(ev.row.paid_lyd || 0) : 0);
@@ -2538,11 +2562,11 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
       const [custRes, invRows, retRows, payRows] = await Promise.all([
         sqliteClient.execute({ sql: "SELECT * FROM customers WHERE id = ?", args: [partnerId] }),
         sqliteClient.execute({
-          sql: "SELECT id, created_at, total_lyd, paid_lyd FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
+          sql: "SELECT id, created_at, total_lyd, paid_lyd, returned_lyd, refunded_lyd FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
           args: [partnerId],
         }),
         sqliteClient.execute({
-          sql: "SELECT id, created_at, invoice_id, value_lyd FROM invoice_returns WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+          sql: "SELECT id, created_at, invoice_id, value_lyd, refund_lyd FROM invoice_returns WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
           args: [partnerId],
         }),
         sqliteClient.execute({
@@ -2568,16 +2592,17 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
         let desc = "";
         let docNum = "";
         if (ev.type === "INVOICE") {
-          debit = Number(ev.row.total_lyd || 0);
-          credit = Number(ev.row.paid_lyd || 0);
+          debit = Number(ev.row.total_lyd || 0) + Number(ev.row.returned_lyd || 0);
+          credit = Number(ev.row.paid_lyd || 0) + Number(ev.row.refunded_lyd || 0);
           docNum = `INV-${ev.row.id}`;
           desc = `فاتورة مبيعات #${ev.row.id}${credit > 0 ? ` (مدفوع: ${credit.toFixed(2)} د.ل)` : ""}`;
           running += (debit - credit);
         } else if (ev.type === "RETURN") {
           credit = Number(ev.row.value_lyd || 0);
+          debit = Number(ev.row.refund_lyd || 0);
           docNum = `RET-${ev.row.id}`;
-          desc = `مرتجع مبيعات عن فاتورة #${ev.row.invoice_id}`;
-          running -= credit;
+          desc = `مرتجع مبيعات عن فاتورة #${ev.row.invoice_id}${debit > 0 ? ` (مسترد نقداً: ${debit.toFixed(2)} د.ل)` : ""}`;
+          running += (debit - credit);
         } else if (ev.type === "PAYMENT") {
           credit = Number(ev.row.amount_lyd || 0);
           docNum = `PAY-${ev.row.id}`;
@@ -2635,14 +2660,14 @@ router.get("/finance/daily-summaries", requireAuth, requirePermission("finance")
 
 router.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("finance"), async (req, res) => {
   try {
-    const targetDate = String(req.body.date || new Date().toISOString().slice(0, 10));
+    const targetDate = String(req.body.date || today());
 
-    // Calculate aggregated metrics for targetDate
+    // Calculate aggregated metrics for targetDate (gross sale-day values + split tender breakdown)
     const [salesRow] = (await sqliteClient.execute({
       sql: `SELECT 
-              ROUND(COALESCE(SUM(total_lyd), 0), 2) as total_sales_lyd,
-              ROUND(COALESCE(SUM(total_usd), 0), 2) as total_sales_usd,
-              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd ELSE 0 END), 0), 2) as cash_sales_lyd,
+              ROUND(COALESCE(SUM(total_lyd + returned_lyd), 0), 2) as total_sales_lyd,
+              ROUND(COALESCE(SUM(total_usd + returned_usd), 0), 2) as total_sales_usd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as cash_sales_lyd,
               ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_CARD' THEN paid_lyd ELSE 0 END), 0), 2) as card_sales_lyd,
               ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_TRANSFER' THEN paid_lyd ELSE 0 END), 0), 2) as transfer_sales_lyd,
               ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CERTIFIED_CHECK' THEN paid_lyd ELSE 0 END), 0), 2) as check_sales_lyd,
@@ -2651,6 +2676,18 @@ router.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("f
             WHERE ${localDate("created_at")} = ? AND type != 'Proforma'`,
       args: [targetDate],
     })).rows as any[];
+
+    const splitSummaryRows = (await sqliteClient.execute({
+      sql: `SELECT ip.payment_method, COALESCE(SUM(ip.amount_lyd), 0) as amount_lyd
+            FROM invoice_payments ip
+            JOIN invoices i ON i.id = ip.invoice_id
+            WHERE ${localDate("i.created_at")} = ? AND i.payment_method = 'MULTI' AND i.type != 'Proforma'
+            GROUP BY ip.payment_method`,
+      args: [targetDate],
+    })).rows as any[];
+
+    const splitAmt = (method: string) =>
+      round2(Number(splitSummaryRows.find((r) => normalizePaymentMethod(r.payment_method) === method)?.amount_lyd || 0));
 
     const [returnsRow] = (await sqliteClient.execute({
       sql: `SELECT 
@@ -2705,7 +2742,10 @@ router.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("f
     const grossProfitLyd = round2(totalSalesLyd - returnsLyd - cogsLyd);
     const netProfitLyd = round2(grossProfitLyd - expensesLyd);
 
-    const cashSalesLyd = Number(salesRow?.cash_sales_lyd || 0);
+    const cashSalesLyd = round2(Number(salesRow?.cash_sales_lyd || 0) + splitAmt("CASH"));
+    const cardSalesLyd = round2(Number(salesRow?.card_sales_lyd || 0) + splitAmt("BANK_CARD"));
+    const transferSalesLyd = round2(Number(salesRow?.transfer_sales_lyd || 0) + splitAmt("BANK_TRANSFER"));
+    const checkSalesLyd = round2(Number(salesRow?.check_sales_lyd || 0) + splitAmt("CERTIFIED_CHECK"));
     const cashRefundsLyd = Number(returnsRow?.cash_refunds_lyd || 0);
     const customerPaymentsLyd = Number(custPayRow?.customer_payments_lyd || 0);
     const purchasesPaidLyd = Number(purRow?.purchases_paid_lyd || 0);
@@ -2747,9 +2787,9 @@ router.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("f
         totalSalesLyd,
         Number(salesRow?.total_sales_usd || 0),
         cashSalesLyd,
-        Number(salesRow?.card_sales_lyd || 0),
-        Number(salesRow?.transfer_sales_lyd || 0),
-        Number(salesRow?.check_sales_lyd || 0),
+        cardSalesLyd,
+        transferSalesLyd,
+        checkSalesLyd,
         returnsLyd,
         cashRefundsLyd,
         customerPaymentsLyd,

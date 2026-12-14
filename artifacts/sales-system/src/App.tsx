@@ -3,6 +3,7 @@ import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
+import { useToast } from "@/hooks/use-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth, useIsAdmin, useHasPermission } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
@@ -24,6 +25,7 @@ import Salaries from "@/pages/salaries";
 import CompanySettings from "@/pages/settings";
 import Requisitions from "@/pages/requisitions";
 import Stocktaking from "@/pages/stocktaking";
+import Warehouses from "@/pages/warehouses";
 
 
 const queryClient = new QueryClient({
@@ -40,6 +42,7 @@ const PERMITTED_ROUTE_ORDER: { path: string; permission: string }[] = [
   { path: "/sales", permission: "sales" },
   { path: "/dashboard", permission: "dashboard" },
   { path: "/inventory", permission: "inventory" },
+  { path: "/warehouses", permission: "inventory" },
   { path: "/stocktaking", permission: "inventory" },
   { path: "/purchases", permission: "purchases" },
   { path: "/customers", permission: "customers" },
@@ -125,6 +128,10 @@ function AppRoutes() {
       <Route
         path="/inventory"
         component={() => <ProtectedRoute component={Inventory} permission="inventory" />}
+      />
+      <Route
+        path="/warehouses"
+        component={() => <ProtectedRoute component={Warehouses} permission="inventory" />}
       />
       <Route
         path="/sales"
@@ -219,14 +226,85 @@ function PointerEventsWatchdog() {
   return null;
 }
 
+function LiveSyncBridge() {
+  const { isAuthenticated, token } = useAuth();
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (!isAuthenticated || !token) return;
+    let cancelled = false;
+    let controller: AbortController | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const connect = async () => {
+      if (cancelled) return;
+      controller = new AbortController();
+      try {
+        const res = await fetch("/api/mobile/stream", {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) throw new Error("SSE stream unavailable");
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (!cancelled) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+
+          for (const frame of frames) {
+            const dataLine = frame
+              .split("\n")
+              .find((l) => l.startsWith("data:"));
+            if (!dataLine) continue;
+            try {
+              const evt = JSON.parse(dataLine.slice(5).trim());
+              // Refresh active views on PC immediately whenever mobile or another tab mutates state
+              queryClient.invalidateQueries({ refetchType: "active" });
+              if (evt?.sourceDevice === "mobile" && evt?.title) {
+                toast({
+                  title: "تحديث فوري من الهاتف",
+                  description: evt.title,
+                });
+              }
+            } catch {
+              // ignore heartbeat/malformed
+            }
+          }
+        }
+      } catch {
+        // Reconnect cleanly when server/stream restarts
+      }
+      if (!cancelled) {
+        reconnectTimer = setTimeout(connect, 3000);
+      }
+    };
+
+    connect();
+    return () => {
+      cancelled = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      controller?.abort();
+    };
+  }, [isAuthenticated, token]);
+
+  return null;
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <TooltipProvider>
+        <TooltipProvider delayDuration={120} skipDelayDuration={250}>
           <PointerEventsWatchdog />
           <WouterRouter hook={useHashLocation}>
             <AuthProvider>
+              <LiveSyncBridge />
               <AppRoutes />
             </AuthProvider>
           </WouterRouter>

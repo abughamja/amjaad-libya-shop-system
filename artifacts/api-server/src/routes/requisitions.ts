@@ -10,7 +10,7 @@ import {
   companySettingsTable,
 } from "@workspace/db";
 import { eq, desc, lte, sql, inArray } from "drizzle-orm";
-import { stockMovement } from "../lib/stockLedger.js";
+import { resolveWarehouse, applyWarehouseStockDelta } from "../lib/warehouseStock.js";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { safeIsoString } from "./customers.js";
 import { logAudit } from "../audit.js";
@@ -334,6 +334,12 @@ router.post(
 
       const totalPurchaseUsd = usdRate > 0 ? totalPurchaseLyd / usdRate : 0;
       const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
+      const whResolved = await resolveWarehouse(req.body?.warehouseId, { requireActive: true });
+      if ("error" in whResolved) {
+        res.status(whResolved.status).json({ error: whResolved.error });
+        return;
+      }
+      const targetWarehouseId = whResolved.warehouse.id;
 
       // Atomic purchase creation and stock update (Rule 1, Rule 2, Rule 3)
       const [insertedPurchase] = await db.batch([
@@ -349,6 +355,7 @@ router.post(
             paidUsd: 0,
             exchangeRate: usdRate,
             taxLyd: 0,
+            warehouseId: targetWarehouseId,
           })
           .returning(),
 
@@ -365,25 +372,20 @@ router.post(
           }),
         ),
 
-        // 3. Update Product Stock & Stock Movement (Rule 2 & 3)
-        ...purchaseLines.flatMap((line) => [
-          db
-            .update(productsTable)
-            .set({
-              stock: sql`${productsTable.stock} + ${line.quantity}`,
-              costLyd: line.unitCostLyd,
-            })
-            .where(eq(productsTable.id, line.productId)),
-          stockMovement({
+        // 3. Update Warehouse & Product Stock & Stock Movement (Rule 2 & 3)
+        ...purchaseLines.flatMap((line) =>
+          applyWarehouseStockDelta({
+            warehouseId: targetWarehouseId,
             productId: line.productId,
-            change: line.quantity,
+            delta: line.quantity,
+            extraProductFields: { costLyd: line.unitCostLyd },
             reason: "purchase",
             refType: "purchase",
             refId: newPurchaseId,
             createdBy: req.user?.username,
             note: `توريد مشتريات محولة من طلب شراء #${id}`,
           }),
-        ]),
+        ),
 
         // 4. Update Requisition status
         db

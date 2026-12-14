@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
-import { db, usersTable, sqliteClient } from "@workspace/db";
+import { db, usersTable, mobileDevicesTable, sqliteClient } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 export interface AuthPayload {
@@ -9,6 +9,9 @@ export interface AuthPayload {
   username: string;
   role: string;
   permissions: string[];
+  deviceId?: number;
+  tokenId?: string;
+  deviceName?: string;
 }
 
 declare global {
@@ -56,8 +59,8 @@ export async function initAuthSecret(): Promise<void> {
   JWT_SECRET = generated;
 }
 
-export function signToken(payload: AuthPayload): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+export function signToken(payload: AuthPayload, expiresIn: "7d" | "365d" = "7d"): string {
+  return jwt.sign(payload, JWT_SECRET, { expiresIn });
 }
 
 function parsePermissions(raw: string | null | undefined): string[] {
@@ -97,11 +100,42 @@ export async function requireAuth(
       res.status(401).json({ error: "الحساب غير موجود" });
       return;
     }
+    let effectiveRole = user.role;
+    let effectivePermissions = parsePermissions(user.permissions);
+
+    if (payload.tokenId) {
+      const [device] = await db
+        .select()
+        .from(mobileDevicesTable)
+        .where(eq(mobileDevicesTable.tokenId, String(payload.tokenId)));
+      if (!device || device.revokedAt) {
+        res.status(401).json({ error: "تم إلغاء صلاحية هذا الهاتف من الإدارة" });
+        return;
+      }
+      effectiveRole = device.role === "admin" ? user.role : "user";
+      effectivePermissions = device.role === "admin"
+        ? parsePermissions(user.permissions)
+        : parsePermissions(device.permissionsJson);
+
+      const clientIp = req.ip || "";
+      void db
+        .update(mobileDevicesTable)
+        .set({
+          lastSeenAt: new Date().toISOString(),
+          lastIp: clientIp.slice(0, 64),
+        })
+        .where(eq(mobileDevicesTable.id, device.id))
+        .catch(() => {});
+    }
+
     req.user = {
       userId: user.id,
       username: user.username,
-      role: user.role,
-      permissions: parsePermissions(user.permissions),
+      role: effectiveRole,
+      permissions: effectivePermissions,
+      deviceId: payload.deviceId,
+      tokenId: payload.tokenId,
+      deviceName: payload.deviceName,
     };
     next();
   } catch (err) {

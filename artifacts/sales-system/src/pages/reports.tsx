@@ -2243,18 +2243,18 @@ export default function Reports() {
             type="button"
             variant="outline"
             onClick={openUsdRateDialog}
-            className="font-mono text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/80 border-amber-300 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900 px-3 py-1.5 h-auto flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+            className="tabular-nums text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/15 px-3.5 py-2 h-auto rounded-xl flex items-center gap-2 shadow-xs transition-all cursor-pointer"
             title="انقر لتعديل سعر صرف الدولار ($)"
           >
-            <Coins className="h-4 w-4 text-amber-600" />
-            <span>سعر صرف الدولار: 1 $ = {usdRate} د.ل</span>
-            <span className="text-[10px] bg-amber-200/70 dark:bg-amber-800/70 text-amber-900 dark:text-amber-100 px-1.5 py-0.5 rounded font-sans font-medium flex items-center gap-1">
-              <Edit className="h-2.5 w-2.5" />
+            <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+            <span>سعر الصرف: 1 $ = {usdRate} د.ل</span>
+            <span className="text-xs text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1">
+              <Edit className="h-3 w-3" />
               تعديل
             </span>
           </Button>
         </div>
-        <Button onClick={handlePrint} variant="outline" className="gap-2 font-bold">
+        <Button onClick={handlePrint} variant="outline" className="gap-2 font-bold rounded-xl">
           <Printer className="h-4 w-4" />
           تصدير PDF
         </Button>
@@ -2265,68 +2265,68 @@ export default function Reports() {
         onValueChange={setActiveTab}
         className="w-full"
       >
-        <TabsList className="no-print flex flex-wrap h-auto w-full justify-start gap-1 bg-card border mb-6">
-          <TabsTrigger value="charts" className="gap-2">
+        <TabsList className="no-print flex flex-wrap h-auto w-full justify-start gap-1.5 bg-muted/50 border border-border p-1.5 rounded-2xl mb-6">
+          <TabsTrigger value="charts" className="gap-2 rounded-xl text-xs font-bold py-2">
             <LineChartIcon className="h-4 w-4" />
             الرسوم البيانية
           </TabsTrigger>
-          <TabsTrigger value="profits" className="gap-2">
+          <TabsTrigger value="profits" className="gap-2 rounded-xl text-xs font-bold py-2">
             <BarChart3 className="h-4 w-4" />
             الأرباح والإيرادات
           </TabsTrigger>
-          <TabsTrigger value="purchases" className="gap-2">
+          <TabsTrigger value="purchases" className="gap-2 rounded-xl text-xs font-bold py-2">
             <ShoppingBag className="h-4 w-4" />
             المشتريات
           </TabsTrigger>
-          <TabsTrigger value="inventory" className="gap-2">
+          <TabsTrigger value="inventory" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Package className="h-4 w-4" />
             تحليل المخزون
           </TabsTrigger>
-          <TabsTrigger value="debts" className="gap-2">
+          <TabsTrigger value="debts" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Users className="h-4 w-4" />
             ديون العملاء
           </TabsTrigger>
-          <TabsTrigger value="ageing" className="gap-2">
+          <TabsTrigger value="ageing" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Hourglass className="h-4 w-4" />
             أعمار الديون
           </TabsTrigger>
-          <TabsTrigger value="supplierageing" className="gap-2">
+          <TabsTrigger value="supplierageing" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Hourglass className="h-4 w-4" />
             ديون الموردين
           </TabsTrigger>
-          <TabsTrigger value="itemprofit" className="gap-2">
+          <TabsTrigger value="itemprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
             <PieChartIcon className="h-4 w-4" />
             ربحية الأصناف
           </TabsTrigger>
-          <TabsTrigger value="customerprofit" className="gap-2">
+          <TabsTrigger value="customerprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Award className="h-4 w-4" />
             ربحية العملاء
           </TabsTrigger>
-          <TabsTrigger value="categoryprofit" className="gap-2">
+          <TabsTrigger value="categoryprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Layers className="h-4 w-4" />
             ربحية الأقسام
           </TabsTrigger>
-          <TabsTrigger value="cashiers" className="gap-2">
+          <TabsTrigger value="cashiers" className="gap-2 rounded-xl text-xs font-bold py-2">
             <UserCheck className="h-4 w-4" />
             الكاشير والساعات
           </TabsTrigger>
-          <TabsTrigger value="reorder" className="gap-2">
+          <TabsTrigger value="reorder" className="gap-2 rounded-xl text-xs font-bold py-2">
             <PackageSearch className="h-4 w-4" />
             إعادة الطلب
           </TabsTrigger>
-          <TabsTrigger value="dead" className="gap-2">
+          <TabsTrigger value="dead" className="gap-2 rounded-xl text-xs font-bold py-2">
             <PackageX className="h-4 w-4" />
             المخزون الراكد
           </TabsTrigger>
-          <TabsTrigger value="inventoryvaluation" className="gap-2">
+          <TabsTrigger value="inventoryvaluation" className="gap-2 rounded-xl text-xs font-bold py-2">
             <PackageCheck className="h-4 w-4" />
             تقييم المخزون (FIFO / AVCO)
           </TabsTrigger>
-          <TabsTrigger value="taxregister" className="gap-2">
+          <TabsTrigger value="taxregister" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Receipt className="h-4 w-4" />
             سجل الضرائب
           </TabsTrigger>
-          <TabsTrigger value="audit" className="gap-2">
+          <TabsTrigger value="audit" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Clock className="h-4 w-4" />
             سجل المراجعة
           </TabsTrigger>
@@ -2603,46 +2603,46 @@ export default function Reports() {
                           const npUsd = d.netProfitUsd ?? (data.usdRate > 0 ? d.netProfit / data.usdRate : 0);
 
                           return (
-                            <TableRow key={d.date} className="hover:bg-muted/50 text-sm">
-                              <TableCell className="font-medium pr-4 text-xs">
+                            <TableRow key={d.date} className="hover:bg-muted/35 text-sm transition-colors">
+                              <TableCell className="font-medium pr-4 text-xs tabular-nums">
                                 {new Date(d.date).toLocaleDateString("ar-LY")}
                               </TableCell>
-                              <TableCell className="text-center font-mono font-bold">{d.invoiceCount}</TableCell>
-                              <TableCell>
-                                <div className="text-blue-600 font-bold font-mono">{fmt(d.revenue)}</div>
-                                <div className="text-[10px] text-muted-foreground font-mono">{fmtUsd(revUsd)}</div>
+                              <TableCell className="text-center tabular-nums font-bold">{d.invoiceCount}</TableCell>
+                              <TableCell className="tabular-nums">
+                                <div className="text-sky-600 dark:text-sky-400 font-bold">{fmt(d.revenue)}</div>
+                                <div className="text-xs text-muted-foreground">{fmtUsd(revUsd)}</div>
                               </TableCell>
-                              <TableCell>
-                                <div className="text-orange-600 font-mono">{fmt(d.cost)}</div>
-                                <div className="text-[10px] text-muted-foreground font-mono">{fmtUsd(costUsd)}</div>
+                              <TableCell className="tabular-nums">
+                                <div className="text-amber-600 dark:text-amber-400 font-medium">{fmt(d.cost)}</div>
+                                <div className="text-xs text-muted-foreground">{fmtUsd(costUsd)}</div>
                               </TableCell>
-                              <TableCell>
-                                <div className="text-emerald-600 font-bold font-mono">{fmt(d.grossProfit)}</div>
-                                <div className="text-[10px] text-muted-foreground font-mono">{fmtUsd(gpUsd)}</div>
+                              <TableCell className="tabular-nums">
+                                <div className="text-emerald-600 dark:text-emerald-400 font-bold">{fmt(d.grossProfit)}</div>
+                                <div className="text-xs text-muted-foreground">{fmtUsd(gpUsd)}</div>
                               </TableCell>
-                              <TableCell>
-                                <div className="text-red-500 font-mono">{d.expenses > 0 ? fmt(d.expenses) : "—"}</div>
-                                {d.expenses > 0 && <div className="text-[10px] text-muted-foreground font-mono">{fmtUsd(expUsd)}</div>}
+                              <TableCell className="tabular-nums">
+                                <div className="text-rose-600 dark:text-rose-400 font-medium">{d.expenses > 0 ? fmt(d.expenses) : "—"}</div>
+                                {d.expenses > 0 && <div className="text-xs text-muted-foreground">{fmtUsd(expUsd)}</div>}
                               </TableCell>
-                              <TableCell className="text-emerald-600 font-mono text-xs">
+                              <TableCell className="text-emerald-600 dark:text-emerald-400 tabular-nums text-xs font-medium">
                                 {d.transactionsIn > 0 ? fmt(d.transactionsIn) : "—"}
                               </TableCell>
-                              <TableCell className="text-orange-600 font-mono text-xs">
+                              <TableCell className="text-amber-600 dark:text-amber-400 tabular-nums text-xs font-medium">
                                 {d.transactionsOut > 0 ? fmt(d.transactionsOut) : "—"}
                               </TableCell>
-                              <TableCell>
+                              <TableCell className="tabular-nums">
                                 <div
-                                  className={`font-black font-mono ${d.netProfit >= 0 ? "text-emerald-700" : "text-red-600"}`}
+                                  className={`font-extrabold ${d.netProfit >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}`}
                                 >
                                   {fmt(d.netProfit)}
                                 </div>
-                                <div className="text-[10px] text-muted-foreground font-mono">{fmtUsd(npUsd)}</div>
+                                <div className="text-xs text-muted-foreground">{fmtUsd(npUsd)}</div>
                               </TableCell>
                               <TableCell className="pl-4 no-print">
                                 <Button
                                   variant="outline"
                                   size="sm"
-                                  className="gap-1.5 text-xs h-7 px-2"
+                                  className="gap-1.5 text-xs h-7 px-2.5 rounded-lg"
                                   onClick={() => setSelectedDate(d.date)}
                                 >
                                   <FileText className="h-3.5 w-3.5" />
@@ -2652,42 +2652,42 @@ export default function Reports() {
                             </TableRow>
                           );
                         })}
-                        <TableRow className="bg-muted font-bold border-t-2 text-sm">
+                        <TableRow className="bg-muted/60 font-bold border-t-2 border-border text-sm">
                           <TableCell className="pr-4">الإجمالي</TableCell>
-                          <TableCell className="text-center font-mono font-bold">{data.invoiceCount}</TableCell>
-                          <TableCell>
-                            <div className="text-blue-700 font-mono font-black">{fmt(data.totalRevenue)}</div>
-                            <div className="text-[10px] text-muted-foreground font-mono font-bold">{fmtUsd(data.totalRevenueUsd || (data.usdRate > 0 ? data.totalRevenue / data.usdRate : 0))}</div>
+                          <TableCell className="text-center tabular-nums font-bold">{data.invoiceCount}</TableCell>
+                          <TableCell className="tabular-nums">
+                            <div className="text-sky-700 dark:text-sky-300 font-extrabold">{fmt(data.totalRevenue)}</div>
+                            <div className="text-xs text-muted-foreground font-bold">{fmtUsd(data.totalRevenueUsd || (data.usdRate > 0 ? data.totalRevenue / data.usdRate : 0))}</div>
                           </TableCell>
-                          <TableCell>
-                            <div className="text-orange-700 font-mono font-black">{fmt(data.totalCost)}</div>
-                            <div className="text-[10px] text-muted-foreground font-mono font-bold">{fmtUsd(data.totalCostUsd || (data.usdRate > 0 ? data.totalCost / data.usdRate : 0))}</div>
+                          <TableCell className="tabular-nums">
+                            <div className="text-amber-700 dark:text-amber-300 font-extrabold">{fmt(data.totalCost)}</div>
+                            <div className="text-xs text-muted-foreground font-bold">{fmtUsd(data.totalCostUsd || (data.usdRate > 0 ? data.totalCost / data.usdRate : 0))}</div>
                           </TableCell>
-                          <TableCell>
-                            <div className="text-emerald-700 font-mono font-black">{fmt(data.grossProfit)}</div>
-                            <div className="text-[10px] text-muted-foreground font-mono font-bold">{fmtUsd(data.grossProfitUsd || (data.usdRate > 0 ? data.grossProfit / data.usdRate : 0))}</div>
+                          <TableCell className="tabular-nums">
+                            <div className="text-emerald-700 dark:text-emerald-300 font-extrabold">{fmt(data.grossProfit)}</div>
+                            <div className="text-xs text-muted-foreground font-bold">{fmtUsd(data.grossProfitUsd || (data.usdRate > 0 ? data.grossProfit / data.usdRate : 0))}</div>
                           </TableCell>
-                          <TableCell>
-                            <div className="text-red-600 font-mono font-black">{fmt(data.totalExpenses)}</div>
-                            <div className="text-[10px] text-muted-foreground font-mono font-bold">{fmtUsd(data.totalExpensesUsd || (data.usdRate > 0 ? data.totalExpenses / data.usdRate : 0))}</div>
+                          <TableCell className="tabular-nums">
+                            <div className="text-rose-600 dark:text-rose-400 font-extrabold">{fmt(data.totalExpenses)}</div>
+                            <div className="text-xs text-muted-foreground font-bold">{fmtUsd(data.totalExpensesUsd || (data.usdRate > 0 ? data.totalExpenses / data.usdRate : 0))}</div>
                           </TableCell>
-                          <TableCell className="text-emerald-700 font-bold font-mono text-xs">
+                          <TableCell className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums text-xs">
                             {fmt(data.totalTransactionsIn || 0)}
                           </TableCell>
-                          <TableCell className="text-orange-700 font-bold font-mono text-xs">
+                          <TableCell className="text-amber-700 dark:text-amber-400 font-bold tabular-nums text-xs">
                             {fmt(data.totalTransactionsOut || 0)}
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="tabular-nums">
                             <div
-                              className={`font-black font-mono ${
+                              className={`font-extrabold ${
                                 data.netProfit >= 0
-                                  ? "text-emerald-800"
-                                  : "text-red-700"
+                                  ? "text-emerald-800 dark:text-emerald-300"
+                                  : "text-rose-700 dark:text-rose-400"
                               }`}
                             >
                               {fmt(data.netProfit)}
                             </div>
-                            <div className="text-[10px] text-muted-foreground font-mono font-bold">{fmtUsd(data.netProfitUsd || (data.usdRate > 0 ? data.netProfit / data.usdRate : 0))}</div>
+                            <div className="text-xs text-muted-foreground font-bold">{fmtUsd(data.netProfitUsd || (data.usdRate > 0 ? data.netProfit / data.usdRate : 0))}</div>
                           </TableCell>
                           <TableCell className="no-print" />
                         </TableRow>
@@ -2698,14 +2698,14 @@ export default function Reports() {
               )}
 
               {data.topProducts?.length > 0 && (
-                <Card>
+                <Card className="rounded-2xl border-border shadow-xs">
                   <CardHeader className="pb-3">
                     <CardTitle className="flex items-center justify-between">
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-2 text-base">
                         <Package className="h-5 w-5 text-primary" />
                         أعلى المنتجات مبيعاً وأرباحاً
                       </span>
-                      <Badge variant="outline" className="font-mono text-xs font-bold text-amber-700 bg-amber-50 dark:bg-amber-950 border-amber-300">
+                      <Badge variant="outline" className="tabular-nums text-xs font-bold text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/30">
                         1 $ = {data.usdRate || 7.0} د.ل
                       </Badge>
                     </CardTitle>
@@ -2713,7 +2713,7 @@ export default function Reports() {
                   <CardContent>
                     <Table>
                       <TableHeader>
-                        <TableRow className="bg-muted/50 text-xs">
+                        <TableRow className="bg-muted/40 text-xs">
                           <TableHead className="text-right">المنتج</TableHead>
                           <TableHead className="text-center">الكمية المباعة</TableHead>
                           <TableHead className="text-right">
@@ -2731,29 +2731,29 @@ export default function Reports() {
                           const pProfUsd = p.profitUsd ?? (data.usdRate > 0 ? p.profit / data.usdRate : 0);
 
                           return (
-                            <TableRow key={p.name} className="hover:bg-muted/50 text-sm">
+                            <TableRow key={p.name} className="hover:bg-muted/35 text-sm transition-colors">
                               <TableCell>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold text-muted-foreground w-5">
+                                  <span className="text-xs font-bold tabular-nums text-muted-foreground w-5">
                                     {i + 1}
                                   </span>
                                   <span className="font-semibold text-foreground">{p.name}</span>
                                 </div>
                               </TableCell>
-                              <TableCell className="text-center font-bold font-mono">
+                              <TableCell className="text-center font-bold tabular-nums">
                                 {p.totalQty.toLocaleString("en-US")}
                               </TableCell>
-                              <TableCell>
-                                <div className="text-blue-600 font-bold font-mono">{fmt(p.revenue)}</div>
-                                <div className="text-[10px] text-muted-foreground font-mono">{fmtUsd(pRevUsd)}</div>
+                              <TableCell className="tabular-nums">
+                                <div className="text-sky-600 dark:text-sky-400 font-bold">{fmt(p.revenue)}</div>
+                                <div className="text-xs text-muted-foreground">{fmtUsd(pRevUsd)}</div>
                               </TableCell>
-                              <TableCell>
-                                <div className="text-orange-600 font-mono">{fmt(p.cost)}</div>
-                                <div className="text-[10px] text-muted-foreground font-mono">{fmtUsd(pCostUsd)}</div>
+                              <TableCell className="tabular-nums">
+                                <div className="text-amber-600 dark:text-amber-400 font-medium">{fmt(p.cost)}</div>
+                                <div className="text-xs text-muted-foreground">{fmtUsd(pCostUsd)}</div>
                               </TableCell>
-                              <TableCell>
-                                <div className="font-bold text-emerald-600 font-mono">{fmt(p.profit)}</div>
-                                <div className="text-[10px] text-muted-foreground font-mono">{fmtUsd(pProfUsd)}</div>
+                              <TableCell className="tabular-nums">
+                                <div className="font-bold text-emerald-600 dark:text-emerald-400">{fmt(p.profit)}</div>
+                                <div className="text-xs text-muted-foreground">{fmtUsd(pProfUsd)}</div>
                               </TableCell>
                               <TableCell>
                                 <Badge
@@ -2762,7 +2762,7 @@ export default function Reports() {
                                       ? "default"
                                       : "secondary"
                                   }
-                                  className="font-mono text-xs"
+                                  className="tabular-nums text-xs"
                                 >
                                   {p.revenue > 0
                                     ? `${((p.profit / p.revenue) * 100).toFixed(1)}%`

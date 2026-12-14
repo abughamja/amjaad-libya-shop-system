@@ -30,6 +30,7 @@ export const invoicesTable = sqliteTable("invoices", {
   dueDate: text("due_date"),
   sessionId: integer("session_id"),
   vaultId: integer("vault_id"),
+  warehouseId: integer("warehouse_id").notNull().default(1),
 });
 
 export const invoiceItemsTable = sqliteTable("invoice_items", {

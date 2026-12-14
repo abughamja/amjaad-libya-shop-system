@@ -45,6 +45,7 @@
     "@tailwindcss/vite": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@types/node": "catalog:",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@types/web-bluetooth": "^0.0.21",
@@ -77,6 +78,7 @@
   },
   "dependencies": {
     "better-sqlite3": "^12.10.1",
+    "qrcode": "^1.5.4",
     "react-barcode": "^1.6.1"
   }
 }

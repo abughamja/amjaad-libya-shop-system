@@ -4,11 +4,16 @@ import {
   stocktakingSessionsTable,
   stocktakingItemsTable,
   productsTable,
+  warehousesTable,
 } from "@workspace/db";
 import { eq, sql, desc, and, inArray } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
-import { stockMovement } from "../lib/stockLedger.js";
+import {
+  resolveWarehouse,
+  applyWarehouseStockDelta,
+  getWarehouseStockMap,
+} from "../lib/warehouseStock.js";
 import { safeIsoString } from "./customers.js";
 
 const router = Router();
@@ -79,14 +84,20 @@ async function recalculateSessionStats(sessionId: number) {
 // 1. GET /stocktaking - List all sessions
 router.get("/stocktaking", requireAuth, async (req, res) => {
   try {
-    const sessions = await db
-      .select()
-      .from(stocktakingSessionsTable)
-      .orderBy(desc(stocktakingSessionsTable.createdAt));
+    const [sessions, warehouses] = await Promise.all([
+      db
+        .select()
+        .from(stocktakingSessionsTable)
+        .orderBy(desc(stocktakingSessionsTable.createdAt)),
+      db.select().from(warehousesTable),
+    ]);
+    const whMap = new Map(warehouses.map((w) => [w.id, w.name]));
 
     res.json(
       sessions.map((s) => ({
         ...s,
+        warehouseId: Number(s.warehouseId || 1),
+        warehouseName: whMap.get(Number(s.warehouseId || 1)) ?? "المستودع الرئيسي",
         createdAt: safeIsoString(s.createdAt),
         completedAt: s.completedAt ? safeIsoString(s.completedAt) : null,
       }))
@@ -99,11 +110,12 @@ router.get("/stocktaking", requireAuth, async (req, res) => {
 
 // 2. POST /stocktaking - Create new session and snapshot products
 router.post("/stocktaking", requireAuth, requirePermission("inventory", "stocktaking"), async (req, res) => {
-  const { title, type = "periodic", category = "all", notes = "" } = req.body as {
+  const { title, type = "periodic", category = "all", notes = "", warehouseId } = req.body as {
     title?: string;
     type?: string;
     category?: string;
     notes?: string;
+    warehouseId?: number;
   };
 
   if (!title?.trim()) {
@@ -112,12 +124,19 @@ router.post("/stocktaking", requireAuth, requirePermission("inventory", "stockta
   }
 
   try {
+    const whResolved = await resolveWarehouse(warehouseId, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWarehouseName = whResolved.warehouse.name;
+
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
     const randomCode = Math.floor(1000 + Math.random() * 9000);
     const sessionNumber = `ST-${dateStr}-${randomCode}`;
 
     // Get products matching category if filtered
-    let productsQuery = db.select().from(productsTable);
     const products =
       category && category !== "all"
         ? await db.select().from(productsTable).where(eq(productsTable.category, category))
@@ -128,6 +147,10 @@ router.post("/stocktaking", requireAuth, requirePermission("inventory", "stockta
       return;
     }
 
+    const whStockMap = await getWarehouseStockMap(
+      targetWarehouseId,
+      products.map((p) => p.id),
+    );
     const username = req.user?.username || "admin";
 
     // Insert session
@@ -138,6 +161,7 @@ router.post("/stocktaking", requireAuth, requirePermission("inventory", "stockta
         title: title.trim(),
         type,
         category: category || "all",
+        warehouseId: targetWarehouseId,
         status: "in_progress",
         notes: notes.trim(),
         createdBy: username,
@@ -167,7 +191,7 @@ router.post("/stocktaking", requireAuth, requirePermission("inventory", "stockta
       costUsd: Number(prod.costUsd || 0),
       sellPriceLyd: Number(prod.sellPriceLyd || 0),
       sellPriceUsd: Number(prod.sellPriceUsd || 0),
-      systemStock: Number(prod.stock || 0),
+      systemStock: Number(whStockMap.get(prod.id) ?? 0),
       countedStock: null,
       difference: 0,
       varianceCostLyd: 0,
@@ -193,12 +217,14 @@ router.post("/stocktaking", requireAuth, requirePermission("inventory", "stockta
       action: "CREATE",
       entityType: "STOCKTAKING",
       entityId: session.id,
-      description: `بدء جلسة جرد مخزون جديدة: ${session.title} (${sessionNumber}) بعدد أصناف ${products.length}`,
-      metadata: { sessionId: session.id, sessionNumber, type, category, totalItems: products.length },
+      description: `بدء جلسة جرد مخزون جديدة في "${targetWarehouseName}": ${session.title} (${sessionNumber}) بعدد أصناف ${products.length}`,
+      metadata: { sessionId: session.id, sessionNumber, warehouseId: targetWarehouseId, type, category, totalItems: products.length },
     });
 
     res.status(201).json({
       ...session,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName,
       createdAt: safeIsoString(session.createdAt),
       completedAt: null,
     });
@@ -227,14 +253,22 @@ router.get("/stocktaking/:id", requireAuth, async (req, res) => {
       return;
     }
 
-    const items = await db
-      .select()
-      .from(stocktakingItemsTable)
-      .where(eq(stocktakingItemsTable.sessionId, id))
-      .orderBy(stocktakingItemsTable.id);
+    const [items, whRows] = await Promise.all([
+      db
+        .select()
+        .from(stocktakingItemsTable)
+        .where(eq(stocktakingItemsTable.sessionId, id))
+        .orderBy(stocktakingItemsTable.id),
+      db
+        .select({ name: warehousesTable.name })
+        .from(warehousesTable)
+        .where(eq(warehousesTable.id, Number(session.warehouseId || 1))),
+    ]);
 
     res.json({
       ...session,
+      warehouseId: Number(session.warehouseId || 1),
+      warehouseName: whRows[0]?.name ?? "المستودع الرئيسي",
       createdAt: safeIsoString(session.createdAt),
       completedAt: session.completedAt ? safeIsoString(session.completedAt) : null,
       items: items.map((it) => ({
@@ -647,6 +681,13 @@ router.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventory"
       .from(stocktakingItemsTable)
       .where(eq(stocktakingItemsTable.sessionId, id));
 
+    const targetWarehouseId = Number(session.warehouseId || 1);
+    const [whRow] = await db
+      .select({ name: warehousesTable.name })
+      .from(warehousesTable)
+      .where(eq(warehousesTable.id, targetWarehouseId));
+    const targetWarehouseName = whRow?.name ?? "المستودع الرئيسي";
+
     const username = req.user?.username || "admin";
     const countedItems = items.filter((it) => it.isCounted === 1 && it.countedStock !== null);
     const productIds = countedItems.map((it) => it.productId);
@@ -664,18 +705,15 @@ router.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventory"
       const variance = Number(it.countedStock) - Number(it.systemStock);
       if (Math.abs(variance) > 1e-9) {
         batchOps.push(
-          db
-            .update(productsTable)
-            .set({ stock: sql`MAX(0, ${productsTable.stock} + ${variance})` })
-            .where(eq(productsTable.id, it.productId)),
-          stockMovement({
+          ...applyWarehouseStockDelta({
+            warehouseId: targetWarehouseId,
             productId: it.productId,
-            change: variance,
+            delta: variance,
             reason: "stocktake",
             refType: "stocktake",
             refId: id,
             createdBy: req.user?.username,
-            note: `جرد: النظام ${it.systemStock} — المعدود ${it.countedStock}`,
+            note: `جرد (${targetWarehouseName}): النظام ${it.systemStock} — المعدود ${it.countedStock}`,
           }),
         );
         adjustedProductsCount++;
@@ -709,10 +747,11 @@ router.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventory"
       action: "UPDATE",
       entityType: "STOCKTAKING",
       entityId: session.id,
-      description: `اعتماد وترحيل تسوية الجرد: ${session.title} (${session.sessionNumber}). تم تعديل أرصدة ${adjustedProductsCount} منتج. صافي الفروقات: ${session.netVarianceLyd} د.ل`,
+      description: `اعتماد وترحيل تسوية الجرد في "${targetWarehouseName}": ${session.title} (${session.sessionNumber}). تم تعديل أرصدة ${adjustedProductsCount} منتج. صافي الفروقات: ${session.netVarianceLyd} د.ل`,
       metadata: {
         sessionId: session.id,
         sessionNumber: session.sessionNumber,
+        warehouseId: targetWarehouseId,
         adjustedProductsCount,
         netVarianceLyd: session.netVarianceLyd,
         netVarianceUsd: session.netVarianceUsd,
@@ -724,6 +763,8 @@ router.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventory"
       message: `تم اعتماد الجرد وترحيل أرصدة ${adjustedProductsCount} منتج بنجاح`,
       session: {
         ...updatedSession,
+        warehouseId: targetWarehouseId,
+        warehouseName: targetWarehouseName,
         createdAt: safeIsoString(updatedSession.createdAt),
         completedAt: safeIsoString(updatedSession.completedAt),
       },

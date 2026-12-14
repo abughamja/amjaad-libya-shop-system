@@ -1,5 +1,5 @@
 /**
- * Automated 16-Step End-to-End Integration Test for Amjaad Sales System
+ * Automated 21-Step End-to-End Integration Test for Amjaad Sales System
  *
  * Boots the real built API server (`artifacts/api-server/dist/index.mjs`) on an
  * ephemeral free localhost port against a brand-new 0-byte SQLite file in `os.tmpdir()`
@@ -202,8 +202,8 @@ async function runTest() {
     );
     const tableNames = tableRows.map((r) => String(r.name));
     assert(
-      tableNames.length === 52,
-      `Expected all 52 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
+      tableNames.length === 54,
+      `Expected all 54 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
     );
     const vaultsInit = dbQuery("SELECT COUNT(*) as c FROM vaults");
     assert(Number(vaultsInit[0].c) === 5, "5 default vaults seeded automatically");
@@ -624,7 +624,7 @@ async function runTest() {
     const tamperRes = await apiFetch(`/api/salaries/advances/${advId}`, token, { method: "DELETE" });
     assert(tamperRes.status === 400, `Settled advance locked against deletion (status=${tamperRes.status})`);
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = new Date().toLocaleDateString("en-CA");
     const cashFlowRes = await apiFetch(`/api/finance/cash-flow?startDate=2026-01-01&endDate=${todayStr}`, token);
     assert(cashFlowRes.ok, `GET /api/finance/cash-flow succeeded (status=${cashFlowRes.status})`);
     const budgetRes = await apiFetch(`/api/finance/budget?month=${payrollMonth}`, token);
@@ -770,6 +770,13 @@ async function runTest() {
       `Packaging sale decremented 10 base pieces (was ${stockBeforePackSale}, now ${childAfterPackSale.data.stock})`,
     );
 
+    // Verify cross-table barcode uniqueness rejects creating a product with an existing packaging barcode
+    const dupBarcodeProd = await apiFetch("/api/products", token, {
+      method: "POST",
+      body: { name: "صنف مكرر الباركود", barcode: packBarcode, costLyd: 5, sellPriceLyd: 8, stock: 1 },
+    });
+    assert(dupBarcodeProd.status === 409, `Cross-table barcode collision blocked (status=${dupBarcodeProd.status})`);
+
     // 17b: Formal Scrap / Damage Register: Write-off tracking with reason code & loss expense
     const stockBeforeScrap = Number(childAfterPackSale.data.stock);
     const scrapRes = await apiFetch("/api/scraps", token, {
@@ -851,13 +858,632 @@ async function runTest() {
     const getLanded = await apiFetch(`/api/purchases/${newPurchaseId}/landed-costs`, token);
     assert(getLanded.ok && getLanded.data.length > 0, "Fetched purchase landed costs history");
 
+    // Verify packaging return & invoice deletion multiplier (containedUnits = 10) + vault cash reversal
+    const childStockBeforePack2 = Number((await apiFetch(`/api/products/${childId}`, token)).data.stock);
+    const vBeforePackDel = Number(dbQuery("SELECT balance FROM vaults WHERE id = 1")[0].balance);
+    const packSale2 = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: creditCustId,
+        type: "Standard",
+        paymentMethod: "CASH",
+        paidLyd: 40.0,
+        vaultId: 1,
+        items: [
+          {
+            productId: childId,
+            quantity: 2, // 2 packages = 20 base pieces
+            unitPriceLyd: 20.0,
+            packagingId: packId,
+            containedUnits: 10,
+          },
+        ],
+      },
+    });
+    assert(packSale2.status === 201, `2-package sale created: ${JSON.stringify(packSale2.data)}`);
+    const packInv2Id = Number(packSale2.data.id);
+    const packInv2Detail = await apiFetch(`/api/invoices/${packInv2Id}`, token);
+    assert(Number(packInv2Detail.data.items[0].containedUnits) === 10, "GET /invoices/:id includes containedUnits=10");
+
+    // Return 1 package -> must restore 10 base pieces & refund 20 LYD
+    const packRetRes = await apiFetch(`/api/invoices/${packInv2Id}/returns`, token, {
+      method: "POST",
+      body: { items: [{ itemId: packInv2Detail.data.items[0].id, returnQty: 1 }] },
+    });
+    assert(packRetRes.ok, "1-package return succeeded");
+    const childAfterPackRet = await apiFetch(`/api/products/${childId}`, token);
+    assert(
+      approxEq(childAfterPackRet.data.stock, childStockBeforePack2 - 10),
+      `1-package return restored 10 base pieces (got ${childAfterPackRet.data.stock})`,
+    );
+
+    // Delete remainder of 2-package invoice -> must restore remaining 10 base pieces & reverse remaining 20 LYD vault cash
+    const packDelRes = await apiFetch(`/api/invoices/${packInv2Id}`, token, { method: "DELETE" });
+    assert(packDelRes.ok, "Delete packaging invoice succeeded");
+    const childAfterPackDel = await apiFetch(`/api/products/${childId}`, token);
+    assert(
+      approxEq(childAfterPackDel.data.stock, childStockBeforePack2),
+      `Deleting remainder of packaged invoice restored remaining 10 base pieces (got ${childAfterPackDel.data.stock})`,
+    );
+    const vAfterPackDel = Number(dbQuery("SELECT balance FROM vaults WHERE id = 1")[0].balance);
+    assert(approxEq(vAfterPackDel, vBeforePackDel), `Vault 1 balance cleanly reversed after packaging return+delete (${vAfterPackDel} === ${vBeforePackDel})`);
+
+    // 17e: Daily Financial Rollup, Partner Ledger Parity (after return) & RS-232 Scale Validation
+    const rollupRes = await apiFetch("/api/finance/daily-summaries/rollup", token, {
+      method: "POST",
+      body: { date: todayStr },
+    });
+    assert(rollupRes.ok && Number(rollupRes.data?.card_sales_lyd) >= 40, `Daily summary rollup captures split card_sales_lyd=${rollupRes.data?.card_sales_lyd}`);
+    const listRollup = await apiFetch(`/api/finance/daily-summaries?from=${todayStr}&to=${todayStr}`, token);
+    assert(listRollup.ok && listRollup.data?.length >= 1, "Daily summaries listing succeeded");
+
+    const custDebtSummary = await apiFetch(`/api/customers/${creditCustId}`, token);
+    const custStmt = await apiFetch(`/api/customers/${creditCustId}/statement`, token);
+    const partnerLedger = await apiFetch(`/api/finance/partner-ledger?type=customer&id=${creditCustId}`, token);
+    const expectedDebt = Number(custDebtSummary.data.totalDebt || 0);
+    assert(
+      approxEq(custStmt.data.closingBalanceLyd, expectedDebt) && approxEq(partnerLedger.data.currentBalanceLyd, expectedDebt),
+      `Customer statement (${custStmt.data.closingBalanceLyd}) & partner ledger (${partnerLedger.data.currentBalanceLyd}) match true net debt (${expectedDebt}) after returns`,
+    );
+
+    const scalePorts = await apiFetch("/api/hardware/scale/ports", token);
+    assert(scalePorts.ok && Array.isArray(scalePorts.data?.ports), "Listed serial scale COM ports cleanly");
+    const badScalePort = await apiFetch("/api/hardware/scale/read", token, {
+      method: "POST",
+      body: { portName: "COM1; calc.exe" },
+    });
+    assert(badScalePort.status === 400, `Unsafe RS-232 port rejected cleanly (status=${badScalePort.status})`);
+
     passedSteps++;
     console.log("  ✅ Step 17 Passed: Packaging barcodes, scrap write-offs, auto-replenish & landed costs verified.\n");
 
-    // STEP 18: JSON Backup Roundtrip, Clean `reset.ts` Truncation & Live-DB Safety Guard
-    console.log("Step 18: Verifying JSON backup export/import, clean reset.ts & live-DB safety guard...");
+    // STEP 18: Mobile Companion QR Pairing, Role Isolation, Lookup, Remote Print Queue & Revocation
+    console.log("Step 18: Verifying Mobile Companion QR pairing, live overview, print queue & revocation...");
+    const qrRes = await apiFetch("/api/mobile/pair/create-qr", token, {
+      method: "POST",
+      body: { role: "salesman" },
+    });
+    assert(qrRes.ok && qrRes.data?.code && qrRes.data?.secret, "Generated mobile pairing QR code for salesman");
+
+    const redeemRes = await apiFetch("/api/mobile/pair/redeem", null, {
+      method: "POST",
+      body: { code: qrRes.data.code, secret: qrRes.data.secret, deviceName: "Test-Galaxy-S24" },
+    });
+    assert(redeemRes.ok && redeemRes.data?.token && redeemRes.data?.device?.id, "Redeemed QR code into device JWT");
+    const mobileToken = redeemRes.data.token;
+    const mobileDeviceId = redeemRes.data.device.id;
+
+    // Reusing single-use QR ticket must fail
+    const replayQr = await apiFetch("/api/mobile/pair/redeem", null, {
+      method: "POST",
+      body: { code: qrRes.data.code, secret: qrRes.data.secret, deviceName: "Replay" },
+    });
+    assert(replayQr.status === 401, "Single-use QR code cannot be replayed");
+
+    // Salesman overview omits vaults & lowStock owner data
+    const salesmanOv = await apiFetch("/api/mobile/overview", mobileToken);
+    assert(
+      salesmanOv.ok && salesmanOv.data?.isOwner === false && Array.isArray(salesmanOv.data?.vaults) && salesmanOv.data.vaults.length === 0,
+      "Salesman mobile overview isolates vault balances cleanly",
+    );
+
+    // Admin overview includes vaults
+    const adminOv = await apiFetch("/api/mobile/overview", token);
+    assert(adminOv.ok && adminOv.data?.isOwner === true && adminOv.data.vaults.length >= 5, "Admin mobile overview includes live vaults");
+
+    // Fast camera catalog lookup finds packaging & product
+    const lookupRes = await apiFetch(`/api/mobile/catalog-lookup?q=${encodeURIComponent(genBc1.data.barcode)}`, mobileToken);
+    assert(lookupRes.ok && Array.isArray(lookupRes.data?.products) && lookupRes.data.products.length >= 1, "Mobile catalog lookup matched product barcode");
+
+    // Queue remote counter print job from mobile & complete from localhost Electron host
+    const anyInv = await apiFetch("/api/invoices", mobileToken);
+    const sampleInvId = anyInv.data[0].id;
+    const printReq = await apiFetch(`/api/mobile/print-invoice/${sampleInvId}`, mobileToken, { method: "POST" });
+    assert(printReq.status === 201 && printReq.data?.jobId, "Mobile counter print job queued");
+
+    const pendingJobs = await apiFetch("/api/mobile/print-jobs/pending", null);
+    assert(pendingJobs.ok && pendingJobs.data?.jobs?.some((j) => j.jobId === printReq.data.jobId), "Localhost Electron host fetched pending print job");
+
+    const doneJob = await apiFetch(`/api/mobile/print-jobs/${printReq.data.jobId}/complete`, null, {
+      method: "POST",
+      body: { success: true },
+    });
+    assert(doneJob.ok, "Completed remote counter print job cleanly");
+
+    // Revoking device token immediately locks phone out with 401
+    const revokeRes = await apiFetch(`/api/mobile/devices/${mobileDeviceId}/revoke`, token, { method: "POST" });
+    assert(revokeRes.ok, "Admin revoked paired mobile device");
+    const afterRevoke = await apiFetch("/api/mobile/overview", mobileToken);
+    assert(afterRevoke.status === 401, "Revoked mobile device rejected immediately with 401");
+
+    passedSteps++;
+    console.log("  ✅ Step 18 Passed: Mobile QR pairing, role isolation, catalog lookup, counter print & revocation verified.\n");
+
+    // STEP 19: Whole-Invoice Discounts (LYD & %), Minimum Price & Cashier Cap Guards, Pro-Rata Returns & Proforma Discounts
+    console.log("Step 19: Testing whole-invoice discounts (LYD/%), minPrice & maxDiscountPct guards, pro-rata returns & Proforma...");
+    const discProdRes = await apiFetch("/api/products", token, {
+      method: "POST",
+      body: {
+        name: "منشار كهربائي اختبار الخصم",
+        category: "معدات",
+        unit: "قطعة",
+        costLyd: 70,
+        sellPriceLyd: 100,
+        minSellPriceLyd: 85,
+        stock: 20,
+      },
+    });
+    assert(discProdRes.status === 201, "Discount test product created");
+    const discProdId = Number(discProdRes.data.id);
+
+    const pennyProdRes = await apiFetch("/api/products", token, {
+      method: "POST",
+      body: {
+        name: "مفك براغي تقريب السنتات",
+        category: "معدات",
+        unit: "قطعة",
+        costLyd: 5,
+        sellPriceLyd: 10,
+        stock: 10,
+      },
+    });
+    assert(pennyProdRes.status === 201, "Penny-rounding product created");
+    const pennyProdId = Number(pennyProdRes.data.id);
+
+    // 19a: 10% whole-invoice discount on 3x100 = 300 -> net 270, discount 30
+    const pctDiscInv = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: walkinCustomer.id,
+        paymentMethod: "CASH",
+        paidLyd: 270,
+        discountMode: "pct",
+        discountPct: 10,
+        items: [{ productId: discProdId, quantity: 3, unitPriceLyd: 100 }],
+      },
+    });
+    assert(
+      pctDiscInv.status === 201 &&
+        approxEq(pctDiscInv.data.totalLyd, 270) &&
+        approxEq(pctDiscInv.data.discountLyd, 30),
+      `10% invoice discount computed total=270 & discount=30 (got ${JSON.stringify(pctDiscInv.data)})`,
+    );
+
+    // 19b: 5 LYD whole-invoice discount on 3x10 = 30 -> net 25.00 exact + full return refunds exact 25.00
+    const lydDiscInv = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: walkinCustomer.id,
+        paymentMethod: "CASH",
+        paidLyd: 25,
+        discountMode: "lyd",
+        invoiceDiscountLyd: 5,
+        items: [{ productId: pennyProdId, quantity: 3, unitPriceLyd: 10 }],
+      },
+    });
+    assert(
+      lydDiscInv.status === 201 &&
+        approxEq(lydDiscInv.data.totalLyd, 25) &&
+        approxEq(lydDiscInv.data.discountLyd, 5),
+      `5 LYD invoice discount computed total=25 & discount=5 (got ${JSON.stringify(lydDiscInv.data)})`,
+    );
+    const lydInvDetail = await apiFetch(`/api/invoices/${lydDiscInv.data.id}`, token);
+    assert(lydInvDetail.ok && lydInvDetail.data.items.length === 1, "Fetched discounted invoice detail");
+    const retDiscRes = await apiFetch(`/api/invoices/${lydDiscInv.data.id}/returns`, token, {
+      method: "POST",
+      body: { items: [{ itemId: lydInvDetail.data.items[0].id, returnQty: 3 }] },
+    });
+    assert(
+      retDiscRes.ok &&
+        approxEq(retDiscRes.data.returnedValueLyd, 25) &&
+        approxEq(retDiscRes.data.refundedLyd, 25),
+      `Full return on pro-rata discounted invoice refunded exact 25 LYD without over-refund (got ${JSON.stringify(retDiscRes.data)})`,
+    );
+
+    // 19c: Minimum price guard rejects 20% whole-bill discount (100 -> 80 < minSell 85)
+    const minPriceBlock = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: walkinCustomer.id,
+        paymentMethod: "CASH",
+        paidLyd: 80,
+        discountMode: "pct",
+        discountPct: 20,
+        items: [{ productId: discProdId, quantity: 1, unitPriceLyd: 100 }],
+      },
+    });
+    assert(
+      minPriceBlock.status === 400 && minPriceBlock.data?.code === "MIN_PRICE_EXCEEDED",
+      `Whole-bill discount blocked below minSellPriceLyd (status=${minPriceBlock.status}, code=${minPriceBlock.data?.code})`,
+    );
+
+    // 19d: Cashier with maxDiscountPct=5 is blocked at 10% and allowed at 5%
+    const createCashierRes = await apiFetch("/api/users", token, {
+      method: "POST",
+      body: {
+        username: "disc_cashier",
+        password: "Password123!",
+        role: "cashier",
+        permissions: ["sales", "can_give_discount"],
+        maxDiscountPct: 5,
+      },
+    });
+    assert(createCashierRes.status === 201, "Created discount-capped cashier user");
+    const cashierLogin = await apiFetch("/api/auth/login", null, {
+      method: "POST",
+      body: { username: "disc_cashier", password: "Password123!" },
+    });
+    assert(
+      cashierLogin.ok &&
+        Number(cashierLogin.data?.user?.maxDiscountPct) === 5 &&
+        cashierLogin.data?.token,
+      "Cashier login exposes maxDiscountPct=5",
+    );
+    const cashierToken = cashierLogin.data.token;
+
+    const overCapSale = await apiFetch("/api/invoices", cashierToken, {
+      method: "POST",
+      body: {
+        customerId: walkinCustomer.id,
+        paymentMethod: "CASH",
+        paidLyd: 90,
+        discountMode: "pct",
+        discountPct: 10,
+        items: [{ productId: discProdId, quantity: 1, unitPriceLyd: 100 }],
+      },
+    });
+    assert(
+      overCapSale.status === 400 && overCapSale.data?.code === "DISCOUNT_NOT_ALLOWED",
+      `Cashier >5% discount rejected cleanly (status=${overCapSale.status}, code=${overCapSale.data?.code})`,
+    );
+
+    const withinCapSale = await apiFetch("/api/invoices", cashierToken, {
+      method: "POST",
+      body: {
+        customerId: walkinCustomer.id,
+        paymentMethod: "CASH",
+        paidLyd: 95,
+        discountMode: "pct",
+        discountPct: 5,
+        items: [{ productId: discProdId, quantity: 1, unitPriceLyd: 100 }],
+      },
+    });
+    assert(
+      withinCapSale.status === 201 &&
+        approxEq(withinCapSale.data.totalLyd, 95) &&
+        approxEq(withinCapSale.data.discountLyd, 5),
+      "Cashier within 5% cap succeeded with net=95 & discount=5",
+    );
+
+    // 19e: Proforma quote with 15% discount succeeds without deducting stock
+    const discStockBeforeQuote = Number(dbQuery("SELECT stock FROM products WHERE id = ?", [discProdId])[0].stock);
+    const proformaDisc = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: creditCustId,
+        paymentMethod: "CASH",
+        paidLyd: 0,
+        type: "Proforma",
+        discountMode: "pct",
+        discountPct: 15,
+        items: [{ productId: discProdId, quantity: 1, unitPriceLyd: 100 }],
+      },
+    });
+    const discStockAfterQuote = Number(dbQuery("SELECT stock FROM products WHERE id = ?", [discProdId])[0].stock);
+    assert(
+      proformaDisc.status === 201 &&
+        approxEq(proformaDisc.data.totalLyd, 85) &&
+        approxEq(proformaDisc.data.discountLyd, 15) &&
+        discStockBeforeQuote === discStockAfterQuote,
+      "Proforma quote accepted 15% discount with zero stock deduction",
+    );
+
+    passedSteps++;
+    console.log("  ✅ Step 19 Passed: Whole-invoice LYD/% discounts, minPrice & maxDiscountPct guards, pro-rata return & Proforma verified.\n");
+
+    // STEP 20: Multi-Warehouse & Off-Site Storage End-to-End (CRUD, Transfers, Split Alerts, Sales/Purchases/Scrap/Unpack/Stocktaking)
+    console.log("Step 20: Testing Multi-Warehouse & Off-Site Storage end-to-end...");
+
+    // 20a: Verify default Shop warehouse #1 & create External Storage #2
+    const whListInit = await apiFetch("/api/warehouses", token);
+    assert(
+      whListInit.ok && Array.isArray(whListInit.data) && whListInit.data.some((w) => Number(w.id) === 1 && w.isDefault === true),
+      "Default main shop warehouse (#1) exists",
+    );
+    const lockWh1 = await apiFetch("/api/warehouses/1", token, { method: "PUT", body: { isActive: false } });
+    assert(lockWh1.status === 400, "Default Shop warehouse #1 cannot be deactivated");
+
+    const extWhCreate = await apiFetch("/api/warehouses", token, {
+      method: "POST",
+      body: { name: "المخزن الخارجي - طريق المطار", address: "طريق المطار", phone: "0915554433" },
+    });
+    assert(extWhCreate.status === 201 && extWhCreate.data?.id && extWhCreate.data?.code?.startsWith("WH-"), "Created External Storage warehouse");
+    const extWhId = Number(extWhCreate.data.id);
+
+    const extWhUpdate = await apiFetch(`/api/warehouses/${extWhId}`, token, {
+      method: "PUT",
+      body: { name: "المخزن الخارجي الرئيسي", phone: "0915554499", isActive: true },
+    });
+    assert(extWhUpdate.ok && extWhUpdate.data.name === "المخزن الخارجي الرئيسي", "Updated external warehouse metadata");
+
+    // 20b: Create product strictly in External Storage #2 (0 in Shop #1) & configure shelf rack
+    const extOnlyProdRes = await apiFetch("/api/products", token, {
+      method: "POST",
+      body: {
+        name: "ضاغط هواء صناعي 200 لتر",
+        category: "معدات",
+        unit: "قطعة",
+        costLyd: 1500,
+        sellPriceLyd: 2100,
+        minSellPriceLyd: 1850,
+        stock: 12,
+        minStock: 4,
+        warehouseId: extWhId,
+      },
+    });
+    assert(extOnlyProdRes.status === 201, "Created product directly inside External Storage #2");
+    const extProdId = Number(extOnlyProdRes.data.id);
+    assert(
+      extOnlyProdRes.data.warehouseStocks.find((w) => w.warehouseId === 1)?.stock === 0 &&
+        extOnlyProdRes.data.warehouseStocks.find((w) => w.warehouseId === extWhId)?.stock === 12,
+      "Product warehouseStocks shows 0 in Shop #1 and 12 in External #2",
+    );
+
+    const rackRes = await apiFetch(`/api/warehouses/${extWhId}/rack`, token, {
+      method: "PUT",
+      body: { productId: extProdId, locationRack: "R-04", minStock: 3 },
+    });
+    assert(rackRes.ok && rackRes.data.locationRack === "R-04", "Updated shelf rack location on External Storage #2");
+
+    // 20c: Shop POS (#1) rejects sale when stock is only in External Storage #2, with helpful hint
+    const shopPosBlocked = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: walkinCustomer.id,
+        warehouseId: 1,
+        paymentMethod: "CASH",
+        paidLyd: 2100,
+        type: "Standard",
+        items: [{ productId: extProdId, quantity: 1, unitPriceLyd: 2100 }],
+      },
+    });
+    assert(
+      shopPosBlocked.status === 400 &&
+        shopPosBlocked.data?.code === "INSUFFICIENT_STOCK" &&
+        String(shopPosBlocked.data?.error || "").includes("المخزن الخارجي الرئيسي"),
+      `Shop POS rejected external-only item with warehouse hint (got ${JSON.stringify(shopPosBlocked.data)})`,
+    );
+
+    // 20d: Direct external delivery sale, partial return & invoice delete restore exact WH #2 stock
+    const extSaleRes = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: walkinCustomer.id,
+        warehouseId: extWhId,
+        paymentMethod: "CASH",
+        paidLyd: 6300,
+        type: "Standard",
+        items: [{ productId: extProdId, quantity: 3, unitPriceLyd: 2100 }],
+      },
+    });
+    assert(extSaleRes.status === 201 && Number(extSaleRes.data.warehouseId) === extWhId, "Direct External Storage sale succeeded");
+    const extInvId = Number(extSaleRes.data.id);
+    const extInvDetail = await apiFetch(`/api/invoices/${extInvId}`, token);
+    const extLineId = Number(extInvDetail.data.items[0].id);
+
+    const extReturnRes = await apiFetch(`/api/invoices/${extInvId}/returns`, token, {
+      method: "POST",
+      body: { items: [{ itemId: extLineId, returnQty: 1 }] },
+    });
+    assert(extReturnRes.ok, "Partial return on External Storage invoice succeeded");
+    let extProdSnap = await apiFetch(`/api/products/${extProdId}`, token);
+    assert(
+      extProdSnap.data.warehouseStocks.find((w) => w.warehouseId === extWhId)?.stock === 10 &&
+        extProdSnap.data.warehouseStocks.find((w) => w.warehouseId === 1)?.stock === 0,
+      "Return restored 1 unit strictly to External #2 (12-3+1=10)",
+    );
+
+    const extDelRes = await apiFetch(`/api/invoices/${extInvId}`, token, { method: "DELETE" });
+    assert(extDelRes.ok, "Deleted External Storage invoice");
+    extProdSnap = await apiFetch(`/api/products/${extProdId}`, token);
+    assert(
+      extProdSnap.data.warehouseStocks.find((w) => w.warehouseId === extWhId)?.stock === 12,
+      "Deleting External Storage invoice restored remaining 2 units to External #2 (12)",
+    );
+
+    // Proforma quote converted with warehouseId=extWhId deducts WH #2
+    const extQuote = await apiFetch("/api/invoices", token, {
+      method: "POST",
+      body: {
+        customerId: walkinCustomer.id,
+        warehouseId: 1,
+        type: "Proforma",
+        items: [{ productId: extProdId, quantity: 1, unitPriceLyd: 2100 }],
+      },
+    });
+    assert(extQuote.status === 201, "Created Proforma quote");
+    const convFailWh1 = await apiFetch(`/api/invoices/${extQuote.data.id}/convert`, token, {
+      method: "POST",
+      body: { warehouseId: 1, paidLyd: 2100, paymentMethod: "CASH" },
+    });
+    assert(convFailWh1.status === 400 && convFailWh1.data?.code === "INSUFFICIENT_STOCK", "Quote conversion blocked in Shop #1");
+    const convOkWh2 = await apiFetch(`/api/invoices/${extQuote.data.id}/convert`, token, {
+      method: "POST",
+      body: { warehouseId: extWhId, paidLyd: 2100, paymentMethod: "CASH" },
+    });
+    assert(convOkWh2.ok && Number(convOkWh2.data.warehouseId) === extWhId, "Quote converted using External Storage #2 (WH#2 stock=11)");
+
+    // 20e: Split low-stock alerts (shopTransferNeeded vs supplierReorderNeeded) & Atomic Instant Transfer
+    const lowStockRes = await apiFetch("/api/dashboard/low-stock", token);
+    const extAlert = lowStockRes.data.find((p) => Number(p.id) === extProdId);
+    assert(
+      extAlert &&
+        extAlert.shopTransferNeeded === true &&
+        extAlert.supplierReorderNeeded === false &&
+        extAlert.warehouseAlerts.includes("shop_transfer_needed"),
+      `Dashboard low-stock flags shopTransferNeeded without supplierReorderNeeded: ${JSON.stringify(extAlert)}`,
+    );
+    const reorderRes = await apiFetch("/api/reports/reorder", token);
+    const reorderExt = reorderRes.data.suggestions.find((s) => Number(s.productId) === extProdId);
+    assert(
+      reorderExt && reorderExt.suggestedQty === 0 && reorderExt.suggestedTransferQty === 4,
+      `Reorder report suggests transfer of 4 and 0 supplier purchase: ${JSON.stringify(reorderExt)}`,
+    );
+
+    const overTrf = await apiFetch("/api/warehouses/transfers", token, {
+      method: "POST",
+      body: { fromWarehouseId: extWhId, toWarehouseId: 1, items: [{ productId: extProdId, quantity: 50 }] },
+    });
+    assert(overTrf.status === 400 && overTrf.data?.code === "INSUFFICIENT_STOCK", "Over-limit transfer rejected cleanly");
+
+    const trfRes20 = await apiFetch("/api/warehouses/transfers", token, {
+      method: "POST",
+      body: {
+        fromWarehouseId: extWhId,
+        toWarehouseId: 1,
+        notes: "تزويد صالة العرض بالضواغط",
+        items: [{ productId: extProdId, quantity: 5 }],
+      },
+    });
+    assert(trfRes20.status === 201 && trfRes20.data.transferNumber.startsWith("TR-"), "Atomic transfer completed");
+    const trfHistory = await apiFetch("/api/warehouses/transfers", token);
+    assert(trfHistory.ok && trfHistory.data.some((t) => Number(t.id) === Number(trfRes20.data.id)), "Transfer listed in transfer history");
+
+    const matrixRes = await apiFetch("/api/warehouses/stock-matrix", token);
+    const matrixItem = matrixRes.data.items.find((it) => Number(it.productId) === extProdId);
+    assert(
+      matrixItem &&
+        approxEq(matrixItem.shopStock, 5) &&
+        approxEq(matrixItem.externalStock, 6) &&
+        approxEq(matrixItem.totalStock, 11) &&
+        matrixItem.byWarehouse[String(extWhId)]?.locationRack === "R-04",
+      `Stock matrix reflects Shop=5, External=6, Total=11 & rack R-04: ${JSON.stringify(matrixItem)}`,
+    );
+
+    // 20f: Purchase to External Storage #2 + Purchase Return + Scrap + Unpack + WH#2 Stocktaking
+    const purWh2 = await apiFetch("/api/purchases", token, {
+      method: "POST",
+      body: {
+        supplierId: supId,
+        warehouseId: extWhId,
+        paidLyd: 0,
+        items: [{ productId: extProdId, quantity: 3, unitCost: 1500, costCurrency: "LYD" }],
+      },
+    });
+    assert(purWh2.status === 201 && Number(purWh2.data.warehouseId) === extWhId, "Purchase received into External Storage #2");
+    const purWh2Detail = await apiFetch(`/api/purchases/${purWh2.data.id}`, token);
+    const purWh2Ret = await apiFetch(`/api/purchases/${purWh2.data.id}/returns`, token, {
+      method: "POST",
+      body: { items: [{ purchaseItemId: purWh2Detail.data.items[0].id, qty: 1 }] },
+    });
+    assert(purWh2Ret.ok, "Purchase return from External Storage #2 succeeded (WH#2=8)");
+
+    const boxWh2Res = await apiFetch("/api/products", token, {
+      method: "POST",
+      body: {
+        name: "طقم فيوزات جملة",
+        category: "كهرباء",
+        unit: "علبة",
+        costLyd: 50,
+        sellPriceLyd: 80,
+        stock: 4,
+        warehouseId: extWhId,
+      },
+    });
+    const boxWh2Id = Number(boxWh2Res.data.id);
+    const unpackWh2Res = await apiFetch(`/api/products/${boxWh2Id}/unpack`, token, {
+      method: "POST",
+      body: { warehouseId: extWhId, packagesCount: 1, piecesPerPackage: 10, piecePriceLyd: 10, pieceCostLyd: 5 },
+    });
+    assert(unpackWh2Res.ok, "Unpack inside External Storage #2 succeeded");
+    const looseWh2Id = Number(unpackWh2Res.data.child.id);
+    assert(
+      unpackWh2Res.data.parent.warehouseStocks.find((w) => w.warehouseId === extWhId)?.stock === 3 &&
+        unpackWh2Res.data.child.warehouseStocks.find((w) => w.warehouseId === extWhId)?.stock === 10 &&
+        unpackWh2Res.data.child.warehouseStocks.find((w) => w.warehouseId === 1)?.stock === 0,
+      "Unpack modified only External Storage #2",
+    );
+
+    const scrapWh2Res = await apiFetch("/api/scraps", token, {
+      method: "POST",
+      body: { productId: looseWh2Id, warehouseId: extWhId, quantity: 2, reason: "BREAKAGE", notes: "تلف بالمخزن الخارجي" },
+    });
+    assert(scrapWh2Res.status === 201 && Number(scrapWh2Res.data.warehouseId) === extWhId, "Scrap from WH #2 succeeded (WH#2=8)");
+
+    const stWh2Res = await apiFetch("/api/stocktaking", token, {
+      method: "POST",
+      body: { title: "جرد المخزن الخارجي الشامل", warehouseId: extWhId },
+    });
+    assert(stWh2Res.status === 201 && Number(stWh2Res.data.warehouseId) === extWhId, "Stocktaking session started for WH #2");
+    const stWh2Detail = await apiFetch(`/api/stocktaking/${stWh2Res.data.id}`, token);
+    const stLooseLine = stWh2Detail.data.items.find((it) => Number(it.productId) === looseWh2Id);
+    assert(approxEq(stLooseLine.systemStock, 8), `WH #2 stocktaking snapshot shows 8 (got ${stLooseLine.systemStock})`);
+    await apiFetch(`/api/stocktaking/${stWh2Res.data.id}/items/${stLooseLine.id}`, token, {
+      method: "PUT",
+      body: { countedStock: 7 },
+    });
+    const stWh2Apply = await apiFetch(`/api/stocktaking/${stWh2Res.data.id}/apply`, token, { method: "POST" });
+    assert(stWh2Apply.ok, "Applied WH #2 stocktaking variance (-1 -> 7)");
+
+    // 20g: Global SQLite multi-warehouse & ledger consistency invariants
+    const whSumCheck = dbQuery(`
+      SELECT p.id, p.name, p.stock AS p_stock, COALESCE(SUM(ws.stock), 0) AS ws_sum
+      FROM products p
+      LEFT JOIN warehouse_stock ws ON ws.product_id = p.id
+      GROUP BY p.id
+    `);
+    for (const row of whSumCheck) {
+      assert(
+        approxEq(row.p_stock, row.ws_sum),
+        `SUM(warehouse_stock.stock)=${row.ws_sum} !== products.stock=${row.p_stock} for product #${row.id} (${row.name})`,
+      );
+    }
+    const movGlobalCheck = dbQuery(`
+      SELECT p.id, p.stock AS p_stock, COALESCE(SUM(m.change), 0) AS m_sum
+      FROM products p
+      LEFT JOIN stock_movements m ON m.product_id = p.id
+      GROUP BY p.id
+    `);
+    for (const row of movGlobalCheck) {
+      assert(
+        approxEq(row.p_stock, row.m_sum),
+        `Global SUM(stock_movements.change)=${row.m_sum} !== products.stock=${row.p_stock} for product #${row.id}`,
+      );
+    }
+    const movPerWhCheck = dbQuery(`
+      SELECT w.id AS wh_id, p.id AS prod_id,
+             COALESCE((SELECT stock FROM warehouse_stock ws WHERE ws.warehouse_id = w.id AND ws.product_id = p.id), 0) AS ws_stock,
+             COALESCE((SELECT SUM(m.change) FROM stock_movements m WHERE m.warehouse_id = w.id AND m.product_id = p.id), 0) AS m_sum
+      FROM warehouses w CROSS JOIN products p
+    `);
+    for (const row of movPerWhCheck) {
+      assert(
+        approxEq(row.ws_stock, row.m_sum),
+        `Per-warehouse SUM(stock_movements.change)=${row.m_sum} !== warehouse_stock=${row.ws_stock} for wh=${row.wh_id}, prod=${row.prod_id}`,
+      );
+    }
+
+    passedSteps++;
+    console.log("  ✅ Step 20 Passed: Multi-Warehouse CRUD, transfers, split alerts, WH-scoped ops & SQLite invariants verified.\n");
+
+    // STEP 21: JSON Backup Roundtrip (incl. Multi-Warehouse Tables), Clean `reset.ts` Truncation & Live-DB Safety Guard
+    console.log("Step 21: Verifying JSON backup export/import, clean reset.ts & live-DB safety guard...");
     const backupExport = await apiFetch("/api/backup", token);
-    assert(backupExport.ok && backupExport.data?.data?.invoices?.length >= 3, "Full 52-table JSON backup exported");
+    assert(
+      backupExport.ok &&
+        backupExport.data?.data?.invoices?.length >= 3 &&
+        Array.isArray(backupExport.data?.data?.productPackagings) &&
+        Array.isArray(backupExport.data?.data?.stockScraps) &&
+        Array.isArray(backupExport.data?.data?.purchaseLandedCosts) &&
+        backupExport.data?.data?.warehouses?.length >= 2 &&
+        backupExport.data?.data?.warehouseStock?.length >= 1 &&
+        backupExport.data?.data?.stockTransfers?.length >= 1 &&
+        backupExport.data?.data?.stockTransferItems?.length >= 1 &&
+        Array.isArray(backupExport.data?.data?.dailyFinanceSummaries) &&
+        Array.isArray(backupExport.data?.data?.mobileDevices) &&
+        Array.isArray(backupExport.data?.data?.mobilePrintJobs),
+      "Full 54-table JSON backup exported (including warehouses, warehouseStock, stockTransfers & mobile tables)",
+    );
     const backupImport = await apiFetch("/api/backup/import", token, {
       method: "POST",
       body: backupExport.data,
@@ -868,7 +1494,7 @@ async function runTest() {
     await stopChild(apiChild);
     apiChild = null;
 
-    // 16a: Verify reset.ts refuses to wipe root local_database.sqlite without CONFIRM_RESET=YES
+    // 21a: Verify reset.ts refuses to wipe root local_database.sqlite without CONFIRM_RESET=YES
     let guardTriggered = false;
     try {
       const envWithoutDb = { ...process.env };
@@ -886,7 +1512,7 @@ async function runTest() {
     }
     assert(guardTriggered, "reset.ts safety guard blocked unconfirmed reset of live local_database.sqlite");
 
-    // 16b: Run reset.ts against isolated TEST_DB_PATH and verify clean Day-1 truncation + 5-vault re-seed
+    // 21b: Run reset.ts against isolated TEST_DB_PATH and verify clean Day-1 truncation + 5-vault & WH-MAIN re-seed
     execFileSync(
       process.platform === "win32" ? "cmd.exe" : TSX_BIN,
       process.platform === "win32"
@@ -912,6 +1538,9 @@ async function runTest() {
       "salary_payments",
       "employees",
       "audit_logs",
+      "warehouse_stock",
+      "stock_transfers",
+      "stock_transfer_items",
     ]) {
       const cnt = Number(dbQuery(`SELECT COUNT(*) AS c FROM "${emptyTbl}"`)[0].c);
       assert(cnt === 0, `Operational table ${emptyTbl} truncated to 0 rows (got ${cnt})`);
@@ -919,15 +1548,16 @@ async function runTest() {
     const vaultsAfterReset = Number(dbQuery("SELECT COUNT(*) AS c FROM vaults")[0].c);
     const adminAfterReset = Number(dbQuery("SELECT COUNT(*) AS c FROM users WHERE username='admin'")[0].c);
     const custAfterReset = Number(dbQuery("SELECT COUNT(*) AS c FROM customers WHERE is_general=1")[0].c);
+    const whAfterReset = Number(dbQuery("SELECT COUNT(*) AS c FROM warehouses WHERE id=1 AND is_default=1")[0].c);
     assert(
-      vaultsAfterReset === 5 && adminAfterReset === 1 && custAfterReset === 1,
-      "reset.ts re-seeded admin, walk-in customer & all 5 default vaults",
+      vaultsAfterReset === 5 && adminAfterReset === 1 && custAfterReset === 1 && whAfterReset === 1,
+      "reset.ts re-seeded admin, walk-in customer, 5 default vaults & default warehouse #1",
     );
     passedSteps++;
-    console.log("  ✅ Step 18 Passed: JSON backup roundtrip, clean 52-table reset & safety guard verified.\n");
+    console.log("  ✅ Step 21 Passed: JSON backup roundtrip, clean 54-table reset & safety guard verified.\n");
 
     console.log("=================================================");
-    console.log(`🎉 ALL ${passedSteps} INTEGRATION TEST STEPS PASSED (${passedSteps}/18)`);
+    console.log(`🎉 ALL ${passedSteps} INTEGRATION TEST STEPS PASSED (${passedSteps}/21)`);
     console.log("=================================================");
   } catch (err) {
     console.error("\n❌ Test execution error:", err);

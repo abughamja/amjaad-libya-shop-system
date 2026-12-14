@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -9,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NumericInput } from "@/components/numeric-input";
 import {
   Select,
   SelectContent,
@@ -18,7 +20,18 @@ import {
 } from "@/components/ui/select";
 import { Trash2, AlertTriangle } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { WarehouseBadge } from "@/components/warehouse-badge";
 import { useToast } from "@/hooks/use-toast";
+import {
+  apiFetch,
+  getProductWarehouseStock,
+  getWarehouseDisplayName,
+  invalidateAllStockQueries,
+  isWarehouseActive,
+  ProductWarehouseStock,
+  Warehouse,
+  WAREHOUSES_QUERY_KEY,
+} from "@/lib/warehouses";
 
 export interface StockScrapModalProps {
   open: boolean;
@@ -30,7 +43,9 @@ export interface StockScrapModalProps {
     unit?: string;
     costLyd?: number;
     cost_lyd?: number;
+    warehouseStocks?: ProductWarehouseStock[];
   } | null;
+  initialWarehouseId?: number;
   onScrapSuccess?: () => void;
 }
 
@@ -47,18 +62,42 @@ export function StockScrapDialog({
   open,
   onOpenChange,
   product,
+  initialWarehouseId = 1,
   onScrapSuccess,
 }: StockScrapModalProps) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [warehouseId, setWarehouseId] = useState<number>(initialWarehouseId || 1);
   const [scrapQty, setScrapQty] = useState<number>(1);
   const [reason, setReason] = useState<string>("EXPIRED");
   const [notes, setNotes] = useState<string>("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const { data: warehouses = [] } = useQuery<Warehouse[]>({
+    queryKey: WAREHOUSES_QUERY_KEY,
+    queryFn: () => apiFetch<Warehouse[]>("/api/warehouses"),
+    enabled: open && !!product,
+  });
+  const activeWarehouses = warehouses.filter((w) => isWarehouseActive(w));
+
+  useEffect(() => {
+    if (open && product) {
+      setWarehouseId(initialWarehouseId || 1);
+      setScrapQty(1);
+      setNotes("");
+    }
+  }, [open, product?.id, initialWarehouseId]);
+
   if (!product) return null;
 
-  const currentStock = Number(product.stock || 0);
+  const selectedWarehouse =
+    activeWarehouses.find((w) => w.id === warehouseId) ??
+    warehouses.find((w) => w.id === warehouseId) ??
+    null;
+  const currentStock = product.warehouseStocks?.length
+    ? getProductWarehouseStock(product, warehouseId)
+    : Number(warehouseId === 1 ? product.stock || 0 : 0);
   const unitCost = Number(product.costLyd ?? product.cost_lyd ?? 0);
   const totalLoss = Math.round(scrapQty * unitCost * 100) / 100;
   const isValidQty = scrapQty > 0 && scrapQty <= currentStock;
@@ -66,31 +105,23 @@ export function StockScrapDialog({
   const handleExecute = async () => {
     setIsSubmitting(true);
     try {
-      const token = localStorage.getItem("token");
-      const res = await fetch("/api/scraps", {
+      await apiFetch("/api/scraps", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
         body: JSON.stringify({
           productId: product.id,
+          warehouseId,
           quantity: scrapQty,
           reason,
           notes,
         }),
       });
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "فشل تسجيل الهالك");
-      }
-
       toast({
         title: "تم تسجيل الإتلاف بنجاح",
-        description: `تم إهلاك ${scrapQty} ${product.unit || "قطعة"} من "${product.name}" وتسجيل خسارة بقيمة ${totalLoss.toFixed(2)} د.ل`,
+        description: `تم إهلاك ${scrapQty} ${product.unit || "قطعة"} من "${product.name}" (${getWarehouseDisplayName(selectedWarehouse)}) وتسجيل خسارة بقيمة ${totalLoss.toFixed(2)} د.ل`,
       });
 
+      invalidateAllStockQueries(queryClient);
       setConfirmOpen(false);
       onOpenChange(false);
       setScrapQty(1);
@@ -100,7 +131,7 @@ export function StockScrapDialog({
       toast({
         variant: "destructive",
         title: "خطأ",
-        description: err.message,
+        description: err?.error || err?.message || "فشل تسجيل الهالك",
       });
     } finally {
       setIsSubmitting(false);
@@ -111,24 +142,53 @@ export function StockScrapDialog({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent dir="rtl" className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-bold text-rose-600">
+          <DialogHeader className="text-right pr-8">
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-rose-600 dark:text-rose-400 text-right">
               <Trash2 className="h-5 w-5" />
               تسجيل إتلاف / هالك مخزني — {product.name}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-3 py-2 text-xs">
+            {activeWarehouses.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-xs font-bold">المخزن:</Label>
+                  <WarehouseBadge warehouse={selectedWarehouse} compact />
+                </div>
+                <Select
+                  value={String(warehouseId)}
+                  onValueChange={(v) => setWarehouseId(Number(v))}
+                >
+                  <SelectTrigger className="h-9 text-xs font-semibold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeWarehouses.map((w) => {
+                      const stk = product.warehouseStocks?.length
+                        ? getProductWarehouseStock(product, w.id)
+                        : Number(w.id === 1 ? product.stock || 0 : 0);
+                      return (
+                        <SelectItem key={w.id} value={String(w.id)}>
+                          {getWarehouseDisplayName(w)} — المتوفر: {stk} {product.unit || "قطعة"}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2 bg-muted/40 p-2.5 rounded-xl border">
               <div>
-                <span className="text-muted-foreground block text-[11px]">الرصيد الحالي بالمخزن:</span>
-                <span className="font-mono font-bold text-foreground">
+                <span className="text-muted-foreground block text-[11px]">الرصيد الحالي بالمخزن المحدد:</span>
+                <span className="font-mono font-bold text-foreground tabular-nums">
                   {currentStock} {product.unit || "قطعة"}
                 </span>
               </div>
               <div>
                 <span className="text-muted-foreground block text-[11px]">متوسط التكلفة (AVCO):</span>
-                <span className="font-mono font-bold text-foreground">
+                <span className="font-mono font-bold text-foreground tabular-nums">
                   {unitCost.toFixed(2)} د.ل
                 </span>
               </div>
@@ -136,16 +196,18 @@ export function StockScrapDialog({
 
             <div>
               <Label className="text-xs font-bold">الكمية المراد إتلافها:</Label>
-              <Input
-                type="number"
-                min="0.001"
-                max={currentStock}
-                step="any"
-                value={scrapQty || ""}
-                onChange={(e) => setScrapQty(parseFloat(e.target.value) || 0)}
+              <NumericInput
+                min={0.001}
+                value={scrapQty}
+                onChange={(val) => setScrapQty(Math.max(0, val))}
                 className="font-mono font-bold text-sm mt-1"
-                required
               />
+              {scrapQty > currentStock && (
+                <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1 flex items-center gap-1">
+                  <AlertTriangle className="h-3 w-3" />
+                  الكمية تتجاوز المتوفر في هذا المخزن ({currentStock})
+                </p>
+              )}
             </div>
 
             <div>
@@ -190,7 +252,7 @@ export function StockScrapDialog({
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 flex-row-reverse justify-between pt-2 border-t">
+          <DialogFooter className="gap-2 sm:space-x-0 flex-row-reverse justify-between pt-2 border-t">
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               إلغاء
             </Button>

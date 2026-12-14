@@ -62,6 +62,8 @@ const ALLOWED_TABLES = new Set([
   "stock_transfers",
   "stock_transfer_items",
   "daily_finance_summaries",
+  "mobile_devices",
+  "mobile_print_jobs",
 ]);
 
 async function insertRows(tableName: string, rows?: any[]) {
@@ -86,6 +88,7 @@ async function insertRows(tableName: string, rows?: any[]) {
       );
     } catch (err) {
       console.error(`Error inserting into ${tableName}:`, err, row);
+      throw err;
     }
   }
 }
@@ -130,6 +133,21 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       posSessions,
       posCashMoves,
       invoicePayments,
+      productPackagings,
+      stockScraps,
+      purchaseLandedCosts,
+      purchaseLandedCostLines,
+      salaryRules,
+      payslipLines,
+      invoicePaymentAllocations,
+      purchasePaymentAllocations,
+      warehouses,
+      warehouseStock,
+      stockTransfers,
+      stockTransferItems,
+      dailyFinanceSummaries,
+      mobileDevices,
+      mobilePrintJobs,
     ] = await Promise.all([
       query("SELECT * FROM customers ORDER BY id"),
       query("SELECT * FROM products ORDER BY id"),
@@ -168,6 +186,21 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       query("SELECT * FROM pos_sessions ORDER BY id"),
       query("SELECT * FROM pos_cash_moves ORDER BY id"),
       query("SELECT * FROM invoice_payments ORDER BY id"),
+      query("SELECT * FROM product_packagings ORDER BY id"),
+      query("SELECT * FROM stock_scraps ORDER BY id"),
+      query("SELECT * FROM purchase_landed_costs ORDER BY id"),
+      query("SELECT * FROM purchase_landed_cost_lines ORDER BY id"),
+      query("SELECT * FROM salary_rules ORDER BY id"),
+      query("SELECT * FROM payslip_lines ORDER BY id"),
+      query("SELECT * FROM invoice_payment_allocations ORDER BY id"),
+      query("SELECT * FROM purchase_payment_allocations ORDER BY id"),
+      query("SELECT * FROM warehouses ORDER BY id"),
+      query("SELECT * FROM warehouse_stock ORDER BY id"),
+      query("SELECT * FROM stock_transfers ORDER BY id"),
+      query("SELECT * FROM stock_transfer_items ORDER BY id"),
+      query("SELECT * FROM daily_finance_summaries ORDER BY id"),
+      query("SELECT * FROM mobile_devices ORDER BY id"),
+      query("SELECT * FROM mobile_print_jobs ORDER BY id"),
     ]);
 
     const backup = {
@@ -211,6 +244,21 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
         posSessions: posSessions.rows,
         posCashMoves: posCashMoves.rows,
         invoicePayments: invoicePayments.rows,
+        productPackagings: productPackagings.rows,
+        stockScraps: stockScraps.rows,
+        purchaseLandedCosts: purchaseLandedCosts.rows,
+        purchaseLandedCostLines: purchaseLandedCostLines.rows,
+        salaryRules: salaryRules.rows,
+        payslipLines: payslipLines.rows,
+        invoicePaymentAllocations: invoicePaymentAllocations.rows,
+        purchasePaymentAllocations: purchasePaymentAllocations.rows,
+        warehouses: warehouses.rows,
+        warehouseStock: warehouseStock.rows,
+        stockTransfers: stockTransfers.rows,
+        stockTransferItems: stockTransferItems.rows,
+        dailyFinanceSummaries: dailyFinanceSummaries.rows,
+        mobileDevices: mobileDevices.rows,
+        mobilePrintJobs: mobilePrintJobs.rows,
       },
     };
 
@@ -227,6 +275,13 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
 router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
   let preRestoreSnapshotPath: string | null = null;
   const tablesToDelete = [
+    "mobile_print_jobs",
+    "mobile_devices",
+    "daily_finance_summaries",
+    "stock_transfer_items",
+    "stock_transfers",
+    "warehouse_stock",
+    "warehouses",
     "invoice_payment_allocations",
     "purchase_payment_allocations",
     "payslip_lines",
@@ -286,7 +341,7 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       fs.mkdirSync(backupDir, { recursive: true });
       const stamp = new Date().toISOString().replace(/[:.]/g, "-");
       preRestoreSnapshotPath = path.join(backupDir, `pre-restore-${stamp}.sqlite`);
-      await sqliteClient.execute({ sql: `VACUUM INTO '${preRestoreSnapshotPath.replace(/'/g, "''")}'` });
+      await sqliteClient.execute({ sql: "VACUUM INTO ?", args: [preRestoreSnapshotPath] });
       req.log.info({ preRestoreSnapshotPath }, "Emergency pre-restore snapshot taken successfully");
     } catch (snapErr) {
       req.log.warn({ snapErr }, "Could not take pre-restore snapshot; proceeding with import");
@@ -317,9 +372,11 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
         await insertRows("company_settings", cs);
       }
       await insertRows("vaults", rawData.vaults);
+      await insertRows("warehouses", rawData.warehouses);
       await insertRows("customers", rawData.customers);
       await insertRows("categories", rawData.categories);
       await insertRows("products", rawData.products);
+      await insertRows("warehouse_stock", rawData.warehouseStock);
       await insertRows("suppliers", rawData.suppliers);
       await insertRows("employees", rawData.employees);
       await insertRows("requisitions", rawData.requisitions);
@@ -328,6 +385,8 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       await insertRows("purchases", rawData.purchases);
       await insertRows("purchase_items", rawData.purchaseItems);
       await insertRows("requisition_items", rawData.requisitionItems);
+      await insertRows("stock_transfers", rawData.stockTransfers);
+      await insertRows("stock_transfer_items", rawData.stockTransferItems);
       await insertRows("expenses", rawData.expenses);
       await insertRows("transactions", rawData.transactions);
       await insertRows("register_closures", rawData.registerClosures);
@@ -359,6 +418,9 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       await insertRows("payslip_lines", rawData.payslipLines);
       await insertRows("invoice_payment_allocations", rawData.invoicePaymentAllocations);
       await insertRows("purchase_payment_allocations", rawData.purchasePaymentAllocations);
+      await insertRows("daily_finance_summaries", rawData.dailyFinanceSummaries);
+      await insertRows("mobile_devices", rawData.mobileDevices);
+      await insertRows("mobile_print_jobs", rawData.mobilePrintJobs);
     } finally {
       await query("PRAGMA foreign_keys = ON");
     }

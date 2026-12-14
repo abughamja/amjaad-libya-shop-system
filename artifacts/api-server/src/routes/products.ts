@@ -8,9 +8,20 @@ import {
   stockMovementsTable,
   invoiceItemsTable,
   purchaseItemsTable,
+  stockTransferItemsTable,
+  warehouseStockTable,
+  warehousesTable,
   companySettingsTable,
 } from "@workspace/db";
 import { stockMovement } from "../lib/stockLedger.js";
+import {
+  resolveWarehouse,
+  adjustWarehouseStock,
+  applyWarehouseStockDelta,
+  getAllWarehouseStocksForProducts,
+  getWarehouseStockMap,
+  type ProductWarehouseStockDto,
+} from "../lib/warehouseStock.js";
 import { safeIsoString } from "./customers.js";
 import { eq, or, and, desc, asc, like, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
@@ -54,7 +65,7 @@ function toFiniteNumber(val: any, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-function formatProduct(p: any) {
+function formatProduct(p: any, warehouseStocks: ProductWarehouseStockDto[] = []) {
   if (!p) return p;
   const costLyd = toFiniteNumber(p.costLyd ?? p.cost_lyd, 0);
   const costUsd = toFiniteNumber(p.costUsd ?? p.cost_usd, costLyd > 0 ? costLyd / 7.0 : 0);
@@ -81,6 +92,7 @@ function formatProduct(p: any) {
     parentProductId: p.parentProductId ?? p.parent_product_id ?? null,
     package_size: p.packageSize ?? p.package_size ?? null,
     packageSize: p.packageSize ?? p.package_size ?? null,
+    warehouseStocks,
   };
 }
 
@@ -110,7 +122,8 @@ router.get("/products", requireAuth, async (req, res) => {
       .where(whereClause)
       .orderBy(desc(productsTable.id));
 
-    res.json(products.map(formatProduct));
+    const { byProduct } = await getAllWarehouseStocksForProducts(products.map((p) => p.id));
+    res.json(products.map((p) => formatProduct(p, byProduct.get(p.id) ?? [])));
   } catch (err) {
     req.log.error({ err }, "List products error");
     res.status(500).json({ error: "Server error" });
@@ -164,6 +177,14 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
     const maxStock = req.body.maxStock !== undefined ? toFiniteNumber(req.body.maxStock, minStock * 3) : null;
     const reorderMultiple = req.body.reorderMultiple !== undefined ? toFiniteNumber(req.body.reorderMultiple, 1) : 1;
 
+    const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const newProductId = sql`(SELECT MAX(id) FROM products)`;
+
     const [inserted] = await db.batch([
       db
         .insert(productsTable)
@@ -186,9 +207,11 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
           reorderMultiple,
         })
         .returning(),
+      adjustWarehouseStock(targetWarehouseId, newProductId, stock, { minStock, maxStock }),
       // Opening balance in the stock history
       stockMovement({
-        productId: sql`(SELECT MAX(id) FROM products)`,
+        productId: newProductId,
+        warehouseId: targetWarehouseId,
         change: stock,
         reason: "opening",
         refType: "product",
@@ -196,7 +219,8 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
       }),
     ] as any);
     const product = (inserted as (typeof productsTable.$inferSelect)[])[0];
-    res.status(201).json(formatProduct(product));
+    const { byProduct } = await getAllWarehouseStocksForProducts([product.id]);
+    res.status(201).json(formatProduct(product, byProduct.get(product.id) ?? []));
   } catch (err) {
     req.log.error({ err }, "Create product error");
     res.status(500).json({ error: "Server error" });
@@ -228,7 +252,8 @@ router.get("/products/:id", requireAuth, async (req, res) => {
       res.status(404).json({ error: "Not found" });
       return;
     }
-    res.json(formatProduct(product));
+    const { byProduct } = await getAllWarehouseStocksForProducts([id]);
+    res.json(formatProduct(product, byProduct.get(id) ?? []));
   } catch (err) {
     req.log.error({ err }, "Get product error");
     res.status(500).json({ error: "Server error" });
@@ -295,46 +320,59 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
       : (existing as any).reorderMultiple;
 
     const stockChange = stock - Number(existing.stock);
-    const [updated] = await db.batch([
-      db
-      .update(productsTable)
-      .set({
-        name,
-        category,
-        unit,
-        barcode,
-        costUsd,
-        costLyd,
-        costCurrency,
-        sellPriceLyd,
-        sellPriceUsd,
-        minSellPriceLyd,
-        minSellPriceUsd,
-        stock,
-        minStock,
-        preferredSupplierId,
-        maxStock,
-        reorderMultiple,
-      })
-      .where(eq(productsTable.id, id))
-      .returning(),
-      // A stock typed in by hand is recorded so the history still adds up
-      ...(Math.abs(stockChange) > 1e-9
-        ? [
-            stockMovement({
-              productId: id,
-              change: stockChange,
-              reason: "manual_edit",
-              refType: "product",
-              refId: id,
-              createdBy: req.user?.username,
-              note: `تعديل يدوي من ${existing.stock} إلى ${stock}`,
-            }),
-          ]
-        : []),
-    ] as any);
-    const product = (updated as (typeof productsTable.$inferSelect)[])[0];
-    res.json(formatProduct(product));
+    const hasStockEdit = Math.abs(stockChange) > 1e-9;
+    let targetWarehouseId = 1;
+    if (hasStockEdit) {
+      const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: false });
+      if ("error" in whResolved) {
+        res.status(whResolved.status).json({ error: whResolved.error });
+        return;
+      }
+      targetWarehouseId = whResolved.warehouse.id;
+    }
+
+    const baseFields = {
+      name,
+      category,
+      unit,
+      barcode,
+      costUsd,
+      costLyd,
+      costCurrency,
+      sellPriceLyd,
+      sellPriceUsd,
+      minSellPriceLyd,
+      minSellPriceUsd,
+      minStock,
+      preferredSupplierId,
+      maxStock,
+      reorderMultiple,
+    };
+
+    if (hasStockEdit) {
+      await db.batch([
+        ...applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
+          productId: id,
+          delta: stockChange,
+          extraProductFields: baseFields,
+          reason: "manual_edit",
+          refType: "product",
+          refId: id,
+          createdBy: req.user?.username,
+          note: `تعديل يدوي من ${existing.stock} إلى ${stock}`,
+        }),
+      ] as any);
+    } else {
+      await db
+        .update(productsTable)
+        .set(baseFields)
+        .where(eq(productsTable.id, id));
+    }
+
+    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, id));
+    const { byProduct } = await getAllWarehouseStocksForProducts([id]);
+    res.json(formatProduct(product, byProduct.get(id) ?? []));
   } catch (err) {
     req.log.error({ err }, "Update product error");
     res.status(500).json({ error: "Server error" });
@@ -365,10 +403,14 @@ router.delete("/products/:id", requireAuth, requirePermission("inventory", "can_
       .select({ count: sql<number>`count(*)` })
       .from(purchaseItemsTable)
       .where(eq(purchaseItemsTable.productId, id));
+    const [transferCount] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(stockTransferItemsTable)
+      .where(eq(stockTransferItemsTable.productId, id));
 
-    if (Number(saleCount.count) > 0 || Number(purchaseCount.count) > 0) {
+    if (Number(saleCount.count) > 0 || Number(purchaseCount.count) > 0 || Number(transferCount.count) > 0) {
       res.status(400).json({
-        error: "لا يمكن حذف منتج لديه فواتير بيع أو شراء مسجلة في النظام حفاظاً على سلامة الحسابات والتقارير",
+        error: "لا يمكن حذف منتج لديه فواتير بيع أو شراء أو تحويلات مخزنية مسجلة في النظام حفاظاً على سلامة الحسابات والتقارير",
       });
       return;
     }
@@ -376,6 +418,7 @@ router.delete("/products/:id", requireAuth, requirePermission("inventory", "can_
     await db.batch([
       db.delete(stockMovementsTable).where(eq(stockMovementsTable.productId, id)),
       db.delete(productPriceTiersTable).where(eq(productPriceTiersTable.productId, id)),
+      db.delete(warehouseStockTable).where(eq(warehouseStockTable.productId, id)),
       db.delete(productsTable).where(eq(productsTable.id, id)),
     ]);
 
@@ -409,11 +452,15 @@ router.get("/products/:id/movements", requireAuth, requirePermission("inventory"
       res.status(404).json({ error: "Not found" });
       return;
     }
-    const rows = await db
-      .select()
-      .from(stockMovementsTable)
-      .where(eq(stockMovementsTable.productId, id))
-      .orderBy(asc(stockMovementsTable.id));
+    const [rows, warehouses] = await Promise.all([
+      db
+        .select()
+        .from(stockMovementsTable)
+        .where(eq(stockMovementsTable.productId, id))
+        .orderBy(asc(stockMovementsTable.id)),
+      db.select().from(warehousesTable),
+    ]);
+    const whMap = new Map(warehouses.map((w) => [w.id, w.name]));
     res.json({
       productId: id,
       name: product.name,
@@ -421,6 +468,8 @@ router.get("/products/:id/movements", requireAuth, requirePermission("inventory"
       currentStock: Number(product.stock),
       movements: rows.map((m) => ({
         ...m,
+        warehouseId: Number(m.warehouseId || 1),
+        warehouseName: whMap.get(Number(m.warehouseId || 1)) ?? "المستودع الرئيسي",
         change: Number(m.change),
         stockAfter: Number(m.stockAfter),
         createdAt: safeIsoString(m.createdAt),
@@ -453,10 +502,13 @@ router.get("/products/:id/unpack-info", requireAuth, async (req, res) => {
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const usdRate = Number(settings?.usd_exchange_rate) || 7.0;
     const suggestedBarcode = child?.barcode || (await getUniqueBarcode());
+    const { byProduct } = await getAllWarehouseStocksForProducts(
+      child ? [parent.id, child.id] : [parent.id],
+    );
 
     res.json({
-      parent: formatProduct(parent),
-      child: child ? formatProduct(child) : null,
+      parent: formatProduct(parent, byProduct.get(parent.id) ?? []),
+      child: child ? formatProduct(child, byProduct.get(child.id) ?? []) : null,
       suggestedBarcode,
       usdRate,
     });
@@ -484,9 +536,22 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
       res.status(400).json({ error: "يجب تحديد عدد علب أكبر من صفر" });
       return;
     }
-    if (parent.stock < packagesCount) {
+
+    const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWhName = whResolved.warehouse.name;
+
+    const whStockMap = await getWarehouseStockMap(targetWarehouseId, [parent.id]);
+    const parentWhStock = whStockMap.get(parent.id) ?? 0;
+
+    if (parentWhStock + 1e-9 < packagesCount) {
       res.status(400).json({
-        error: `المخزون المتوفر (${parent.stock} ${parent.unit}) لا يكفي لفتح ${packagesCount} علبة`,
+        error: `المخزون المتوفر في "${targetWhName}" (${parentWhStock} ${parent.unit}) لا يكفي لفتح ${packagesCount} علبة`,
+        code: "INSUFFICIENT_STOCK",
       });
       return;
     }
@@ -556,48 +621,36 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
       return;
     }
 
-    // Atomic execution of unpack
+    // Atomic execution of unpack in target warehouse
     await db.batch([
-      // 1. Deduct packages from parent product
-      db
-        .update(productsTable)
-        .set({
-          stock: sql`MAX(0, ${productsTable.stock} - ${packagesCount})`,
-          packageSize: piecesPerPackage,
-        })
-        .where(eq(productsTable.id, parent.id)),
-      // 2. Stock movement for parent
-      stockMovement({
+      ...applyWarehouseStockDelta({
+        warehouseId: targetWarehouseId,
         productId: parent.id,
-        change: -packagesCount,
+        delta: -packagesCount,
+        extraProductFields: { packageSize: piecesPerPackage },
         reason: "unpack",
         refType: "product",
         refId: child.id,
         createdBy: req.user?.username || "admin",
-        note: `فتح ${packagesCount} ${parent.unit} وتجزئة إلى: ${child.name}`,
+        note: `فتح ${packagesCount} ${parent.unit} وتجزئة إلى: ${child.name} (${targetWhName})`,
       }),
-      // 3. Increment stock on child product
-      db
-        .update(productsTable)
-        .set({
-          stock: sql`${productsTable.stock} + ${totalPieces}`,
+      ...applyWarehouseStockDelta({
+        warehouseId: targetWarehouseId,
+        productId: child.id,
+        delta: totalPieces,
+        extraProductFields: {
           sellPriceLyd: Math.round(piecePriceLyd * 100) / 100,
           sellPriceUsd: Math.round(piecePriceUsd * 100) / 100,
           costLyd: Math.round(pieceCostLyd * 100) / 100,
           costUsd: Math.round(pieceCostUsd * 100) / 100,
-        })
-        .where(eq(productsTable.id, child.id)),
-      // 4. Stock movement for child
-      stockMovement({
-        productId: child.id,
-        change: totalPieces,
+        },
         reason: "unpack",
         refType: "product",
         refId: parent.id,
         createdBy: req.user?.username || "admin",
-        note: `ناتج فتح ${packagesCount} ${parent.unit} من: ${parent.name}`,
+        note: `ناتج فتح ${packagesCount} ${parent.unit} من: ${parent.name} (${targetWhName})`,
       }),
-    ]);
+    ] as any);
 
     void logAudit({
       userId: req.user?.userId,
@@ -605,8 +658,9 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
       action: "UNPACK_PRODUCT",
       entityType: "product",
       entityId: parent.id,
-      description: `فتح ${packagesCount} ${parent.unit} من [${parent.name}] إلى ${totalPieces} ${child.unit} في [${child.name}]`,
+      description: `فتح ${packagesCount} ${parent.unit} من [${parent.name}] إلى ${totalPieces} ${child.unit} في [${child.name}] (${targetWhName})`,
       metadata: {
+        warehouseId: targetWarehouseId,
         parentId: parent.id,
         childId: child.id,
         packagesOpened: packagesCount,
@@ -617,11 +671,13 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
 
     const [updatedParent] = await db.select().from(productsTable).where(eq(productsTable.id, parent.id));
     const [updatedChild] = await db.select().from(productsTable).where(eq(productsTable.id, child.id));
+    const { byProduct } = await getAllWarehouseStocksForProducts([parent.id, child.id]);
 
     res.json({
       success: true,
-      parent: formatProduct(updatedParent),
-      child: formatProduct(updatedChild),
+      warehouseId: targetWarehouseId,
+      parent: formatProduct(updatedParent, byProduct.get(parent.id) ?? []),
+      child: formatProduct(updatedChild, byProduct.get(child.id) ?? []),
       packagesOpened: packagesCount,
       piecesAdded: totalPieces,
     });

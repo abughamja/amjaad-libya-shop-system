@@ -6,6 +6,10 @@ import { localDate, localHour, today, dateParam, daysAgo } from "../lib/sqlDates
 import { round2, getCurrentRate } from "../lib/pricing.js";
 import { logAudit } from "../audit.js";
 import { safeIsoString } from "./customers.js";
+import {
+  getAllWarehouseStocksForProducts,
+  computeProductWarehouseSplit,
+} from "../lib/warehouseStock.js";
 
 const router = Router();
 
@@ -246,34 +250,64 @@ router.get("/reports/reorder", requireAuth, requirePermission("inventory", "purc
     `);
     const supMap = new Map(lastSupplier.map((r) => [num(r.product_id), r.supplier_name as string | null]));
     const products = await q(`SELECT id, name, category, unit, barcode, stock, min_stock, cost_lyd, cost_usd FROM products`);
+    const { byProduct } = await getAllWarehouseStocksForProducts(
+      products.map((p) => num(p.id)),
+    );
 
     const suggestions = [];
     for (const p of products) {
+      const pid = num(p.id);
       const stock = num(p.stock);
       const minStock = num(p.min_stock);
-      const avgDaily = (soldMap.get(num(p.id)) ?? 0) / days;
+      const entries = byProduct.get(pid) ?? [];
+      const split = computeProductWarehouseSplit(entries, stock, minStock);
+
+      const avgDaily = (soldMap.get(pid) ?? 0) / days;
       // Enough to last through the supplier lead time plus the cover period, never below the minimum stock
       const target = Math.max(avgDaily * (leadDays + coverDays), minStock);
       const daysOfCover = avgDaily > 0 ? stock / avgDaily : null;
-      const needs = stock <= minStock || (daysOfCover !== null && daysOfCover < leadDays + coverDays / 2);
-      if (!needs) continue;
-      const suggestedQty = Math.max(1, Math.ceil(target - stock));
+      const needsSupplier = stock <= minStock || (daysOfCover !== null && daysOfCover < leadDays + coverDays / 2);
+      const needsTransfer = split.shopTransferNeeded;
+      if (!needsSupplier && !needsTransfer) continue;
+
+      const suggestedQty = needsSupplier ? Math.max(1, Math.ceil(target - stock)) : 0;
+      const suggestedTransferQty = needsTransfer
+        ? Math.min(split.externalStock, Math.max(1, Math.ceil(minStock - split.shopStock)))
+        : 0;
+
+      const urgency = needsSupplier
+        ? stock <= 0
+          ? "out"
+          : daysOfCover !== null && daysOfCover <= leadDays
+            ? "critical"
+            : "low"
+        : split.shopStock <= 0
+          ? "out"
+          : "low";
+
       suggestions.push({
-        productId: num(p.id),
+        productId: pid,
         name: p.name,
         category: p.category,
         unit: p.unit,
         barcode: p.barcode,
         stock,
         minStock,
-        soldInPeriod: round2(soldMap.get(num(p.id)) ?? 0),
+        shopStock: split.shopStock,
+        externalStock: split.externalStock,
+        shopTransferNeeded: split.shopTransferNeeded,
+        supplierReorderNeeded: split.supplierReorderNeeded,
+        warehouseAlerts: split.warehouseAlerts,
+        warehouseStocks: entries,
+        soldInPeriod: round2(soldMap.get(pid) ?? 0),
         avgDailySales: round2(avgDaily),
         daysOfCover: daysOfCover === null ? null : Math.floor(daysOfCover),
         suggestedQty,
+        suggestedTransferQty,
         estCostLyd: round2(suggestedQty * num(p.cost_lyd)),
         estCostUsd: round2(suggestedQty * num(p.cost_usd)),
-        lastSupplier: supMap.get(num(p.id)) ?? null,
-        urgency: stock <= 0 ? "out" : daysOfCover !== null && daysOfCover <= leadDays ? "critical" : "low",
+        lastSupplier: supMap.get(pid) ?? null,
+        urgency,
       });
     }
     const order = { out: 0, critical: 1, low: 2 } as const;

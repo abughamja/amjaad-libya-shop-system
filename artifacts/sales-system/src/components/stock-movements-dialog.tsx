@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { WarehouseBadge } from "@/components/warehouse-badge";
 
 async function apiFetch<T = unknown>(path: string): Promise<T> {
   const token = localStorage.getItem("token");
@@ -23,6 +24,9 @@ const REASONS: Record<string, string> = {
   stocktake: "تسوية جرد",
   manual_edit: "تعديل يدوي",
   unpack: "تجزئة علبة",
+  transfer_out: "تحويل صادر من المخزن",
+  transfer_in: "تحويل وارد إلى المخزن",
+  scrap: "إتلاف / هالك مخزني",
 };
 
 const fmtQty = (n: number) => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 3 });
@@ -34,6 +38,8 @@ function reference(m: any) {
   if (m.refType === "stocktake") return `جرد #${m.refId}`;
   if (m.refType === "product") return `منتج #${m.refId}`;
   if (m.refType === "unpack") return `تجزئة #${m.refId}`;
+  if (m.refType === "transfer") return `تحويل #${m.refId}`;
+  if (m.refType === "scrap") return `هالك #${m.refId}`;
   return `مرجع #${m.refId}`;
 }
 
@@ -48,9 +54,9 @@ export function StockMovementsDialog({ productId, onClose }: { productId: number
 
   return (
     <Dialog open={productId !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-[760px]">
-        <DialogHeader>
-          <DialogTitle>
+      <DialogContent className="sm:max-w-[820px]" dir="rtl">
+        <DialogHeader className="text-right pr-8">
+          <DialogTitle className="text-right">
             حركة المخزون — {data?.name ?? ""}
             {data && (
               <span className="text-sm font-normal text-muted-foreground mr-2">
@@ -88,12 +94,24 @@ export function StockMovementsDialog({ productId, onClose }: { productId: number
                       </span>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div>{REASONS[m.reason] ?? m.reason}</div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span>{REASONS[m.reason] ?? m.reason}</span>
+                        {m.warehouseId && (
+                          <WarehouseBadge
+                            warehouse={{
+                              id: m.warehouseId,
+                              name: m.warehouseName,
+                              isDefault: m.warehouseId === 1 ? 1 : 0,
+                            }}
+                            compact
+                          />
+                        )}
+                      </div>
                       {m.note && <div className="text-[10px] text-muted-foreground truncate" title={m.note}>{m.note}</div>}
                     </TableCell>
                     <TableCell className="text-center text-xs">{reference(m)}</TableCell>
                     <TableCell
-                      className={`text-center font-mono font-bold ${m.change > 0 ? "text-emerald-600" : m.change < 0 ? "text-red-600" : ""}`}
+                      className={`text-center font-mono font-bold ${m.change > 0 ? "text-emerald-600 dark:text-emerald-400" : m.change < 0 ? "text-rose-600 dark:text-rose-400" : ""}`}
                       dir="ltr"
                     >
                       {m.change > 0 ? "+" : ""}

@@ -38,6 +38,7 @@ export const stockMovementsTable = sqliteTable("stock_movements", {
   refId: integer("ref_id"),
   createdBy: text("created_by").notNull().default(""),
   note: text("note").notNull().default(""),
+  warehouseId: integer("warehouse_id").notNull().default(1),
 });
 
 // Quantity pricing: buying at least minQty units gives this unit price.

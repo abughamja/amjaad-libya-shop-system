@@ -6,6 +6,7 @@ import {
   invoiceReturnsTable,
   invoiceReturnItemsTable,
   productsTable,
+  productPackagingsTable,
   customersTable,
   customerPaymentsTable,
   posSessionsTable,
@@ -13,6 +14,7 @@ import {
   invoicePaymentAllocationsTable,
   vaultsTable,
   transactionsTable,
+  warehousesTable,
 } from "@workspace/db";
 import { eq, asc, desc, sql, and, ne, inArray, type SQL } from "drizzle-orm";
 import { requireAuth, requirePermission, type AuthPayload } from "../middlewares/auth.js";
@@ -26,8 +28,12 @@ import {
 } from "../lib/pricing.js";
 import { CreateInvoiceBody } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
-import { stockMovement } from "../lib/stockLedger.js";
 import { settlementsByInvoice } from "../lib/settlements.js";
+import {
+  resolveWarehouse,
+  applyWarehouseStockDelta,
+  getAllWarehouseStocksForProducts,
+} from "../lib/warehouseStock.js";
 import { z } from "zod";
 
 const ReturnItemsBody = z.object({
@@ -63,9 +69,12 @@ router.get("/invoices", requireAuth, async (req, res) => {
         quotedAt: invoicesTable.quotedAt,
         taxLyd: invoicesTable.taxLyd,
         dueDate: invoicesTable.dueDate,
+        warehouseId: invoicesTable.warehouseId,
+        warehouseName: warehousesTable.name,
       })
       .from(invoicesTable)
       .leftJoin(customersTable, eq(invoicesTable.customerId, customersTable.id))
+      .leftJoin(warehousesTable, eq(invoicesTable.warehouseId, warehousesTable.id))
       .orderBy(asc(invoicesTable.createdAt));
 
     const payRes = await db
@@ -95,6 +104,8 @@ router.get("/invoices", requireAuth, async (req, res) => {
           totalUsd: Number(inv.totalUsd != null && Number(inv.totalUsd) > 0 ? inv.totalUsd : (rate > 0 ? totLyd / rate : 0)),
           paidLyd: pLyd,
           paidUsd: Number(inv.paidUsd != null && Number(inv.paidUsd) > 0 ? inv.paidUsd : (rate > 0 ? pLyd / rate : 0)),
+          warehouseId: Number(inv.warehouseId || 1),
+          warehouseName: inv.warehouseName ?? "المستودع الرئيسي",
           customerName: inv.customerName ?? "عميل محذوف",
           createdAt: safeIsoString(inv.createdAt),
         };
@@ -124,6 +135,8 @@ router.get("/invoices", requireAuth, async (req, res) => {
         paidUsd: rate > 0 ? effPaid / rate : 0,
         status: effStatus,
         type: inv.type,
+        warehouseId: Number(inv.warehouseId || 1),
+        warehouseName: inv.warehouseName ?? "المستودع الرئيسي",
         customerName: inv.customerName ?? "عميل محذوف",
         createdAt: safeIsoString(inv.createdAt),
       };
@@ -153,31 +166,49 @@ type CheckedLine = SaleLine & {
 };
 
 /**
- * Validate sale lines against products, stock, minimum price and the user's
- * discount allowance. Returns the enriched lines or an error message.
+ * Validate sale lines against products, stock, optional whole-invoice discount
+ * (distributed pro-rata with penny-exact remainder allocation), minimum price
+ * and the user's discount allowance. Returns the enriched lines or an error.
  */
 async function checkSaleLines(
   lines: SaleLine[],
   user: AuthPayload | undefined,
   rate: number,
-  opts: { proforma: boolean },
+  opts: {
+    proforma: boolean;
+    warehouseId: number;
+    warehouseName?: string;
+    invoiceDiscountLyd?: number;
+    discountPct?: number;
+    discountMode?: "lyd" | "pct";
+  },
 ): Promise<{ lines: CheckedLine[] } | { error: string; code?: string }> {
   const ids = [...new Set(lines.map((l) => l.productId))];
+  const pkgIds = [...new Set(lines.map((l) => l.packagingId).filter((id): id is number => Boolean(id && id > 0)))];
   const products = ids.length
     ? await db.select().from(productsTable).where(inArray(productsTable.id, ids))
     : [];
+  const packagings = pkgIds.length
+    ? await db.select().from(productPackagingsTable).where(inArray(productPackagingsTable.id, pkgIds))
+    : [];
   const byId = new Map(products.map((p) => [p.id, p]));
+  const pkgById = new Map(packagings.map((p) => [p.id, p]));
   const tiers = await loadTiers(ids);
   const maxPct = opts.proforma ? Infinity : await maxDiscountPctFor(user);
+  const warehouseStocksMap = !opts.proforma
+    ? (await getAllWarehouseStocksForProducts(ids)).byProduct
+    : new Map();
 
   // Stock is checked against the total base units of a product across all lines
   const qtyByProduct = new Map<number, number>();
   for (const l of lines) {
-    const units = l.quantity * (l.containedUnits && l.containedUnits > 0 ? l.containedUnits : 1);
-    qtyByProduct.set(l.productId, (qtyByProduct.get(l.productId) ?? 0) + units);
+    const pkg = l.packagingId ? pkgById.get(l.packagingId) : undefined;
+    const factor = l.containedUnits && l.containedUnits > 0 ? l.containedUnits : Number(pkg?.containedUnits || 1);
+    qtyByProduct.set(l.productId, (qtyByProduct.get(l.productId) ?? 0) + l.quantity * factor);
   }
 
-  const checked: CheckedLine[] = [];
+  type Enriched = CheckedLine & { minSell: number };
+  const enriched: Enriched[] = [];
   for (const line of lines) {
     if (!Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.unitPriceLyd) || line.unitPriceLyd < 0) {
       return { error: "كمية أو سعر غير صالح في أحد الأصناف" };
@@ -185,31 +216,116 @@ async function checkSaleLines(
     const product = byId.get(line.productId);
     if (!product) return { error: `المنتج رقم ${line.productId} غير موجود في المخزون` };
 
-    const list = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
+    const pkg = line.packagingId ? pkgById.get(line.packagingId) : undefined;
+    const factor = line.containedUnits && line.containedUnits > 0 ? line.containedUnits : Number(pkg?.containedUnits || 1);
+    const unitList = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
+    const lineList = line.packagingId
+      ? (pkg && Number(pkg.salePriceLyd) > 0 ? Number(pkg.salePriceLyd) : round2(unitList * factor))
+      : unitList;
+    const baseMinSell = Number(product.minSellPriceLyd || 0);
+    const minSell = baseMinSell > 0 ? (line.packagingId ? round2(baseMinSell * factor) : baseMinSell) : 0;
+
     if (!opts.proforma) {
       const totalUnits = qtyByProduct.get(product.id) ?? line.quantity;
-      if (totalUnits > Number(product.stock) + 1e-9) {
-        return { error: `الكمية المطلوبة من "${product.name}" (${totalUnits}) أكبر من المتوفر (${product.stock})`, code: "INSUFFICIENT_STOCK" };
+      const whEntries = warehouseStocksMap.get(product.id) ?? [];
+      const targetEntry = whEntries.find((e: any) => Number(e.warehouseId) === Number(opts.warehouseId));
+      const availableInTarget = targetEntry ? Number(targetEntry.stock || 0) : 0;
+      if (totalUnits > availableInTarget + 1e-9) {
+        const otherAvailable = whEntries
+          .filter((e: any) => Number(e.warehouseId) !== Number(opts.warehouseId) && Number(e.stock) > 0)
+          .map((e: any) => `${e.warehouseName}: ${e.stock}`);
+        const targetLabel = opts.warehouseName || (opts.warehouseId === 1 ? "المستودع الرئيسي" : `المخزن #${opts.warehouseId}`);
+        const hint = otherAvailable.length > 0 ? ` — متوفر في: ${otherAvailable.join("، ")}` : "";
+        return {
+          error: `الكمية المطلوبة من "${product.name}" (${totalUnits}) أكبر من المتوفر في "${targetLabel}" (${availableInTarget})${hint}`,
+          code: "INSUFFICIENT_STOCK",
+        };
       }
-      const minSell = Number(product.minSellPriceLyd || 0);
-      if (minSell > 0 && !line.packagingId && line.unitPriceLyd < minSell - 0.005) {
-        return { error: `سعر بيع المنتج "${product.name}" (${line.unitPriceLyd} د.ل) أقل من الحد الأدنى للبيع المحدد (${minSell} د.ل)` };
+    }
+
+    enriched.push({
+      ...line,
+      unitPriceLyd: line.unitPriceLyd,
+      containedUnits: factor,
+      product,
+      listPriceLyd: lineList,
+      minSell,
+    });
+  }
+
+  // Compute and proportionally distribute any whole-invoice discount across sold lines
+  const preBillSubtotal = round2(enriched.reduce((s, l) => s + l.quantity * l.unitPriceLyd, 0));
+  let extraDiscountLyd = 0;
+  if (opts.discountMode === "pct") {
+    const pct = Number(opts.discountPct ?? 0);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+      return { error: "نسبة الخصم يجب أن تكون بين 0% و 100%" };
+    }
+    extraDiscountLyd = round2(preBillSubtotal * (pct / 100));
+  } else {
+    const rawLyd = Number(opts.invoiceDiscountLyd ?? 0);
+    if (!Number.isFinite(rawLyd) || rawLyd < 0) {
+      return { error: "قيمة الخصم غير صالحة" };
+    }
+    extraDiscountLyd = round2(rawLyd);
+  }
+
+  if (extraDiscountLyd > preBillSubtotal + 0.005) {
+    return { error: `قيمة الخصم (${extraDiscountLyd} د.ل) أكبر من إجمالي الفاتورة (${preBillSubtotal} د.ل)` };
+  }
+
+  if (extraDiscountLyd > 0.005) {
+    if (!opts.proforma && maxPct === 0) {
+      return { error: "لا تملك صلاحية منح خصم على الفواتير", code: "DISCOUNT_NOT_ALLOWED" };
+    }
+    const grossPennies = enriched.map((l) => Math.max(0, Math.round(l.quantity * l.unitPriceLyd * 100)));
+    const sumPennies = grossPennies.reduce((a, b) => a + b, 0);
+    const targetTotalPennies = Math.max(0, Math.round((preBillSubtotal - extraDiscountLyd) * 100));
+    if (sumPennies > 0 && targetTotalPennies < sumPennies) {
+      const shares = grossPennies.map((p, idx) => {
+        const exact = (p / sumPennies) * targetTotalPennies;
+        const floored = Math.floor(exact);
+        return { idx, pennies: floored, rem: exact - floored, gross: p };
+      });
+      let remaining = targetTotalPennies - shares.reduce((s, x) => s + x.pennies, 0);
+      const byRemainder = [...shares].sort((a, b) => (b.rem - a.rem) || (b.gross - a.gross));
+      for (let k = 0; k < byRemainder.length && remaining > 0; k++, remaining--) {
+        byRemainder[k].pennies += 1;
       }
-      if (list > 0 && !line.packagingId && line.unitPriceLyd < list - 0.005) {
-        const pct = ((list - line.unitPriceLyd) / list) * 100;
+      for (const s of shares) {
+        const targetLine = enriched[s.idx];
+        targetLine.unitPriceLyd =
+          targetLine.quantity > 0
+            ? Math.round(((s.pennies / 100) / targetLine.quantity) * 1e6) / 1e6
+            : 0;
+      }
+    }
+  }
+
+  // Enforce minimum selling price & user max discount % after both line & whole-bill discounts
+  if (!opts.proforma) {
+    for (const line of enriched) {
+      if (line.minSell > 0 && line.unitPriceLyd < line.minSell - 0.005) {
+        return {
+          error: `سعر بيع المنتج "${line.product.name}" (${round2(line.unitPriceLyd)} د.ل) أقل من الحد الأدنى للبيع المحدد (${line.minSell} د.ل)`,
+          code: "MIN_PRICE_EXCEEDED",
+        };
+      }
+      if (line.listPriceLyd > 0 && line.unitPriceLyd < line.listPriceLyd - 0.005) {
+        const pct = ((line.listPriceLyd - line.unitPriceLyd) / line.listPriceLyd) * 100;
         if (pct > maxPct + 0.01) {
           return {
             error: maxPct === 0
-              ? `لا تملك صلاحية منح خصم على "${product.name}" (السعر المعتمد ${list} د.ل)`
-              : `الخصم على "${product.name}" (${pct.toFixed(1)}%) يتجاوز الحد المسموح لك (${maxPct}%)`,
+              ? `لا تملك صلاحية منح خصم على "${line.product.name}" (السعر المعتمد ${line.listPriceLyd} د.ل)`
+              : `الخصم على "${line.product.name}" (${pct.toFixed(1)}%) يتجاوز الحد المسموح لك (${maxPct}%)`,
             code: "DISCOUNT_NOT_ALLOWED",
           };
         }
       }
     }
-    checked.push({ ...line, product, listPriceLyd: list });
   }
-  return { lines: checked };
+
+  return { lines: enriched };
 }
 
 /** Build the insert for one sale line with its USD price, rate and LYD price frozen at sale time. */
@@ -273,8 +389,28 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
     // The server's current rate is the one frozen into the sale, so every line's
     // USD price, rate and LYD price are consistent with the products' pricing.
     const usdRate = await getCurrentRate();
+    const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: !isProforma });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWarehouseName = whResolved.warehouse.name;
 
-    const checkedResult = await checkSaleLines(lines, req.user, usdRate, { proforma: isProforma });
+    const rawInvoiceDiscountLyd = Number(req.body.invoiceDiscountLyd ?? req.body.extraDiscountLyd ?? req.body.discountLyd ?? 0);
+    const rawDiscountPct = Number(req.body.discountPct ?? req.body.invoiceDiscountPct ?? 0);
+    const hasExplicitPct =
+      req.body.discountMode === "pct" ||
+      (req.body.discountPct !== undefined && req.body.invoiceDiscountLyd === undefined && req.body.discountLyd === undefined);
+
+    const checkedResult = await checkSaleLines(lines, req.user, usdRate, {
+      proforma: isProforma,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName,
+      invoiceDiscountLyd: rawInvoiceDiscountLyd,
+      discountPct: rawDiscountPct,
+      discountMode: hasExplicitPct ? "pct" : "lyd",
+    });
     if ("error" in checkedResult) {
       res.status(400).json({ error: checkedResult.error, code: checkedResult.code });
       return;
@@ -409,6 +545,7 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
           dueDate: dueDate ? String(dueDate) : null,
           sessionId: activeSessionId,
           vaultId: activeVaultId,
+          warehouseId: targetWarehouseId,
         })
         .returning(),
       ...checked.map((l) => db.insert(invoiceItemsTable).values(saleLineValues(l, usdRate, newInvoiceId))),
@@ -416,21 +553,16 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
         ? []
         : checked.flatMap((l) => {
             const effectiveUnits = l.quantity * (l.containedUnits && l.containedUnits > 0 ? l.containedUnits : 1);
-            return [
-              db
-                .update(productsTable)
-                .set({ stock: sql`MAX(0, ${productsTable.stock} - ${effectiveUnits})` })
-                .where(eq(productsTable.id, l.productId)),
-              stockMovement({
-                productId: l.productId,
-                change: -effectiveUnits,
-                reason: "sale",
-                refType: "invoice",
-                refId: newInvoiceId,
-                createdBy: req.user?.username,
-                note: l.packagingId ? `بيع عبوة (معامل ${l.containedUnits || 1})` : "",
-              }),
-            ];
+            return applyWarehouseStockDelta({
+              warehouseId: targetWarehouseId,
+              productId: l.productId,
+              delta: -effectiveUnits,
+              reason: "sale",
+              refType: "invoice",
+              refId: newInvoiceId,
+              createdBy: req.user?.username,
+              note: l.packagingId ? `بيع عبوة (معامل ${l.containedUnits || 1})` : "",
+            });
           })),
       ...(isProforma
         ? []
@@ -500,6 +632,8 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
         paymentMethod,
         status: invoice.status,
         discountLyd,
+        warehouseId: targetWarehouseId,
+        sourceDevice: req.user?.deviceId ? "mobile" : "pc",
       },
     });
     if (discountLyd > 0 && !isProforma) {
@@ -532,6 +666,8 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       status: invoice.status,
       type: invoice.type,
       discountLyd,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName,
     });
   } catch (err) {
     req.log.error({ err }, "Create invoice error");
@@ -562,6 +698,14 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
       return;
     }
     const usdRate = await getCurrentRate();
+    const whResolved = await resolveWarehouse(req.body?.warehouseId ?? quote.warehouseId ?? 1, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWarehouseName = whResolved.warehouse.name;
+
     // "quoted": keep the LYD prices the customer was quoted.
     // "current": re-price from each line's USD price at today's dollar rate.
     const pricing = req.body?.pricing === "current" ? "current" : "quoted";
@@ -572,8 +716,14 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
         pricing === "current" && Number(it.unitPriceUsd) > 0
           ? round2(Number(it.unitPriceUsd) * usdRate)
           : Number(it.unitPriceLyd),
+      packagingId: it.packagingId ?? undefined,
+      containedUnits: it.containedUnits && Number(it.containedUnits) > 0 ? Number(it.containedUnits) : 1,
     }));
-    const checkedResult = await checkSaleLines(lines, req.user, usdRate, { proforma: false });
+    const checkedResult = await checkSaleLines(lines, req.user, usdRate, {
+      proforma: false,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName,
+    });
     if ("error" in checkedResult) {
       res.status(400).json({ error: checkedResult.error, code: checkedResult.code });
       return;
@@ -614,25 +764,26 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
           createdBy: req.user?.username ?? "",
           discountLyd,
           dueDate: req.body?.dueDate ? String(req.body.dueDate) : quote.dueDate,
+          warehouseId: targetWarehouseId,
         })
         .where(eq(invoicesTable.id, id)),
       // Replace the quote lines with lines frozen at today's sale
       db.delete(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id)),
       ...checked.map((l) => db.insert(invoiceItemsTable).values(saleLineValues(l, usdRate, id))),
-      ...checked.flatMap((l) => [
-        db
-          .update(productsTable)
-          .set({ stock: sql`MAX(0, ${productsTable.stock} - ${l.quantity})` })
-          .where(eq(productsTable.id, l.productId)),
-        stockMovement({
+      ...checked.flatMap((l) => {
+        const factor = l.containedUnits && Number(l.containedUnits) > 0 ? Number(l.containedUnits) : 1;
+        const effectiveUnits = l.quantity * factor;
+        return applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
           productId: l.productId,
-          change: -l.quantity,
+          delta: -effectiveUnits,
           reason: "quote_converted",
           refType: "invoice",
           refId: id,
           createdBy: req.user?.username,
-        }),
-      ]),
+          note: l.packagingId ? `تحويل عرض سعر بعبوة (معامل ${factor})` : "",
+        });
+      }),
     ] as any);
     await reconcileCustomerInvoices(quote.customerId);
 
@@ -643,9 +794,9 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
       entityType: "invoice",
       entityId: id,
       description: `تحويل عرض السعر #${id} إلى فاتورة بيع — الإجمالي: ${totalLyd.toLocaleString("ar-LY")} د.ل (${pricing === "current" ? "بسعر الصرف الحالي" : "بالأسعار المعروضة"})`,
-      metadata: { totalLyd, paidLyd: cappedPaid, exchangeRate: usdRate, pricing },
+      metadata: { totalLyd, paidLyd: cappedPaid, exchangeRate: usdRate, pricing, warehouseId: targetWarehouseId },
     });
-    res.json({ success: true, id, totalLyd, paidLyd: cappedPaid });
+    res.json({ success: true, id, totalLyd, paidLyd: cappedPaid, warehouseId: targetWarehouseId });
   } catch (err) {
     req.log.error({ err }, "Convert quote error");
     res.status(500).json({ error: "Server error" });
@@ -671,6 +822,10 @@ router.get("/invoices/:id", requireAuth, async (req, res) => {
       .select()
       .from(customersTable)
       .where(eq(customersTable.id, invoice.customerId));
+    const [wh] = await db
+      .select({ name: warehousesTable.name })
+      .from(warehousesTable)
+      .where(eq(warehousesTable.id, Number(invoice.warehouseId || 1)));
     const rate = Number(invoice.exchangeRate && Number(invoice.exchangeRate) > 0 ? invoice.exchangeRate : 7.0);
     const rawItems = await db
       .select({
@@ -686,6 +841,8 @@ router.get("/invoices/:id", requireAuth, async (req, res) => {
         returnedQuantity: invoiceItemsTable.returnedQuantity,
         exchangeRate: invoiceItemsTable.exchangeRate,
         listPriceLyd: invoiceItemsTable.listPriceLyd,
+        packagingId: invoiceItemsTable.packagingId,
+        containedUnits: invoiceItemsTable.containedUnits,
       })
       .from(invoiceItemsTable)
       .leftJoin(
@@ -754,6 +911,8 @@ router.get("/invoices/:id", requireAuth, async (req, res) => {
       quotedAt: invoice.quotedAt ? safeIsoString(invoice.quotedAt) : null,
       sessionId: invoice.sessionId,
       vaultId: invoice.vaultId,
+      warehouseId: Number(invoice.warehouseId || 1),
+      warehouseName: wh?.name ?? "المستودع الرئيسي",
       payments: (
         await db
           .select()
@@ -809,8 +968,42 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
     const returnIds = (
       await db.select({ id: invoiceReturnsTable.id }).from(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id))
     ).map((r) => r.id);
+    const splitPayments = await db
+      .select()
+      .from(invoicePaymentsTable)
+      .where(eq(invoicePaymentsTable.invoiceId, id));
+
+    // Only reverse actual CASH amounts deposited into vaults (never subtract Card/Transfer invoices from cash vault)
+    const isCashMethod = (m?: string | null) => {
+      const u = String(m || "").toUpperCase();
+      return u === "CASH" || u.includes("CASH") || u === "نقدي";
+    };
+    const cashReversalsByVault = new Map<number, number>();
+    let totalCashRemaining = 0;
+    if (inv.type !== "Proforma" && Number(inv.paidLyd) > 0) {
+      if (splitPayments.length > 0) {
+        let budget = Number(inv.paidLyd);
+        for (const sp of splitPayments) {
+          if (budget <= 0.005) break;
+          if (!isCashMethod(sp.paymentMethod)) continue;
+          const revAmt = round2(Math.min(Number(sp.amountLyd || 0), budget));
+          if (revAmt > 0) {
+            const vid = Number(sp.vaultId || inv.vaultId || 1);
+            cashReversalsByVault.set(vid, round2((cashReversalsByVault.get(vid) ?? 0) + revAmt));
+            totalCashRemaining = round2(totalCashRemaining + revAmt);
+            budget = round2(budget - revAmt);
+          }
+        }
+      } else if (isCashMethod(inv.paymentMethod)) {
+        const revAmt = round2(Number(inv.paidLyd));
+        const vid = Number(inv.vaultId || 1);
+        cashReversalsByVault.set(vid, revAmt);
+        totalCashRemaining = revAmt;
+      }
+    }
 
     // Put back what is still out with the customer, then remove the invoice and its returns in one batch
+    const targetWarehouseId = Number(inv.warehouseId || 1);
     await db.batch([
       ...(inv.type === "Proforma"
         ? []
@@ -819,37 +1012,34 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
             .flatMap((item) => {
               const factor = item.containedUnits && Number(item.containedUnits) > 0 ? Number(item.containedUnits) : 1;
               const remainingUnits = (item.quantity - item.returnedQuantity) * factor;
-              return [
-                db
-                  .update(productsTable)
-                  .set({ stock: sql`${productsTable.stock} + ${remainingUnits}` })
-                  .where(eq(productsTable.id, item.productId)),
-                stockMovement({
-                  productId: item.productId,
-                  change: remainingUnits,
-                  reason: "invoice_deleted",
-                  refType: "invoice",
-                  refId: id,
-                  createdBy: req.user?.username,
-                  note: item.packagingId ? `إلغاء بيع عبوة (معامل ${item.containedUnits || 1})` : "",
-                }),
-              ];
+              return applyWarehouseStockDelta({
+                warehouseId: targetWarehouseId,
+                productId: item.productId,
+                delta: remainingUnits,
+                reason: "invoice_deleted",
+                refType: "invoice",
+                refId: id,
+                createdBy: req.user?.username,
+                note: item.packagingId ? `إلغاء بيع عبوة (معامل ${item.containedUnits || 1})` : "",
+              });
             })),
       ...(returnIds.length
         ? [db.delete(invoiceReturnItemsTable).where(inArray(invoiceReturnItemsTable.returnId, returnIds))]
         : []),
-      ...(inv.type !== "Proforma" && Number(inv.paidLyd) > 0
+      ...(totalCashRemaining > 0
         ? [
-            db
-              .update(vaultsTable)
-              .set({ balance: sql`${vaultsTable.balance} - ${Number(inv.paidLyd)}` })
-              .where(eq(vaultsTable.id, inv.vaultId || 1)),
+            ...[...cashReversalsByVault.entries()].map(([vid, amt]) =>
+              db
+                .update(vaultsTable)
+                .set({ balance: sql`${vaultsTable.balance} - ${amt}` })
+                .where(eq(vaultsTable.id, vid)),
+            ),
             db.insert(transactionsTable).values({
               type: "CASH_OUT",
-              amount: Number(inv.paidLyd),
+              amount: totalCashRemaining,
               currency: "LYD",
-              amountLyd: Number(inv.paidLyd),
-              amountUsd: Number(inv.exchangeRate) > 0 ? Number(inv.paidLyd) / Number(inv.exchangeRate) : 0,
+              amountLyd: totalCashRemaining,
+              amountUsd: Number(inv.exchangeRate) > 0 ? totalCashRemaining / Number(inv.exchangeRate) : 0,
               exchangeRate: Number(inv.exchangeRate) || 7.0,
               description: `إلغاء واسترداد مبيعات فاتورة محذوفة #${id}`,
             }),
@@ -943,6 +1133,7 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
 
     // The return is recorded on today's date in the returns ledger; the invoice
     // keeps its original date. Everything is written in one atomic batch.
+    const targetWarehouseId = Number(invoice.warehouseId || 1);
     await db.batch([
       db.insert(invoiceReturnsTable).values({
         createdAt: new Date().toISOString(),
@@ -980,21 +1171,16 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
       ...lines.flatMap((l) => {
         const factor = l.item.containedUnits && Number(l.item.containedUnits) > 0 ? Number(l.item.containedUnits) : 1;
         const effectiveReturnUnits = l.qty * factor;
-        return [
-          db
-            .update(productsTable)
-            .set({ stock: sql`${productsTable.stock} + ${effectiveReturnUnits}` })
-            .where(eq(productsTable.id, l.item.productId)),
-          stockMovement({
-            productId: l.item.productId,
-            change: effectiveReturnUnits,
-            reason: "sale_return",
-            refType: "invoice",
-            refId: id,
-            createdBy: req.user?.username,
-            note: l.item.packagingId ? `إرجاع عبوة (معامل ${l.item.containedUnits || 1})` : "",
-          }),
-        ];
+        return applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
+          productId: l.item.productId,
+          delta: effectiveReturnUnits,
+          reason: "sale_return",
+          refType: "invoice",
+          refId: id,
+          createdBy: req.user?.username,
+          note: l.item.packagingId ? `إرجاع عبوة (معامل ${l.item.containedUnits || 1})` : "",
+        });
       }),
       db
         .update(invoicesTable)

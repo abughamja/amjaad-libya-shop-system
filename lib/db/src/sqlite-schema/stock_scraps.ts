@@ -16,6 +16,7 @@ export const stockScrapsTable = sqliteTable("stock_scraps", {
   notes: text("notes").notNull().default(""),
   approvedBy: text("approved_by").notNull().default(""),
   expenseId: integer("expense_id").references(() => expensesTable.id),
+  warehouseId: integer("warehouse_id").notNull().default(1),
   createdAt: text("created_at")
     .default(sql`CURRENT_TIMESTAMP`)
     .notNull(),

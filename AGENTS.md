@@ -5,17 +5,18 @@ Guide for coding agents and developers. Read this before changing code. `README.
 ## Stack at a glance
 - **pnpm workspace**, TypeScript everywhere, Node 24.
 - **API**: `artifacts/api-server` — Express 5, bundled by esbuild (`build.mjs`) into `dist/index.mjs`. Entry `src/index.ts`: `migrateDatabase()` → `bootstrapDatabase()` → `initAuthSecret()` → `startBackupScheduler()` → listen on `127.0.0.1:38491`.
-- **DB**: `lib/db` — Drizzle ORM over `@libsql/client` (local SQLite file). Schema lives in `lib/db/src/sqlite-schema/*`. `MIGRATIONS` in `lib/db/src/index.ts` self-bootstraps all **52 SQLite tables** directly from a 0-byte SQLite file (no template DB required) and drops legacy cloud-sync triggers.
-- **Frontend**: `artifacts/sales-system` — React 19, Vite 7, Tailwind 4, shadcn/ui, TanStack Query, wouter (hash routing). Arabic UI, `dir="rtl"`. Non-blocking Radix `<Dialog>` / `<ConfirmDialog>` modals everywhere (zero native `window.alert`, `window.confirm`, or `window.prompt` so Electron never loses input focus), with role-aware entry routing (`getFirstPermittedRoute`).
+- **DB**: `lib/db` — Drizzle ORM over `@libsql/client` (local SQLite file). Schema lives in `lib/db/src/sqlite-schema/*`. `MIGRATIONS` in `lib/db/src/index.ts` self-bootstraps all **54 SQLite tables** directly from a 0-byte SQLite file (no template DB required), backfills `warehouse_stock` (`warehouse_id = 1`), and drops legacy cloud-sync triggers.
+- **Frontend**: `artifacts/sales-system` — React 19, Vite 7, Tailwind 4, shadcn/ui, TanStack Query, wouter (hash routing). Arabic UI, `dir="rtl"`. Non-blocking Radix `<Dialog>` / `<ConfirmDialog>` / `<Popover>` / `<Tooltip>` modals everywhere (zero native `window.alert`, `window.confirm`, or `window.prompt` so Electron never loses input focus), with role-aware entry routing (`getFirstPermittedRoute`) and live SSE sync (`LiveSyncBridge`).
 - **Desktop**: `desktop-app/main.js` — Electron; spawns `bundled/api-server/index.mjs`, loads `bundled/sales-system/index.html`, enforces in-window navigation guards, restores main-window keyboard/scanner focus after offscreen printing, and handles native spooler/raw thermal printing.
+- **Mobile (`android-app/`)**: Native Android APK (Kotlin, Jetpack Compose, CameraX + ML Kit, Biometric/PIN App Lock, Bluetooth ESC/POS thermal printing, WhatsApp sharing). Connects via Wi-Fi LAN (`38492`) or remote HTTPS/Tailscale/Cloudflare Tunnel, supports password login + QR pairing, live SSE + 3.5s sync, bidirectional USD rate editing, and POS sales with discounts.
 - **Generated API client**: `lib/api-spec/openapi.yaml` → Orval → `lib/api-client-react` (hooks) and `lib/api-zod` (schemas). Newer endpoints are called directly via local `apiFetch` helpers.
 - **Agent Skills**: `.agents/skills/*` — workspace skills including `argon` (`.agents/skills/argon/SKILL.md` + RFC 9106 `Argon2id` Node.js/TypeScript, Electron `esbuild` externalization, zero-downtime `bcrypt` → `Argon2id` migration, and Python `argon2-cffi` reference guides), Drizzle ORM, accounting registers, React/Tailwind, and Electron development.
 
 ## Where things are
 | Concern | File |
 |---|---|
-| Self-bootstrapping startup migrations (all 52 tables) | `lib/db/src/index.ts` → `MIGRATIONS` array + `migrateDatabase()` |
-| Drizzle SQLite tables (50 domain tables) | `lib/db/src/sqlite-schema/*.ts` |
+| Self-bootstrapping startup migrations (all 54 tables) | `lib/db/src/index.ts` → `MIGRATIONS` array + `migrateDatabase()` |
+| Drizzle SQLite tables (52 domain tables; `app_secrets` and `offline_sync_queue` exist only in `MIGRATIONS`) | `lib/db/src/sqlite-schema/*.ts` |
 | Auth, JWT secret (`app_secrets`), permissions | `artifacts/api-server/src/middlewares/auth.ts` (`requireAuth`, `requirePermission`, `requireAdmin`) |
 | Pricing, rate, discounts, credit limit | `artifacts/api-server/src/lib/pricing.ts` |
 | Sales, quotes→sale, returns, delete | `artifacts/api-server/src/routes/invoices.ts` |
@@ -36,7 +37,8 @@ Guide for coding agents and developers. Read this before changing code. `README.
 | Audit log | `artifacts/api-server/src/audit.ts` (`logAudit`) |
 | POS screen | `artifacts/sales-system/src/pages/sales.tsx` |
 | RS-232 serial weight scales (CAS / Mettler-Toledo) | `artifacts/api-server/src/routes/hardware.ts`, `desktop-app/main.js`, `artifacts/sales-system/src/pages/sales.tsx` |
-| Multi-warehouse stock transfers | `lib/db/src/sqlite-schema/warehouses.ts`, `lib/db/src/index.ts` |
+| Multi-warehouse & off-site storage transfers | `artifacts/api-server/src/routes/warehouses.ts`, `lib/warehouseStock.ts`, `lib/db/src/sqlite-schema/warehouses.ts`, `artifacts/sales-system/src/pages/warehouses.tsx`, `lib/warehouses.ts`, `components/warehouse-badge.tsx` |
+| Mobile companion API, LAN/Tunnel & SSE | `artifacts/api-server/src/routes/mobile.ts`, `lib/liveBus.ts`, `lib/companionNetwork.ts`, `lib/rateLimit.ts`, `artifacts/sales-system/src/components/mobile-companion-card.tsx` |
 | High-scale daily financial summaries rollups | `artifacts/api-server/src/routes/finance.ts`, `lib/db/src/sqlite-schema/finance.ts` |
 | Non-blocking confirmation & numeric input primitives | `artifacts/sales-system/src/components/confirm-dialog.tsx`, `components/numeric-input.tsx` |
 | Open package / Break bulk (تجزئة العلب) | `artifacts/api-server/src/routes/products.ts` (`/products/:id/unpack`, `/unpack-info`), `artifacts/sales-system/src/components/unpack-dialog.tsx` |
@@ -46,7 +48,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 | Finance & Report tabs | `artifacts/sales-system/src/components/finance-tabs.tsx`, `components/insight-tabs.tsx` |
 | Excel UTF-8 BOM export & WhatsApp helpers | `artifacts/sales-system/src/lib/export.ts`, `lib/whatsapp.ts`, `lib/supplier-statement.ts` |
 | Role-aware route guards (UI) | `artifacts/sales-system/src/App.tsx` (`ProtectedRoute`, `getFirstPermittedRoute`) |
-| Live HTTP + SQLite 18-step E2E test suite | `scripts/full-system-test.mjs` (`pnpm run test:system`) |
+| Live HTTP + SQLite 21-step E2E test suite | `scripts/full-system-test.mjs` (`pnpm run test:system`) |
 | Day-1 reset & seed scripts | `scripts/src/reset.ts` (`CONFIRM_RESET=YES` guard), `scripts/src/seed.ts` |
 | Offline ZIP packager (excludes live DB/logs/env) | `scripts/build-offline-pack.mjs` |
 
@@ -74,6 +76,8 @@ Guide for coding agents and developers. Read this before changing code. `README.
 17. **Cash Flow & Vault Reversals**: `grossCashSalesLyd` is used in operating cash inflows, while refunds are tracked in outflows. Hard deletion of invoices/purchases atomically reverses vault balances with symmetric `CASH_IN`/`CASH_OUT` transaction logs.
 18. **Cross-Table Barcode Uniqueness**: Candidate barcodes must be cross-validated across both `products.barcode` and `product_packagings.barcode` before insertion or generation.
 19. **Disaster Recovery Pre-Restore Snapshots**: Database imports take an atomic `VACUUM INTO 'backups/pre-restore-<timestamp>.sqlite'` snapshot *before* touching any data, automatically rolling back via native SQLite `ATTACH DATABASE` if any restore operation encounters an error.
+20. **Multi-Warehouse Stock Invariant (`SUM(warehouse_stock) === products.stock`)**: POS sales default to Shop (`warehouse_id = 1`) and validate stock against `warehouse_stock` of the selected `warehouseId` (while purchases, returns, invoice deletes, scraps, unpacks, and stocktaking all adjust both `warehouse_stock[warehouseId]` and `products.stock` atomically in `db.batch`). Instant `stock_transfers` move units between locations without changing total `products.stock`.
+21. **Whole-Invoice & Per-Item Discounts**: Whole-invoice discounts (`د.ل` / `%`) are distributed pro-rata across sold line `unitPriceLyd` values using integer-penny largest-remainder rounding (`listPriceLyd` stays preserved and `discountLyd` stores total LYD discount), so partial/full returns never over-refund and both `minSellPriceLyd` (`MIN_PRICE_EXCEEDED`) and `maxDiscountPctFor(user)` (`DISCOUNT_NOT_ALLOWED`) are enforced server-side.
 
 ## Conventions
 - **Schema change** = add idempotent `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE` SQL to `MIGRATIONS` in `lib/db/src/index.ts` **and** update `lib/db/src/sqlite-schema/*.ts`. Run `npx.cmd tsc --build` at root so the API sees updated types, and add any new domain table to `ALLOWED_TABLES` + export/import in `routes/backup.ts` and `scripts/src/reset.ts`.

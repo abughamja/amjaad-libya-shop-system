@@ -731,7 +731,7 @@ router.get("/customers/:id/statement", requireAuth, async (req, res) => {
     const [custRes, invRows, retRows, payRows] = await Promise.all([
       sqliteClient.execute({ sql: "SELECT * FROM customers WHERE id = ?", args: [id] }),
       sqliteClient.execute({
-        sql: "SELECT id, created_at, total_lyd, paid_lyd, status, type FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
+        sql: "SELECT id, created_at, total_lyd, paid_lyd, returned_lyd, refunded_lyd, status, type FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
         args: [id],
       }),
       sqliteClient.execute({
@@ -778,16 +778,17 @@ router.get("/customers/:id/statement", requireAuth, async (req, res) => {
       let docNum = "";
 
       if (ev.type === "INVOICE") {
-        debit = Number(ev.row.total_lyd || 0);
-        credit = Number(ev.row.paid_lyd || 0);
+        debit = Number(ev.row.total_lyd || 0) + Number(ev.row.returned_lyd || 0);
+        credit = Number(ev.row.paid_lyd || 0) + Number(ev.row.refunded_lyd || 0);
         docNum = `INV-${ev.row.id}`;
         desc = `فاتورة مبيعات #${ev.row.id}${credit > 0 ? ` (مدفوع نقداً: ${credit.toFixed(2)} د.ل)` : ""}`;
         runningBalance += (debit - credit);
       } else if (ev.type === "RETURN") {
         credit = Number(ev.row.value_lyd || 0);
+        debit = Number(ev.row.refund_lyd || 0);
         docNum = `RET-${ev.row.id}`;
-        desc = `مرتجع مبيعات عن فاتورة #${ev.row.invoice_id}`;
-        runningBalance -= credit;
+        desc = `مرتجع مبيعات عن فاتورة #${ev.row.invoice_id}${debit > 0 ? ` (مسترد نقداً: ${debit.toFixed(2)} د.ل)` : ""}`;
+        runningBalance += (debit - credit);
       } else if (ev.type === "PAYMENT") {
         credit = Number(ev.row.amount_lyd || 0);
         docNum = `PAY-${ev.row.id}`;

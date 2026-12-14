@@ -4,6 +4,7 @@ import { bootstrapDatabase } from "./bootstrap";
 import { initAuthSecret } from "./middlewares/auth";
 import { migrateDatabase } from "@workspace/db";
 import { startBackupScheduler } from "./lib/backups";
+import { attachCompanionApp, syncCompanionNetwork } from "./lib/companionNetwork";
 
 const rawPort = process.env["PORT"] || "38491";
 const port = Number(rawPort);
@@ -17,6 +18,10 @@ async function start() {
   await bootstrapDatabase();
   await initAuthSecret();
   startBackupScheduler();
+  attachCompanionApp(app);
+  syncCompanionNetwork().catch((err) => {
+    logger.warn({ err }, "Failed to start mobile companion network listener");
+  });
 
   app.listen(port, "127.0.0.1", (err) => {
     if (err) {

@@ -367,8 +367,15 @@ router.all("/hardware/scale-weight", requireAuth, async (req, res) => {
 
 async function handleScaleRead(req: any, res: any) {
   const portName = String(req.body?.portName || req.query?.portName || "").trim();
-  const baudRate = Number(req.body?.baudRate || req.query?.baudRate) || 9600;
+  const parsedBaud = Number(req.body?.baudRate || req.query?.baudRate) || 9600;
+  const baudRate = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].includes(parsedBaud) ? parsedBaud : 9600;
   const timeoutMs = Math.min(5000, Math.max(500, Number(req.body?.timeoutMs || req.query?.timeoutMs) || 1500));
+
+  const safePortRegex = /^(COM\d{1,3}|\/dev\/tty[A-Za-z0-9._-]+)$/i;
+  if (portName && !safePortRegex.test(portName)) {
+    res.status(400).json({ error: "اسم المنفذ التسلسلي غير صالح (مثل COM3)", weightKg: 0 });
+    return;
+  }
 
   try {
     let targetPort = portName;
@@ -383,6 +390,11 @@ async function handleScaleRead(req: any, res: any) {
 
     if (!targetPort) {
       res.status(404).json({ error: "لم يتم العثور على أي منفذ تسلسلي (COM Port) متصل بالميزان", weightKg: 0 });
+      return;
+    }
+
+    if (!safePortRegex.test(targetPort)) {
+      res.status(400).json({ error: "المنفذ التسلسلي المكتشف غير صالح", weightKg: 0 });
       return;
     }
 

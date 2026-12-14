@@ -4,9 +4,14 @@ import {
   stockScrapsTable,
   productsTable,
   expensesTable,
+  warehousesTable,
 } from "@workspace/db";
 import { eq, desc, sql, and, gte, lte, like } from "drizzle-orm";
-import { stockMovement } from "../lib/stockLedger.js";
+import {
+  resolveWarehouse,
+  applyWarehouseStockDelta,
+  getWarehouseStockMap,
+} from "../lib/warehouseStock.js";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
 
@@ -47,10 +52,13 @@ router.get("/scraps", requireAuth, requirePermission("inventory"), async (req, r
         reason: stockScrapsTable.reason,
         notes: stockScrapsTable.notes,
         approvedBy: stockScrapsTable.approvedBy,
+        warehouseId: stockScrapsTable.warehouseId,
+        warehouseName: warehousesTable.name,
         createdAt: stockScrapsTable.createdAt,
       })
       .from(stockScrapsTable)
       .innerJoin(productsTable, eq(stockScrapsTable.productId, productsTable.id))
+      .leftJoin(warehousesTable, eq(stockScrapsTable.warehouseId, warehousesTable.id))
       .orderBy(desc(stockScrapsTable.createdAt));
 
     let rows = await (conditions.length > 0
@@ -141,10 +149,20 @@ router.post(
         return;
       }
 
-      const currentStock = Number(product.stock || 0);
-      if (scrapQty > currentStock + 1e-9) {
+      const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
+      if ("error" in whResolved) {
+        res.status(whResolved.status).json({ error: whResolved.error });
+        return;
+      }
+      const targetWarehouseId = whResolved.warehouse.id;
+      const targetWarehouseName = whResolved.warehouse.name;
+
+      const whStockMap = await getWarehouseStockMap(targetWarehouseId, [pId]);
+      const currentWhStock = whStockMap.get(pId) ?? 0;
+      if (scrapQty > currentWhStock + 1e-9) {
         res.status(400).json({
-          error: `الكمية المراد إتلافها (${scrapQty}) أكبر من الرصيد المتوفر بالمخزون (${currentStock})`,
+          error: `الكمية المراد إتلافها (${scrapQty}) أكبر من الرصيد المتوفر في "${targetWarehouseName}" (${currentWhStock})`,
+          code: "INSUFFICIENT_STOCK",
         });
         return;
       }
@@ -176,30 +194,26 @@ router.post(
             notes: cleanNotes,
             approvedBy,
             expenseId: newExpenseId as any,
+            warehouseId: targetWarehouseId,
           })
           .returning(),
 
-        // 2. Relative stock deduction (Rule 2)
-        db
-          .update(productsTable)
-          .set({ stock: sql`MAX(0, ${productsTable.stock} - ${scrapQty})` })
-          .where(eq(productsTable.id, pId)),
-
-        // 3. Stock movement log (Rule 3)
-        stockMovement({
+        // 2 & 3. Relative warehouse stock deduction + total stock sync + movement log
+        ...applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
           productId: pId,
-          change: -scrapQty,
+          delta: -scrapQty,
           reason: "scrap",
           refType: "stock_scrap",
           refId: newScrapId,
           createdBy: approvedBy,
-          note: `إهلاك وهالك مخزني: ${cleanReason}${cleanNotes ? ` - ${cleanNotes}` : ""}`,
+          note: `إهلاك وهالك مخزني (${targetWarehouseName}): ${cleanReason}${cleanNotes ? ` - ${cleanNotes}` : ""}`,
         }),
 
         // 4. Record loss expense in accounting P&L (non-cash inventory loss)
         db.insert(expensesTable).values({
           createdAt: new Date().toISOString(),
-          description: `خسائر إتلاف مخزون: ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
+          description: `خسائر إتلاف مخزون (${targetWarehouseName}): ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
           amountLyd: totalLossLyd,
           amountUsd: 0,
           exchangeRate: 1,
@@ -215,10 +229,11 @@ router.post(
         action: "stock_scrap",
         entityType: "product",
         entityId: pId,
-        description: `إتلاف ${scrapQty} ${product.unit} من "${product.name}" بقيمة خسارة ${totalLossLyd} د.ل (رقم السجل: ${scrapNumber})`,
+        description: `إتلاف ${scrapQty} ${product.unit} من "${product.name}" في "${targetWarehouseName}" بقيمة خسارة ${totalLossLyd} د.ل (رقم السجل: ${scrapNumber})`,
+        metadata: { warehouseId: targetWarehouseId, scrapNumber, quantity: scrapQty, totalLossLyd },
       });
 
-      res.status(201).json(scrapRecord);
+      res.status(201).json({ ...scrapRecord, warehouseName: targetWarehouseName });
     } catch (err) {
       req.log.error({ err }, "Create stock scrap error");
       res.status(500).json({ error: "Server error" });

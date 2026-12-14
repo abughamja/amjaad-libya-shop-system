@@ -143,6 +143,7 @@ export function posInvoiceMessage(opts: {
   customerName?: string;
   items: InvoiceItemSummary[];
   totalLyd: number;
+  discountLyd?: number;
   taxLyd?: number;
   paidLyd: number;
   debtLyd?: number;
@@ -152,6 +153,8 @@ export function posInvoiceMessage(opts: {
   dueDate?: string | null;
 }): string {
   const day = opts.date ? new Date(opts.date).toLocaleDateString("en-CA") : new Date().toLocaleDateString("en-CA");
+  const hasDiscount = Number(opts.discountLyd || 0) > 0.005;
+  const subtotalBeforeDiscount = opts.totalLyd + Number(opts.discountLyd || 0);
   const lines = [
     `*فاتورة مبيعات إلكترونية*`,
     `*${opts.shopName}*`,
@@ -165,7 +168,9 @@ export function posInvoiceMessage(opts: {
       (it) => `• ${it.name} × ${it.quantity} = ${fmt(it.totalLyd)} د.ل (${fmt(it.unitPriceLyd)} د.ل/قطعة)`
     ),
     "--------------------------------",
-    `الإجمالي: ${fmt(opts.totalLyd)} د.ل`,
+    hasDiscount ? `المجموع قبل الخصم: ${fmt(subtotalBeforeDiscount)} د.ل` : null,
+    hasDiscount ? `الخصم: -${fmt(Number(opts.discountLyd))} د.ل` : null,
+    `${hasDiscount ? "الإجمالي النهائي" : "الإجمالي"}: ${fmt(opts.totalLyd)} د.ل`,
     opts.taxLyd && opts.taxLyd > 0 ? `الضريبة المضافة: ${fmt(opts.taxLyd)} د.ل` : null,
     `المدفوع (${opts.paymentMethod || "نقدي"}): ${fmt(opts.paidLyd)} د.ل`,
     (opts.debtLyd ?? 0) > 0.005 ? `المتبقي (آجل): ${fmt(opts.debtLyd!)} د.ل` : "تم الدفع بالكامل",

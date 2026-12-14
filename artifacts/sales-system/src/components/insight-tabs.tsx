@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Loader2, ClipboardList, RefreshCw, FileSpreadsheet, Calculator, Receipt, PackageCheck, AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, Percent, Layers, ShieldCheck, Inbox, Users, Package, ShoppingBag } from "lucide-react";
+import { MessageCircle, Loader2, ClipboardList, RefreshCw, FileSpreadsheet, Calculator, Receipt, PackageCheck, AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, Percent, Layers, ShieldCheck, Inbox, Users, Package, ShoppingBag, ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { openWhatsApp, debtReminderMessage } from "@/lib/whatsapp";
 import { exportToExcel } from "@/lib/export";
 import { DateRangePresetBar } from "@/components/date-range-preset-bar";
 import { TableSkeleton, KpiGridSkeleton, EmptyState } from "@/components/ui-states";
+import { classifyLowStockAlert, triggerQuickTransferNavigation } from "@/lib/warehouses";
 
 async function apiFetch<T = unknown>(path: string, options?: RequestInit): Promise<T> {
   const token = localStorage.getItem("token");
@@ -187,6 +189,7 @@ export function DebtAgeingTab() {
 /* ─────────────── Reorder suggestions ─────────────── */
 
 export function ReorderTab() {
+  const [, setLocation] = useLocation();
   const [days, setDays] = useState(30);
   const [leadDays, setLeadDays] = useState(7);
   const [coverDays, setCoverDays] = useState(30);
@@ -293,16 +296,22 @@ export function ReorderTab() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8">
-                    <Checkbox
-                      checked={data.suggestions.every((s: any) => s.productId in selected)}
-                      onCheckedChange={(v) =>
-                        setSelected(v ? Object.fromEntries(data.suggestions.map((s: any) => [s.productId, s.suggestedQty])) : {})
-                      }
-                    />
+                    {(() => {
+                      const purchasable = data.suggestions.filter((s: any) => Number(s.suggestedQty) > 0);
+                      return (
+                        <Checkbox
+                          disabled={purchasable.length === 0}
+                          checked={purchasable.length > 0 && purchasable.every((s: any) => s.productId in selected)}
+                          onCheckedChange={(v) =>
+                            setSelected(v ? Object.fromEntries(purchasable.map((s: any) => [s.productId, s.suggestedQty])) : {})
+                          }
+                        />
+                      );
+                    })()}
                   </TableHead>
                   <TableHead>الصنف</TableHead>
-                  <TableHead>الحالة</TableHead>
-                  <TableHead>المخزون</TableHead>
+                  <TableHead>الحالة والتنبيه</TableHead>
+                  <TableHead>المخزون (المحل / خارجي)</TableHead>
                   <TableHead>المبيع/يوم</TableHead>
                   <TableHead>يكفي لـ</TableHead>
                   <TableHead>الكمية المقترحة</TableHead>
@@ -311,31 +320,112 @@ export function ReorderTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.suggestions.map((s: any) => (
+                {data.suggestions.map((s: any) => {
+                  const alert = classifyLowStockAlert(s);
+                  return (
                   <TableRow key={s.productId}>
                     <TableCell>
-                      <Checkbox checked={s.productId in selected} onCheckedChange={() => toggle(s.productId, s.suggestedQty)} />
+                      {Number(s.suggestedQty) > 0 ? (
+                        <Checkbox checked={s.productId in selected} onCheckedChange={() => toggle(s.productId, s.suggestedQty)} />
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground" title="يتوفر رصيد في المخزن الخارجي">
+                          —
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="font-medium">{s.name}</div>
                       <div className="text-xs text-muted-foreground">{s.category}</div>
                     </TableCell>
-                    <TableCell>{urgencyBadge(s.urgency)}</TableCell>
-                    <TableCell className="font-mono">{fmt(s.stock)} <span className="text-xs text-muted-foreground">(حد {fmt(s.minStock)})</span></TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        {urgencyBadge(s.urgency)}
+                        {alert.needsShopTransfer ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                            {alert.label}
+                          </span>
+                        ) : alert.needsSupplierReorder ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                            {alert.label}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                            مخزون متوفر — معدل سحب مرتفع
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-mono">
+                      <div>
+                        {fmt(s.stock)} <span className="text-xs text-muted-foreground">(حد {fmt(s.minStock)})</span>
+                      </div>
+                      {(s.shopStock !== undefined || s.externalStock !== undefined) && (
+                        <div className="flex items-center gap-1 flex-wrap mt-1">
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                              alert.shopStock <= 0 && alert.externalStock > 0
+                                ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30"
+                                : alert.shopStock <= 0
+                                  ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                  : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                            }`}
+                          >
+                            المحل: {fmt(alert.shopStock)}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                              alert.externalStock > 0
+                                ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30"
+                                : "bg-muted text-muted-foreground border-border"
+                            }`}
+                          >
+                            خارجي: {fmt(alert.externalStock)}
+                          </span>
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell className="font-mono">{fmt(s.avgDailySales)}</TableCell>
                     <TableCell className="font-mono">{s.daysOfCover === null ? "—" : `${s.daysOfCover} يوم`}</TableCell>
                     <TableCell>
-                      <Input
-                        type="number"
-                        className="h-8 w-20 font-mono"
-                        value={selected[s.productId] ?? s.suggestedQty}
-                        onChange={(e) => setSelected((x) => ({ ...x, [s.productId]: Math.max(1, Number(e.target.value) || 1) }))}
-                      />
+                      {Number(s.suggestedQty) > 0 ? (
+                        <Input
+                          type="number"
+                          className="h-8 w-20 font-mono"
+                          value={selected[s.productId] ?? s.suggestedQty}
+                          onChange={(e) => setSelected((x) => ({ ...x, [s.productId]: Math.max(1, Number(e.target.value) || 1) }))}
+                        />
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 tabular-nums">
+                          تحويل {fmt(s.suggestedTransferQty || 1)}
+                        </span>
+                      )}
                     </TableCell>
-                    <TableCell className="font-mono">{fmt(s.estCostLyd)} د.ل</TableCell>
-                    <TableCell className="text-xs">{s.lastSupplier ?? "—"}</TableCell>
+                    <TableCell className="font-mono">
+                      {Number(s.suggestedQty) > 0 ? `${fmt(s.estCostLyd)} د.ل` : "تحويل داخلي"}
+                    </TableCell>
+                    <TableCell className="text-xs">
+                      <div className="flex flex-col items-start gap-1">
+                        <span>{s.lastSupplier ?? "—"}</span>
+                        {alert.needsShopTransfer && (
+                          <Button
+                            size="sm"
+                            className="h-6 px-2 text-[10px] font-bold gap-1 bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer"
+                            onClick={() =>
+                              triggerQuickTransferNavigation(setLocation, {
+                                productId: s.productId,
+                                quantity: Number(s.suggestedTransferQty || 1),
+                              })
+                            }
+                          >
+                            <ArrowLeftRight className="h-3 w-3" />
+                            تحويل سريع
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </div>

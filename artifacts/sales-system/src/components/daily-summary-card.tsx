@@ -82,10 +82,10 @@ export function DailySummaryCard() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {rows.map(([label, value, sub]) => (
-                <div key={label} className="rounded-lg bg-muted/50 p-3">
-                  <div className="text-xs text-muted-foreground">{label}</div>
-                  <div className="font-bold font-mono">{value}</div>
-                  {sub && <div className="text-[11px] text-muted-foreground font-mono">{sub}</div>}
+                <div key={label} className="rounded-xl bg-muted/40 border border-border/60 p-3">
+                  <div className="text-xs text-muted-foreground mb-1">{label}</div>
+                  <div className="font-bold text-base tabular-nums text-foreground">{value}</div>
+                  {sub && <div className="text-xs text-muted-foreground tabular-nums mt-0.5" dir="ltr">{sub}</div>}
                 </div>
               ))}
             </div>

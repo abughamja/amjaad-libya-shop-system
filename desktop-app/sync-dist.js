@@ -29,12 +29,14 @@ targets.forEach((appDir) => {
     }
     copyRecursiveSync(bundledDir, path.join(appDir, "bundled"));
 
-    // Also sync main.js, raw-printer.ps1, and package.json
+    // Also sync main.js, raw-printer.ps1, package.json, and desktop icons
     fs.copyFileSync(path.join(__dirname, "main.js"), path.join(appDir, "main.js"));
     fs.copyFileSync(path.join(__dirname, "package.json"), path.join(appDir, "package.json"));
-    const rawScript = path.join(__dirname, "raw-printer.ps1");
-    if (fs.existsSync(rawScript)) {
-      fs.copyFileSync(rawScript, path.join(appDir, "raw-printer.ps1"));
+    for (const asset of ["raw-printer.ps1", "icon.ico", "icon.png"]) {
+      const assetPath = path.join(__dirname, asset);
+      if (fs.existsSync(assetPath)) {
+        fs.copyFileSync(assetPath, path.join(appDir, asset));
+      }
     }
     console.log("Synced latest code to:", appDir);
   }

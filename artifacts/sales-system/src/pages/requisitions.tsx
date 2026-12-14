@@ -1,8 +1,10 @@
 import React, { useState, useRef } from "react";
+import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/numeric-input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -31,26 +33,27 @@ import {
   Sparkles,
   ShoppingCart,
   Loader2,
+  AlertTriangle,
+  ArrowLeftRight,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-
-async function apiFetch<T = unknown>(
-  path: string,
-  options?: RequestInit,
-): Promise<T> {
-  const token = localStorage.getItem("token");
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options?.headers ?? {}),
-    },
-  });
-  const data = await res.json();
-  if (!res.ok) throw { data, status: res.status };
-  return data as T;
-}
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  apiFetch,
+  classifyLowStockAlert,
+  getWarehouseDisplayName,
+  invalidateAllStockQueries,
+  isWarehouseActive,
+  triggerQuickTransferNavigation,
+  Warehouse,
+  WAREHOUSES_QUERY_KEY,
+} from "@/lib/warehouses";
 
 type Requisition = {
   id: number;
@@ -307,6 +310,7 @@ function PrintView({ req }: { req: RequisitionFull }) {
 }
 
 export default function Requisitions() {
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -318,6 +322,7 @@ export default function Requisitions() {
   const [deleteReqId, setDeleteReqId] = useState<number | null>(null);
   const [isAutoReplenishing, setIsAutoReplenishing] = useState(false);
   const [isConverting, setIsConverting] = useState(false);
+  const [convertWarehouseId, setConvertWarehouseId] = useState<number>(1);
 
   const [newItemName, setNewItemName] = useState("");
   const [newItemQty, setNewItemQty] = useState<number>(1);
@@ -331,6 +336,26 @@ export default function Requisitions() {
     queryKey: ["requisitions"],
     queryFn: () => apiFetch("/api/requisitions"),
   });
+
+  const { data: lowStockItems = [] } = useQuery<any[]>({
+    queryKey: ["dashboard-low-stock"],
+    queryFn: () => apiFetch("/api/dashboard/low-stock"),
+  });
+
+  const { data: warehouses = [] } = useQuery<Warehouse[]>({
+    queryKey: WAREHOUSES_QUERY_KEY,
+    queryFn: () => apiFetch<Warehouse[]>("/api/warehouses"),
+  });
+  const activeWarehouses = warehouses.filter((w) => isWarehouseActive(w));
+
+  const classifiedAlerts = lowStockItems.map((item) => ({
+    item,
+    alert: classifyLowStockAlert(item),
+  }));
+  const shopTransferCount = classifiedAlerts.filter((x) => x.alert.needsShopTransfer).length;
+  const supplierReorderCount = classifiedAlerts.filter(
+    (x) => !x.alert.needsShopTransfer && x.alert.needsSupplierReorder,
+  ).length;
 
   const { data: openReq } = useQuery<RequisitionFull>({
     queryKey: ["requisition", openReqId],
@@ -407,13 +432,17 @@ export default function Requisitions() {
     try {
       const res = await apiFetch<{ success: boolean; purchaseId?: number; message?: string }>(
         `/api/requisitions/${reqId}/convert-to-purchase`,
-        { method: "POST" },
+        {
+          method: "POST",
+          body: JSON.stringify({ warehouseId: convertWarehouseId || 1 }),
+        },
       );
       toast({
         title: "تم التحويل بنجاح",
         description: res.message || `تم إنشاء فاتورة مشتريات #${res.purchaseId}`,
       });
       invalidate();
+      invalidateAllStockQueries(queryClient);
     } catch (err: any) {
       toast({
         variant: "destructive",
@@ -543,6 +572,111 @@ export default function Requisitions() {
         </div>
       </div>
 
+      {/* Low-Stock Intelligence: Transfer vs Supplier Order */}
+      {classifiedAlerts.length > 0 && (
+        <Card className="border-border bg-card shadow-xs no-print">
+          <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <CardTitle className="text-base font-extrabold flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                تحليل النواقص (تحويل داخلي مقابل شراء من المورد)
+              </CardTitle>
+              {shopTransferCount > 0 && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                  تحويل من المخزن الخارجي: {shopTransferCount}
+                </span>
+              )}
+              {supplierReorderCount > 0 && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                  شراء من المورد: {supplierReorderCount}
+                </span>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="p-0 overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/40 border-b border-border">
+                  <TableHead className="text-right font-bold text-xs text-muted-foreground">الصنف</TableHead>
+                  <TableHead className="text-center font-bold text-xs text-muted-foreground">في المحل</TableHead>
+                  <TableHead className="text-center font-bold text-xs text-muted-foreground">في المخزن الخارجي</TableHead>
+                  <TableHead className="text-center font-bold text-xs text-muted-foreground">الحد الأدنى</TableHead>
+                  <TableHead className="text-right font-bold text-xs text-muted-foreground">التصنيف</TableHead>
+                  <TableHead className="text-center font-bold text-xs text-muted-foreground">الإجراء</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {classifiedAlerts.map(({ item, alert }) => (
+                  <TableRow key={item.id} className="hover:bg-muted/35 border-b border-border/60">
+                    <TableCell>
+                      <div className="font-bold text-foreground">{item.name}</div>
+                      <div className="text-xs text-muted-foreground">{item.category}</div>
+                    </TableCell>
+                    <TableCell className="text-center font-mono font-bold tabular-nums">
+                      <span className={alert.shopStock <= 0 ? "text-rose-600 dark:text-rose-400" : "text-amber-700 dark:text-amber-300"}>
+                        {alert.shopStock.toLocaleString("en-US")}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-center font-mono font-bold tabular-nums">
+                      <span
+                        className={
+                          alert.externalStock > 0
+                            ? "inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30"
+                            : "text-muted-foreground"
+                        }
+                      >
+                        {alert.externalStock.toLocaleString("en-US")}
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-center font-mono text-muted-foreground tabular-nums">
+                      {alert.minStock.toLocaleString("en-US")}
+                    </TableCell>
+                    <TableCell>
+                      {alert.needsShopTransfer ? (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30">
+                          {alert.label}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30">
+                          {alert.label}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {alert.needsShopTransfer ? (
+                        <Button
+                          size="sm"
+                          className="h-7 text-xs font-bold gap-1 bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer"
+                          onClick={() =>
+                            triggerQuickTransferNavigation(setLocation, {
+                              productId: item.id,
+                            })
+                          }
+                        >
+                          <ArrowLeftRight className="h-3 w-3" />
+                          تحويل سريع
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs gap-1 cursor-pointer"
+                          disabled={isAutoReplenishing}
+                          onClick={handleAutoReplenish}
+                        >
+                          <Sparkles className="h-3 w-3 text-amber-500" />
+                          تموين مورد
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
       {/* List of requisitions */}
       <div className="no-print">
         {isLoading ? (
@@ -630,9 +764,9 @@ export default function Requisitions() {
 
       {/* CREATE DIALOG */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="sm:max-w-[420px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
+        <DialogContent className="sm:max-w-[420px]" dir="rtl">
+          <DialogHeader className="text-right pr-8">
+            <DialogTitle className="flex items-center gap-2 text-right">
               <ClipboardList className="h-5 w-5 text-primary" />
               قائمة مطلوبات جديدة
             </DialogTitle>
@@ -679,31 +813,50 @@ export default function Requisitions() {
           if (!v) setOpenReqId(null);
         }}
       >
-        <DialogContent className="sm:max-w-[680px] max-h-[90vh] flex flex-col no-print">
-          <DialogHeader className="shrink-0">
-            <DialogTitle className="flex items-center gap-2">
+        <DialogContent className="sm:max-w-[720px] max-h-[90vh] flex flex-col no-print" dir="rtl">
+          <DialogHeader className="shrink-0 text-right pr-8">
+            <DialogTitle className="flex items-center gap-2 flex-wrap text-right">
               <ClipboardList className="h-5 w-5 text-primary" />
               {openReq?.title ?? "..."}
               {openReq && (
-                <div className="flex items-center gap-2 mr-auto">
+                <div className="flex items-center gap-2 flex-wrap mr-auto">
                   {openReq.status === "converted" ? (
-                    <Badge variant="outline" className="text-emerald-700 bg-emerald-50 border-emerald-300 font-bold">
+                    <Badge variant="outline" className="text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border-emerald-500/30 font-bold">
                       تم التحويل لمشتريات #{openReq.purchaseId}
                     </Badge>
                   ) : (
-                    <Button
-                      size="sm"
-                      onClick={() => handleConvertToPurchase(openReq.id)}
-                      disabled={isConverting}
-                      className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                    >
-                      {isConverting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <ShoppingCart className="h-3.5 w-3.5" />
+                    <>
+                      {activeWarehouses.length > 1 && (
+                        <Select
+                          value={String(convertWarehouseId)}
+                          onValueChange={(v) => setConvertWarehouseId(Number(v))}
+                        >
+                          <SelectTrigger className="h-8 w-44 text-xs font-semibold">
+                            <SelectValue placeholder="استلام في مخزن" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {activeWarehouses.map((w) => (
+                              <SelectItem key={w.id} value={String(w.id)}>
+                                {getWarehouseDisplayName(w)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       )}
-                      تحويل إلى فاتورة مشتريات (1-Click PO)
-                    </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => handleConvertToPurchase(openReq.id)}
+                        disabled={isConverting}
+                        className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                      >
+                        {isConverting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ShoppingCart className="h-3.5 w-3.5" />
+                        )}
+                        تحويل إلى فاتورة مشتريات (1-Click PO)
+                      </Button>
+                    </>
                   )}
                   <Button
                     size="sm"

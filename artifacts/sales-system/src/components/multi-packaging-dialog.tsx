@@ -10,8 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Package, Boxes, Plus, Trash2, Check, Barcode } from "lucide-react";
+import { Package, Boxes, Plus, Trash2, Check, Barcode, Printer } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { generateBarcodeSvg } from "@/lib/barcode-svg";
 
 export interface ProductPackagingOption {
   id: number;
@@ -30,11 +31,13 @@ export interface MultiPackagingDialogProps {
   product: {
     id: number;
     name: string;
+    barcode?: string | null;
     stock: number;
     unit: string;
     sellPriceLyd: number;
   } | null;
   onSelectPackaging?: (pkg: ProductPackagingOption, count: number) => void;
+  onPrintLabel?: (payload: { name: string; barcode: string; sellPriceLyd: number }) => void;
 }
 
 async function apiFetch<T = unknown>(path: string, options?: RequestInit): Promise<T> {
@@ -56,6 +59,7 @@ export function MultiPackagingDialog({
   onOpenChange,
   product,
   onSelectPackaging,
+  onPrintLabel,
 }: MultiPackagingDialogProps) {
   const { toast } = useToast();
   const [packagings, setPackagings] = useState<ProductPackagingOption[]>([]);
@@ -106,6 +110,30 @@ export function MultiPackagingDialog({
   const selectedPkg = packagings.find((p) => p.id === selectedId) || null;
   const totalUnitsNeeded = (selectedPkg?.containedUnits || 1) * quantity;
   const isAvailable = baseStock >= totalUnitsNeeded;
+  const previewLabel = selectedPkg
+    ? {
+        name: `${product.name} — ${selectedPkg.packageName}`,
+        barcode: selectedPkg.barcode,
+        sellPriceLyd: Number(selectedPkg.salePriceLyd || 0),
+      }
+    : product.barcode
+      ? {
+          name: product.name,
+          barcode: product.barcode,
+          sellPriceLyd: Number(product.sellPriceLyd || 0),
+        }
+      : null;
+
+  const previewSvg = previewLabel?.barcode
+    ? generateBarcodeSvg(previewLabel.barcode, {
+        symbology: "auto",
+        moduleWidth: 2,
+        bwr: 0,
+        height: 40,
+        showText: false,
+        unit: "px",
+      })
+    : "";
 
   const handleCreatePackaging = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,57 +181,88 @@ export function MultiPackagingDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dir="rtl" className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-bold">
-            <Boxes className="h-5 w-5 text-primary" />
-            مستويات التعبئة والعبوات — {product.name}
+      <DialogContent
+        dir="rtl"
+        className="fixed left-0 right-auto top-0 bottom-0 translate-x-0 translate-y-0 h-dvh w-full max-w-md rounded-none sm:rounded-none sm:rounded-r-2xl border-r border-l-0 border-border p-0 gap-0 flex flex-col overflow-hidden bg-background shadow-2xl data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 data-[state=open]:slide-in-from-left data-[state=closed]:slide-out-to-left"
+      >
+        <DialogHeader className="border-b border-border bg-muted/30 px-5 py-4 pr-11 text-right shrink-0">
+          <DialogTitle className="flex items-center gap-2.5 text-base font-bold text-foreground">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F2942] text-emerald-400 shrink-0">
+              <Boxes className="h-4 w-4" />
+            </span>
+            <span className="truncate">مستويات التعبئة والباركود</span>
           </DialogTitle>
+          <p className="text-xs text-muted-foreground mt-1 truncate pr-10">{product.name}</p>
         </DialogHeader>
 
-        <div className="space-y-3 py-2 text-xs">
-          {/* Base Product Stock Banner */}
-          <div className="flex items-center justify-between bg-muted/60 p-2.5 rounded-xl border">
-            <div>
-              <span className="text-muted-foreground block text-[11px]">الرصيد الأساسي الموحد:</span>
-              <span className="font-mono font-bold text-sm text-foreground">
-                {baseStock} {baseUnit}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 text-xs">
+          {/* Base Product Stock & Unit Price Ribbon */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-border bg-card p-3">
+              <span className="text-muted-foreground block text-xs mb-1">الرصيد الأساسي</span>
+              <span className="tabular-nums font-extrabold text-base text-foreground">
+                {baseStock.toLocaleString("en-US")} {baseUnit}
               </span>
             </div>
-            <div className="text-left">
-              <span className="text-muted-foreground block text-[11px]">سعر القطعة الفردية:</span>
-              <span className="font-mono font-bold text-sm text-primary">
+            <div className="rounded-xl border border-border bg-card p-3">
+              <span className="text-muted-foreground block text-xs mb-1">سعر الوحدة الأساسية</span>
+              <span className="tabular-nums font-extrabold text-base text-emerald-600 dark:text-emerald-400">
                 {Number(product.sellPriceLyd).toFixed(2)} د.ل
               </span>
             </div>
           </div>
 
-          {/* List of Packagings */}
-          <div className="space-y-2">
+          {/* Packaging Tiers Hierarchy */}
+          <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-foreground">خيارات العبوات المتوفرة:</span>
+              <span className="text-sm font-bold text-foreground">سلسلة التعبئة (قطعة ◂ عبوة ◂ كرتونة)</span>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs gap-1"
+                className="h-8 text-xs gap-1.5 rounded-lg transition-colors"
                 onClick={() => setShowAddForm(!showAddForm)}
               >
                 <Plus className="h-3.5 w-3.5" />
-                {showAddForm ? "إلغاء الإضافة" : "إضافة عبوة جديدة"}
+                {showAddForm ? "إلغاء" : "إضافة عبوة"}
               </Button>
+            </div>
+
+            {/* Level 0 Base Reference */}
+            <div
+              onClick={() => setSelectedId(null)}
+              className={`rounded-xl border px-3 py-2.5 flex items-center justify-between transition-all cursor-pointer ${
+                selectedId === null
+                  ? "border-[#0F2942]/60 dark:border-emerald-500/60 bg-muted/50"
+                  : "border-dashed border-border bg-muted/25 hover:bg-muted/40"
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md bg-background border border-border text-[11px] font-bold tabular-nums text-muted-foreground shrink-0">
+                  1×
+                </span>
+                <div className="min-w-0">
+                  <div className="font-bold text-foreground truncate">{baseUnit} أساسية</div>
+                  <div className="text-xs text-muted-foreground tabular-nums truncate">
+                    {product.barcode ? `باركود: ${product.barcode}` : "بدون باركود أساسي"}
+                  </div>
+                </div>
+              </div>
+              <span className="tabular-nums font-bold text-sm text-foreground shrink-0">
+                {Number(product.sellPriceLyd).toFixed(2)} د.ل
+              </span>
             </div>
 
             {/* Inline Add Packaging Form */}
             {showAddForm && (
-              <form onSubmit={handleCreatePackaging} className="p-3 bg-primary/5 rounded-xl border border-primary/20 space-y-2.5">
-                <div className="font-bold text-primary flex items-center gap-1.5">
-                  <Package className="h-4 w-4" />
-                  تعريف مستوى تعبئة جديد (كرتونة / باكت / صندوق)
+              <form onSubmit={handleCreatePackaging} className="p-3.5 bg-muted/40 rounded-xl border border-border space-y-3">
+                <div className="font-bold text-foreground flex items-center gap-1.5 text-xs">
+                  <Package className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  تعريف مستوى تعبئة جديد
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <Label className="text-[11px]">اسم العبوة:</Label>
+                    <Label className="text-xs">اسم العبوة</Label>
                     <Input
                       placeholder="مثال: كرتونة (24 قطعة)"
                       value={newName}
@@ -213,37 +272,37 @@ export function MultiPackagingDialog({
                     />
                   </div>
                   <div>
-                    <Label className="text-[11px]">باركود العبوة:</Label>
+                    <Label className="text-xs">باركود العبوة</Label>
                     <Input
                       placeholder="امسح أو اكتب الباركود"
                       value={newBarcode}
                       onChange={(e) => setNewBarcode(e.target.value)}
-                      className="h-8 text-xs font-mono mt-1"
+                      className="h-8 text-xs tabular-nums mt-1"
                       required
                     />
                   </div>
                   <div>
-                    <Label className="text-[11px]">عدد القطع الأساسية بالعبوة:</Label>
+                    <Label className="text-xs">عدد القطع بالعبوة</Label>
                     <Input
                       type="number"
                       min="1"
-                      placeholder="مثال: 24"
+                      placeholder="24"
                       value={newUnits}
                       onChange={(e) => setNewUnits(e.target.value)}
-                      className="h-8 text-xs font-mono font-bold mt-1"
+                      className="h-8 text-xs tabular-nums font-bold mt-1"
                       required
                     />
                   </div>
                   <div>
-                    <Label className="text-[11px]">سعر بيع العبوة (د.ل):</Label>
+                    <Label className="text-xs">سعر بيع العبوة (د.ل)</Label>
                     <Input
                       type="number"
                       step="any"
                       min="0"
-                      placeholder="مثال: 36.00"
+                      placeholder="36.00"
                       value={newPrice}
                       onChange={(e) => setNewPrice(e.target.value)}
-                      className="h-8 text-xs font-mono font-bold mt-1"
+                      className="h-8 text-xs tabular-nums font-bold mt-1"
                       required
                     />
                   </div>
@@ -252,7 +311,7 @@ export function MultiPackagingDialog({
                   <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddForm(false)}>
                     إلغاء
                   </Button>
-                  <Button type="submit" size="sm" disabled={savingNew} className="gap-1 font-bold">
+                  <Button type="submit" size="sm" disabled={savingNew} className="gap-1 font-bold bg-emerald-600 hover:bg-emerald-700 text-white">
                     <Check className="h-3.5 w-3.5" />
                     {savingNew ? "جاري الحفظ..." : "حفظ العبوة"}
                   </Button>
@@ -261,10 +320,10 @@ export function MultiPackagingDialog({
             )}
 
             {packagings.length === 0 && !loading && (
-              <div className="text-center py-6 text-muted-foreground border rounded-xl border-dashed">
-                <Boxes className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                <p>لا توجد عبوات معرفة لهذا المنتج حتى الآن.</p>
-                <p className="text-[11px]">يمكنك إضافة كرتونة أو باكت لتسهيل البيع المباشر بالباركود.</p>
+              <div className="text-center py-5 text-muted-foreground border rounded-xl border-dashed bg-muted/15">
+                <Boxes className="h-7 w-7 mx-auto mb-1.5 opacity-40" />
+                <p className="font-medium text-xs">لا توجد عبوات إضافية معرفة لهذا المنتج.</p>
+                <p className="text-xs opacity-80 mt-0.5">أضف كرتونة أو باكت للبيع المباشر بالباركود.</p>
               </div>
             )}
 
@@ -277,41 +336,61 @@ export function MultiPackagingDialog({
                   <div
                     key={pkg.id}
                     onClick={() => setSelectedId(pkg.id)}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-2 ${
                       isSelected
-                        ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/40"
+                        ? "border-emerald-500 bg-emerald-500/10 ring-1 ring-emerald-500/30 shadow-xs"
                         : "border-border hover:border-primary/40 bg-card"
                     }`}
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-muted-foreground w-4">
-                          [{idx + 1}]
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="flex h-6 px-1.5 items-center justify-center rounded-md bg-muted text-xs font-bold tabular-nums text-foreground">
+                          {pkg.containedUnits}×
                         </span>
-                        <span className="text-sm font-bold text-foreground">{pkg.packageName}</span>
-                        <Badge variant="secondary" className="text-[10px] font-mono">
+                        <span className="text-sm font-bold text-foreground truncate">{pkg.packageName}</span>
+                        <Badge variant="secondary" className="text-xs tabular-nums">
                           {pkg.containedUnits} {baseUnit}
                         </Badge>
                       </div>
-                      <div className="text-[11px] font-mono text-muted-foreground flex items-center gap-1.5 mr-6">
-                        <Barcode className="h-3.5 w-3.5" />
-                        باركود: {pkg.barcode}
+                      <div className="text-xs tabular-nums text-muted-foreground flex items-center gap-1.5 mr-1">
+                        <Barcode className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{pkg.barcode}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-left space-y-0.5">
-                        <div className="text-sm font-bold font-mono text-primary">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="text-left space-y-0.5 ml-1">
+                        <div className="text-sm font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
                           {Number(pkg.salePriceLyd).toFixed(2)} د.ل
                         </div>
-                        <div className="text-[10px] text-muted-foreground">
-                          متاح: {maxPossible} عبوة
+                        <div className="text-xs tabular-nums text-muted-foreground">
+                          متاح: {maxPossible}
                         </div>
                       </div>
+                      {onPrintLabel && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-primary"
+                          title="طباعة ملصق العبوة"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onPrintLabel({
+                              name: `${product.name} - ${pkg.packageName}`,
+                              barcode: pkg.barcode,
+                              sellPriceLyd: Number(pkg.salePriceLyd || 0),
+                            });
+                          }}
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 text-muted-foreground hover:text-rose-600"
+                        title="حذف مستوى التعبئة"
                         onClick={(e) => handleDeletePackaging(pkg.id, e)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -323,11 +402,50 @@ export function MultiPackagingDialog({
             </div>
           </div>
 
+          {/* Live 203-DPI Thermal Label Preview */}
+          {previewLabel && previewSvg && (
+            <div className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Barcode className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  معاينة ملصق الباركود الحراري (203 DPI)
+                </span>
+                {onPrintLabel && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs gap-1.5 rounded-lg"
+                    onClick={() => onPrintLabel(previewLabel)}
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    طباعة الملصق
+                  </Button>
+                )}
+              </div>
+              <div className="bg-white text-slate-900 rounded-xl border border-slate-200 px-3 py-2.5 text-center shadow-xs max-w-[260px] mx-auto">
+                <div className="text-xs font-bold text-slate-900 truncate mb-1.5">
+                  {previewLabel.name}
+                </div>
+                <div
+                  className="flex justify-center overflow-hidden"
+                  dangerouslySetInnerHTML={{ __html: previewSvg }}
+                />
+                <div className="text-xs font-bold text-slate-900 tabular-nums tracking-widest mt-1" dir="ltr">
+                  {previewLabel.barcode}
+                </div>
+                <div className="text-xs font-extrabold text-emerald-700 tabular-nums mt-0.5">
+                  السعر: {previewLabel.sellPriceLyd.toFixed(2)} د.ل
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Quantity Selector for POS addition */}
           {onSelectPackaging && selectedPkg && (
-            <div className="space-y-2 pt-2 border-t">
+            <div className="space-y-2 pt-2 border-t border-border">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-foreground">عدد العبوات المطلوبة للبيع:</span>
+                <span className="font-bold text-foreground text-xs">عدد العبوات المطلوبة للبيع:</span>
                 <div className="flex items-center gap-2">
                   <Button
                     size="sm"
@@ -337,7 +455,7 @@ export function MultiPackagingDialog({
                   >
                     -
                   </Button>
-                  <span className="font-mono font-bold text-sm w-10 text-center">{quantity}</span>
+                  <span className="tabular-nums font-bold text-sm w-10 text-center">{quantity}</span>
                   <Button
                     size="sm"
                     variant="outline"
@@ -350,15 +468,15 @@ export function MultiPackagingDialog({
               </div>
 
               {!isAvailable && (
-                <div className="text-xs text-rose-600 font-semibold bg-rose-500/10 p-2 rounded-lg border border-rose-500/20">
-                  ⚠️ الرصيد الأساسي المتاح ({baseStock} {baseUnit}) لا يكفي لصرف {totalUnitsNeeded} {baseUnit}
+                <div className="text-xs text-rose-600 font-semibold bg-rose-500/10 p-2.5 rounded-lg border border-rose-500/20">
+                  الرصيد الأساسي المتاح ({baseStock} {baseUnit}) لا يكفي لصرف {totalUnitsNeeded} {baseUnit}
                 </div>
               )}
             </div>
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0 flex-row-reverse justify-between pt-2 border-t">
+        <DialogFooter className="gap-2 flex-row-reverse justify-between px-5 py-3.5 border-t border-border bg-card shrink-0">
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             إغلاق
           </Button>
@@ -371,10 +489,10 @@ export function MultiPackagingDialog({
                   onOpenChange(false);
                 }
               }}
-              className="gap-2 font-bold bg-primary"
+              className="gap-2 font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               <Package className="h-4 w-4" />
-              إضافة للسلة ({Number(selectedPkg.salePriceLyd * quantity).toFixed(2)} د.ل)
+              <span className="tabular-nums">إضافة للسلة ({Number(selectedPkg.salePriceLyd * quantity).toFixed(2)} د.ل)</span>
             </Button>
           )}
         </DialogFooter>

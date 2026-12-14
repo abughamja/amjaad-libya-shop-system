@@ -60,6 +60,7 @@ import {
   uint8ArrayToBase64,
 } from "@/lib/barcode-svg";
 import { AutoBackupCard } from "@/components/auto-backup-card";
+import { MobileCompanionCard } from "@/components/mobile-companion-card";
 
 async function apiFetch<T = unknown>(
   path: string,
@@ -1184,6 +1185,7 @@ export default function Settings() {
           </div>
 
           <AutoBackupCard />
+          <MobileCompanionCard />
 
           {/* Backup Card */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t">

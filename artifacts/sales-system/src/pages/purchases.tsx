@@ -61,6 +61,15 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { useIsAdmin } from "@/lib/auth";
+import { WarehouseBadge } from "@/components/warehouse-badge";
+import {
+  getProductWarehouseStock,
+  getWarehouseDisplayName,
+  invalidateAllStockQueries,
+  isWarehouseActive,
+  Warehouse,
+  WAREHOUSES_QUERY_KEY,
+} from "@/lib/warehouses";
 
 async function apiFetch<T = unknown>(
   path: string,
@@ -239,8 +248,8 @@ function PurchaseDetail({
       setReturnNote("");
       queryClient.invalidateQueries({ queryKey: ["purchase", purchaseId] });
       queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey() });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: getListSuppliersQueryKey() });
+      invalidateAllStockQueries(queryClient);
     } catch (err: any) {
       toast({ variant: "destructive", title: "تعذر الإرجاع", description: err?.data?.error });
     } finally {
@@ -253,7 +262,7 @@ function PurchaseDetail({
       await apiFetch(`/api/purchases/${purchaseId}`, { method: "DELETE" });
       toast({ title: "تم حذف الفاتورة وتحديث المخزون" });
       queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey() });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
+      invalidateAllStockQueries(queryClient);
       setIsDeleteDialogOpen(false);
       onBack();
     } catch {
@@ -291,14 +300,25 @@ function PurchaseDetail({
               </h1>
               <Badge
                 variant={remainingLyd > 0.01 ? "destructive" : "secondary"}
-                className={remainingLyd <= 0.01 ? "bg-green-100 text-green-700" : ""}
+                className={remainingLyd <= 0.01 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-0" : ""}
               >
                 {remainingLyd > 0.01 ? "غير مسدّدة بالكامل" : "مسدّدة"}
               </Badge>
             </div>
-            <div className="flex flex-wrap gap-4 mt-1 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-4 mt-1 text-xs text-muted-foreground">
               <span>
                 المورد: <strong className="text-foreground">{purchase.supplierName}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                المخزن المستلم:
+                <WarehouseBadge
+                  warehouse={{
+                    id: purchase.warehouseId || 1,
+                    name: purchase.warehouseName,
+                    isDefault: (purchase.warehouseId || 1) === 1 ? 1 : 0,
+                  }}
+                  compact
+                />
               </span>
               <span>
                 التاريخ: <strong className="text-foreground">{new Date(purchase.createdAt).toLocaleDateString("ar-LY")}</strong>
@@ -551,6 +571,7 @@ function PurchaseDetail({
 export default function Purchases() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [selectedPurchaseId, setSelectedPurchaseId] = useState<number | null>(null);
+  const [selectedWarehouseId, setSelectedWarehouseId] = useState<number>(1);
 
   // Selected items inside the new invoice dialog
   const [selectedItems, setSelectedItems] = useState<
@@ -596,6 +617,11 @@ export default function Purchases() {
   });
   const { data: suppliers } = useListSuppliers();
   const { data: products } = useListProducts();
+  const { data: warehouses = [] } = useQuery<Warehouse[]>({
+    queryKey: WAREHOUSES_QUERY_KEY,
+    queryFn: () => apiFetch<Warehouse[]>("/api/warehouses"),
+  });
+  const activeWarehouses = warehouses.filter((w) => isWarehouseActive(w));
   const createMutation = useCreatePurchase();
 
   const form = useForm<z.infer<typeof purchaseSchema>>({
@@ -699,6 +725,7 @@ export default function Purchases() {
       {
         data: {
           supplierId: data.supplierId,
+          warehouseId: selectedWarehouseId || 1,
           paidLyd: data.paidLyd,
           paidUsd: data.paidUsd ?? (activeRate > 0 ? data.paidLyd / activeRate : 0),
           exchangeRate: activeRate,
@@ -718,12 +745,13 @@ export default function Purchases() {
           toast({ title: "تم إنشاء فاتورة المشتريات وتحديث أسعار وتكاليف المخزون بنجاح" });
           setIsAddOpen(false);
           form.reset();
+          setSelectedWarehouseId(1);
           setSelectedItems([]);
           setPendingProduct(null);
           queryClient.invalidateQueries({ queryKey: getListPurchasesQueryKey() });
-          queryClient.invalidateQueries({ queryKey: ["products"] });
           queryClient.invalidateQueries({ queryKey: ["suppliers"] });
           queryClient.invalidateQueries({ queryKey: ["finance-summary"] });
+          invalidateAllStockQueries(queryClient);
         },
         onError: (err: any) => {
           toast({
@@ -819,7 +847,7 @@ export default function Purchases() {
       </div>
 
       {/* Purchases Table */}
-      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+      <div className="bg-card rounded-xl border shadow-sm overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
@@ -869,7 +897,19 @@ export default function Purchases() {
                       {new Date(purchase.createdAt).toLocaleDateString("ar-LY")}
                     </TableCell>
                     <TableCell className="font-semibold text-foreground">
-                      {purchase.supplierName}
+                      <div>{purchase.supplierName}</div>
+                      {purchase.warehouseId && (
+                        <div className="mt-1">
+                          <WarehouseBadge
+                            warehouse={{
+                              id: purchase.warehouseId,
+                              name: purchase.warehouseName,
+                              isDefault: purchase.warehouseId === 1 ? 1 : 0,
+                            }}
+                            compact
+                          />
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="font-mono text-xs font-bold text-amber-700 bg-amber-50 dark:bg-amber-950 border-amber-300">
@@ -891,7 +931,7 @@ export default function Purchases() {
                           <div className="text-[11px] font-mono text-muted-foreground">{fmtUsd(remainingUsd)}</div>
                         </div>
                       ) : (
-                        <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 text-xs">
+                        <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-0 text-xs">
                           مسدّدة
                         </Badge>
                       )}
@@ -910,20 +950,20 @@ export default function Purchases() {
       {/* New Purchase Invoice Dialog */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" dir="rtl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
+          <DialogHeader className="text-right pr-8">
+            <DialogTitle className="flex items-center justify-between text-right">
               <span className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5 text-primary" />
                 <span>فاتورة مشتريات جديدة</span>
               </span>
-              <Badge variant="outline" className="bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-300 font-mono text-xs">
+              <Badge variant="outline" className="bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-mono text-xs">
                 سعر الصرف المعتمد: 1 $ = {activeRate} د.ل
               </Badge>
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-5 pt-2">
-            {/* Supplier & Header info with custom exchange rate */}
+            {/* Supplier, Warehouse & Exchange Rate Header */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-muted/30 p-3 rounded-xl border">
               <div>
                 <label className="text-xs font-bold text-foreground block mb-1">المورد</label>
@@ -946,11 +986,45 @@ export default function Purchases() {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-bold text-foreground">استلام في مخزن</label>
+                  <WarehouseBadge
+                    warehouse={
+                      activeWarehouses.find((w) => w.id === selectedWarehouseId) ?? {
+                        id: selectedWarehouseId,
+                        isDefault: selectedWarehouseId === 1 ? 1 : 0,
+                      }
+                    }
+                    compact
+                  />
+                </div>
+                <Select
+                  value={String(selectedWarehouseId)}
+                  onValueChange={(val) => setSelectedWarehouseId(Number(val))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="اختر المخزن..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeWarehouses.length > 0 ? (
+                      activeWarehouses.map((w) => (
+                        <SelectItem key={w.id} value={String(w.id)}>
+                          {getWarehouseDisplayName(w)}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="1">المحل — المستودع الرئيسي</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold text-foreground">
                     سعر الدولار وقت العملية (1$ = X د.ل)
                   </label>
                   <span className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-300/40">
-                    يُحفظ مجمداً للفاتورة
+                    مجمد للفاتورة
                   </span>
                 </div>
                 <NumericInput
@@ -976,11 +1050,6 @@ export default function Purchases() {
                   className="font-mono font-black text-amber-700 dark:text-amber-300"
                 />
               </div>
-
-              <div className="flex flex-col justify-center p-2 bg-card rounded-lg border text-xs">
-                <span className="text-muted-foreground font-semibold">تثبيت المعاملة:</span>
-                <span className="font-bold text-foreground">يتم تخزين سعر الصرف بشكل دائم في هذه الفاتورة</span>
-              </div>
             </div>
 
             {/* Add Item Section */}
@@ -994,9 +1063,11 @@ export default function Purchases() {
 
               {pendingProduct && (
                 <div className="bg-primary/5 border border-primary/20 rounded-xl p-3.5 space-y-3">
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify-between items-center gap-2 flex-wrap">
                     <span className="font-bold text-sm text-primary">{pendingProduct.name}</span>
-                    <span className="text-xs text-muted-foreground">الرصيد الحالي: {pendingProduct.stock} {(pendingProduct as any).unit ?? ""}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      بالمخزن المحدد: <b className="text-foreground">{getProductWarehouseStock(pendingProduct, selectedWarehouseId)}</b> • الإجمالي: {pendingProduct.stock} {(pendingProduct as any).unit ?? ""}
+                    </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">

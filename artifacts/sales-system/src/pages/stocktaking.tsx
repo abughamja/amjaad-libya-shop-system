@@ -26,10 +26,25 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { normalizeNumerals } from "@/components/numeric-input";
 import { getListProductsQueryKey } from "@workspace/api-client-react";
 import { useIsAdmin } from "@/lib/auth";
+import { WarehouseBadge } from "@/components/warehouse-badge";
+import {
+  getWarehouseDisplayName,
+  invalidateAllStockQueries,
+  isWarehouseActive,
+  Warehouse,
+  WAREHOUSES_QUERY_KEY,
+} from "@/lib/warehouses";
 
 function escapeHtml(s: string) {
   return (s || "")
@@ -118,6 +133,8 @@ type StocktakingSession = {
   title: string;
   type: "annual" | "monthly" | "periodic" | "category" | "custom";
   category: string;
+  warehouseId?: number;
+  warehouseName?: string;
   status: "in_progress" | "completed" | "cancelled";
   notes: string;
   createdBy: string;
@@ -259,6 +276,7 @@ export default function StocktakingPage() {
   const [newTitle, setNewTitle] = useState("");
   const [newType, setNewType] = useState<"annual" | "monthly" | "periodic" | "category" | "custom">("periodic");
   const [newCategory, setNewCategory] = useState("all");
+  const [newWarehouseId, setNewWarehouseId] = useState<number>(1);
   const [newNotes, setNewNotes] = useState("");
 
   // Live session search & filter state
@@ -284,6 +302,12 @@ export default function StocktakingPage() {
     queryFn: () => apiFetch<CompanySettings>("/api/settings"),
   });
 
+  const { data: warehouses = [] } = useQuery<Warehouse[]>({
+    queryKey: WAREHOUSES_QUERY_KEY,
+    queryFn: () => apiFetch<Warehouse[]>("/api/warehouses"),
+  });
+  const activeWarehouses = warehouses.filter((w) => isWarehouseActive(w));
+
   const { data: activeSession, isLoading: isLoadingActiveSession } = useQuery<SessionDetails>({
     queryKey: ["/stocktaking", activeSessionId],
     queryFn: () => apiFetch<SessionDetails>(`/api/stocktaking/${activeSessionId}`),
@@ -292,7 +316,7 @@ export default function StocktakingPage() {
 
   // Create Session Mutation
   const createMutation = useMutation({
-    mutationFn: (data: { title: string; type: string; category: string; notes: string }) =>
+    mutationFn: (data: { title: string; type: string; category: string; warehouseId: number; notes: string }) =>
       apiFetch<StocktakingSession>("/api/stocktaking", {
         method: "POST",
         body: JSON.stringify(data),
@@ -305,6 +329,7 @@ export default function StocktakingPage() {
       });
       setIsNewDialogOpen(false);
       setNewTitle("");
+      setNewWarehouseId(1);
       setNewNotes("");
       setActiveSessionId(newSess.id);
     },
@@ -424,10 +449,7 @@ export default function StocktakingPage() {
         method: "POST",
       }),
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["/stocktaking"] });
-      queryClient.invalidateQueries({ queryKey: ["/products"] });
-      queryClient.invalidateQueries({ queryKey: ["products"] });
-      queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+      invalidateAllStockQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ["/stocktaking", activeSessionId] });
       setIsApplyDialogOpen(false);
       toast({
@@ -623,6 +645,7 @@ export default function StocktakingPage() {
 
       <div class="meta-box">
         <div><strong>عنوان الجرد:</strong> ${activeSession.title}</div>
+        <div><strong>المخزن:</strong> ${escapeHtml(activeSession.warehouseName || (activeSession.warehouseId && activeSession.warehouseId !== 1 ? `مخزن #${activeSession.warehouseId}` : "المحل — المستودع الرئيسي"))}</div>
         <div><strong>نوع الجرد:</strong> ${typeLabels[activeSession.type] || activeSession.type}</div>
         <div><strong>التصنيف:</strong> ${activeSession.category === "all" ? "كافة الأقسام" : activeSession.category}</div>
         <div><strong>التاريخ:</strong> ${dateStr}</div>
@@ -954,7 +977,17 @@ export default function StocktakingPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {sess.category === "all" ? "كافة الأصناف" : sess.category}
+                          <div className="flex flex-col items-start gap-1">
+                            <WarehouseBadge
+                              warehouse={{
+                                id: sess.warehouseId || 1,
+                                name: sess.warehouseName,
+                                isDefault: (sess.warehouseId || 1) === 1 ? 1 : 0,
+                              }}
+                              compact
+                            />
+                            <span>{sess.category === "all" ? "كافة الأصناف" : sess.category}</span>
+                          </div>
                         </TableCell>
                         <TableCell>
                           {isCompleted ? (
@@ -1034,9 +1067,9 @@ export default function StocktakingPage() {
 
         {/* Dialog: Create New Session */}
         <Dialog open={isNewDialogOpen} onOpenChange={setIsNewDialogOpen}>
-          <DialogContent className="sm:max-w-[480px]">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
+          <DialogContent className="sm:max-w-[480px]" dir="rtl">
+            <DialogHeader className="text-right pr-8">
+              <DialogTitle className="flex items-center gap-2 text-right">
                 <Boxes className="h-5 w-5 text-primary" />
                 بدء جلسة جرد مخزون جديدة
               </DialogTitle>
@@ -1053,36 +1086,72 @@ export default function StocktakingPage() {
                 />
               </div>
 
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium text-foreground">المخزن المستهدف للجرد</label>
+                  <WarehouseBadge
+                    warehouse={
+                      activeWarehouses.find((w) => w.id === newWarehouseId) ?? {
+                        id: newWarehouseId,
+                        isDefault: newWarehouseId === 1 ? 1 : 0,
+                      }
+                    }
+                    compact
+                  />
+                </div>
+                <Select
+                  value={String(newWarehouseId)}
+                  onValueChange={(v) => setNewWarehouseId(Number(v))}
+                >
+                  <SelectTrigger className="h-10 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeWarehouses.length > 0 ? (
+                      activeWarehouses.map((w) => (
+                        <SelectItem key={w.id} value={String(w.id)}>
+                          {getWarehouseDisplayName(w)}
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <SelectItem value="1">المحل — المستودع الرئيسي</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">نوع الجرد</label>
-                  <select
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value as any)}
-                    className="w-full h-10 px-3 rounded-md border bg-background text-sm"
-                  >
-                    <option value="annual">جرد سنوي</option>
-                    <option value="monthly">جرد شهري</option>
-                    <option value="periodic">جرد دوري</option>
-                    <option value="category">جرد حسب التصنيف</option>
-                    <option value="custom">جرد مخصص</option>
-                  </select>
+                  <Select value={newType} onValueChange={(v) => setNewType(v as any)}>
+                    <SelectTrigger className="h-10 text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="annual">جرد سنوي</SelectItem>
+                      <SelectItem value="monthly">جرد شهري</SelectItem>
+                      <SelectItem value="periodic">جرد دوري</SelectItem>
+                      <SelectItem value="category">جرد حسب التصنيف</SelectItem>
+                      <SelectItem value="custom">جرد مخصص</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">نطاق التصنيف</label>
-                  <select
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                    className="w-full h-10 px-3 rounded-md border bg-background text-sm"
-                  >
-                    <option value="all">كافة التصنيفات (المخزن بالكامل)</option>
-                    {categories?.map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  <Select value={newCategory} onValueChange={setNewCategory}>
+                    <SelectTrigger className="h-10 text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">كافة التصنيفات (المخزن بالكامل)</SelectItem>
+                      {categories?.map((c) => (
+                        <SelectItem key={c.id} value={c.name}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
@@ -1096,10 +1165,10 @@ export default function StocktakingPage() {
               </div>
 
               <div className="p-3 bg-muted/60 border rounded-lg text-xs text-muted-foreground leading-relaxed">
-                💡 سيقوم النظام بالتقاط أرصدة المخزون الدفترية الحالية وأسعار التكلفة تلقائياً للبدء في المقارنة والعد الميداني.
+                💡 سيقوم النظام بالتقاط أرصدة المخزون الدفترية الحالية في المخزن المحدد وأسعار التكلفة تلقائياً للبدء في المقارنة والعد الميداني.
               </div>
             </div>
-            <DialogFooter className="flex gap-2">
+            <DialogFooter className="flex gap-2 sm:space-x-0">
               <Button variant="outline" onClick={() => setIsNewDialogOpen(false)}>
                 إلغاء
               </Button>
@@ -1110,6 +1179,7 @@ export default function StocktakingPage() {
                     title: newTitle.trim(),
                     type: newType,
                     category: newCategory,
+                    warehouseId: newWarehouseId || 1,
                     notes: newNotes.trim(),
                   })
                 }
@@ -1158,6 +1228,14 @@ export default function StocktakingPage() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl font-bold text-foreground">{activeSession.title}</h1>
+              <WarehouseBadge
+                warehouse={{
+                  id: activeSession.warehouseId || 1,
+                  name: activeSession.warehouseName,
+                  isDefault: (activeSession.warehouseId || 1) === 1 ? 1 : 0,
+                }}
+                compact
+              />
               <Badge variant="outline" className="text-xs font-mono">
                 {activeSession.sessionNumber}
               </Badge>

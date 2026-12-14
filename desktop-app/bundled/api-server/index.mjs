@@ -525,7 +525,7 @@ var require_has_flag = __commonJS({
 var require_supports_color = __commonJS({
   "../../node_modules/.pnpm/supports-color@7.2.0/node_modules/supports-color/index.js"(exports, module) {
     "use strict";
-    var os2 = __require("os");
+    var os3 = __require("os");
     var tty = __require("tty");
     var hasFlag = require_has_flag();
     var { env } = process;
@@ -573,7 +573,7 @@ var require_supports_color = __commonJS({
         return min;
       }
       if (process.platform === "win32") {
-        const osRelease = os2.release().split(".");
+        const osRelease = os3.release().split(".");
         if (Number(osRelease[0]) >= 10 && Number(osRelease[2]) >= 10586) {
           return Number(osRelease[2]) >= 14931 ? 3 : 2;
         }
@@ -15317,11 +15317,11 @@ var require_mime_types = __commonJS({
       }
       return exts[0];
     }
-    function lookup(path5) {
-      if (!path5 || typeof path5 !== "string") {
+    function lookup(path6) {
+      if (!path6 || typeof path6 !== "string") {
         return false;
       }
-      var extension2 = extname("x." + path5).toLowerCase().slice(1);
+      var extension2 = extname("x." + path6).toLowerCase().slice(1);
       if (!extension2) {
         return false;
       }
@@ -18793,13 +18793,13 @@ var require_view = __commonJS({
   "../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/view.js"(exports, module) {
     "use strict";
     var debug = require_src()("express:view");
-    var path5 = __require("node:path");
-    var fs5 = __require("node:fs");
-    var dirname = path5.dirname;
-    var basename = path5.basename;
-    var extname = path5.extname;
-    var join = path5.join;
-    var resolve = path5.resolve;
+    var path6 = __require("node:path");
+    var fs6 = __require("node:fs");
+    var dirname = path6.dirname;
+    var basename = path6.basename;
+    var extname = path6.extname;
+    var join = path6.join;
+    var resolve = path6.resolve;
     module.exports = View2;
     function View2(name, options) {
       var opts = options || {};
@@ -18828,17 +18828,17 @@ var require_view = __commonJS({
       this.path = this.lookup(fileName);
     }
     View2.prototype.lookup = function lookup(name) {
-      var path6;
+      var path7;
       var roots = [].concat(this.root);
       debug('lookup "%s"', name);
-      for (var i = 0; i < roots.length && !path6; i++) {
+      for (var i = 0; i < roots.length && !path7; i++) {
         var root = roots[i];
         var loc = resolve(root, name);
         var dir = dirname(loc);
         var file2 = basename(loc);
-        path6 = this.resolve(dir, file2);
+        path7 = this.resolve(dir, file2);
       }
-      return path6;
+      return path7;
     };
     View2.prototype.render = function render(options, callback) {
       var sync = true;
@@ -18860,21 +18860,21 @@ var require_view = __commonJS({
     };
     View2.prototype.resolve = function resolve2(dir, file2) {
       var ext = this.ext;
-      var path6 = join(dir, file2);
-      var stat = tryStat(path6);
+      var path7 = join(dir, file2);
+      var stat = tryStat(path7);
       if (stat && stat.isFile()) {
-        return path6;
+        return path7;
       }
-      path6 = join(dir, basename(file2, ext), "index" + ext);
-      stat = tryStat(path6);
+      path7 = join(dir, basename(file2, ext), "index" + ext);
+      stat = tryStat(path7);
       if (stat && stat.isFile()) {
-        return path6;
+        return path7;
       }
     };
-    function tryStat(path6) {
-      debug('stat "%s"', path6);
+    function tryStat(path7) {
+      debug('stat "%s"', path7);
       try {
-        return fs5.statSync(path6);
+        return fs6.statSync(path7);
       } catch (e) {
         return void 0;
       }
@@ -18887,14 +18887,14 @@ var require_etag = __commonJS({
   "../../node_modules/.pnpm/etag@1.8.1/node_modules/etag/index.js"(exports, module) {
     "use strict";
     module.exports = etag;
-    var crypto3 = __require("crypto");
+    var crypto4 = __require("crypto");
     var Stats = __require("fs").Stats;
     var toString = Object.prototype.toString;
     function entitytag(entity) {
       if (entity.length === 0) {
         return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"';
       }
-      var hash2 = crypto3.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
+      var hash2 = crypto4.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
       var len = typeof entity === "string" ? Buffer.byteLength(entity, "utf8") : entity.length;
       return '"' + len.toString(16) + "-" + hash2 + '"';
     }
@@ -20072,15 +20072,15 @@ var require_dist = __commonJS({
           if (token.type === endType)
             break;
           if (token.type === "char" || token.type === "escape") {
-            let path5 = token.value;
+            let path6 = token.value;
             let cur = tokens[pos];
             while (cur.type === "char" || cur.type === "escape") {
-              path5 += cur.value;
+              path6 += cur.value;
               cur = tokens[++pos];
             }
             output.push({
               type: "text",
-              value: encodePath(path5)
+              value: encodePath(path6)
             });
             continue;
           }
@@ -20104,16 +20104,16 @@ var require_dist = __commonJS({
       }
       return new TokenData(consumeUntil("end"), str);
     }
-    function compile(path5, options = {}) {
+    function compile(path6, options = {}) {
       const { encode = encodeURIComponent, delimiter = DEFAULT_DELIMITER } = options;
-      const data = typeof path5 === "object" ? path5 : parse3(path5, options);
+      const data = typeof path6 === "object" ? path6 : parse3(path6, options);
       const fn = tokensToFunction(data.tokens, delimiter, encode);
-      return function path6(params = {}) {
-        const [path7, ...missing] = fn(params);
+      return function path7(params = {}) {
+        const [path8, ...missing] = fn(params);
         if (missing.length) {
           throw new TypeError(`Missing parameters: ${missing.join(", ")}`);
         }
-        return path7;
+        return path8;
       };
     }
     function tokensToFunction(tokens, delimiter, encode) {
@@ -20169,9 +20169,9 @@ var require_dist = __commonJS({
         return [encodeValue(value)];
       };
     }
-    function match(path5, options = {}) {
+    function match(path6, options = {}) {
       const { decode = decodeURIComponent, delimiter = DEFAULT_DELIMITER } = options;
-      const { regexp, keys } = pathToRegexp(path5, options);
+      const { regexp, keys } = pathToRegexp(path6, options);
       const decoders = keys.map((key) => {
         if (decode === false)
           return NOOP_VALUE;
@@ -20183,7 +20183,7 @@ var require_dist = __commonJS({
         const m = regexp.exec(input);
         if (!m)
           return false;
-        const path6 = m[0];
+        const path7 = m[0];
         const params = /* @__PURE__ */ Object.create(null);
         for (let i = 1; i < m.length; i++) {
           if (m[i] === void 0)
@@ -20192,15 +20192,15 @@ var require_dist = __commonJS({
           const decoder = decoders[i - 1];
           params[key.name] = decoder(m[i]);
         }
-        return { path: path6, params };
+        return { path: path7, params };
       };
     }
-    function pathToRegexp(path5, options = {}) {
+    function pathToRegexp(path6, options = {}) {
       const { delimiter = DEFAULT_DELIMITER, end = true, sensitive = false, trailing = true } = options;
       const keys = [];
       const flags = sensitive ? "" : "i";
       const sources = [];
-      for (const input of pathsToArray(path5, [])) {
+      for (const input of pathsToArray(path6, [])) {
         const data = typeof input === "object" ? input : parse3(input, options);
         for (const tokens of flatten(data.tokens, 0, [])) {
           sources.push(toRegExpSource(tokens, delimiter, keys, data.originalPath));
@@ -20330,18 +20330,18 @@ var require_layer = __commonJS({
     var TRAILING_SLASH_REGEXP = /\/+$/;
     var MATCHING_GROUP_REGEXP = /\((?:\?<(.*?)>)?(?!\?)/g;
     module.exports = Layer;
-    function Layer(path5, options, fn) {
+    function Layer(path6, options, fn) {
       if (!(this instanceof Layer)) {
-        return new Layer(path5, options, fn);
+        return new Layer(path6, options, fn);
       }
-      debug("new %o", path5);
+      debug("new %o", path6);
       const opts = options || {};
       this.handle = fn;
       this.keys = [];
       this.name = fn.name || "<anonymous>";
       this.params = void 0;
       this.path = void 0;
-      this.slash = path5 === "/" && opts.end === false;
+      this.slash = path6 === "/" && opts.end === false;
       function matcher(_path) {
         if (_path instanceof RegExp) {
           const keys = [];
@@ -20380,7 +20380,7 @@ var require_layer = __commonJS({
           decode: decodeParam
         });
       }
-      this.matchers = Array.isArray(path5) ? path5.map(matcher) : [matcher(path5)];
+      this.matchers = Array.isArray(path6) ? path6.map(matcher) : [matcher(path6)];
     }
     Layer.prototype.handleError = function handleError(error40, req, res, next) {
       const fn = this.handle;
@@ -20420,9 +20420,9 @@ var require_layer = __commonJS({
         next(err);
       }
     };
-    Layer.prototype.match = function match(path5) {
+    Layer.prototype.match = function match(path6) {
       let match2;
-      if (path5 != null) {
+      if (path6 != null) {
         if (this.slash) {
           this.params = {};
           this.path = "";
@@ -20430,7 +20430,7 @@ var require_layer = __commonJS({
         }
         let i = 0;
         while (!match2 && i < this.matchers.length) {
-          match2 = this.matchers[i](path5);
+          match2 = this.matchers[i](path6);
           i++;
         }
       }
@@ -20458,13 +20458,13 @@ var require_layer = __commonJS({
         throw err;
       }
     }
-    function loosen(path5) {
-      if (path5 instanceof RegExp || path5 === "/") {
-        return path5;
+    function loosen(path6) {
+      if (path6 instanceof RegExp || path6 === "/") {
+        return path6;
       }
-      return Array.isArray(path5) ? path5.map(function(p) {
+      return Array.isArray(path6) ? path6.map(function(p) {
         return loosen(p);
-      }) : String(path5).replace(TRAILING_SLASH_REGEXP, "");
+      }) : String(path6).replace(TRAILING_SLASH_REGEXP, "");
     }
   }
 });
@@ -20480,9 +20480,9 @@ var require_route = __commonJS({
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
     module.exports = Route;
-    function Route(path5) {
-      debug("new %o", path5);
-      this.path = path5;
+    function Route(path6) {
+      debug("new %o", path6);
+      this.path = path6;
       this.stack = [];
       this.methods = /* @__PURE__ */ Object.create(null);
     }
@@ -20603,27 +20603,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module.exports = Router25;
+    module.exports = Router27;
     module.exports.Route = Route;
-    function Router25(options) {
-      if (!(this instanceof Router25)) {
-        return new Router25(options);
+    function Router27(options) {
+      if (!(this instanceof Router27)) {
+        return new Router27(options);
       }
       const opts = options || {};
-      function router25(req, res, next) {
-        router25.handle(req, res, next);
+      function router27(req, res, next) {
+        router27.handle(req, res, next);
       }
-      Object.setPrototypeOf(router25, this);
-      router25.caseSensitive = opts.caseSensitive;
-      router25.mergeParams = opts.mergeParams;
-      router25.params = {};
-      router25.strict = opts.strict;
-      router25.stack = [];
-      return router25;
+      Object.setPrototypeOf(router27, this);
+      router27.caseSensitive = opts.caseSensitive;
+      router27.mergeParams = opts.mergeParams;
+      router27.params = {};
+      router27.strict = opts.strict;
+      router27.stack = [];
+      return router27;
     }
-    Router25.prototype = function() {
+    Router27.prototype = function() {
     };
-    Router25.prototype.param = function param(name, fn) {
+    Router27.prototype.param = function param(name, fn) {
       if (!name) {
         throw new TypeError("argument name is required");
       }
@@ -20643,7 +20643,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router25.prototype.handle = function handle(req, res, callback) {
+    Router27.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -20690,8 +20690,8 @@ var require_router = __commonJS({
         if (++sync > 100) {
           return setImmediate(next, err);
         }
-        const path5 = getPathname(req);
-        if (path5 == null) {
+        const path6 = getPathname(req);
+        if (path6 == null) {
           return done(layerError);
         }
         let layer;
@@ -20699,7 +20699,7 @@ var require_router = __commonJS({
         let route;
         while (match !== true && idx < stack.length) {
           layer = stack[idx++];
-          match = matchLayer(layer, path5);
+          match = matchLayer(layer, path6);
           route = layer.route;
           if (typeof match !== "boolean") {
             layerError = layerError || match;
@@ -20737,18 +20737,18 @@ var require_router = __commonJS({
           } else if (route) {
             layer.handleRequest(req, res, next);
           } else {
-            trimPrefix(layer, layerError, layerPath, path5);
+            trimPrefix(layer, layerError, layerPath, path6);
           }
           sync = 0;
         });
       }
-      function trimPrefix(layer, layerError, layerPath, path5) {
+      function trimPrefix(layer, layerError, layerPath, path6) {
         if (layerPath.length !== 0) {
-          if (layerPath !== path5.substring(0, layerPath.length)) {
+          if (layerPath !== path6.substring(0, layerPath.length)) {
             next(layerError);
             return;
           }
-          const c = path5[layerPath.length];
+          const c = path6[layerPath.length];
           if (c && c !== "/") {
             next(layerError);
             return;
@@ -20770,9 +20770,9 @@ var require_router = __commonJS({
         }
       }
     };
-    Router25.prototype.use = function use(handler) {
+    Router27.prototype.use = function use(handler) {
       let offset = 0;
-      let path5 = "/";
+      let path6 = "/";
       if (typeof handler !== "function") {
         let arg = handler;
         while (Array.isArray(arg) && arg.length !== 0) {
@@ -20780,7 +20780,7 @@ var require_router = __commonJS({
         }
         if (typeof arg !== "function") {
           offset = 1;
-          path5 = handler;
+          path6 = handler;
         }
       }
       const callbacks = flatten.call(slice.call(arguments, offset), Infinity);
@@ -20792,8 +20792,8 @@ var require_router = __commonJS({
         if (typeof fn !== "function") {
           throw new TypeError("argument handler must be a function");
         }
-        debug("use %o %s", path5, fn.name || "<anonymous>");
-        const layer = new Layer(path5, {
+        debug("use %o %s", path6, fn.name || "<anonymous>");
+        const layer = new Layer(path6, {
           sensitive: this.caseSensitive,
           strict: false,
           end: false
@@ -20803,9 +20803,9 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router25.prototype.route = function route(path5) {
-      const route2 = new Route(path5);
-      const layer = new Layer(path5, {
+    Router27.prototype.route = function route(path6) {
+      const route2 = new Route(path6);
+      const layer = new Layer(path6, {
         sensitive: this.caseSensitive,
         strict: this.strict,
         end: true
@@ -20818,8 +20818,8 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router25.prototype[method] = function(path5) {
-        const route = this.route(path5);
+      Router27.prototype[method] = function(path6) {
+        const route = this.route(path6);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
       };
@@ -20848,9 +20848,9 @@ var require_router = __commonJS({
       const fqdnIndex = url2.substring(0, pathLength).indexOf("://");
       return fqdnIndex !== -1 ? url2.substring(0, url2.indexOf("/", 3 + fqdnIndex)) : void 0;
     }
-    function matchLayer(layer, path5) {
+    function matchLayer(layer, path6) {
       try {
-        return layer.match(path5);
+        return layer.match(path6);
       } catch (err) {
         return err;
       }
@@ -20994,20 +20994,20 @@ var require_application = __commonJS({
     var finalhandler = require_finalhandler();
     var debug = require_src()("express:application");
     var View2 = require_view();
-    var http = __require("node:http");
+    var http2 = __require("node:http");
     var methods = require_utils3().methods;
     var compileETag = require_utils3().compileETag;
     var compileQueryParser = require_utils3().compileQueryParser;
     var compileTrust = require_utils3().compileTrust;
     var resolve = __require("node:path").resolve;
     var once = require_once();
-    var Router25 = require_router();
+    var Router27 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports = module.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init() {
-      var router25 = null;
+      var router27 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -21016,13 +21016,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router25 === null) {
-            router25 = new Router25({
+          if (router27 === null) {
+            router27 = new Router27({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router25;
+          return router27;
         }
       });
     };
@@ -21078,7 +21078,7 @@ var require_application = __commonJS({
     };
     app2.use = function use(fn) {
       var offset = 0;
-      var path5 = "/";
+      var path6 = "/";
       if (typeof fn !== "function") {
         var arg = fn;
         while (Array.isArray(arg) && arg.length !== 0) {
@@ -21086,22 +21086,22 @@ var require_application = __commonJS({
         }
         if (typeof arg !== "function") {
           offset = 1;
-          path5 = fn;
+          path6 = fn;
         }
       }
       var fns = flatten.call(slice.call(arguments, offset), Infinity);
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router25 = this.router;
+      var router27 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router25.use(path5, fn2);
+          return router27.use(path6, fn2);
         }
-        debug(".use app under %s", path5);
-        fn2.mountpath = path5;
+        debug(".use app under %s", path6);
+        fn2.mountpath = path6;
         fn2.parent = this;
-        router25.use(path5, function mounted_app(req, res, next) {
+        router27.use(path6, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -21113,8 +21113,8 @@ var require_application = __commonJS({
       }, this);
       return this;
     };
-    app2.route = function route(path5) {
-      return this.router.route(path5);
+    app2.route = function route(path6) {
+      return this.router.route(path6);
     };
     app2.engine = function engine(ext, fn) {
       if (typeof fn !== "function") {
@@ -21157,7 +21157,7 @@ var require_application = __commonJS({
       }
       return this;
     };
-    app2.path = function path5() {
+    app2.path = function path6() {
       return this.parent ? this.parent.path() + this.mountpath : "";
     };
     app2.enabled = function enabled(setting) {
@@ -21173,17 +21173,17 @@ var require_application = __commonJS({
       return this.set(setting, false);
     };
     methods.forEach(function(method) {
-      app2[method] = function(path5) {
+      app2[method] = function(path6) {
         if (method === "get" && arguments.length === 1) {
-          return this.set(path5);
+          return this.set(path6);
         }
-        var route = this.route(path5);
+        var route = this.route(path6);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
       };
     });
-    app2.all = function all(path5) {
-      var route = this.route(path5);
+    app2.all = function all(path6) {
+      var route = this.route(path6);
       var args = slice.call(arguments, 1);
       for (var i = 0; i < methods.length; i++) {
         route[methods[i]].apply(route, args);
@@ -21227,7 +21227,7 @@ var require_application = __commonJS({
       tryRender(view, renderOptions, done);
     };
     app2.listen = function listen() {
-      var server = http.createServer(this);
+      var server = http2.createServer(this);
       var args = slice.call(arguments);
       if (typeof args[args.length - 1] === "function") {
         var done = args[args.length - 1] = once(args[args.length - 1]);
@@ -22002,12 +22002,12 @@ var require_request = __commonJS({
     var accepts = require_accepts();
     var isIP = __require("node:net").isIP;
     var typeis = require_type_is();
-    var http = __require("node:http");
+    var http2 = __require("node:http");
     var fresh = require_fresh();
     var parseRange = require_range_parser();
     var parse3 = require_parseurl();
     var proxyaddr = require_proxy_addr();
-    var req = Object.create(http.IncomingMessage.prototype);
+    var req = Object.create(http2.IncomingMessage.prototype);
     module.exports = req;
     req.get = req.header = function header(name) {
       if (!name) {
@@ -22093,7 +22093,7 @@ var require_request = __commonJS({
       var subdomains2 = !isIP(hostname2) ? hostname2.split(".").reverse() : [hostname2];
       return subdomains2.slice(offset);
     });
-    defineGetter(req, "path", function path5() {
+    defineGetter(req, "path", function path6() {
       return parse3(this).pathname;
     });
     defineGetter(req, "host", function host() {
@@ -22309,17 +22309,17 @@ var require_content_disposition = __commonJS({
 // ../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js
 var require_cookie_signature = __commonJS({
   "../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js"(exports) {
-    var crypto3 = __require("crypto");
+    var crypto4 = __require("crypto");
     exports.sign = function(val, secret) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
-      return val + "." + crypto3.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto4.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports.unsign = function(input, secret) {
       if ("string" != typeof input) throw new TypeError("Signed cookie string must be provided.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
       var tentativeValue = input.slice(0, input.lastIndexOf(".")), expectedInput = exports.sign(tentativeValue, secret), expectedBuffer = Buffer.from(expectedInput), inputBuffer = Buffer.from(input);
-      return expectedBuffer.length === inputBuffer.length && crypto3.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
+      return expectedBuffer.length === inputBuffer.length && crypto4.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
     };
   }
 });
@@ -22500,32 +22500,32 @@ var require_send = __commonJS({
     var escapeHtml = require_escape_html();
     var etag = require_etag();
     var fresh = require_fresh();
-    var fs5 = __require("fs");
+    var fs6 = __require("fs");
     var mime = require_mime_types();
     var ms = require_ms();
     var onFinished = require_on_finished();
     var parseRange = require_range_parser();
-    var path5 = __require("path");
+    var path6 = __require("path");
     var statuses = require_statuses();
     var Stream = __require("stream");
     var util3 = __require("util");
-    var extname = path5.extname;
-    var join = path5.join;
-    var normalize = path5.normalize;
-    var resolve = path5.resolve;
-    var sep = path5.sep;
+    var extname = path6.extname;
+    var join = path6.join;
+    var normalize = path6.normalize;
+    var resolve = path6.resolve;
+    var sep = path6.sep;
     var BYTES_RANGE_REGEXP = /^ *bytes=/;
     var MAX_MAXAGE = 60 * 60 * 24 * 365 * 1e3;
     var UP_PATH_REGEXP = /(?:^|[\\/])\.\.(?:[\\/]|$)/;
     module.exports = send;
-    function send(req, path6, options) {
-      return new SendStream(req, path6, options);
+    function send(req, path7, options) {
+      return new SendStream(req, path7, options);
     }
-    function SendStream(req, path6, options) {
+    function SendStream(req, path7, options) {
       Stream.call(this);
       var opts = options || {};
       this.options = opts;
-      this.path = path6;
+      this.path = path7;
       this.req = req;
       this._acceptRanges = opts.acceptRanges !== void 0 ? Boolean(opts.acceptRanges) : true;
       this._cacheControl = opts.cacheControl !== void 0 ? Boolean(opts.cacheControl) : true;
@@ -22639,10 +22639,10 @@ var require_send = __commonJS({
       var lastModified = this.res.getHeader("Last-Modified");
       return parseHttpDate(lastModified) <= parseHttpDate(ifRange);
     };
-    SendStream.prototype.redirect = function redirect(path6) {
+    SendStream.prototype.redirect = function redirect(path7) {
       var res = this.res;
       if (hasListeners(this, "directory")) {
-        this.emit("directory", res, path6);
+        this.emit("directory", res, path7);
         return;
       }
       if (this.hasTrailingSlash()) {
@@ -22662,38 +22662,38 @@ var require_send = __commonJS({
     SendStream.prototype.pipe = function pipe2(res) {
       var root = this._root;
       this.res = res;
-      var path6 = decode(this.path);
-      if (path6 === -1) {
+      var path7 = decode(this.path);
+      if (path7 === -1) {
         this.error(400);
         return res;
       }
-      if (~path6.indexOf("\0")) {
+      if (~path7.indexOf("\0")) {
         this.error(400);
         return res;
       }
       var parts;
       if (root !== null) {
-        if (path6) {
-          path6 = normalize("." + sep + path6);
+        if (path7) {
+          path7 = normalize("." + sep + path7);
         }
-        if (UP_PATH_REGEXP.test(path6)) {
-          debug('malicious path "%s"', path6);
+        if (UP_PATH_REGEXP.test(path7)) {
+          debug('malicious path "%s"', path7);
           this.error(403);
           return res;
         }
-        parts = path6.split(sep);
-        path6 = normalize(join(root, path6));
+        parts = path7.split(sep);
+        path7 = normalize(join(root, path7));
       } else {
-        if (UP_PATH_REGEXP.test(path6)) {
-          debug('malicious path "%s"', path6);
+        if (UP_PATH_REGEXP.test(path7)) {
+          debug('malicious path "%s"', path7);
           this.error(403);
           return res;
         }
-        parts = normalize(path6).split(sep);
-        path6 = resolve(path6);
+        parts = normalize(path7).split(sep);
+        path7 = resolve(path7);
       }
       if (containsDotFile(parts)) {
-        debug('%s dotfile "%s"', this._dotfiles, path6);
+        debug('%s dotfile "%s"', this._dotfiles, path7);
         switch (this._dotfiles) {
           case "allow":
             break;
@@ -22707,13 +22707,13 @@ var require_send = __commonJS({
         }
       }
       if (this._index.length && this.hasTrailingSlash()) {
-        this.sendIndex(path6);
+        this.sendIndex(path7);
         return res;
       }
-      this.sendFile(path6);
+      this.sendFile(path7);
       return res;
     };
-    SendStream.prototype.send = function send2(path6, stat) {
+    SendStream.prototype.send = function send2(path7, stat) {
       var len = stat.size;
       var options = this.options;
       var opts = {};
@@ -22725,9 +22725,9 @@ var require_send = __commonJS({
         this.headersAlreadySent();
         return;
       }
-      debug('pipe "%s"', path6);
-      this.setHeader(path6, stat);
-      this.type(path6);
+      debug('pipe "%s"', path7);
+      this.setHeader(path7, stat);
+      this.type(path7);
       if (this.isConditionalGET()) {
         if (this.isPreconditionFailure()) {
           this.error(412);
@@ -22776,30 +22776,30 @@ var require_send = __commonJS({
         res.end();
         return;
       }
-      this.stream(path6, opts);
+      this.stream(path7, opts);
     };
-    SendStream.prototype.sendFile = function sendFile(path6) {
+    SendStream.prototype.sendFile = function sendFile(path7) {
       var i = 0;
       var self = this;
-      debug('stat "%s"', path6);
-      fs5.stat(path6, function onstat(err, stat) {
-        var pathEndsWithSep = path6[path6.length - 1] === sep;
-        if (err && err.code === "ENOENT" && !extname(path6) && !pathEndsWithSep) {
+      debug('stat "%s"', path7);
+      fs6.stat(path7, function onstat(err, stat) {
+        var pathEndsWithSep = path7[path7.length - 1] === sep;
+        if (err && err.code === "ENOENT" && !extname(path7) && !pathEndsWithSep) {
           return next(err);
         }
         if (err) return self.onStatError(err);
-        if (stat.isDirectory()) return self.redirect(path6);
+        if (stat.isDirectory()) return self.redirect(path7);
         if (pathEndsWithSep) return self.error(404);
-        self.emit("file", path6, stat);
-        self.send(path6, stat);
+        self.emit("file", path7, stat);
+        self.send(path7, stat);
       });
       function next(err) {
         if (self._extensions.length <= i) {
           return err ? self.onStatError(err) : self.error(404);
         }
-        var p = path6 + "." + self._extensions[i++];
+        var p = path7 + "." + self._extensions[i++];
         debug('stat "%s"', p);
-        fs5.stat(p, function(err2, stat) {
+        fs6.stat(p, function(err2, stat) {
           if (err2) return next(err2);
           if (stat.isDirectory()) return next();
           self.emit("file", p, stat);
@@ -22807,7 +22807,7 @@ var require_send = __commonJS({
         });
       }
     };
-    SendStream.prototype.sendIndex = function sendIndex(path6) {
+    SendStream.prototype.sendIndex = function sendIndex(path7) {
       var i = -1;
       var self = this;
       function next(err) {
@@ -22815,9 +22815,9 @@ var require_send = __commonJS({
           if (err) return self.onStatError(err);
           return self.error(404);
         }
-        var p = join(path6, self._index[i]);
+        var p = join(path7, self._index[i]);
         debug('stat "%s"', p);
-        fs5.stat(p, function(err2, stat) {
+        fs6.stat(p, function(err2, stat) {
           if (err2) return next(err2);
           if (stat.isDirectory()) return next();
           self.emit("file", p, stat);
@@ -22826,10 +22826,10 @@ var require_send = __commonJS({
       }
       next();
     };
-    SendStream.prototype.stream = function stream(path6, options) {
+    SendStream.prototype.stream = function stream(path7, options) {
       var self = this;
       var res = this.res;
-      var stream2 = fs5.createReadStream(path6, options);
+      var stream2 = fs6.createReadStream(path7, options);
       this.emit("stream", stream2);
       stream2.pipe(res);
       function cleanup() {
@@ -22844,17 +22844,17 @@ var require_send = __commonJS({
         self.emit("end");
       });
     };
-    SendStream.prototype.type = function type(path6) {
+    SendStream.prototype.type = function type(path7) {
       var res = this.res;
       if (res.getHeader("Content-Type")) return;
-      var ext = extname(path6);
+      var ext = extname(path7);
       var type2 = mime.contentType(ext) || "application/octet-stream";
       debug("content-type %s", type2);
       res.setHeader("Content-Type", type2);
     };
-    SendStream.prototype.setHeader = function setHeader(path6, stat) {
+    SendStream.prototype.setHeader = function setHeader(path7, stat) {
       var res = this.res;
-      this.emit("headers", res, path6, stat);
+      this.emit("headers", res, path7, stat);
       if (this._acceptRanges && !res.getHeader("Accept-Ranges")) {
         debug("accept ranges");
         res.setHeader("Accept-Ranges", "bytes");
@@ -22912,9 +22912,9 @@ var require_send = __commonJS({
       }
       return err instanceof Error ? createError(status, err, { expose: false }) : createError(status, err);
     }
-    function decode(path6) {
+    function decode(path7) {
       try {
-        return decodeURIComponent(path6);
+        return decodeURIComponent(path7);
       } catch (err) {
         return -1;
       }
@@ -23055,10 +23055,10 @@ var require_response = __commonJS({
     var deprecate = require_depd()("express");
     var encodeUrl = require_encodeurl();
     var escapeHtml = require_escape_html();
-    var http = __require("node:http");
+    var http2 = __require("node:http");
     var onFinished = require_on_finished();
     var mime = require_mime_types();
-    var path5 = __require("node:path");
+    var path6 = __require("node:path");
     var pathIsAbsolute = __require("node:path").isAbsolute;
     var statuses = require_statuses();
     var sign = require_cookie_signature().sign;
@@ -23067,11 +23067,11 @@ var require_response = __commonJS({
     var setCharset = require_utils3().setCharset;
     var cookie = require_cookie();
     var send = require_send();
-    var extname = path5.extname;
-    var resolve = path5.resolve;
+    var extname = path6.extname;
+    var resolve = path6.resolve;
     var vary = require_vary();
     var { Buffer: Buffer2 } = __require("node:buffer");
-    var res = Object.create(http.ServerResponse.prototype);
+    var res = Object.create(http2.ServerResponse.prototype);
     module.exports = res;
     res.status = function status(code) {
       if (!Number.isInteger(code)) {
@@ -23214,26 +23214,26 @@ var require_response = __commonJS({
       this.type("txt");
       return this.send(body);
     };
-    res.sendFile = function sendFile(path6, options, callback) {
+    res.sendFile = function sendFile(path7, options, callback) {
       var done = callback;
       var req = this.req;
       var res2 = this;
       var next = req.next;
       var opts = options || {};
-      if (!path6) {
+      if (!path7) {
         throw new TypeError("path argument is required to res.sendFile");
       }
-      if (typeof path6 !== "string") {
+      if (typeof path7 !== "string") {
         throw new TypeError("path must be a string to res.sendFile");
       }
       if (typeof options === "function") {
         done = options;
         opts = {};
       }
-      if (!opts.root && !pathIsAbsolute(path6)) {
+      if (!opts.root && !pathIsAbsolute(path7)) {
         throw new TypeError("path must be absolute or specify root to res.sendFile");
       }
-      var pathname = encodeURI(path6);
+      var pathname = encodeURI(path7);
       opts.etag = this.app.enabled("etag");
       var file2 = send(req, pathname, opts);
       sendfile(res2, file2, opts, function(err) {
@@ -23244,7 +23244,7 @@ var require_response = __commonJS({
         }
       });
     };
-    res.download = function download(path6, filename, options, callback) {
+    res.download = function download(path7, filename, options, callback) {
       var done = callback;
       var name = filename;
       var opts = options || null;
@@ -23261,7 +23261,7 @@ var require_response = __commonJS({
         opts = filename;
       }
       var headers = {
-        "Content-Disposition": contentDisposition(name || path6)
+        "Content-Disposition": contentDisposition(name || path7)
       };
       if (opts && opts.headers) {
         var keys = Object.keys(opts.headers);
@@ -23274,7 +23274,7 @@ var require_response = __commonJS({
       }
       opts = Object.create(opts);
       opts.headers = headers;
-      var fullPath = !opts.root ? resolve(path6) : path6;
+      var fullPath = !opts.root ? resolve(path7) : path7;
       return this.sendFile(fullPath, opts, done);
     };
     res.contentType = res.type = function contentType(type) {
@@ -23557,11 +23557,11 @@ var require_serve_static = __commonJS({
         }
         var forwardError = !fallthrough;
         var originalUrl = parseUrl.original(req);
-        var path5 = parseUrl(req).pathname;
-        if (path5 === "/" && originalUrl.pathname.substr(-1) !== "/") {
-          path5 = "";
+        var path6 = parseUrl(req).pathname;
+        if (path6 === "/" && originalUrl.pathname.substr(-1) !== "/") {
+          path6 = "";
         }
-        var stream = send(req, path5, opts);
+        var stream = send(req, path6, opts);
         stream.on("directory", onDirectory);
         if (setHeaders) {
           stream.on("headers", setHeaders);
@@ -23625,10 +23625,10 @@ var require_express = __commonJS({
   "../../node_modules/.pnpm/express@5.2.1/node_modules/express/lib/express.js"(exports, module) {
     "use strict";
     var bodyParser = require_body_parser();
-    var EventEmitter = __require("node:events").EventEmitter;
+    var EventEmitter2 = __require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router25 = require_router();
+    var Router27 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -23636,7 +23636,7 @@ var require_express = __commonJS({
       var app2 = function(req2, res2, next) {
         app2.handle(req2, res2, next);
       };
-      mixin(app2, EventEmitter.prototype, false);
+      mixin(app2, EventEmitter2.prototype, false);
       mixin(app2, proto, false);
       app2.request = Object.create(req, {
         app: { configurable: true, enumerable: true, writable: true, value: app2 }
@@ -23650,8 +23650,8 @@ var require_express = __commonJS({
     exports.application = proto;
     exports.request = req;
     exports.response = res;
-    exports.Route = Router25.Route;
-    exports.Router = Router25;
+    exports.Route = Router27.Route;
+    exports.Router = Router27;
     exports.json = bodyParser.json;
     exports.raw = bodyParser.raw;
     exports.static = require_serve_static();
@@ -24209,8 +24209,8 @@ var require_req = __commonJS({
       if (req.originalUrl) {
         _req.url = req.originalUrl;
       } else {
-        const path5 = req.path;
-        _req.url = typeof path5 === "string" ? path5 : req.url ? req.url.path || req.url : void 0;
+        const path6 = req.path;
+        _req.url = typeof path6 === "string" ? path6 : req.url ? req.url.path || req.url : void 0;
       }
       if (req.query) {
         _req.query = req.query;
@@ -24375,14 +24375,14 @@ var require_redact = __commonJS({
       }
       return obj;
     }
-    function parsePath(path5) {
+    function parsePath(path6) {
       const parts = [];
       let current = "";
       let inBrackets = false;
       let inQuotes = false;
       let quoteChar = "";
-      for (let i = 0; i < path5.length; i++) {
-        const char = path5[i];
+      for (let i = 0; i < path6.length; i++) {
+        const char = path6[i];
         if (!inBrackets && char === ".") {
           if (current) {
             parts.push(current);
@@ -24513,10 +24513,10 @@ var require_redact = __commonJS({
       return current;
     }
     function redactPaths(obj, paths, censor, remove = false) {
-      for (const path5 of paths) {
-        const parts = parsePath(path5);
+      for (const path6 of paths) {
+        const parts = parsePath(path6);
         if (parts.includes("*")) {
-          redactWildcardPath(obj, parts, censor, path5, remove);
+          redactWildcardPath(obj, parts, censor, path6, remove);
         } else {
           if (remove) {
             removeKey(obj, parts);
@@ -24601,8 +24601,8 @@ var require_redact = __commonJS({
           }
         } else {
           if (afterWildcard.includes("*")) {
-            const wrappedCensor = typeof censor === "function" ? (value, path5) => {
-              const fullPath = [...pathArray.slice(0, pathLength), ...path5];
+            const wrappedCensor = typeof censor === "function" ? (value, path6) => {
+              const fullPath = [...pathArray.slice(0, pathLength), ...path6];
               return censor(value, fullPath);
             } : censor;
             redactWildcardPath(current, afterWildcard, wrappedCensor, originalPath, remove);
@@ -24637,8 +24637,8 @@ var require_redact = __commonJS({
         return null;
       }
       const pathStructure = /* @__PURE__ */ new Map();
-      for (const path5 of pathsToClone) {
-        const parts = parsePath(path5);
+      for (const path6 of pathsToClone) {
+        const parts = parsePath(path6);
         let current = pathStructure;
         for (let i = 0; i < parts.length; i++) {
           const part = parts[i];
@@ -24690,24 +24690,24 @@ var require_redact = __commonJS({
       }
       return cloneSelectively(obj, pathStructure);
     }
-    function validatePath(path5) {
-      if (typeof path5 !== "string") {
+    function validatePath(path6) {
+      if (typeof path6 !== "string") {
         throw new Error("Paths must be (non-empty) strings");
       }
-      if (path5 === "") {
+      if (path6 === "") {
         throw new Error("Invalid redaction path ()");
       }
-      if (path5.includes("..")) {
-        throw new Error(`Invalid redaction path (${path5})`);
+      if (path6.includes("..")) {
+        throw new Error(`Invalid redaction path (${path6})`);
       }
-      if (path5.includes(",")) {
-        throw new Error(`Invalid redaction path (${path5})`);
+      if (path6.includes(",")) {
+        throw new Error(`Invalid redaction path (${path6})`);
       }
       let bracketCount = 0;
       let inQuotes = false;
       let quoteChar = "";
-      for (let i = 0; i < path5.length; i++) {
-        const char = path5[i];
+      for (let i = 0; i < path6.length; i++) {
+        const char = path6[i];
         if ((char === '"' || char === "'") && bracketCount > 0) {
           if (!inQuotes) {
             inQuotes = true;
@@ -24721,20 +24721,20 @@ var require_redact = __commonJS({
         } else if (char === "]" && !inQuotes) {
           bracketCount--;
           if (bracketCount < 0) {
-            throw new Error(`Invalid redaction path (${path5})`);
+            throw new Error(`Invalid redaction path (${path6})`);
           }
         }
       }
       if (bracketCount !== 0) {
-        throw new Error(`Invalid redaction path (${path5})`);
+        throw new Error(`Invalid redaction path (${path6})`);
       }
     }
     function validatePaths(paths) {
       if (!Array.isArray(paths)) {
         throw new TypeError("paths must be an array");
       }
-      for (const path5 of paths) {
-        validatePath(path5);
+      for (const path6 of paths) {
+        validatePath(path6);
       }
     }
     function slowRedact(options = {}) {
@@ -24902,8 +24902,8 @@ var require_redaction = __commonJS({
         if (shape[k] === null) {
           o[k] = (value) => topCensor(value, [k]);
         } else {
-          const wrappedCensor = typeof censor === "function" ? (value, path5) => {
-            return censor(value, [k, ...path5]);
+          const wrappedCensor = typeof censor === "function" ? (value, path6) => {
+            return censor(value, [k, ...path6]);
           } : censor;
           o[k] = Redact({
             paths: shape[k],
@@ -25121,10 +25121,10 @@ var require_atomic_sleep = __commonJS({
 var require_sonic_boom = __commonJS({
   "../../node_modules/.pnpm/sonic-boom@4.2.1/node_modules/sonic-boom/index.js"(exports, module) {
     "use strict";
-    var fs5 = __require("fs");
-    var EventEmitter = __require("events");
+    var fs6 = __require("fs");
+    var EventEmitter2 = __require("events");
     var inherits = __require("util").inherits;
-    var path5 = __require("path");
+    var path6 = __require("path");
     var sleep = require_atomic_sleep();
     var assert2 = __require("assert");
     var BUSY_WRITE_TIMEOUT = 100;
@@ -25178,20 +25178,20 @@ var require_sonic_boom = __commonJS({
       const mode = sonic.mode;
       if (sonic.sync) {
         try {
-          if (sonic.mkdir) fs5.mkdirSync(path5.dirname(file2), { recursive: true });
-          const fd = fs5.openSync(file2, flags, mode);
+          if (sonic.mkdir) fs6.mkdirSync(path6.dirname(file2), { recursive: true });
+          const fd = fs6.openSync(file2, flags, mode);
           fileOpened(null, fd);
         } catch (err) {
           fileOpened(err);
           throw err;
         }
       } else if (sonic.mkdir) {
-        fs5.mkdir(path5.dirname(file2), { recursive: true }, (err) => {
+        fs6.mkdir(path6.dirname(file2), { recursive: true }, (err) => {
           if (err) return fileOpened(err);
-          fs5.open(file2, flags, mode, fileOpened);
+          fs6.open(file2, flags, mode, fileOpened);
         });
       } else {
-        fs5.open(file2, flags, mode, fileOpened);
+        fs6.open(file2, flags, mode, fileOpened);
       }
     }
     function SonicBoom(opts) {
@@ -25232,8 +25232,8 @@ var require_sonic_boom = __commonJS({
         this.flush = flushBuffer;
         this.flushSync = flushBufferSync;
         this._actualWrite = actualWriteBuffer;
-        fsWriteSync = () => fs5.writeSync(this.fd, this._writingBuf);
-        fsWrite = () => fs5.write(this.fd, this._writingBuf, this.release);
+        fsWriteSync = () => fs6.writeSync(this.fd, this._writingBuf);
+        fsWrite = () => fs6.write(this.fd, this._writingBuf, this.release);
       } else if (contentMode === void 0 || contentMode === kContentModeUtf8) {
         this._writingBuf = "";
         this.write = write;
@@ -25242,15 +25242,15 @@ var require_sonic_boom = __commonJS({
         this._actualWrite = actualWrite;
         fsWriteSync = () => {
           if (Buffer.isBuffer(this._writingBuf)) {
-            return fs5.writeSync(this.fd, this._writingBuf);
+            return fs6.writeSync(this.fd, this._writingBuf);
           }
-          return fs5.writeSync(this.fd, this._writingBuf, "utf8");
+          return fs6.writeSync(this.fd, this._writingBuf, "utf8");
         };
         fsWrite = () => {
           if (Buffer.isBuffer(this._writingBuf)) {
-            return fs5.write(this.fd, this._writingBuf, this.release);
+            return fs6.write(this.fd, this._writingBuf, this.release);
           }
-          return fs5.write(this.fd, this._writingBuf, "utf8", this.release);
+          return fs6.write(this.fd, this._writingBuf, "utf8", this.release);
         };
       } else {
         throw new Error(`SonicBoom supports "${kContentModeUtf8}" and "${kContentModeBuffer}", but passed ${contentMode}`);
@@ -25307,7 +25307,7 @@ var require_sonic_boom = __commonJS({
           }
         }
         if (this._fsync) {
-          fs5.fsyncSync(this.fd);
+          fs6.fsyncSync(this.fd);
         }
         const len = this._len;
         if (this._reopening) {
@@ -25359,7 +25359,7 @@ var require_sonic_boom = __commonJS({
       sonic._asyncDrainScheduled = false;
       sonic.emit("drain");
     }
-    inherits(SonicBoom, EventEmitter);
+    inherits(SonicBoom, EventEmitter2);
     function mergeBuf(bufs, len) {
       if (bufs.length === 0) {
         return kEmptyBuffer;
@@ -25421,7 +25421,7 @@ var require_sonic_boom = __commonJS({
       const onDrain = () => {
         if (!this._fsync) {
           try {
-            fs5.fsync(this.fd, (err) => {
+            fs6.fsync(this.fd, (err) => {
               this._flushPending = false;
               cb(err);
             });
@@ -25523,7 +25523,7 @@ var require_sonic_boom = __commonJS({
       const fd = this.fd;
       this.once("ready", () => {
         if (fd !== this.fd) {
-          fs5.close(fd, (err) => {
+          fs6.close(fd, (err) => {
             if (err) {
               return this.emit("error", err);
             }
@@ -25572,7 +25572,7 @@ var require_sonic_boom = __commonJS({
           buf = this._bufs[0];
         }
         try {
-          const n = Buffer.isBuffer(buf) ? fs5.writeSync(this.fd, buf) : fs5.writeSync(this.fd, buf, "utf8");
+          const n = Buffer.isBuffer(buf) ? fs6.writeSync(this.fd, buf) : fs6.writeSync(this.fd, buf, "utf8");
           const releasedBufObj = releaseWritingBuf(buf, this._len, n);
           buf = releasedBufObj.writingBuf;
           this._len = releasedBufObj.len;
@@ -25588,7 +25588,7 @@ var require_sonic_boom = __commonJS({
         }
       }
       try {
-        fs5.fsyncSync(this.fd);
+        fs6.fsyncSync(this.fd);
       } catch {
       }
     }
@@ -25609,7 +25609,7 @@ var require_sonic_boom = __commonJS({
           buf = mergeBuf(this._bufs[0], this._lens[0]);
         }
         try {
-          const n = fs5.writeSync(this.fd, buf);
+          const n = fs6.writeSync(this.fd, buf);
           buf = buf.subarray(n);
           this._len = Math.max(this._len - n, 0);
           if (buf.length <= 0) {
@@ -25637,13 +25637,13 @@ var require_sonic_boom = __commonJS({
       this._writingBuf = this._writingBuf.length ? this._writingBuf : this._bufs.shift() || "";
       if (this.sync) {
         try {
-          const written = Buffer.isBuffer(this._writingBuf) ? fs5.writeSync(this.fd, this._writingBuf) : fs5.writeSync(this.fd, this._writingBuf, "utf8");
+          const written = Buffer.isBuffer(this._writingBuf) ? fs6.writeSync(this.fd, this._writingBuf) : fs6.writeSync(this.fd, this._writingBuf, "utf8");
           release(null, written);
         } catch (err) {
           release(err);
         }
       } else {
-        fs5.write(this.fd, this._writingBuf, release);
+        fs6.write(this.fd, this._writingBuf, release);
       }
     }
     function actualWriteBuffer() {
@@ -25652,7 +25652,7 @@ var require_sonic_boom = __commonJS({
       this._writingBuf = this._writingBuf.length ? this._writingBuf : mergeBuf(this._bufs.shift(), this._lens.shift());
       if (this.sync) {
         try {
-          const written = fs5.writeSync(this.fd, this._writingBuf);
+          const written = fs6.writeSync(this.fd, this._writingBuf);
           release(null, written);
         } catch (err) {
           release(err);
@@ -25661,7 +25661,7 @@ var require_sonic_boom = __commonJS({
         if (kCopyBuffer) {
           this._writingBuf = Buffer.from(this._writingBuf);
         }
-        fs5.write(this.fd, this._writingBuf, release);
+        fs6.write(this.fd, this._writingBuf, release);
       }
     }
     function actualClose(sonic) {
@@ -25677,12 +25677,12 @@ var require_sonic_boom = __commonJS({
       sonic._lens = [];
       assert2(typeof sonic.fd === "number", `sonic.fd must be a number, got ${typeof sonic.fd}`);
       try {
-        fs5.fsync(sonic.fd, closeWrapped);
+        fs6.fsync(sonic.fd, closeWrapped);
       } catch {
       }
       function closeWrapped() {
         if (sonic.fd !== 1 && sonic.fd !== 2) {
-          fs5.close(sonic.fd, done);
+          fs6.close(sonic.fd, done);
         } else {
           done();
         }
@@ -25937,7 +25937,7 @@ var require_thread_stream = __commonJS({
   "../../node_modules/.pnpm/thread-stream@3.1.0/node_modules/thread-stream/index.js"(exports, module) {
     "use strict";
     var { version: version3 } = require_package();
-    var { EventEmitter } = __require("events");
+    var { EventEmitter: EventEmitter2 } = __require("events");
     var { Worker } = __require("worker_threads");
     var { join } = __require("path");
     var { pathToFileURL } = __require("url");
@@ -26093,7 +26093,7 @@ var require_thread_stream = __commonJS({
       stream.worker.off("exit", onWorkerExit);
       destroy(stream, code !== 0 ? new Error("the worker thread exited") : null);
     }
-    var ThreadStream = class extends EventEmitter {
+    var ThreadStream = class extends EventEmitter2 {
       constructor(opts = {}) {
         super();
         if (opts.bufferSize < 4) {
@@ -27050,7 +27050,7 @@ var require_meta = __commonJS({
 var require_proto = __commonJS({
   "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/lib/proto.js"(exports, module) {
     "use strict";
-    var { EventEmitter } = __require("node:events");
+    var { EventEmitter: EventEmitter2 } = __require("node:events");
     var {
       lsCacheSym,
       levelValSym,
@@ -27132,7 +27132,7 @@ var require_proto = __commonJS({
       [getLevelSym]: getLevel,
       [setLevelSym]: setLevel
     };
-    Object.setPrototypeOf(prototype, EventEmitter.prototype);
+    Object.setPrototypeOf(prototype, EventEmitter2.prototype);
     module.exports = function() {
       return Object.create(prototype);
     };
@@ -28046,16 +28046,16 @@ var require_pino = __commonJS({
   "../../node_modules/.pnpm/pino@9.14.0/node_modules/pino/pino.js"(exports, module) {
     function pinoBundlerAbsolutePath(p) {
       try {
-        const path5 = __require("path");
+        const path6 = __require("path");
         const outputDir = "C:\\Users\\User\\OneDrive\\Desktop\\amjaad-libya-shop-system\\artifacts\\api-server\\dist";
-        return path5.resolve(outputDir, p.replace(/^\.\//, ""));
+        return path6.resolve(outputDir, p.replace(/^\.\//, ""));
       } catch (e) {
         const f = new Function("p", "return new URL(p, import.meta.url).pathname");
         return f(p);
       }
     }
     globalThis.__bundlerPathsOverrides = { ...globalThis.__bundlerPathsOverrides || {}, "thread-stream-worker": pinoBundlerAbsolutePath("./thread-stream-worker.mjs"), "pino-worker": pinoBundlerAbsolutePath("./pino-worker.mjs"), "pino/file": pinoBundlerAbsolutePath("./pino-file.mjs"), "pino-pretty": pinoBundlerAbsolutePath("./pino-pretty.mjs") };
-    var os2 = __require("node:os");
+    var os3 = __require("node:os");
     var stdSerializers = require_pino_std_serializers();
     var caller = require_caller();
     var redaction = require_redaction();
@@ -28102,7 +28102,7 @@ var require_pino = __commonJS({
     } = symbols;
     var { epochTime, nullTime } = time3;
     var { pid } = process;
-    var hostname2 = os2.hostname();
+    var hostname2 = os3.hostname();
     var defaultErrorSerializer = stdSerializers.err;
     var defaultOptions = {
       level: "info",
@@ -30561,14 +30561,14 @@ var require_buffer_equal_constant_time = __commonJS({
 var require_jwa = __commonJS({
   "../../node_modules/.pnpm/jwa@2.0.1/node_modules/jwa/index.js"(exports, module) {
     var Buffer2 = require_safe_buffer().Buffer;
-    var crypto3 = __require("crypto");
+    var crypto4 = __require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
     var util3 = __require("util");
     var MSG_INVALID_ALGORITHM = '"%s" is not a valid algorithm.\n  Supported algorithms are:\n  "HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512" and "none".';
     var MSG_INVALID_SECRET = "secret must be a string or buffer";
     var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
     var MSG_INVALID_SIGNER_KEY = "key must be a string, a buffer or an object";
-    var supportsKeyObjects = typeof crypto3.createPublicKey === "function";
+    var supportsKeyObjects = typeof crypto4.createPublicKey === "function";
     if (supportsKeyObjects) {
       MSG_INVALID_VERIFIER_KEY += " or a KeyObject";
       MSG_INVALID_SECRET += "or a KeyObject";
@@ -30658,17 +30658,17 @@ var require_jwa = __commonJS({
       return function sign(thing, secret) {
         checkIsSecretKey(secret);
         thing = normalizeInput(thing);
-        var hmac = crypto3.createHmac("sha" + bits, secret);
+        var hmac = crypto4.createHmac("sha" + bits, secret);
         var sig = (hmac.update(thing), hmac.digest("base64"));
         return fromBase64(sig);
       };
     }
     var bufferEqual;
-    var timingSafeEqual = "timingSafeEqual" in crypto3 ? function timingSafeEqual2(a, b) {
+    var timingSafeEqual = "timingSafeEqual" in crypto4 ? function timingSafeEqual2(a, b) {
       if (a.byteLength !== b.byteLength) {
         return false;
       }
-      return crypto3.timingSafeEqual(a, b);
+      return crypto4.timingSafeEqual(a, b);
     } : function timingSafeEqual2(a, b) {
       if (!bufferEqual) {
         bufferEqual = require_buffer_equal_constant_time();
@@ -30685,7 +30685,7 @@ var require_jwa = __commonJS({
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto3.createSign("RSA-SHA" + bits);
+        var signer = crypto4.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign(privateKey, "base64"));
         return fromBase64(sig);
       };
@@ -30695,7 +30695,7 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto3.createVerify("RSA-SHA" + bits);
+        var verifier = crypto4.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify(publicKey, signature, "base64");
       };
@@ -30704,11 +30704,11 @@ var require_jwa = __commonJS({
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto3.createSign("RSA-SHA" + bits);
+        var signer = crypto4.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign({
           key: privateKey,
-          padding: crypto3.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto3.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto4.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto4.constants.RSA_PSS_SALTLEN_DIGEST
         }, "base64"));
         return fromBase64(sig);
       };
@@ -30718,12 +30718,12 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto3.createVerify("RSA-SHA" + bits);
+        var verifier = crypto4.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify({
           key: publicKey,
-          padding: crypto3.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto3.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto4.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto4.constants.RSA_PSS_SALTLEN_DIGEST
         }, signature, "base64");
       };
     }
@@ -34003,12 +34003,12 @@ var require_jsonwebtoken = __commonJS({
 });
 
 // src/app.ts
-var import_express25 = __toESM(require_express2(), 1);
+var import_express27 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_pino_http = __toESM(require_logger(), 1);
 
 // src/routes/index.ts
-var import_express24 = __toESM(require_express2(), 1);
+var import_express26 = __toESM(require_express2(), 1);
 
 // src/routes/health.ts
 var import_express = __toESM(require_express2(), 1);
@@ -34491,8 +34491,8 @@ function getErrorMap() {
 
 // ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path5, errorMaps, issueData } = params;
-  const fullPath = [...path5, ...issueData.path || []];
+  const { data, path: path6, errorMaps, issueData } = params;
+  const fullPath = [...path6, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -34608,11 +34608,11 @@ var errorUtil;
 
 // ../../node_modules/.pnpm/zod@3.25.76/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path5, key) {
+  constructor(parent, value, path6, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path5;
+    this._path = path6;
     this._key = key;
   }
   get path() {
@@ -39148,10 +39148,10 @@ var PgEnumColumn = class extends PgColumn {
 // ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/subquery.js
 var Subquery = class {
   static [entityKind] = "Subquery";
-  constructor(sql3, fields, alias, isWith = false, usedTables = []) {
+  constructor(sql4, fields, alias, isWith = false, usedTables = []) {
     this._ = {
       brand: "Subquery",
-      sql: sql3,
+      sql: sql4,
       selectedFields: fields,
       alias,
       isWith,
@@ -39673,7 +39673,7 @@ Subquery.prototype.getSQL = function() {
 function mapResultRow(columns, row, joinsNotNullableMap) {
   const nullifyMap = {};
   const result = columns.reduce(
-    (result2, { path: path5, field }, columnIndex) => {
+    (result2, { path: path6, field }, columnIndex) => {
       let decoder;
       if (is(field, Column)) {
         decoder = field;
@@ -39685,8 +39685,8 @@ function mapResultRow(columns, row, joinsNotNullableMap) {
         decoder = field.sql.decoder;
       }
       let node = result2;
-      for (const [pathChunkIndex, pathChunk] of path5.entries()) {
-        if (pathChunkIndex < path5.length - 1) {
+      for (const [pathChunkIndex, pathChunk] of path6.entries()) {
+        if (pathChunkIndex < path6.length - 1) {
           if (!(pathChunk in node)) {
             node[pathChunk] = {};
           }
@@ -39694,8 +39694,8 @@ function mapResultRow(columns, row, joinsNotNullableMap) {
         } else {
           const rawValue = row[columnIndex];
           const value = node[pathChunk] = rawValue === null ? null : decoder.mapFromDriverValue(rawValue);
-          if (joinsNotNullableMap && is(field, Column) && path5.length === 2) {
-            const objectName = path5[0];
+          if (joinsNotNullableMap && is(field, Column) && path6.length === 2) {
+            const objectName = path6[0];
             if (!(objectName in nullifyMap)) {
               nullifyMap[objectName] = value === null ? getTableName(field.table) : false;
             } else if (typeof nullifyMap[objectName] === "string" && nullifyMap[objectName] !== getTableName(field.table)) {
@@ -43586,8 +43586,8 @@ var NoopCache = class extends Cache {
   async onMutate(_params) {
   }
 };
-async function hashQuery(sql3, params) {
-  const dataToHash = `${sql3}-${JSON.stringify(params)}`;
+async function hashQuery(sql4, params) {
+  const dataToHash = `${sql4}-${JSON.stringify(params)}`;
   const encoder = new TextEncoder();
   const data = encoder.encode(dataToHash);
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
@@ -43771,8 +43771,8 @@ var SQLiteSession = class {
   values(query4) {
     return this.prepareOneTimeQuery(this.dialect.sqlToQuery(query4), void 0, "run", false).values();
   }
-  async count(sql3) {
-    const result = await this.values(sql3);
+  async count(sql4) {
+    const result = await this.values(sql4);
     return result[0][0];
   }
   /** @internal */
@@ -44123,6 +44123,8 @@ __export(sqlite_schema_exports, {
   invoiceReturnItemsTable: () => invoiceReturnItemsTable,
   invoiceReturnsTable: () => invoiceReturnsTable,
   invoicesTable: () => invoicesTable,
+  mobileDevicesTable: () => mobileDevicesTable,
+  mobilePrintJobsTable: () => mobilePrintJobsTable,
   parkedSalesTable: () => parkedSalesTable,
   payslipLinesTable: () => payslipLinesTable,
   posCashMovesTable: () => posCashMovesTable,
@@ -44825,10 +44827,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path5) {
-  if (!path5)
+function getElementAtPath(obj, path6) {
+  if (!path6)
     return obj;
-  return path5.reduce((acc, key) => acc?.[key], obj);
+  return path6.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -45148,11 +45150,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path5, issues) {
+function prefixIssues(path6, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path5);
+    iss.path.unshift(path6);
     return iss;
   });
 }
@@ -45289,7 +45291,7 @@ function treeifyError(error40, _mapper) {
     return issue2.message;
   };
   const result = { errors: [] };
-  const processError = (error41, path5 = []) => {
+  const processError = (error41, path6 = []) => {
     var _a, _b;
     for (const issue2 of error41.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
@@ -45299,7 +45301,7 @@ function treeifyError(error40, _mapper) {
       } else if (issue2.code === "invalid_element") {
         processError({ issues: issue2.issues }, issue2.path);
       } else {
-        const fullpath = [...path5, ...issue2.path];
+        const fullpath = [...path6, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -45329,9 +45331,9 @@ function treeifyError(error40, _mapper) {
   processError(error40);
   return result;
 }
-function toDotPath(path5) {
+function toDotPath(path6) {
   const segs = [];
-  for (const seg of path5) {
+  for (const seg of path6) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -55836,7 +55838,8 @@ var invoicesTable = sqliteTable("invoices", {
   taxLyd: real("tax_lyd").notNull().default(0),
   dueDate: text("due_date"),
   sessionId: integer("session_id"),
-  vaultId: integer("vault_id")
+  vaultId: integer("vault_id"),
+  warehouseId: integer("warehouse_id").notNull().default(1)
 });
 var invoiceItemsTable = sqliteTable("invoice_items", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55946,7 +55949,8 @@ var stockMovementsTable = sqliteTable("stock_movements", {
   refType: text("ref_type"),
   refId: integer("ref_id"),
   createdBy: text("created_by").notNull().default(""),
-  note: text("note").notNull().default("")
+  note: text("note").notNull().default(""),
+  warehouseId: integer("warehouse_id").notNull().default(1)
 });
 var productPriceTiersTable = sqliteTable("product_price_tiers", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -55973,7 +55977,8 @@ var purchasesTable = sqliteTable("purchases", {
   returnedLyd: real("returned_lyd").notNull().default(0),
   returnedUsd: real("returned_usd").notNull().default(0),
   taxLyd: real("tax_lyd").notNull().default(0),
-  vaultId: integer("vault_id")
+  vaultId: integer("vault_id"),
+  warehouseId: integer("warehouse_id").notNull().default(1)
 });
 var purchaseItemsTable = sqliteTable("purchase_items", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -56078,6 +56083,11 @@ var companySettingsTable = sqliteTable("company_settings", {
   tax_rate: real("tax_rate").notNull().default(0),
   backup_dir: text("backup_dir").notNull().default(""),
   backup_keep_days: integer("backup_keep_days").notNull().default(30),
+  mobile_lan_enabled: integer("mobile_lan_enabled").notNull().default(0),
+  mobile_lan_port: integer("mobile_lan_port").notNull().default(38492),
+  mobile_remote_url: text("mobile_remote_url").notNull().default(""),
+  mobile_tunnel_enabled: integer("mobile_tunnel_enabled").notNull().default(0),
+  mobile_tunnel_token: text("mobile_tunnel_token").notNull().default(""),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull()
 });
@@ -56138,6 +56148,7 @@ var stocktakingSessionsTable = sqliteTable("stocktaking_sessions", {
   type: text("type").notNull().default("periodic"),
   // annual, monthly, periodic, category, custom
   category: text("category").notNull().default("all"),
+  warehouseId: integer("warehouse_id").notNull().default(1),
   status: text("status").notNull().default("in_progress"),
   // in_progress, completed, cancelled
   notes: text("notes").notNull().default(""),
@@ -56214,6 +56225,7 @@ var stockScrapsTable = sqliteTable("stock_scraps", {
   notes: text("notes").notNull().default(""),
   approvedBy: text("approved_by").notNull().default(""),
   expenseId: integer("expense_id").references(() => expensesTable.id),
+  warehouseId: integer("warehouse_id").notNull().default(1),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
 });
 
@@ -56333,6 +56345,30 @@ var stockTransferItemsTable = sqliteTable("stock_transfer_items", {
   quantity: real("quantity").notNull().default(1),
   unitCostLyd: real("unit_cost_lyd").notNull().default(0),
   notes: text("notes").notNull().default("")
+});
+
+// ../../lib/db/src/sqlite-schema/mobile.ts
+var mobileDevicesTable = sqliteTable("mobile_devices", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  deviceName: text("device_name").notNull(),
+  role: text("role").notNull().default("salesman"),
+  userId: integer("user_id", { mode: "number" }).notNull().references(() => usersTable.id, { onDelete: "cascade" }),
+  tokenId: text("token_id").notNull().unique(),
+  permissionsJson: text("permissions_json").notNull().default("[]"),
+  lastSeenAt: text("last_seen_at"),
+  lastIp: text("last_ip").notNull().default(""),
+  revokedAt: text("revoked_at"),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+});
+var mobilePrintJobsTable = sqliteTable("mobile_print_jobs", {
+  id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  invoiceId: integer("invoice_id", { mode: "number" }).notNull().references(() => invoicesTable.id, { onDelete: "cascade" }),
+  requestedBy: text("requested_by").notNull().default(""),
+  deviceName: text("device_name").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  errorMessage: text("error_message").notNull().default(""),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  completedAt: text("completed_at")
 });
 
 // ../../lib/db/src/index.ts
@@ -57172,7 +57208,52 @@ var MIGRATIONS = [
   "CREATE INDEX IF NOT EXISTS idx_stock_movements_created ON stock_movements(created_at DESC);",
   "CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);",
   "CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(preferred_supplier_id);",
-  "CREATE INDEX IF NOT EXISTS idx_purchase_items_product ON purchase_items(product_id);"
+  "CREATE INDEX IF NOT EXISTS idx_purchase_items_product ON purchase_items(product_id);",
+  // Mobile Android POS + Live Companion tables & settings columns
+  "ALTER TABLE company_settings ADD COLUMN mobile_lan_enabled INTEGER NOT NULL DEFAULT 0;",
+  "ALTER TABLE company_settings ADD COLUMN mobile_lan_port INTEGER NOT NULL DEFAULT 38492;",
+  "ALTER TABLE company_settings ADD COLUMN mobile_remote_url TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_enabled INTEGER NOT NULL DEFAULT 0;",
+  "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_token TEXT NOT NULL DEFAULT '';",
+  `CREATE TABLE IF NOT EXISTS mobile_devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'salesman',
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_id TEXT NOT NULL UNIQUE,
+    permissions_json TEXT NOT NULL DEFAULT '[]',
+    last_seen_at TEXT,
+    last_ip TEXT NOT NULL DEFAULT '',
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_mobile_devices_token ON mobile_devices(token_id);",
+  `CREATE TABLE IF NOT EXISTS mobile_print_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    requested_by TEXT NOT NULL DEFAULT '',
+    device_name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    error_message TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TEXT
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_mobile_print_jobs_status ON mobile_print_jobs(status, id);",
+  // Multi-Warehouse Stock Attribution & Shop #1 Backfill
+  "ALTER TABLE invoices ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE purchases ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE stock_scraps ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE stock_movements ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE stocktaking_sessions ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "CREATE INDEX IF NOT EXISTS idx_invoices_warehouse ON invoices(warehouse_id);",
+  "CREATE INDEX IF NOT EXISTS idx_purchases_warehouse ON purchases(warehouse_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_scraps_warehouse ON stock_scraps(warehouse_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_movements_warehouse ON stock_movements(warehouse_id, product_id, id);",
+  "CREATE INDEX IF NOT EXISTS idx_stocktaking_sessions_warehouse ON stocktaking_sessions(warehouse_id);",
+  `INSERT OR IGNORE INTO warehouse_stock (warehouse_id, product_id, stock, min_stock, max_stock)
+   SELECT 1, p.id, p.stock, p.min_stock, COALESCE(p.max_stock, 100)
+   FROM products p
+   WHERE NOT EXISTS (SELECT 1 FROM warehouse_stock ws WHERE ws.product_id = p.id);`
 ];
 async function backfillLegacyReturns() {
   const legacy = await sqliteClient.execute(`
@@ -57312,8 +57393,8 @@ async function initAuthSecret() {
   });
   JWT_SECRET = generated;
 }
-function signToken(payload) {
-  return import_jsonwebtoken.default.sign(payload, JWT_SECRET, { expiresIn: "7d" });
+function signToken(payload, expiresIn = "7d") {
+  return import_jsonwebtoken.default.sign(payload, JWT_SECRET, { expiresIn });
 }
 function parsePermissions(raw) {
   try {
@@ -57342,11 +57423,31 @@ async function requireAuth(req, res, next) {
       res.status(401).json({ error: "\u0627\u0644\u062D\u0633\u0627\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
       return;
     }
+    let effectiveRole = user.role;
+    let effectivePermissions = parsePermissions(user.permissions);
+    if (payload.tokenId) {
+      const [device] = await db.select().from(mobileDevicesTable).where(eq(mobileDevicesTable.tokenId, String(payload.tokenId)));
+      if (!device || device.revokedAt) {
+        res.status(401).json({ error: "\u062A\u0645 \u0625\u0644\u063A\u0627\u0621 \u0635\u0644\u0627\u062D\u064A\u0629 \u0647\u0630\u0627 \u0627\u0644\u0647\u0627\u062A\u0641 \u0645\u0646 \u0627\u0644\u0625\u062F\u0627\u0631\u0629" });
+        return;
+      }
+      effectiveRole = device.role === "admin" ? user.role : "user";
+      effectivePermissions = device.role === "admin" ? parsePermissions(user.permissions) : parsePermissions(device.permissionsJson);
+      const clientIp = req.ip || "";
+      void db.update(mobileDevicesTable).set({
+        lastSeenAt: (/* @__PURE__ */ new Date()).toISOString(),
+        lastIp: clientIp.slice(0, 64)
+      }).where(eq(mobileDevicesTable.id, device.id)).catch(() => {
+      });
+    }
     req.user = {
       userId: user.id,
       username: user.username,
-      role: user.role,
-      permissions: parsePermissions(user.permissions)
+      role: effectiveRole,
+      permissions: effectivePermissions,
+      deviceId: payload.deviceId,
+      tokenId: payload.tokenId,
+      deviceName: payload.deviceName
     };
     next();
   } catch (err) {
@@ -57383,9 +57484,54 @@ function requirePermission(...permissions) {
   };
 }
 
+// src/lib/rateLimit.ts
+var buckets = /* @__PURE__ */ new Map();
+var WINDOW_MS = 5 * 60 * 1e3;
+var LOCK_MS = 5 * 60 * 1e3;
+var MAX_FAILURES = 8;
+function checkLoginRateLimit(key) {
+  const now = Date.now();
+  const entry = buckets.get(key);
+  if (!entry) return { allowed: true, retryAfterSec: 0 };
+  if (entry.lockedUntilMs > now) {
+    return {
+      allowed: false,
+      retryAfterSec: Math.max(1, Math.ceil((entry.lockedUntilMs - now) / 1e3))
+    };
+  }
+  if (now - entry.windowStartMs > WINDOW_MS) {
+    buckets.delete(key);
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+function recordFailedLogin(key) {
+  const now = Date.now();
+  const existing = buckets.get(key);
+  if (!existing || now - existing.windowStartMs > WINDOW_MS) {
+    buckets.set(key, { failures: 1, lockedUntilMs: 0, windowStartMs: now });
+    return;
+  }
+  existing.failures += 1;
+  if (existing.failures >= MAX_FAILURES) {
+    existing.lockedUntilMs = now + LOCK_MS;
+  }
+}
+function clearFailedLogins(key) {
+  buckets.delete(key);
+}
+
 // src/routes/auth.ts
 var router2 = (0, import_express2.Router)();
 router2.post("/auth/login", async (req, res) => {
+  const ipKey = `login:${(req.ip || req.socket?.remoteAddress || "local").replace("::ffff:", "")}`;
+  const limit = checkLoginRateLimit(ipKey);
+  if (!limit.allowed) {
+    res.status(429).json({
+      error: `\u062A\u0645 \u062A\u062C\u0627\u0648\u0632 \u0639\u062F\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0627\u0644\u062E\u0627\u0637\u0626\u0629\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${Math.ceil(limit.retryAfterSec / 60)} \u062F\u0642\u064A\u0642\u0629`
+    });
+    return;
+  }
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });
@@ -57395,20 +57541,25 @@ router2.post("/auth/login", async (req, res) => {
   try {
     const user = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
     if (!user[0]) {
+      recordFailedLogin(ipKey);
       res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
       return;
     }
     const valid = await bcryptjs_default.compare(password, user[0].passwordHash);
     if (!valid) {
+      recordFailedLogin(ipKey);
       res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
       return;
     }
+    clearFailedLogins(ipKey);
     const permissions = JSON.parse(user[0].permissions || "[]");
+    const maxDiscountPct = Number(user[0].maxDiscountPct ?? 0);
     const payload = {
       userId: user[0].id,
       username: user[0].username,
       role: user[0].role,
-      permissions
+      permissions,
+      maxDiscountPct
     };
     const token = signToken(payload);
     res.json({
@@ -57417,7 +57568,8 @@ router2.post("/auth/login", async (req, res) => {
         id: user[0].id,
         username: user[0].username,
         role: user[0].role,
-        permissions
+        permissions,
+        maxDiscountPct
       }
     });
   } catch (err) {
@@ -57425,7 +57577,19 @@ router2.post("/auth/login", async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router2.get("/auth/me", requireAuth, (req, res) => {
+router2.get("/auth/me", requireAuth, async (req, res) => {
+  if (req.user?.userId) {
+    const [row] = await db.select({ maxDiscountPct: usersTable.maxDiscountPct, permissions: usersTable.permissions, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, req.user.userId)).limit(1);
+    if (row) {
+      res.json({
+        ...req.user,
+        role: row.role,
+        permissions: JSON.parse(row.permissions || "[]"),
+        maxDiscountPct: Number(row.maxDiscountPct ?? 0)
+      });
+      return;
+    }
+  }
   res.json(req.user);
 });
 var auth_default = router2;
@@ -57436,7 +57600,44 @@ var import_express4 = __toESM(require_express2(), 1);
 // src/routes/customers.ts
 var import_express3 = __toESM(require_express2(), 1);
 
+// src/lib/liveBus.ts
+import { EventEmitter } from "events";
+var LiveEventBus = class extends EventEmitter {
+  seq = 1;
+  recent = [];
+  maxRecent = 50;
+  publish(input) {
+    const evt = {
+      id: this.seq++,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+      ...input
+    };
+    this.recent.unshift(evt);
+    if (this.recent.length > this.maxRecent) {
+      this.recent.length = this.maxRecent;
+    }
+    this.emit("event", evt);
+    return evt;
+  }
+  getRecent(limit = 30, includeOwnerOnly = true) {
+    const filtered = includeOwnerOnly ? this.recent : this.recent.filter((e) => !e.ownerOnly);
+    return filtered.slice(0, limit);
+  }
+};
+var liveBus = new LiveEventBus();
+liveBus.setMaxListeners(100);
+function emitLiveEvent(input) {
+  return liveBus.publish(input);
+}
+
 // src/audit.ts
+function inferSeverity(action) {
+  const act = action.toLowerCase();
+  if (act.includes("delete") || act.includes("void") || act.includes("restore")) return "critical";
+  if (act.includes("return") || act.includes("scrap") || act.includes("override") || act.includes("rate")) return "warning";
+  if (act.includes("create") || act.includes("sale") || act.includes("pay") || act.includes("open")) return "success";
+  return "info";
+}
 async function logAudit(entry) {
   try {
     await db.insert(auditLogsTable).values({
@@ -57447,6 +57648,21 @@ async function logAudit(entry) {
       entityId: entry.entityId ?? null,
       description: entry.description,
       metadata: entry.metadata ? JSON.stringify(entry.metadata) : null
+    });
+    const amountVal = typeof entry.metadata?.totalLyd === "number" ? entry.metadata.totalLyd : typeof entry.metadata?.amountLyd === "number" ? entry.metadata.amountLyd : void 0;
+    const rateVal = entry.action === "exchange_rate_changed" && typeof entry.metadata?.to === "number" ? entry.metadata.to : void 0;
+    emitLiveEvent({
+      type: entry.action,
+      severity: inferSeverity(entry.action),
+      title: entry.description.slice(0, 72),
+      description: entry.description,
+      amountLyd: amountVal,
+      newUsdRate: rateVal,
+      actor: entry.username || "\u0627\u0644\u0646\u0638\u0627\u0645",
+      sourceDevice: entry.metadata?.sourceDevice === "mobile" ? "mobile" : "pc",
+      entityType: entry.entityType,
+      entityId: entry.entityId,
+      ownerOnly: entry.entityType === "finance" || entry.entityType === "vault" || entry.entityType === "salary"
     });
   } catch {
   }
@@ -58157,7 +58373,7 @@ router3.get("/customers/:id/statement", requireAuth, async (req, res) => {
     const [custRes, invRows, retRows, payRows] = await Promise.all([
       sqliteClient.execute({ sql: "SELECT * FROM customers WHERE id = ?", args: [id] }),
       sqliteClient.execute({
-        sql: "SELECT id, created_at, total_lyd, paid_lyd, status, type FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
+        sql: "SELECT id, created_at, total_lyd, paid_lyd, returned_lyd, refunded_lyd, status, type FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
         args: [id]
       }),
       sqliteClient.execute({
@@ -58188,16 +58404,17 @@ router3.get("/customers/:id/statement", requireAuth, async (req, res) => {
       let desc2 = "";
       let docNum = "";
       if (ev.type === "INVOICE") {
-        debit = Number(ev.row.total_lyd || 0);
-        credit = Number(ev.row.paid_lyd || 0);
+        debit = Number(ev.row.total_lyd || 0) + Number(ev.row.returned_lyd || 0);
+        credit = Number(ev.row.paid_lyd || 0) + Number(ev.row.refunded_lyd || 0);
         docNum = `INV-${ev.row.id}`;
         desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0628\u064A\u0639\u0627\u062A #${ev.row.id}${credit > 0 ? ` (\u0645\u062F\u0641\u0648\u0639 \u0646\u0642\u062F\u0627\u064B: ${credit.toFixed(2)} \u062F.\u0644)` : ""}`;
         runningBalance += debit - credit;
       } else if (ev.type === "RETURN") {
         credit = Number(ev.row.value_lyd || 0);
+        debit = Number(ev.row.refund_lyd || 0);
         docNum = `RET-${ev.row.id}`;
-        desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0628\u064A\u0639\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.invoice_id}`;
-        runningBalance -= credit;
+        desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0628\u064A\u0639\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.invoice_id}${debit > 0 ? ` (\u0645\u0633\u062A\u0631\u062F \u0646\u0642\u062F\u0627\u064B: ${debit.toFixed(2)} \u062F.\u0644)` : ""}`;
+        runningBalance += debit - credit;
       } else if (ev.type === "PAYMENT") {
         credit = Number(ev.row.amount_lyd || 0);
         docNum = `PAY-${ev.row.id}`;
@@ -58236,6 +58453,172 @@ router3.get("/customers/:id/statement", requireAuth, async (req, res) => {
   }
 });
 var customers_default = router3;
+
+// src/lib/stockLedger.ts
+function stockMovement(opts) {
+  const absChange = Math.abs(Number(opts.change) || 0);
+  const changeExpr = opts.reason === "transfer_out" ? sql`${-absChange}` : opts.reason === "transfer_in" ? sql`${absChange}` : sql`(SELECT stock FROM products WHERE id = ${opts.productId}) - COALESCE((SELECT stock_after FROM stock_movements WHERE product_id = ${opts.productId} ORDER BY id DESC LIMIT 1), 0)`;
+  const stockAfterExpr = opts.reason === "transfer_out" ? sql`MAX(0, (SELECT stock FROM products WHERE id = ${opts.productId}) - ${absChange})` : sql`(SELECT stock FROM products WHERE id = ${opts.productId})`;
+  return db.insert(stockMovementsTable).values({
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    productId: opts.productId,
+    warehouseId: opts.warehouseId ?? 1,
+    change: changeExpr,
+    stockAfter: stockAfterExpr,
+    reason: opts.reason,
+    refType: opts.refType ?? null,
+    refId: opts.refId ?? null,
+    createdBy: opts.createdBy ?? "",
+    note: opts.note ?? ""
+  });
+}
+
+// src/lib/warehouseStock.ts
+async function resolveWarehouse(rawWarehouseId, opts) {
+  const hasExplicit = rawWarehouseId !== void 0 && rawWarehouseId !== null && String(rawWarehouseId).trim() !== "";
+  const id = hasExplicit ? Number(rawWarehouseId) : 1;
+  if (!Number.isInteger(id) || id <= 0) {
+    return { error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u062E\u0632\u0646 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D", status: 400 };
+  }
+  const [warehouse] = await db.select().from(warehousesTable).where(eq(warehousesTable.id, id));
+  if (!warehouse) {
+    return { error: `\u0627\u0644\u0645\u062E\u0632\u0646 \u0631\u0642\u0645 #${id} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F`, status: 404 };
+  }
+  const requireActive = opts?.requireActive !== false;
+  if (requireActive && Number(warehouse.isActive) !== 1 && Number(warehouse.isDefault) !== 1) {
+    return { error: `\u0627\u0644\u0645\u062E\u0632\u0646 "${warehouse.name}" \u0645\u0639\u0637\u0651\u0644 \u0648\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0646\u0641\u064A\u0630 \u062D\u0631\u0643\u0627\u062A \u0645\u062E\u0632\u0646\u064A\u0629 \u0639\u0644\u064A\u0647`, status: 400 };
+  }
+  return { warehouse };
+}
+function adjustWarehouseStock(warehouseId, productId, delta, opts) {
+  const safeInitStock = Math.max(0, delta);
+  return db.insert(warehouseStockTable).values({
+    warehouseId,
+    productId,
+    stock: safeInitStock,
+    minStock: opts?.minStock !== void 0 ? opts.minStock : sql`COALESCE((SELECT min_stock FROM products WHERE id = ${productId}), 5)`,
+    maxStock: opts?.maxStock !== void 0 && opts.maxStock !== null ? opts.maxStock : sql`COALESCE((SELECT max_stock FROM products WHERE id = ${productId}), 100)`,
+    locationRack: "",
+    updatedAt: sql`CURRENT_TIMESTAMP`
+  }).onConflictDoUpdate({
+    target: [warehouseStockTable.warehouseId, warehouseStockTable.productId],
+    set: {
+      stock: sql`MAX(0, ${warehouseStockTable.stock} + ${delta})`,
+      updatedAt: sql`CURRENT_TIMESTAMP`
+    }
+  });
+}
+function syncProductTotalStock(productId, extraFields = {}) {
+  return db.update(productsTable).set({
+    ...extraFields,
+    stock: sql`COALESCE((SELECT SUM(stock) FROM warehouse_stock WHERE product_id = ${productId}), 0)`
+  }).where(eq(productsTable.id, productId));
+}
+function applyWarehouseStockDelta(opts) {
+  const whId = opts.warehouseId && opts.warehouseId > 0 ? opts.warehouseId : 1;
+  return [
+    adjustWarehouseStock(whId, opts.productId, opts.delta),
+    syncProductTotalStock(opts.productId, opts.extraProductFields),
+    stockMovement({
+      productId: opts.productId,
+      warehouseId: whId,
+      change: opts.delta,
+      reason: opts.reason,
+      refType: opts.refType,
+      refId: opts.refId,
+      createdBy: opts.createdBy,
+      note: opts.note
+    })
+  ];
+}
+async function getWarehouseStockMap(warehouseId, productIds) {
+  const rows = productIds && productIds.length > 0 ? await db.select({
+    productId: warehouseStockTable.productId,
+    stock: warehouseStockTable.stock
+  }).from(warehouseStockTable).where(
+    sql`${warehouseStockTable.warehouseId} = ${warehouseId} AND ${inArray(warehouseStockTable.productId, productIds)}`
+  ) : await db.select({
+    productId: warehouseStockTable.productId,
+    stock: warehouseStockTable.stock
+  }).from(warehouseStockTable).where(eq(warehouseStockTable.warehouseId, warehouseId));
+  return new Map(rows.map((r) => [Number(r.productId), Number(r.stock || 0)]));
+}
+async function getAllWarehouseStocksForProducts(productIds) {
+  const warehouses = await db.select().from(warehousesTable).orderBy(desc(warehousesTable.isDefault), asc(warehousesTable.id));
+  const stockRows = productIds ? productIds.length > 0 ? await db.select().from(warehouseStockTable).where(inArray(warehouseStockTable.productId, productIds)) : [] : await db.select().from(warehouseStockTable);
+  const cellMap = /* @__PURE__ */ new Map();
+  const productFallbackMin = /* @__PURE__ */ new Map();
+  const productFallbackMax = /* @__PURE__ */ new Map();
+  for (const row of stockRows) {
+    cellMap.set(`${row.warehouseId}:${row.productId}`, row);
+  }
+  if (productIds && productIds.length > 0) {
+    const prods = await db.select({ id: productsTable.id, minStock: productsTable.minStock, maxStock: productsTable.maxStock }).from(productsTable).where(inArray(productsTable.id, productIds));
+    for (const p of prods) {
+      productFallbackMin.set(p.id, Number(p.minStock ?? 5));
+      productFallbackMax.set(p.id, Number(p.maxStock ?? 100));
+    }
+  } else if (!productIds) {
+    const prods = await db.select({ id: productsTable.id, minStock: productsTable.minStock, maxStock: productsTable.maxStock }).from(productsTable);
+    for (const p of prods) {
+      productFallbackMin.set(p.id, Number(p.minStock ?? 5));
+      productFallbackMax.set(p.id, Number(p.maxStock ?? 100));
+    }
+  }
+  const targetIds = productIds ?? [...productFallbackMin.keys()];
+  const byProduct = /* @__PURE__ */ new Map();
+  for (const pid of targetIds) {
+    const defMin = productFallbackMin.get(pid) ?? 5;
+    const defMax = productFallbackMax.get(pid) ?? 100;
+    const entries = [];
+    for (const w of warehouses) {
+      const cell = cellMap.get(`${w.id}:${pid}`);
+      const stock = Number(cell?.stock ?? 0);
+      const isDefault = Number(w.isDefault) === 1 || w.id === 1;
+      const isActive = isDefault || Number(w.isActive) === 1;
+      if (!isActive && stock <= 0) continue;
+      entries.push({
+        warehouseId: w.id,
+        warehouseName: w.name,
+        code: w.code,
+        isDefault,
+        isActive,
+        stock,
+        minStock: Number(cell?.minStock ?? defMin),
+        maxStock: Number(cell?.maxStock ?? defMax),
+        locationRack: String(cell?.locationRack ?? "")
+      });
+    }
+    byProduct.set(pid, entries);
+  }
+  return { warehouses, byProduct, cellMap };
+}
+function computeProductWarehouseSplit(entries, totalStock, minStock) {
+  let shopStock = 0;
+  let externalStock = 0;
+  for (const e of entries) {
+    if (e.isDefault || e.warehouseId === 1) {
+      shopStock += Number(e.stock || 0);
+    } else {
+      externalStock += Number(e.stock || 0);
+    }
+  }
+  if (entries.length === 0) {
+    shopStock = totalStock;
+  }
+  const shopTransferNeeded = shopStock <= minStock && externalStock > 0;
+  const supplierReorderNeeded = totalStock <= minStock;
+  const warehouseAlerts = [];
+  if (shopTransferNeeded) warehouseAlerts.push("shop_transfer_needed");
+  if (supplierReorderNeeded) warehouseAlerts.push("supplier_reorder");
+  return {
+    shopStock,
+    externalStock,
+    shopTransferNeeded,
+    supplierReorderNeeded,
+    warehouseAlerts
+  };
+}
 
 // src/routes/dashboard.ts
 var router4 = (0, import_express4.Router)();
@@ -58323,14 +58706,43 @@ router4.get("/dashboard/top-products", requireAuth, async (req, res) => {
 });
 router4.get("/dashboard/low-stock", requireAuth, async (req, res) => {
   try {
-    const products = await db.select({
+    const allProducts = await db.select({
       id: productsTable.id,
       name: productsTable.name,
       category: productsTable.category,
+      unit: productsTable.unit,
+      barcode: productsTable.barcode,
       stock: productsTable.stock,
       minStock: productsTable.minStock
-    }).from(productsTable).where(sql`${productsTable.stock} <= ${productsTable.minStock}`).orderBy(productsTable.stock);
-    res.json(products);
+    }).from(productsTable).orderBy(productsTable.stock);
+    const { byProduct } = await getAllWarehouseStocksForProducts(
+      allProducts.map((p) => p.id)
+    );
+    const enriched = [];
+    for (const p of allProducts) {
+      const totalStock = Number(p.stock ?? 0);
+      const minStock = Number(p.minStock ?? 0);
+      const entries = byProduct.get(p.id) ?? [];
+      const split = computeProductWarehouseSplit(entries, totalStock, minStock);
+      if (!split.supplierReorderNeeded && !split.shopTransferNeeded) continue;
+      enriched.push({
+        id: p.id,
+        name: p.name,
+        category: p.category,
+        unit: p.unit,
+        barcode: p.barcode ?? null,
+        stock: totalStock,
+        minStock,
+        shopStock: split.shopStock,
+        externalStock: split.externalStock,
+        shopTransferNeeded: split.shopTransferNeeded,
+        supplierReorderNeeded: split.supplierReorderNeeded,
+        warehouseAlerts: split.warehouseAlerts,
+        warehouseStocks: entries
+      });
+    }
+    enriched.sort((a, b) => a.shopStock - b.shopStock || a.stock - b.stock);
+    res.json(enriched);
   } catch (err) {
     req.log.error({ err }, "Low stock error");
     res.status(500).json({ error: "Server error" });
@@ -58340,23 +58752,6 @@ var dashboard_default = router4;
 
 // src/routes/products.ts
 var import_express5 = __toESM(require_express2(), 1);
-
-// src/lib/stockLedger.ts
-function stockMovement(opts) {
-  return db.insert(stockMovementsTable).values({
-    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-    productId: opts.productId,
-    change: sql`(SELECT stock FROM products WHERE id = ${opts.productId}) - COALESCE((SELECT stock_after FROM stock_movements WHERE product_id = ${opts.productId} ORDER BY id DESC LIMIT 1), 0)`,
-    stockAfter: sql`(SELECT stock FROM products WHERE id = ${opts.productId})`,
-    reason: opts.reason,
-    refType: opts.refType ?? null,
-    refId: opts.refId ?? null,
-    createdBy: opts.createdBy ?? "",
-    note: opts.note ?? ""
-  });
-}
-
-// src/routes/products.ts
 var router5 = (0, import_express5.Router)();
 function generateBarcode() {
   const prefix = "200";
@@ -58391,7 +58786,7 @@ function toFiniteNumber(val, fallback = 0) {
   const n = Number(val);
   return Number.isFinite(n) ? n : fallback;
 }
-function formatProduct(p) {
+function formatProduct(p, warehouseStocks = []) {
   if (!p) return p;
   const costLyd = toFiniteNumber(p.costLyd ?? p.cost_lyd, 0);
   const costUsd = toFiniteNumber(p.costUsd ?? p.cost_usd, costLyd > 0 ? costLyd / 7 : 0);
@@ -58416,7 +58811,8 @@ function formatProduct(p) {
     parent_product_id: p.parentProductId ?? p.parent_product_id ?? null,
     parentProductId: p.parentProductId ?? p.parent_product_id ?? null,
     package_size: p.packageSize ?? p.package_size ?? null,
-    packageSize: p.packageSize ?? p.package_size ?? null
+    packageSize: p.packageSize ?? p.package_size ?? null,
+    warehouseStocks
   };
 }
 router5.get("/products", requireAuth, async (req, res) => {
@@ -58438,7 +58834,8 @@ router5.get("/products", requireAuth, async (req, res) => {
     }
     const whereClause = conditions.length === 1 ? conditions[0] : conditions.length > 1 ? and(...conditions) : void 0;
     const products = await db.select().from(productsTable).where(whereClause).orderBy(desc(productsTable.id));
-    res.json(products.map(formatProduct));
+    const { byProduct } = await getAllWarehouseStocksForProducts(products.map((p) => p.id));
+    res.json(products.map((p) => formatProduct(p, byProduct.get(p.id) ?? [])));
   } catch (err) {
     req.log.error({ err }, "List products error");
     res.status(500).json({ error: "Server error" });
@@ -58482,6 +58879,13 @@ router5.post("/products", requireAuth, requirePermission("inventory", "can_creat
     const preferredSupplierId = req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null;
     const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, minStock * 3) : null;
     const reorderMultiple = req.body.reorderMultiple !== void 0 ? toFiniteNumber(req.body.reorderMultiple, 1) : 1;
+    const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const newProductId = sql`(SELECT MAX(id) FROM products)`;
     const [inserted] = await db.batch([
       db.insert(productsTable).values({
         name,
@@ -58501,9 +58905,11 @@ router5.post("/products", requireAuth, requirePermission("inventory", "can_creat
         maxStock,
         reorderMultiple
       }).returning(),
+      adjustWarehouseStock(targetWarehouseId, newProductId, stock, { minStock, maxStock }),
       // Opening balance in the stock history
       stockMovement({
-        productId: sql`(SELECT MAX(id) FROM products)`,
+        productId: newProductId,
+        warehouseId: targetWarehouseId,
         change: stock,
         reason: "opening",
         refType: "product",
@@ -58511,7 +58917,8 @@ router5.post("/products", requireAuth, requirePermission("inventory", "can_creat
       })
     ]);
     const product = inserted[0];
-    res.status(201).json(formatProduct(product));
+    const { byProduct } = await getAllWarehouseStocksForProducts([product.id]);
+    res.status(201).json(formatProduct(product, byProduct.get(product.id) ?? []));
   } catch (err) {
     req.log.error({ err }, "Create product error");
     res.status(500).json({ error: "Server error" });
@@ -58538,7 +58945,8 @@ router5.get("/products/:id", requireAuth, async (req, res) => {
       res.status(404).json({ error: "Not found" });
       return;
     }
-    res.json(formatProduct(product));
+    const { byProduct } = await getAllWarehouseStocksForProducts([id]);
+    res.json(formatProduct(product, byProduct.get(id) ?? []));
   } catch (err) {
     req.log.error({ err }, "Get product error");
     res.status(500).json({ error: "Server error" });
@@ -58586,40 +58994,53 @@ router5.put("/products/:id", requireAuth, requirePermission("inventory", "can_ed
     const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, null) : existing.maxStock;
     const reorderMultiple = req.body.reorderMultiple !== void 0 ? toFiniteNumber(req.body.reorderMultiple, 1) : existing.reorderMultiple;
     const stockChange = stock - Number(existing.stock);
-    const [updated] = await db.batch([
-      db.update(productsTable).set({
-        name,
-        category,
-        unit,
-        barcode,
-        costUsd,
-        costLyd,
-        costCurrency,
-        sellPriceLyd,
-        sellPriceUsd,
-        minSellPriceLyd,
-        minSellPriceUsd,
-        stock,
-        minStock,
-        preferredSupplierId,
-        maxStock,
-        reorderMultiple
-      }).where(eq(productsTable.id, id)).returning(),
-      // A stock typed in by hand is recorded so the history still adds up
-      ...Math.abs(stockChange) > 1e-9 ? [
-        stockMovement({
+    const hasStockEdit = Math.abs(stockChange) > 1e-9;
+    let targetWarehouseId = 1;
+    if (hasStockEdit) {
+      const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: false });
+      if ("error" in whResolved) {
+        res.status(whResolved.status).json({ error: whResolved.error });
+        return;
+      }
+      targetWarehouseId = whResolved.warehouse.id;
+    }
+    const baseFields = {
+      name,
+      category,
+      unit,
+      barcode,
+      costUsd,
+      costLyd,
+      costCurrency,
+      sellPriceLyd,
+      sellPriceUsd,
+      minSellPriceLyd,
+      minSellPriceUsd,
+      minStock,
+      preferredSupplierId,
+      maxStock,
+      reorderMultiple
+    };
+    if (hasStockEdit) {
+      await db.batch([
+        ...applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
           productId: id,
-          change: stockChange,
+          delta: stockChange,
+          extraProductFields: baseFields,
           reason: "manual_edit",
           refType: "product",
           refId: id,
           createdBy: req.user?.username,
           note: `\u062A\u0639\u062F\u064A\u0644 \u064A\u062F\u0648\u064A \u0645\u0646 ${existing.stock} \u0625\u0644\u0649 ${stock}`
         })
-      ] : []
-    ]);
-    const product = updated[0];
-    res.json(formatProduct(product));
+      ]);
+    } else {
+      await db.update(productsTable).set(baseFields).where(eq(productsTable.id, id));
+    }
+    const [product] = await db.select().from(productsTable).where(eq(productsTable.id, id));
+    const { byProduct } = await getAllWarehouseStocksForProducts([id]);
+    res.json(formatProduct(product, byProduct.get(id) ?? []));
   } catch (err) {
     req.log.error({ err }, "Update product error");
     res.status(500).json({ error: "Server error" });
@@ -58639,15 +59060,17 @@ router5.delete("/products/:id", requireAuth, requirePermission("inventory", "can
     }
     const [saleCount] = await db.select({ count: sql`count(*)` }).from(invoiceItemsTable).where(eq(invoiceItemsTable.productId, id));
     const [purchaseCount] = await db.select({ count: sql`count(*)` }).from(purchaseItemsTable).where(eq(purchaseItemsTable.productId, id));
-    if (Number(saleCount.count) > 0 || Number(purchaseCount.count) > 0) {
+    const [transferCount] = await db.select({ count: sql`count(*)` }).from(stockTransferItemsTable).where(eq(stockTransferItemsTable.productId, id));
+    if (Number(saleCount.count) > 0 || Number(purchaseCount.count) > 0 || Number(transferCount.count) > 0) {
       res.status(400).json({
-        error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062D\u0630\u0641 \u0645\u0646\u062A\u062C \u0644\u062F\u064A\u0647 \u0641\u0648\u0627\u062A\u064A\u0631 \u0628\u064A\u0639 \u0623\u0648 \u0634\u0631\u0627\u0621 \u0645\u0633\u062C\u0644\u0629 \u0641\u064A \u0627\u0644\u0646\u0638\u0627\u0645 \u062D\u0641\u0627\u0638\u0627\u064B \u0639\u0644\u0649 \u0633\u0644\u0627\u0645\u0629 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0648\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631"
+        error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062D\u0630\u0641 \u0645\u0646\u062A\u062C \u0644\u062F\u064A\u0647 \u0641\u0648\u0627\u062A\u064A\u0631 \u0628\u064A\u0639 \u0623\u0648 \u0634\u0631\u0627\u0621 \u0623\u0648 \u062A\u062D\u0648\u064A\u0644\u0627\u062A \u0645\u062E\u0632\u0646\u064A\u0629 \u0645\u0633\u062C\u0644\u0629 \u0641\u064A \u0627\u0644\u0646\u0638\u0627\u0645 \u062D\u0641\u0627\u0638\u0627\u064B \u0639\u0644\u0649 \u0633\u0644\u0627\u0645\u0629 \u0627\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0648\u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631"
       });
       return;
     }
     await db.batch([
       db.delete(stockMovementsTable).where(eq(stockMovementsTable.productId, id)),
       db.delete(productPriceTiersTable).where(eq(productPriceTiersTable.productId, id)),
+      db.delete(warehouseStockTable).where(eq(warehouseStockTable.productId, id)),
       db.delete(productsTable).where(eq(productsTable.id, id))
     ]);
     void logAudit({
@@ -58677,7 +59100,11 @@ router5.get("/products/:id/movements", requireAuth, requirePermission("inventory
       res.status(404).json({ error: "Not found" });
       return;
     }
-    const rows = await db.select().from(stockMovementsTable).where(eq(stockMovementsTable.productId, id)).orderBy(asc(stockMovementsTable.id));
+    const [rows, warehouses] = await Promise.all([
+      db.select().from(stockMovementsTable).where(eq(stockMovementsTable.productId, id)).orderBy(asc(stockMovementsTable.id)),
+      db.select().from(warehousesTable)
+    ]);
+    const whMap = new Map(warehouses.map((w) => [w.id, w.name]));
     res.json({
       productId: id,
       name: product.name,
@@ -58685,6 +59112,8 @@ router5.get("/products/:id/movements", requireAuth, requirePermission("inventory
       currentStock: Number(product.stock),
       movements: rows.map((m) => ({
         ...m,
+        warehouseId: Number(m.warehouseId || 1),
+        warehouseName: whMap.get(Number(m.warehouseId || 1)) ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A",
         change: Number(m.change),
         stockAfter: Number(m.stockAfter),
         createdAt: safeIsoString(m.createdAt)
@@ -58711,9 +59140,12 @@ router5.get("/products/:id/unpack-info", requireAuth, async (req, res) => {
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const usdRate = Number(settings?.usd_exchange_rate) || 7;
     const suggestedBarcode = child?.barcode || await getUniqueBarcode();
+    const { byProduct } = await getAllWarehouseStocksForProducts(
+      child ? [parent.id, child.id] : [parent.id]
+    );
     res.json({
-      parent: formatProduct(parent),
-      child: child ? formatProduct(child) : null,
+      parent: formatProduct(parent, byProduct.get(parent.id) ?? []),
+      child: child ? formatProduct(child, byProduct.get(child.id) ?? []) : null,
       suggestedBarcode,
       usdRate
     });
@@ -58739,9 +59171,19 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
       res.status(400).json({ error: "\u064A\u062C\u0628 \u062A\u062D\u062F\u064A\u062F \u0639\u062F\u062F \u0639\u0644\u0628 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631" });
       return;
     }
-    if (parent.stock < packagesCount) {
+    const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWhName = whResolved.warehouse.name;
+    const whStockMap = await getWarehouseStockMap(targetWarehouseId, [parent.id]);
+    const parentWhStock = whStockMap.get(parent.id) ?? 0;
+    if (parentWhStock + 1e-9 < packagesCount) {
       res.status(400).json({
-        error: `\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0648\u0641\u0631 (${parent.stock} ${parent.unit}) \u0644\u0627 \u064A\u0643\u0641\u064A \u0644\u0641\u062A\u062D ${packagesCount} \u0639\u0644\u0628\u0629`
+        error: `\u0627\u0644\u0645\u062E\u0632\u0648\u0646 \u0627\u0644\u0645\u062A\u0648\u0641\u0631 \u0641\u064A "${targetWhName}" (${parentWhStock} ${parent.unit}) \u0644\u0627 \u064A\u0643\u0641\u064A \u0644\u0641\u062A\u062D ${packagesCount} \u0639\u0644\u0628\u0629`,
+        code: "INSUFFICIENT_STOCK"
       });
       return;
     }
@@ -58792,38 +59234,32 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
       return;
     }
     await db.batch([
-      // 1. Deduct packages from parent product
-      db.update(productsTable).set({
-        stock: sql`MAX(0, ${productsTable.stock} - ${packagesCount})`,
-        packageSize: piecesPerPackage
-      }).where(eq(productsTable.id, parent.id)),
-      // 2. Stock movement for parent
-      stockMovement({
+      ...applyWarehouseStockDelta({
+        warehouseId: targetWarehouseId,
         productId: parent.id,
-        change: -packagesCount,
+        delta: -packagesCount,
+        extraProductFields: { packageSize: piecesPerPackage },
         reason: "unpack",
         refType: "product",
         refId: child.id,
         createdBy: req.user?.username || "admin",
-        note: `\u0641\u062A\u062D ${packagesCount} ${parent.unit} \u0648\u062A\u062C\u0632\u0626\u0629 \u0625\u0644\u0649: ${child.name}`
+        note: `\u0641\u062A\u062D ${packagesCount} ${parent.unit} \u0648\u062A\u062C\u0632\u0626\u0629 \u0625\u0644\u0649: ${child.name} (${targetWhName})`
       }),
-      // 3. Increment stock on child product
-      db.update(productsTable).set({
-        stock: sql`${productsTable.stock} + ${totalPieces}`,
-        sellPriceLyd: Math.round(piecePriceLyd * 100) / 100,
-        sellPriceUsd: Math.round(piecePriceUsd * 100) / 100,
-        costLyd: Math.round(pieceCostLyd * 100) / 100,
-        costUsd: Math.round(pieceCostUsd * 100) / 100
-      }).where(eq(productsTable.id, child.id)),
-      // 4. Stock movement for child
-      stockMovement({
+      ...applyWarehouseStockDelta({
+        warehouseId: targetWarehouseId,
         productId: child.id,
-        change: totalPieces,
+        delta: totalPieces,
+        extraProductFields: {
+          sellPriceLyd: Math.round(piecePriceLyd * 100) / 100,
+          sellPriceUsd: Math.round(piecePriceUsd * 100) / 100,
+          costLyd: Math.round(pieceCostLyd * 100) / 100,
+          costUsd: Math.round(pieceCostUsd * 100) / 100
+        },
         reason: "unpack",
         refType: "product",
         refId: parent.id,
         createdBy: req.user?.username || "admin",
-        note: `\u0646\u0627\u062A\u062C \u0641\u062A\u062D ${packagesCount} ${parent.unit} \u0645\u0646: ${parent.name}`
+        note: `\u0646\u0627\u062A\u062C \u0641\u062A\u062D ${packagesCount} ${parent.unit} \u0645\u0646: ${parent.name} (${targetWhName})`
       })
     ]);
     void logAudit({
@@ -58832,8 +59268,9 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
       action: "UNPACK_PRODUCT",
       entityType: "product",
       entityId: parent.id,
-      description: `\u0641\u062A\u062D ${packagesCount} ${parent.unit} \u0645\u0646 [${parent.name}] \u0625\u0644\u0649 ${totalPieces} ${child.unit} \u0641\u064A [${child.name}]`,
+      description: `\u0641\u062A\u062D ${packagesCount} ${parent.unit} \u0645\u0646 [${parent.name}] \u0625\u0644\u0649 ${totalPieces} ${child.unit} \u0641\u064A [${child.name}] (${targetWhName})`,
       metadata: {
+        warehouseId: targetWarehouseId,
         parentId: parent.id,
         childId: child.id,
         packagesOpened: packagesCount,
@@ -58843,10 +59280,12 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
     });
     const [updatedParent] = await db.select().from(productsTable).where(eq(productsTable.id, parent.id));
     const [updatedChild] = await db.select().from(productsTable).where(eq(productsTable.id, child.id));
+    const { byProduct } = await getAllWarehouseStocksForProducts([parent.id, child.id]);
     res.json({
       success: true,
-      parent: formatProduct(updatedParent),
-      child: formatProduct(updatedChild),
+      warehouseId: targetWarehouseId,
+      parent: formatProduct(updatedParent, byProduct.get(parent.id) ?? []),
+      child: formatProduct(updatedChild, byProduct.get(child.id) ?? []),
       packagesOpened: packagesCount,
       piecesAdded: totalPieces
     });
@@ -59420,8 +59859,10 @@ router7.get("/invoices", requireAuth, async (req, res) => {
       returnedLyd: invoicesTable.returnedLyd,
       quotedAt: invoicesTable.quotedAt,
       taxLyd: invoicesTable.taxLyd,
-      dueDate: invoicesTable.dueDate
-    }).from(invoicesTable).leftJoin(customersTable, eq(invoicesTable.customerId, customersTable.id)).orderBy(asc(invoicesTable.createdAt));
+      dueDate: invoicesTable.dueDate,
+      warehouseId: invoicesTable.warehouseId,
+      warehouseName: warehousesTable.name
+    }).from(invoicesTable).leftJoin(customersTable, eq(invoicesTable.customerId, customersTable.id)).leftJoin(warehousesTable, eq(invoicesTable.warehouseId, warehousesTable.id)).orderBy(asc(invoicesTable.createdAt));
     const payRes = await db.select({
       customerId: customerPaymentsTable.customerId,
       total: sql`coalesce(sum(amount_lyd), 0)`
@@ -59443,6 +59884,8 @@ router7.get("/invoices", requireAuth, async (req, res) => {
           totalUsd: Number(inv.totalUsd != null && Number(inv.totalUsd) > 0 ? inv.totalUsd : rate > 0 ? totLyd / rate : 0),
           paidLyd: pLyd,
           paidUsd: Number(inv.paidUsd != null && Number(inv.paidUsd) > 0 ? inv.paidUsd : rate > 0 ? pLyd / rate : 0),
+          warehouseId: Number(inv.warehouseId || 1),
+          warehouseName: inv.warehouseName ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A",
           customerName: inv.customerName ?? "\u0639\u0645\u064A\u0644 \u0645\u062D\u0630\u0648\u0641",
           createdAt: safeIsoString(inv.createdAt)
         };
@@ -59471,6 +59914,8 @@ router7.get("/invoices", requireAuth, async (req, res) => {
         paidUsd: rate > 0 ? effPaid / rate : 0,
         status: effStatus,
         type: inv.type,
+        warehouseId: Number(inv.warehouseId || 1),
+        warehouseName: inv.warehouseName ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A",
         customerName: inv.customerName ?? "\u0639\u0645\u064A\u0644 \u0645\u062D\u0630\u0648\u0641",
         createdAt: safeIsoString(inv.createdAt)
       };
@@ -59485,45 +59930,119 @@ router7.get("/invoices", requireAuth, async (req, res) => {
 });
 async function checkSaleLines(lines, user, rate, opts) {
   const ids = [...new Set(lines.map((l) => l.productId))];
+  const pkgIds = [...new Set(lines.map((l) => l.packagingId).filter((id) => Boolean(id && id > 0)))];
   const products = ids.length ? await db.select().from(productsTable).where(inArray(productsTable.id, ids)) : [];
+  const packagings = pkgIds.length ? await db.select().from(productPackagingsTable).where(inArray(productPackagingsTable.id, pkgIds)) : [];
   const byId = new Map(products.map((p) => [p.id, p]));
+  const pkgById = new Map(packagings.map((p) => [p.id, p]));
   const tiers = await loadTiers(ids);
   const maxPct = opts.proforma ? Infinity : await maxDiscountPctFor(user);
+  const warehouseStocksMap = !opts.proforma ? (await getAllWarehouseStocksForProducts(ids)).byProduct : /* @__PURE__ */ new Map();
   const qtyByProduct = /* @__PURE__ */ new Map();
   for (const l of lines) {
-    const units = l.quantity * (l.containedUnits && l.containedUnits > 0 ? l.containedUnits : 1);
-    qtyByProduct.set(l.productId, (qtyByProduct.get(l.productId) ?? 0) + units);
+    const pkg = l.packagingId ? pkgById.get(l.packagingId) : void 0;
+    const factor = l.containedUnits && l.containedUnits > 0 ? l.containedUnits : Number(pkg?.containedUnits || 1);
+    qtyByProduct.set(l.productId, (qtyByProduct.get(l.productId) ?? 0) + l.quantity * factor);
   }
-  const checked = [];
+  const enriched = [];
   for (const line of lines) {
     if (!Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.unitPriceLyd) || line.unitPriceLyd < 0) {
       return { error: "\u0643\u0645\u064A\u0629 \u0623\u0648 \u0633\u0639\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D \u0641\u064A \u0623\u062D\u062F \u0627\u0644\u0623\u0635\u0646\u0627\u0641" };
     }
     const product = byId.get(line.productId);
     if (!product) return { error: `\u0627\u0644\u0645\u0646\u062A\u062C \u0631\u0642\u0645 ${line.productId} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0648\u0646` };
-    const list = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
+    const pkg = line.packagingId ? pkgById.get(line.packagingId) : void 0;
+    const factor = line.containedUnits && line.containedUnits > 0 ? line.containedUnits : Number(pkg?.containedUnits || 1);
+    const unitList = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
+    const lineList = line.packagingId ? pkg && Number(pkg.salePriceLyd) > 0 ? Number(pkg.salePriceLyd) : round22(unitList * factor) : unitList;
+    const baseMinSell = Number(product.minSellPriceLyd || 0);
+    const minSell = baseMinSell > 0 ? line.packagingId ? round22(baseMinSell * factor) : baseMinSell : 0;
     if (!opts.proforma) {
       const totalUnits = qtyByProduct.get(product.id) ?? line.quantity;
-      if (totalUnits > Number(product.stock) + 1e-9) {
-        return { error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0645\u0646 "${product.name}" (${totalUnits}) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u062A\u0648\u0641\u0631 (${product.stock})`, code: "INSUFFICIENT_STOCK" };
+      const whEntries = warehouseStocksMap.get(product.id) ?? [];
+      const targetEntry = whEntries.find((e) => Number(e.warehouseId) === Number(opts.warehouseId));
+      const availableInTarget = targetEntry ? Number(targetEntry.stock || 0) : 0;
+      if (totalUnits > availableInTarget + 1e-9) {
+        const otherAvailable = whEntries.filter((e) => Number(e.warehouseId) !== Number(opts.warehouseId) && Number(e.stock) > 0).map((e) => `${e.warehouseName}: ${e.stock}`);
+        const targetLabel = opts.warehouseName || (opts.warehouseId === 1 ? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A" : `\u0627\u0644\u0645\u062E\u0632\u0646 #${opts.warehouseId}`);
+        const hint = otherAvailable.length > 0 ? ` \u2014 \u0645\u062A\u0648\u0641\u0631 \u0641\u064A: ${otherAvailable.join("\u060C ")}` : "";
+        return {
+          error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0645\u0646 "${product.name}" (${totalUnits}) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u062A\u0648\u0641\u0631 \u0641\u064A "${targetLabel}" (${availableInTarget})${hint}`,
+          code: "INSUFFICIENT_STOCK"
+        };
       }
-      const minSell = Number(product.minSellPriceLyd || 0);
-      if (minSell > 0 && !line.packagingId && line.unitPriceLyd < minSell - 5e-3) {
-        return { error: `\u0633\u0639\u0631 \u0628\u064A\u0639 \u0627\u0644\u0645\u0646\u062A\u062C "${product.name}" (${line.unitPriceLyd} \u062F.\u0644) \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0628\u064A\u0639 \u0627\u0644\u0645\u062D\u062F\u062F (${minSell} \u062F.\u0644)` };
+    }
+    enriched.push({
+      ...line,
+      unitPriceLyd: line.unitPriceLyd,
+      containedUnits: factor,
+      product,
+      listPriceLyd: lineList,
+      minSell
+    });
+  }
+  const preBillSubtotal = round22(enriched.reduce((s, l) => s + l.quantity * l.unitPriceLyd, 0));
+  let extraDiscountLyd = 0;
+  if (opts.discountMode === "pct") {
+    const pct = Number(opts.discountPct ?? 0);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+      return { error: "\u0646\u0633\u0628\u0629 \u0627\u0644\u062E\u0635\u0645 \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0628\u064A\u0646 0% \u0648 100%" };
+    }
+    extraDiscountLyd = round22(preBillSubtotal * (pct / 100));
+  } else {
+    const rawLyd = Number(opts.invoiceDiscountLyd ?? 0);
+    if (!Number.isFinite(rawLyd) || rawLyd < 0) {
+      return { error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u062E\u0635\u0645 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" };
+    }
+    extraDiscountLyd = round22(rawLyd);
+  }
+  if (extraDiscountLyd > preBillSubtotal + 5e-3) {
+    return { error: `\u0642\u064A\u0645\u0629 \u0627\u0644\u062E\u0635\u0645 (${extraDiscountLyd} \u062F.\u0644) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 (${preBillSubtotal} \u062F.\u0644)` };
+  }
+  if (extraDiscountLyd > 5e-3) {
+    if (!opts.proforma && maxPct === 0) {
+      return { error: "\u0644\u0627 \u062A\u0645\u0644\u0643 \u0635\u0644\u0627\u062D\u064A\u0629 \u0645\u0646\u062D \u062E\u0635\u0645 \u0639\u0644\u0649 \u0627\u0644\u0641\u0648\u0627\u062A\u064A\u0631", code: "DISCOUNT_NOT_ALLOWED" };
+    }
+    const grossPennies = enriched.map((l) => Math.max(0, Math.round(l.quantity * l.unitPriceLyd * 100)));
+    const sumPennies = grossPennies.reduce((a, b) => a + b, 0);
+    const targetTotalPennies = Math.max(0, Math.round((preBillSubtotal - extraDiscountLyd) * 100));
+    if (sumPennies > 0 && targetTotalPennies < sumPennies) {
+      const shares = grossPennies.map((p, idx) => {
+        const exact = p / sumPennies * targetTotalPennies;
+        const floored = Math.floor(exact);
+        return { idx, pennies: floored, rem: exact - floored, gross: p };
+      });
+      let remaining = targetTotalPennies - shares.reduce((s, x) => s + x.pennies, 0);
+      const byRemainder = [...shares].sort((a, b) => b.rem - a.rem || b.gross - a.gross);
+      for (let k = 0; k < byRemainder.length && remaining > 0; k++, remaining--) {
+        byRemainder[k].pennies += 1;
       }
-      if (list > 0 && !line.packagingId && line.unitPriceLyd < list - 5e-3) {
-        const pct = (list - line.unitPriceLyd) / list * 100;
+      for (const s of shares) {
+        const targetLine = enriched[s.idx];
+        targetLine.unitPriceLyd = targetLine.quantity > 0 ? Math.round(s.pennies / 100 / targetLine.quantity * 1e6) / 1e6 : 0;
+      }
+    }
+  }
+  if (!opts.proforma) {
+    for (const line of enriched) {
+      if (line.minSell > 0 && line.unitPriceLyd < line.minSell - 5e-3) {
+        return {
+          error: `\u0633\u0639\u0631 \u0628\u064A\u0639 \u0627\u0644\u0645\u0646\u062A\u062C "${line.product.name}" (${round22(line.unitPriceLyd)} \u062F.\u0644) \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0628\u064A\u0639 \u0627\u0644\u0645\u062D\u062F\u062F (${line.minSell} \u062F.\u0644)`,
+          code: "MIN_PRICE_EXCEEDED"
+        };
+      }
+      if (line.listPriceLyd > 0 && line.unitPriceLyd < line.listPriceLyd - 5e-3) {
+        const pct = (line.listPriceLyd - line.unitPriceLyd) / line.listPriceLyd * 100;
         if (pct > maxPct + 0.01) {
           return {
-            error: maxPct === 0 ? `\u0644\u0627 \u062A\u0645\u0644\u0643 \u0635\u0644\u0627\u062D\u064A\u0629 \u0645\u0646\u062D \u062E\u0635\u0645 \u0639\u0644\u0649 "${product.name}" (\u0627\u0644\u0633\u0639\u0631 \u0627\u0644\u0645\u0639\u062A\u0645\u062F ${list} \u062F.\u0644)` : `\u0627\u0644\u062E\u0635\u0645 \u0639\u0644\u0649 "${product.name}" (${pct.toFixed(1)}%) \u064A\u062A\u062C\u0627\u0648\u0632 \u0627\u0644\u062D\u062F \u0627\u0644\u0645\u0633\u0645\u0648\u062D \u0644\u0643 (${maxPct}%)`,
+            error: maxPct === 0 ? `\u0644\u0627 \u062A\u0645\u0644\u0643 \u0635\u0644\u0627\u062D\u064A\u0629 \u0645\u0646\u062D \u062E\u0635\u0645 \u0639\u0644\u0649 "${line.product.name}" (\u0627\u0644\u0633\u0639\u0631 \u0627\u0644\u0645\u0639\u062A\u0645\u062F ${line.listPriceLyd} \u062F.\u0644)` : `\u0627\u0644\u062E\u0635\u0645 \u0639\u0644\u0649 "${line.product.name}" (${pct.toFixed(1)}%) \u064A\u062A\u062C\u0627\u0648\u0632 \u0627\u0644\u062D\u062F \u0627\u0644\u0645\u0633\u0645\u0648\u062D \u0644\u0643 (${maxPct}%)`,
             code: "DISCOUNT_NOT_ALLOWED"
           };
         }
       }
     }
-    checked.push({ ...line, product, listPriceLyd: list });
   }
-  return { lines: checked };
+  return { lines: enriched };
 }
 function saleLineValues(line, rate, invoiceId) {
   const unitCostLyd = Number(line.product.costLyd ?? 0);
@@ -59571,7 +60090,24 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     const type = req.body.type === "Proforma" ? "Proforma" : "Standard";
     const isProforma = type === "Proforma";
     const usdRate = await getCurrentRate();
-    const checkedResult = await checkSaleLines(lines, req.user, usdRate, { proforma: isProforma });
+    const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: !isProforma });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWarehouseName = whResolved.warehouse.name;
+    const rawInvoiceDiscountLyd = Number(req.body.invoiceDiscountLyd ?? req.body.extraDiscountLyd ?? req.body.discountLyd ?? 0);
+    const rawDiscountPct = Number(req.body.discountPct ?? req.body.invoiceDiscountPct ?? 0);
+    const hasExplicitPct = req.body.discountMode === "pct" || req.body.discountPct !== void 0 && req.body.invoiceDiscountLyd === void 0 && req.body.discountLyd === void 0;
+    const checkedResult = await checkSaleLines(lines, req.user, usdRate, {
+      proforma: isProforma,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName,
+      invoiceDiscountLyd: rawInvoiceDiscountLyd,
+      discountPct: rawDiscountPct,
+      discountMode: hasExplicitPct ? "pct" : "lyd"
+    });
     if ("error" in checkedResult) {
       res.status(400).json({ error: checkedResult.error, code: checkedResult.code });
       return;
@@ -59668,23 +60204,22 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
         taxLyd,
         dueDate: dueDate ? String(dueDate) : null,
         sessionId: activeSessionId,
-        vaultId: activeVaultId
+        vaultId: activeVaultId,
+        warehouseId: targetWarehouseId
       }).returning(),
       ...checked.map((l) => db.insert(invoiceItemsTable).values(saleLineValues(l, usdRate, newInvoiceId))),
       ...isProforma ? [] : checked.flatMap((l) => {
         const effectiveUnits = l.quantity * (l.containedUnits && l.containedUnits > 0 ? l.containedUnits : 1);
-        return [
-          db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} - ${effectiveUnits})` }).where(eq(productsTable.id, l.productId)),
-          stockMovement({
-            productId: l.productId,
-            change: -effectiveUnits,
-            reason: "sale",
-            refType: "invoice",
-            refId: newInvoiceId,
-            createdBy: req.user?.username,
-            note: l.packagingId ? `\u0628\u064A\u0639 \u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${l.containedUnits || 1})` : ""
-          })
-        ];
+        return applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
+          productId: l.productId,
+          delta: -effectiveUnits,
+          reason: "sale",
+          refType: "invoice",
+          refId: newInvoiceId,
+          createdBy: req.user?.username,
+          note: l.packagingId ? `\u0628\u064A\u0639 \u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${l.containedUnits || 1})` : ""
+        });
       }),
       ...isProforma ? [] : paymentLines.map(
         (p) => db.insert(invoicePaymentsTable).values({
@@ -59734,7 +60269,9 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
         exchangeRate: usdRate,
         paymentMethod,
         status: invoice.status,
-        discountLyd
+        discountLyd,
+        warehouseId: targetWarehouseId,
+        sourceDevice: req.user?.deviceId ? "mobile" : "pc"
       }
     });
     if (discountLyd > 0 && !isProforma) {
@@ -59764,7 +60301,9 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
       paymentMethod: invoice.paymentMethod,
       status: invoice.status,
       type: invoice.type,
-      discountLyd
+      discountLyd,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName
     });
   } catch (err) {
     req.log.error({ err }, "Create invoice error");
@@ -59793,13 +60332,26 @@ router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
       return;
     }
     const usdRate = await getCurrentRate();
+    const whResolved = await resolveWarehouse(req.body?.warehouseId ?? quote.warehouseId ?? 1, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWarehouseName = whResolved.warehouse.name;
     const pricing = req.body?.pricing === "current" ? "current" : "quoted";
     const lines = quoteItems.map((it) => ({
       productId: it.productId,
       quantity: it.quantity,
-      unitPriceLyd: pricing === "current" && Number(it.unitPriceUsd) > 0 ? round22(Number(it.unitPriceUsd) * usdRate) : Number(it.unitPriceLyd)
+      unitPriceLyd: pricing === "current" && Number(it.unitPriceUsd) > 0 ? round22(Number(it.unitPriceUsd) * usdRate) : Number(it.unitPriceLyd),
+      packagingId: it.packagingId ?? void 0,
+      containedUnits: it.containedUnits && Number(it.containedUnits) > 0 ? Number(it.containedUnits) : 1
     }));
-    const checkedResult = await checkSaleLines(lines, req.user, usdRate, { proforma: false });
+    const checkedResult = await checkSaleLines(lines, req.user, usdRate, {
+      proforma: false,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName
+    });
     if ("error" in checkedResult) {
       res.status(400).json({ error: checkedResult.error, code: checkedResult.code });
       return;
@@ -59835,22 +60387,26 @@ router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
         createdByUserId: req.user?.userId ?? null,
         createdBy: req.user?.username ?? "",
         discountLyd,
-        dueDate: req.body?.dueDate ? String(req.body.dueDate) : quote.dueDate
+        dueDate: req.body?.dueDate ? String(req.body.dueDate) : quote.dueDate,
+        warehouseId: targetWarehouseId
       }).where(eq(invoicesTable.id, id)),
       // Replace the quote lines with lines frozen at today's sale
       db.delete(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id)),
       ...checked.map((l) => db.insert(invoiceItemsTable).values(saleLineValues(l, usdRate, id))),
-      ...checked.flatMap((l) => [
-        db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} - ${l.quantity})` }).where(eq(productsTable.id, l.productId)),
-        stockMovement({
+      ...checked.flatMap((l) => {
+        const factor = l.containedUnits && Number(l.containedUnits) > 0 ? Number(l.containedUnits) : 1;
+        const effectiveUnits = l.quantity * factor;
+        return applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
           productId: l.productId,
-          change: -l.quantity,
+          delta: -effectiveUnits,
           reason: "quote_converted",
           refType: "invoice",
           refId: id,
-          createdBy: req.user?.username
-        })
-      ])
+          createdBy: req.user?.username,
+          note: l.packagingId ? `\u062A\u062D\u0648\u064A\u0644 \u0639\u0631\u0636 \u0633\u0639\u0631 \u0628\u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${factor})` : ""
+        });
+      })
     ]);
     await reconcileCustomerInvoices(quote.customerId);
     void logAudit({
@@ -59860,9 +60416,9 @@ router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
       entityType: "invoice",
       entityId: id,
       description: `\u062A\u062D\u0648\u064A\u0644 \u0639\u0631\u0636 \u0627\u0644\u0633\u0639\u0631 #${id} \u0625\u0644\u0649 \u0641\u0627\u062A\u0648\u0631\u0629 \u0628\u064A\u0639 \u2014 \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${totalLyd.toLocaleString("ar-LY")} \u062F.\u0644 (${pricing === "current" ? "\u0628\u0633\u0639\u0631 \u0627\u0644\u0635\u0631\u0641 \u0627\u0644\u062D\u0627\u0644\u064A" : "\u0628\u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0645\u0639\u0631\u0648\u0636\u0629"})`,
-      metadata: { totalLyd, paidLyd: cappedPaid, exchangeRate: usdRate, pricing }
+      metadata: { totalLyd, paidLyd: cappedPaid, exchangeRate: usdRate, pricing, warehouseId: targetWarehouseId }
     });
-    res.json({ success: true, id, totalLyd, paidLyd: cappedPaid });
+    res.json({ success: true, id, totalLyd, paidLyd: cappedPaid, warehouseId: targetWarehouseId });
   } catch (err) {
     req.log.error({ err }, "Convert quote error");
     res.status(500).json({ error: "Server error" });
@@ -59881,6 +60437,7 @@ router7.get("/invoices/:id", requireAuth, async (req, res) => {
       return;
     }
     const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, invoice.customerId));
+    const [wh] = await db.select({ name: warehousesTable.name }).from(warehousesTable).where(eq(warehousesTable.id, Number(invoice.warehouseId || 1)));
     const rate = Number(invoice.exchangeRate && Number(invoice.exchangeRate) > 0 ? invoice.exchangeRate : 7);
     const rawItems = await db.select({
       id: invoiceItemsTable.id,
@@ -59894,7 +60451,9 @@ router7.get("/invoices/:id", requireAuth, async (req, res) => {
       unitCostUsd: invoiceItemsTable.unitCostUsd,
       returnedQuantity: invoiceItemsTable.returnedQuantity,
       exchangeRate: invoiceItemsTable.exchangeRate,
-      listPriceLyd: invoiceItemsTable.listPriceLyd
+      listPriceLyd: invoiceItemsTable.listPriceLyd,
+      packagingId: invoiceItemsTable.packagingId,
+      containedUnits: invoiceItemsTable.containedUnits
     }).from(invoiceItemsTable).leftJoin(
       productsTable,
       eq(invoiceItemsTable.productId, productsTable.id)
@@ -59951,6 +60510,8 @@ router7.get("/invoices/:id", requireAuth, async (req, res) => {
       quotedAt: invoice.quotedAt ? safeIsoString(invoice.quotedAt) : null,
       sessionId: invoice.sessionId,
       vaultId: invoice.vaultId,
+      warehouseId: Number(invoice.warehouseId || 1),
+      warehouseName: wh?.name ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A",
       payments: (await db.select().from(invoicePaymentsTable).where(eq(invoicePaymentsTable.invoiceId, id))).map((p) => ({ ...p, createdAt: safeIsoString(p.createdAt) })),
       ...invoice.type !== "Proforma" && (await settlementsByInvoice([invoice.customerId])).get(invoice.id) || { settlements: [], paidMethods: [] },
       items: rawItems.map((i) => {
@@ -59991,32 +60552,61 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
     }
     const items = await db.select().from(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id));
     const returnIds = (await db.select({ id: invoiceReturnsTable.id }).from(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id))).map((r) => r.id);
+    const splitPayments = await db.select().from(invoicePaymentsTable).where(eq(invoicePaymentsTable.invoiceId, id));
+    const isCashMethod = (m) => {
+      const u = String(m || "").toUpperCase();
+      return u === "CASH" || u.includes("CASH") || u === "\u0646\u0642\u062F\u064A";
+    };
+    const cashReversalsByVault = /* @__PURE__ */ new Map();
+    let totalCashRemaining = 0;
+    if (inv.type !== "Proforma" && Number(inv.paidLyd) > 0) {
+      if (splitPayments.length > 0) {
+        let budget = Number(inv.paidLyd);
+        for (const sp of splitPayments) {
+          if (budget <= 5e-3) break;
+          if (!isCashMethod(sp.paymentMethod)) continue;
+          const revAmt = round22(Math.min(Number(sp.amountLyd || 0), budget));
+          if (revAmt > 0) {
+            const vid = Number(sp.vaultId || inv.vaultId || 1);
+            cashReversalsByVault.set(vid, round22((cashReversalsByVault.get(vid) ?? 0) + revAmt));
+            totalCashRemaining = round22(totalCashRemaining + revAmt);
+            budget = round22(budget - revAmt);
+          }
+        }
+      } else if (isCashMethod(inv.paymentMethod)) {
+        const revAmt = round22(Number(inv.paidLyd));
+        const vid = Number(inv.vaultId || 1);
+        cashReversalsByVault.set(vid, revAmt);
+        totalCashRemaining = revAmt;
+      }
+    }
+    const targetWarehouseId = Number(inv.warehouseId || 1);
     await db.batch([
       ...inv.type === "Proforma" ? [] : items.filter((item) => item.quantity - item.returnedQuantity > 0).flatMap((item) => {
         const factor = item.containedUnits && Number(item.containedUnits) > 0 ? Number(item.containedUnits) : 1;
         const remainingUnits = (item.quantity - item.returnedQuantity) * factor;
-        return [
-          db.update(productsTable).set({ stock: sql`${productsTable.stock} + ${remainingUnits}` }).where(eq(productsTable.id, item.productId)),
-          stockMovement({
-            productId: item.productId,
-            change: remainingUnits,
-            reason: "invoice_deleted",
-            refType: "invoice",
-            refId: id,
-            createdBy: req.user?.username,
-            note: item.packagingId ? `\u0625\u0644\u063A\u0627\u0621 \u0628\u064A\u0639 \u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${item.containedUnits || 1})` : ""
-          })
-        ];
+        return applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
+          productId: item.productId,
+          delta: remainingUnits,
+          reason: "invoice_deleted",
+          refType: "invoice",
+          refId: id,
+          createdBy: req.user?.username,
+          note: item.packagingId ? `\u0625\u0644\u063A\u0627\u0621 \u0628\u064A\u0639 \u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${item.containedUnits || 1})` : ""
+        });
       }),
       ...returnIds.length ? [db.delete(invoiceReturnItemsTable).where(inArray(invoiceReturnItemsTable.returnId, returnIds))] : [],
-      ...inv.type !== "Proforma" && Number(inv.paidLyd) > 0 ? [
-        db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${Number(inv.paidLyd)}` }).where(eq(vaultsTable.id, inv.vaultId || 1)),
+      ...totalCashRemaining > 0 ? [
+        ...[...cashReversalsByVault.entries()].map(
+          ([vid, amt]) => db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${amt}` }).where(eq(vaultsTable.id, vid))
+        ),
         db.insert(transactionsTable).values({
           type: "CASH_OUT",
-          amount: Number(inv.paidLyd),
+          amount: totalCashRemaining,
           currency: "LYD",
-          amountLyd: Number(inv.paidLyd),
-          amountUsd: Number(inv.exchangeRate) > 0 ? Number(inv.paidLyd) / Number(inv.exchangeRate) : 0,
+          amountLyd: totalCashRemaining,
+          amountUsd: Number(inv.exchangeRate) > 0 ? totalCashRemaining / Number(inv.exchangeRate) : 0,
           exchangeRate: Number(inv.exchangeRate) || 7,
           description: `\u0625\u0644\u063A\u0627\u0621 \u0648\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0645\u0628\u064A\u0639\u0627\u062A \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u062D\u0630\u0648\u0641\u0629 #${id}`
         })
@@ -60090,6 +60680,7 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
     const newPaid = Math.min(invoice.paidLyd, newTotal);
     const cashRefundLyd = round22(Math.max(0, invoice.paidLyd - newPaid));
     const newReturnId = sql`(SELECT MAX(id) FROM invoice_returns)`;
+    const targetWarehouseId = Number(invoice.warehouseId || 1);
     await db.batch([
       db.insert(invoiceReturnsTable).values({
         createdAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -60124,18 +60715,16 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
       ...lines.flatMap((l) => {
         const factor = l.item.containedUnits && Number(l.item.containedUnits) > 0 ? Number(l.item.containedUnits) : 1;
         const effectiveReturnUnits = l.qty * factor;
-        return [
-          db.update(productsTable).set({ stock: sql`${productsTable.stock} + ${effectiveReturnUnits}` }).where(eq(productsTable.id, l.item.productId)),
-          stockMovement({
-            productId: l.item.productId,
-            change: effectiveReturnUnits,
-            reason: "sale_return",
-            refType: "invoice",
-            refId: id,
-            createdBy: req.user?.username,
-            note: l.item.packagingId ? `\u0625\u0631\u062C\u0627\u0639 \u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${l.item.containedUnits || 1})` : ""
-          })
-        ];
+        return applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
+          productId: l.item.productId,
+          delta: effectiveReturnUnits,
+          reason: "sale_return",
+          refType: "invoice",
+          refId: id,
+          createdBy: req.user?.username,
+          note: l.item.packagingId ? `\u0625\u0631\u062C\u0627\u0639 \u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${l.item.containedUnits || 1})` : ""
+        });
       }),
       db.update(invoicesTable).set({
         totalLyd: newTotal,
@@ -60184,10 +60773,15 @@ router8.get("/purchases", requireAuth, async (req, res) => {
       paidUsd: purchasesTable.paidUsd,
       paidLyd: purchasesTable.paidLyd,
       exchangeRate: purchasesTable.exchangeRate,
-      taxLyd: purchasesTable.taxLyd
+      taxLyd: purchasesTable.taxLyd,
+      warehouseId: purchasesTable.warehouseId,
+      warehouseName: warehousesTable.name
     }).from(purchasesTable).leftJoin(
       suppliersTable,
       eq(purchasesTable.supplierId, suppliersTable.id)
+    ).leftJoin(
+      warehousesTable,
+      eq(purchasesTable.warehouseId, warehousesTable.id)
     ).orderBy(desc(purchasesTable.createdAt));
     res.json(
       purchases.map((p) => {
@@ -60200,6 +60794,8 @@ router8.get("/purchases", requireAuth, async (req, res) => {
           paidUsd: Number(p.paidUsd || (rate > 0 ? Number(p.paidLyd || 0) / rate : 0)),
           paidLyd: Number(p.paidLyd || 0),
           taxLyd: Number(p.taxLyd || 0),
+          warehouseId: Number(p.warehouseId || 1),
+          warehouseName: p.warehouseName ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A",
           supplierName: p.supplierName ?? "\u0645\u0648\u0631\u062F \u0645\u062D\u0630\u0648\u0641",
           createdAt: safeIsoString2(p.createdAt)
         };
@@ -60289,6 +60885,13 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       const defVault = await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.isDefault, 1)).limit(1);
       chosenVaultId = defVault.length ? defVault[0].id : 1;
     }
+    const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWarehouseName = whResolved.warehouse.name;
     const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
     const [inserted] = await db.batch([
       db.insert(purchasesTable).values({
@@ -60300,7 +60903,8 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
         paidLyd: finalPaidLyd,
         exchangeRate: usdRate,
         taxLyd: Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0),
-        vaultId: chosenVaultId
+        vaultId: chosenVaultId,
+        warehouseId: targetWarehouseId
       }).returning(),
       ...processedItems.map(
         (item) => db.insert(purchaseItemsTable).values({
@@ -60315,7 +60919,6 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       ),
       ...processedItems.map((item) => {
         const updateFields = {
-          stock: sql`${productsTable.stock} + ${item.quantity}`,
           costLyd: item.unitCostLyd,
           costUsd: item.unitCostUsd,
           costCurrency: item.costCurrency
@@ -60327,17 +60930,16 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
           updateFields.sellPriceUsd = Number(item.sellPriceUsd);
           updateFields.sellPriceLyd = Number(item.sellPriceUsd) * usdRate;
         }
-        return [
-          db.update(productsTable).set(updateFields).where(eq(productsTable.id, item.productId)),
-          stockMovement({
-            productId: item.productId,
-            change: item.quantity,
-            reason: "purchase",
-            refType: "purchase",
-            refId: newPurchaseId,
-            createdBy: req.user?.username
-          })
-        ];
+        return applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
+          productId: item.productId,
+          delta: item.quantity,
+          extraProductFields: updateFields,
+          reason: "purchase",
+          refType: "purchase",
+          refId: newPurchaseId,
+          createdBy: req.user?.username
+        });
       }).flat(),
       ...creditUsedLyd > 0 ? [
         db.update(suppliersTable).set({ creditLyd: sql`MAX(0, ${suppliersTable.creditLyd} - ${creditUsedLyd})` }).where(eq(suppliersTable.id, finalSupplierId))
@@ -60351,17 +60953,27 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
           amountLyd: actualCashPaidLyd,
           amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
           exchangeRate: usdRate,
-          description: `\u062F\u0641\u0639\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0646\u0642\u062F\u064A\u0629 \u0641\u0648\u0631\u064A\u0629 \u2014 \u0641\u0627\u062A\u0648\u0631\u0629 #${finalSupplierId}`
+          description: `\u062F\u0641\u0639\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0646\u0642\u062F\u064A\u0629 \u0641\u0648\u0631\u064A\u0629 \u2014 \u0644\u0644\u0645\u0648\u0631\u062F #${finalSupplierId}`
         })
       ] : [],
-      ...finalPaidLyd > 0 ? [
+      ...actualCashPaidLyd > 0 ? [
         db.insert(purchasePaymentAllocationsTable).values({
           paymentId: null,
           purchaseId: newPurchaseId,
           supplierId: finalSupplierId,
-          amountLyd: finalPaidLyd,
-          amountUsd: finalPaidUsd,
+          amountLyd: actualCashPaidLyd,
+          amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
           allocatedBy: "purchase_creation"
+        })
+      ] : [],
+      ...creditUsedLyd > 0 ? [
+        db.insert(purchasePaymentAllocationsTable).values({
+          paymentId: null,
+          purchaseId: newPurchaseId,
+          supplierId: finalSupplierId,
+          amountLyd: creditUsedLyd,
+          amountUsd: usdRate > 0 ? creditUsedLyd / usdRate : 0,
+          allocatedBy: "supplier_credit"
         })
       ] : []
     ]);
@@ -60392,6 +61004,7 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
         totalUsd: purchase.totalUsd,
         paidLyd: purchase.paidLyd,
         paidUsd: purchase.paidUsd,
+        warehouseId: targetWarehouseId,
         itemCount: processedItems.length
       }
     });
@@ -60404,7 +61017,9 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       totalUsd: Number(purchase.totalUsd || 0),
       totalLyd: Number(purchase.totalLyd || 0),
       paidUsd: Number(purchase.paidUsd || 0),
-      paidLyd: Number(purchase.paidLyd || 0)
+      paidLyd: Number(purchase.paidLyd || 0),
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName
     });
   } catch (err) {
     req.log.error({ err }, "Create purchase error");
@@ -60424,6 +61039,7 @@ router8.get("/purchases/:id", requireAuth, async (req, res) => {
       return;
     }
     const [supplier] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, purchase.supplierId));
+    const [wh] = await db.select({ name: warehousesTable.name }).from(warehousesTable).where(eq(warehousesTable.id, Number(purchase.warehouseId || 1)));
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const rate = Number(purchase.exchangeRate || settings?.usd_exchange_rate || 7);
     const rawItems = await db.select({
@@ -60455,6 +61071,8 @@ router8.get("/purchases/:id", requireAuth, async (req, res) => {
       paidLyd: Number(purchase.paidLyd || 0),
       returnedLyd: Number(purchase.returnedLyd || 0),
       returnedUsd: Number(purchase.returnedUsd || 0),
+      warehouseId: Number(purchase.warehouseId || 1),
+      warehouseName: wh?.name ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A",
       returns: returns.map((r) => ({ ...r, createdAt: safeIsoString2(r.createdAt) })),
       items: rawItems.map((i) => {
         const costLyd = Number(i.unitCostLyd || i.unitCost || 0);
@@ -60486,19 +61104,20 @@ router8.delete("/purchases/:id", requireAuth, requirePermission("purchases", "ca
     }
     const items = await db.select().from(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, id));
     const returnIds = (await db.select({ id: purchaseReturnsTable.id }).from(purchaseReturnsTable).where(eq(purchaseReturnsTable.purchaseId, id))).map((r) => r.id);
+    const targetWarehouseId = Number(purchase.warehouseId || 1);
     await db.batch([
       // Goods already returned to the supplier are not in stock any more
-      ...items.filter((item) => item.quantity - item.returnedQuantity > 0).flatMap((item) => [
-        db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} - ${item.quantity - item.returnedQuantity})` }).where(eq(productsTable.id, item.productId)),
-        stockMovement({
+      ...items.filter((item) => item.quantity - item.returnedQuantity > 0).flatMap(
+        (item) => applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
           productId: item.productId,
-          change: -(item.quantity - item.returnedQuantity),
+          delta: -(item.quantity - item.returnedQuantity),
           reason: "purchase_deleted",
           refType: "purchase",
           refId: id,
           createdBy: req.user?.username
         })
-      ]),
+      ),
       ...returnIds.length ? [db.delete(purchaseReturnItemsTable).where(inArray(purchaseReturnItemsTable.returnId, returnIds))] : [],
       ...Number(purchase.paidLyd) > 0 ? [
         db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${Number(purchase.paidLyd)}` }).where(eq(vaultsTable.id, purchase.vaultId || 1)),
@@ -60550,10 +61169,13 @@ router8.post("/purchases/:id/returns", requireAuth, requirePermission("purchases
       res.status(404).json({ error: "\u0641\u0627\u062A\u0648\u0631\u0629 \u0627\u0644\u0645\u0634\u062A\u0631\u064A\u0627\u062A \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
       return;
     }
+    const targetWarehouseId = Number(purchase.warehouseId || 1);
     const items = await db.select().from(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, id));
     const itemById = new Map(items.map((i) => [i.id, i]));
-    const products = items.length ? await db.select().from(productsTable).where(inArray(productsTable.id, items.map((i) => i.productId))) : [];
-    const stockLeft = new Map(products.map((p) => [p.id, Number(p.stock)]));
+    const stockLeft = await getWarehouseStockMap(
+      targetWarehouseId,
+      items.map((i) => i.productId)
+    );
     const qtyByItem = /* @__PURE__ */ new Map();
     for (const r of requested) {
       const itemId = Number(r?.purchaseItemId);
@@ -60606,10 +61228,10 @@ router8.post("/purchases/:id/returns", requireAuth, requirePermission("purchases
           unitCostUsd: costUsd(l.item)
         }),
         db.update(purchaseItemsTable).set({ returnedQuantity: sql`${purchaseItemsTable.returnedQuantity} + ${l.qty}` }).where(eq(purchaseItemsTable.id, l.item.id)),
-        db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} - ${l.qty})` }).where(eq(productsTable.id, l.item.productId)),
-        stockMovement({
+        ...applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
           productId: l.item.productId,
-          change: -l.qty,
+          delta: -l.qty,
           reason: "purchase_return",
           refType: "purchase",
           refId: id,
@@ -62533,11 +63155,27 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
       `,
       args: [startDate, endDate]
     });
+    const splitPayRes = await sqliteClient.execute({
+      sql: `
+        SELECT ip.payment_method,
+               COALESCE(SUM(ip.amount_lyd), 0) AS amount_lyd,
+               COALESCE(SUM(CASE WHEN i.exchange_rate > 0 THEN ip.amount_lyd / i.exchange_rate ELSE 0 END), 0) AS amount_usd
+        FROM invoice_payments ip
+        JOIN invoices i ON i.id = ip.invoice_id
+        WHERE ${localDate("i.created_at")} >= ? AND ${localDate("i.created_at")} <= ?
+          AND i.payment_method = 'MULTI' AND i.type != 'Proforma'
+        GROUP BY ip.payment_method
+      `,
+      args: [startDate, endDate]
+    });
+    const splitCashRow = splitPayRes.rows.find((r) => normalizePaymentMethod2(r.payment_method) === "CASH");
+    const splitCashLyd = Number(splitCashRow?.amount_lyd || 0);
+    const splitCashUsd = Number(splitCashRow?.amount_usd || 0);
     const dayReturns = sumReturns(await returnsByDay(startDate, endDate, normalizePaymentMethod2));
     const cashRefundsLyd = round22(dayReturns.refundByMethod.CASH?.lyd ?? 0);
     const cashRefundsUsd = round22(dayReturns.refundByMethod.CASH?.usd ?? 0);
-    const grossCashSalesLyd = round22(Number(cashSalesRes.rows[0]?.total_gross_cash || 0));
-    const grossCashSalesUsd = round22(Number(cashSalesRes.rows[0]?.total_gross_cash_usd || 0));
+    const grossCashSalesLyd = round22(Number(cashSalesRes.rows[0]?.total_gross_cash || 0) + splitCashLyd);
+    const grossCashSalesUsd = round22(Number(cashSalesRes.rows[0]?.total_gross_cash_usd || 0) + splitCashUsd);
     const netCashSalesLyd = round22(grossCashSalesLyd - cashRefundsLyd);
     const netCashSalesUsd = round22(grossCashSalesUsd - cashRefundsUsd);
     const debtCashRes = await sqliteClient.execute({
@@ -62571,14 +63209,19 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
                COALESCE(SUM(case when paid_usd > 0 then paid_usd when exchange_rate > 0 then paid_lyd / exchange_rate else 0 end), 0) AS amount_usd
         FROM invoices
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
-          AND payment_method != 'CASH' AND type != 'Proforma'
+          AND payment_method != 'CASH' AND payment_method != 'MULTI' AND type != 'Proforma'
         GROUP BY payment_method
       `,
       args: [startDate, endDate]
     });
-    const cardSalesLyd = Number(nonCashRes.rows.find((r) => r.payment_method === "BANK_CARD")?.amount_lyd || 0);
-    const transferSalesLyd = Number(nonCashRes.rows.find((r) => r.payment_method === "BANK_TRANSFER")?.amount_lyd || 0);
-    const checkSalesLyd = Number(nonCashRes.rows.find((r) => r.payment_method === "CERTIFIED_CHECK")?.amount_lyd || 0);
+    const nonCashTotalFor = (method) => {
+      const single = Number(nonCashRes.rows.find((r) => r.payment_method === method)?.amount_lyd || 0);
+      const split = Number(splitPayRes.rows.find((r) => normalizePaymentMethod2(r.payment_method) === method)?.amount_lyd || 0);
+      return single + split;
+    };
+    const cardSalesLyd = nonCashTotalFor("BANK_CARD");
+    const transferSalesLyd = nonCashTotalFor("BANK_TRANSFER");
+    const checkSalesLyd = nonCashTotalFor("CERTIFIED_CHECK");
     const totalInflowLyd = round22(grossCashSalesLyd + debtCashLyd + txInLyd);
     const totalInflowUsd = round22(grossCashSalesUsd + debtCashUsd + txInUsd);
     const expRes = await sqliteClient.execute({
@@ -62866,7 +63509,7 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
       const [supRes, purRows, retRows, payRows, upfrontRows] = await Promise.all([
         sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [partnerId] }),
         sqliteClient.execute({
-          sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+          sql: "SELECT id, created_at, total_lyd, paid_lyd, returned_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
           args: [partnerId]
         }),
         sqliteClient.execute({
@@ -62878,7 +63521,7 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           args: [partnerId]
         }),
         sqliteClient.execute({
-          sql: "SELECT purchase_id, amount_lyd FROM purchase_payment_allocations WHERE supplier_id = ? AND payment_id IS NULL",
+          sql: "SELECT purchase_id, amount_lyd FROM purchase_payment_allocations WHERE supplier_id = ? AND payment_id IS NULL AND allocated_by = 'purchase_creation'",
           args: [partnerId]
         })
       ]);
@@ -62903,7 +63546,7 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
         let desc2 = "";
         let docNum = "";
         if (ev.type === "PURCHASE") {
-          credit = Number(ev.row.total_lyd || 0);
+          credit = Number(ev.row.total_lyd || 0) + Number(ev.row.returned_lyd || 0);
           const upfrontPaid = upfrontMap.has(Number(ev.row.id)) ? upfrontMap.get(Number(ev.row.id)) || 0 : payRows.rows.length === 0 ? Number(ev.row.paid_lyd || 0) : 0;
           debit = round22(upfrontPaid);
           docNum = `PUR-${ev.row.id}`;
@@ -62941,11 +63584,11 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
       const [custRes, invRows, retRows, payRows] = await Promise.all([
         sqliteClient.execute({ sql: "SELECT * FROM customers WHERE id = ?", args: [partnerId] }),
         sqliteClient.execute({
-          sql: "SELECT id, created_at, total_lyd, paid_lyd FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
+          sql: "SELECT id, created_at, total_lyd, paid_lyd, returned_lyd, refunded_lyd FROM invoices WHERE customer_id = ? AND type != 'Proforma' ORDER BY created_at ASC, id ASC",
           args: [partnerId]
         }),
         sqliteClient.execute({
-          sql: "SELECT id, created_at, invoice_id, value_lyd FROM invoice_returns WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
+          sql: "SELECT id, created_at, invoice_id, value_lyd, refund_lyd FROM invoice_returns WHERE customer_id = ? ORDER BY created_at ASC, id ASC",
           args: [partnerId]
         }),
         sqliteClient.execute({
@@ -62970,16 +63613,17 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
         let desc2 = "";
         let docNum = "";
         if (ev.type === "INVOICE") {
-          debit = Number(ev.row.total_lyd || 0);
-          credit = Number(ev.row.paid_lyd || 0);
+          debit = Number(ev.row.total_lyd || 0) + Number(ev.row.returned_lyd || 0);
+          credit = Number(ev.row.paid_lyd || 0) + Number(ev.row.refunded_lyd || 0);
           docNum = `INV-${ev.row.id}`;
           desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0628\u064A\u0639\u0627\u062A #${ev.row.id}${credit > 0 ? ` (\u0645\u062F\u0641\u0648\u0639: ${credit.toFixed(2)} \u062F.\u0644)` : ""}`;
           running2 += debit - credit;
         } else if (ev.type === "RETURN") {
           credit = Number(ev.row.value_lyd || 0);
+          debit = Number(ev.row.refund_lyd || 0);
           docNum = `RET-${ev.row.id}`;
-          desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0628\u064A\u0639\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.invoice_id}`;
-          running2 -= credit;
+          desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0628\u064A\u0639\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.invoice_id}${debit > 0 ? ` (\u0645\u0633\u062A\u0631\u062F \u0646\u0642\u062F\u0627\u064B: ${debit.toFixed(2)} \u062F.\u0644)` : ""}`;
+          running2 += debit - credit;
         } else if (ev.type === "PAYMENT") {
           credit = Number(ev.row.amount_lyd || 0);
           docNum = `PAY-${ev.row.id}`;
@@ -63032,12 +63676,12 @@ router9.get("/finance/daily-summaries", requireAuth, requirePermission("finance"
 });
 router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("finance"), async (req, res) => {
   try {
-    const targetDate = String(req.body.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+    const targetDate = String(req.body.date || today());
     const [salesRow] = (await sqliteClient.execute({
       sql: `SELECT 
-              ROUND(COALESCE(SUM(total_lyd), 0), 2) as total_sales_lyd,
-              ROUND(COALESCE(SUM(total_usd), 0), 2) as total_sales_usd,
-              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd ELSE 0 END), 0), 2) as cash_sales_lyd,
+              ROUND(COALESCE(SUM(total_lyd + returned_lyd), 0), 2) as total_sales_lyd,
+              ROUND(COALESCE(SUM(total_usd + returned_usd), 0), 2) as total_sales_usd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as cash_sales_lyd,
               ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_CARD' THEN paid_lyd ELSE 0 END), 0), 2) as card_sales_lyd,
               ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_TRANSFER' THEN paid_lyd ELSE 0 END), 0), 2) as transfer_sales_lyd,
               ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CERTIFIED_CHECK' THEN paid_lyd ELSE 0 END), 0), 2) as check_sales_lyd,
@@ -63046,6 +63690,15 @@ router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("
             WHERE ${localDate("created_at")} = ? AND type != 'Proforma'`,
       args: [targetDate]
     })).rows;
+    const splitSummaryRows = (await sqliteClient.execute({
+      sql: `SELECT ip.payment_method, COALESCE(SUM(ip.amount_lyd), 0) as amount_lyd
+            FROM invoice_payments ip
+            JOIN invoices i ON i.id = ip.invoice_id
+            WHERE ${localDate("i.created_at")} = ? AND i.payment_method = 'MULTI' AND i.type != 'Proforma'
+            GROUP BY ip.payment_method`,
+      args: [targetDate]
+    })).rows;
+    const splitAmt = (method) => round22(Number(splitSummaryRows.find((r) => normalizePaymentMethod2(r.payment_method) === method)?.amount_lyd || 0));
     const [returnsRow] = (await sqliteClient.execute({
       sql: `SELECT 
               ROUND(COALESCE(SUM(value_lyd), 0), 2) as returns_lyd,
@@ -63092,7 +63745,10 @@ router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("
     const expensesLyd = Number(expRow?.expenses_lyd || 0);
     const grossProfitLyd = round22(totalSalesLyd - returnsLyd - cogsLyd);
     const netProfitLyd = round22(grossProfitLyd - expensesLyd);
-    const cashSalesLyd = Number(salesRow?.cash_sales_lyd || 0);
+    const cashSalesLyd = round22(Number(salesRow?.cash_sales_lyd || 0) + splitAmt("CASH"));
+    const cardSalesLyd = round22(Number(salesRow?.card_sales_lyd || 0) + splitAmt("BANK_CARD"));
+    const transferSalesLyd = round22(Number(salesRow?.transfer_sales_lyd || 0) + splitAmt("BANK_TRANSFER"));
+    const checkSalesLyd = round22(Number(salesRow?.check_sales_lyd || 0) + splitAmt("CERTIFIED_CHECK"));
     const cashRefundsLyd = Number(returnsRow?.cash_refunds_lyd || 0);
     const customerPaymentsLyd = Number(custPayRow?.customer_payments_lyd || 0);
     const purchasesPaidLyd = Number(purRow?.purchases_paid_lyd || 0);
@@ -63132,9 +63788,9 @@ router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("
         totalSalesLyd,
         Number(salesRow?.total_sales_usd || 0),
         cashSalesLyd,
-        Number(salesRow?.card_sales_lyd || 0),
-        Number(salesRow?.transfer_sales_lyd || 0),
-        Number(salesRow?.check_sales_lyd || 0),
+        cardSalesLyd,
+        transferSalesLyd,
+        checkSalesLyd,
         returnsLyd,
         cashRefundsLyd,
         customerPaymentsLyd,
@@ -65464,11 +66120,25 @@ router14.put("/settings", requireAuth, requirePermission("settings"), async (req
         usd_exchange_rate: rate
       });
     }
-    if (existing && rate !== Number(existing.usd_exchange_rate)) {
+    const rateChanged = Boolean(existing && rate !== Number(existing.usd_exchange_rate));
+    if (rateChanged) {
       await recordRateChange(rate, req.user?.username ?? "");
     }
     if (syncProducts && rate > 0) {
       await repriceProductsForRate(rate);
+    }
+    if (rateChanged) {
+      emitLiveEvent({
+        type: "exchange_rate_changed",
+        severity: "warning",
+        title: `\u062A\u062D\u062F\u064A\u062B \u0633\u0639\u0631 \u0635\u0631\u0641 \u0627\u0644\u062F\u0648\u0644\u0627\u0631 \u0625\u0644\u0649 ${rate} \u062F.\u0644`,
+        description: `\u062A\u0645 \u062A\u0639\u062F\u064A\u0644 \u0633\u0639\u0631 \u0627\u0644\u0635\u0631\u0641 \u0645\u0646 ${Number(existing?.usd_exchange_rate ?? 0)} \u0625\u0644\u0649 ${rate} \u062F.\u0644`,
+        newUsdRate: rate,
+        actor: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+        sourceDevice: req.user?.deviceId ? "mobile" : "pc",
+        entityType: "settings",
+        entityId: 1
+      });
     }
     const [updated] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     if (!updated) {
@@ -65538,6 +66208,7 @@ router14.post("/settings/exchange-rate", requireAuth, requirePermission("setting
       });
     }
     await recordRateChange(rate, req.user?.username ?? "");
+    const updatedCount = req.body.syncProducts !== false ? await repriceProductsForRate(rate) : 0;
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
@@ -65545,9 +66216,12 @@ router14.post("/settings/exchange-rate", requireAuth, requirePermission("setting
       entityType: "settings",
       entityId: 1,
       description: `\u062A\u063A\u064A\u064A\u0631 \u0633\u0639\u0631 \u0635\u0631\u0641 \u0627\u0644\u062F\u0648\u0644\u0627\u0631 \u0645\u0646 ${Number(existing?.usd_exchange_rate ?? 0)} \u0625\u0644\u0649 ${rate} \u062F.\u0644`,
-      metadata: { from: Number(existing?.usd_exchange_rate ?? 0), to: rate }
+      metadata: {
+        from: Number(existing?.usd_exchange_rate ?? 0),
+        to: rate,
+        sourceDevice: req.user?.deviceId ? "mobile" : "pc"
+      }
     });
-    const updatedCount = req.body.syncProducts !== false ? await repriceProductsForRate(rate) : 0;
     res.json({
       success: true,
       usd_exchange_rate: rate,
@@ -65720,7 +66394,9 @@ var ALLOWED_TABLES = /* @__PURE__ */ new Set([
   "warehouse_stock",
   "stock_transfers",
   "stock_transfer_items",
-  "daily_finance_summaries"
+  "daily_finance_summaries",
+  "mobile_devices",
+  "mobile_print_jobs"
 ]);
 async function insertRows(tableName, rows) {
   if (!ALLOWED_TABLES.has(tableName)) {
@@ -65742,6 +66418,7 @@ async function insertRows(tableName, rows) {
       );
     } catch (err) {
       console.error(`Error inserting into ${tableName}:`, err, row);
+      throw err;
     }
   }
 }
@@ -65784,7 +66461,22 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
       salaryAdvances,
       posSessions,
       posCashMoves,
-      invoicePayments
+      invoicePayments,
+      productPackagings,
+      stockScraps,
+      purchaseLandedCosts,
+      purchaseLandedCostLines,
+      salaryRules,
+      payslipLines,
+      invoicePaymentAllocations,
+      purchasePaymentAllocations,
+      warehouses,
+      warehouseStock,
+      stockTransfers,
+      stockTransferItems,
+      dailyFinanceSummaries,
+      mobileDevices,
+      mobilePrintJobs
     ] = await Promise.all([
       query3("SELECT * FROM customers ORDER BY id"),
       query3("SELECT * FROM products ORDER BY id"),
@@ -65822,7 +66514,22 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
       query3("SELECT * FROM salary_advances ORDER BY id"),
       query3("SELECT * FROM pos_sessions ORDER BY id"),
       query3("SELECT * FROM pos_cash_moves ORDER BY id"),
-      query3("SELECT * FROM invoice_payments ORDER BY id")
+      query3("SELECT * FROM invoice_payments ORDER BY id"),
+      query3("SELECT * FROM product_packagings ORDER BY id"),
+      query3("SELECT * FROM stock_scraps ORDER BY id"),
+      query3("SELECT * FROM purchase_landed_costs ORDER BY id"),
+      query3("SELECT * FROM purchase_landed_cost_lines ORDER BY id"),
+      query3("SELECT * FROM salary_rules ORDER BY id"),
+      query3("SELECT * FROM payslip_lines ORDER BY id"),
+      query3("SELECT * FROM invoice_payment_allocations ORDER BY id"),
+      query3("SELECT * FROM purchase_payment_allocations ORDER BY id"),
+      query3("SELECT * FROM warehouses ORDER BY id"),
+      query3("SELECT * FROM warehouse_stock ORDER BY id"),
+      query3("SELECT * FROM stock_transfers ORDER BY id"),
+      query3("SELECT * FROM stock_transfer_items ORDER BY id"),
+      query3("SELECT * FROM daily_finance_summaries ORDER BY id"),
+      query3("SELECT * FROM mobile_devices ORDER BY id"),
+      query3("SELECT * FROM mobile_print_jobs ORDER BY id")
     ]);
     const backup = {
       version: "1.0",
@@ -65864,7 +66571,22 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
         salaryAdvances: salaryAdvances.rows,
         posSessions: posSessions.rows,
         posCashMoves: posCashMoves.rows,
-        invoicePayments: invoicePayments.rows
+        invoicePayments: invoicePayments.rows,
+        productPackagings: productPackagings.rows,
+        stockScraps: stockScraps.rows,
+        purchaseLandedCosts: purchaseLandedCosts.rows,
+        purchaseLandedCostLines: purchaseLandedCostLines.rows,
+        salaryRules: salaryRules.rows,
+        payslipLines: payslipLines.rows,
+        invoicePaymentAllocations: invoicePaymentAllocations.rows,
+        purchasePaymentAllocations: purchasePaymentAllocations.rows,
+        warehouses: warehouses.rows,
+        warehouseStock: warehouseStock.rows,
+        stockTransfers: stockTransfers.rows,
+        stockTransferItems: stockTransferItems.rows,
+        dailyFinanceSummaries: dailyFinanceSummaries.rows,
+        mobileDevices: mobileDevices.rows,
+        mobilePrintJobs: mobilePrintJobs.rows
       }
     };
     const filename = `backup-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`;
@@ -65879,6 +66601,13 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
 router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
   let preRestoreSnapshotPath = null;
   const tablesToDelete = [
+    "mobile_print_jobs",
+    "mobile_devices",
+    "daily_finance_summaries",
+    "stock_transfer_items",
+    "stock_transfers",
+    "warehouse_stock",
+    "warehouses",
     "invoice_payment_allocations",
     "purchase_payment_allocations",
     "payslip_lines",
@@ -65935,7 +66664,7 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       fs3.mkdirSync(backupDir, { recursive: true });
       const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
       preRestoreSnapshotPath = path3.join(backupDir, `pre-restore-${stamp}.sqlite`);
-      await sqliteClient.execute({ sql: `VACUUM INTO '${preRestoreSnapshotPath.replace(/'/g, "''")}'` });
+      await sqliteClient.execute({ sql: "VACUUM INTO ?", args: [preRestoreSnapshotPath] });
       req.log.info({ preRestoreSnapshotPath }, "Emergency pre-restore snapshot taken successfully");
     } catch (snapErr) {
       req.log.warn({ snapErr }, "Could not take pre-restore snapshot; proceeding with import");
@@ -65960,9 +66689,11 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
         await insertRows("company_settings", cs);
       }
       await insertRows("vaults", rawData.vaults);
+      await insertRows("warehouses", rawData.warehouses);
       await insertRows("customers", rawData.customers);
       await insertRows("categories", rawData.categories);
       await insertRows("products", rawData.products);
+      await insertRows("warehouse_stock", rawData.warehouseStock);
       await insertRows("suppliers", rawData.suppliers);
       await insertRows("employees", rawData.employees);
       await insertRows("requisitions", rawData.requisitions);
@@ -65971,6 +66702,8 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       await insertRows("purchases", rawData.purchases);
       await insertRows("purchase_items", rawData.purchaseItems);
       await insertRows("requisition_items", rawData.requisitionItems);
+      await insertRows("stock_transfers", rawData.stockTransfers);
+      await insertRows("stock_transfer_items", rawData.stockTransferItems);
       await insertRows("expenses", rawData.expenses);
       await insertRows("transactions", rawData.transactions);
       await insertRows("register_closures", rawData.registerClosures);
@@ -66002,6 +66735,9 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       await insertRows("payslip_lines", rawData.payslipLines);
       await insertRows("invoice_payment_allocations", rawData.invoicePaymentAllocations);
       await insertRows("purchase_payment_allocations", rawData.purchasePaymentAllocations);
+      await insertRows("daily_finance_summaries", rawData.dailyFinanceSummaries);
+      await insertRows("mobile_devices", rawData.mobileDevices);
+      await insertRows("mobile_print_jobs", rawData.mobilePrintJobs);
     } finally {
       await query3("PRAGMA foreign_keys = ON");
     }
@@ -66302,6 +67038,12 @@ router16.post(
       }
       const totalPurchaseUsd = usdRate > 0 ? totalPurchaseLyd / usdRate : 0;
       const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
+      const whResolved = await resolveWarehouse(req.body?.warehouseId, { requireActive: true });
+      if ("error" in whResolved) {
+        res.status(whResolved.status).json({ error: whResolved.error });
+        return;
+      }
+      const targetWarehouseId = whResolved.warehouse.id;
       const [insertedPurchase] = await db.batch([
         // 1. Insert Purchase
         db.insert(purchasesTable).values({
@@ -66312,7 +67054,8 @@ router16.post(
           paidLyd: 0,
           paidUsd: 0,
           exchangeRate: usdRate,
-          taxLyd: 0
+          taxLyd: 0,
+          warehouseId: targetWarehouseId
         }).returning(),
         // 2. Insert Purchase Items
         ...purchaseLines.map(
@@ -66326,22 +67069,20 @@ router16.post(
             unitCostUsd: line.unitCostUsd
           })
         ),
-        // 3. Update Product Stock & Stock Movement (Rule 2 & 3)
-        ...purchaseLines.flatMap((line) => [
-          db.update(productsTable).set({
-            stock: sql`${productsTable.stock} + ${line.quantity}`,
-            costLyd: line.unitCostLyd
-          }).where(eq(productsTable.id, line.productId)),
-          stockMovement({
+        // 3. Update Warehouse & Product Stock & Stock Movement (Rule 2 & 3)
+        ...purchaseLines.flatMap(
+          (line) => applyWarehouseStockDelta({
+            warehouseId: targetWarehouseId,
             productId: line.productId,
-            change: line.quantity,
+            delta: line.quantity,
+            extraProductFields: { costLyd: line.unitCostLyd },
             reason: "purchase",
             refType: "purchase",
             refId: newPurchaseId,
             createdBy: req.user?.username,
             note: `\u062A\u0648\u0631\u064A\u062F \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0645\u062D\u0648\u0644\u0629 \u0645\u0646 \u0637\u0644\u0628 \u0634\u0631\u0627\u0621 #${id}`
           })
-        ]),
+        ),
         // 4. Update Requisition status
         db.update(requisitionsTable).set({
           status: "converted",
@@ -66769,8 +67510,14 @@ router17.all("/hardware/scale-weight", requireAuth, async (req, res) => {
 });
 async function handleScaleRead(req, res) {
   const portName = String(req.body?.portName || req.query?.portName || "").trim();
-  const baudRate = Number(req.body?.baudRate || req.query?.baudRate) || 9600;
+  const parsedBaud = Number(req.body?.baudRate || req.query?.baudRate) || 9600;
+  const baudRate = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].includes(parsedBaud) ? parsedBaud : 9600;
   const timeoutMs = Math.min(5e3, Math.max(500, Number(req.body?.timeoutMs || req.query?.timeoutMs) || 1500));
+  const safePortRegex = /^(COM\d{1,3}|\/dev\/tty[A-Za-z0-9._-]+)$/i;
+  if (portName && !safePortRegex.test(portName)) {
+    res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0641\u0630 \u0627\u0644\u062A\u0633\u0644\u0633\u0644\u064A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (\u0645\u062B\u0644 COM3)", weightKg: 0 });
+    return;
+  }
   try {
     let targetPort = portName;
     if (!targetPort) {
@@ -66783,6 +67530,10 @@ async function handleScaleRead(req, res) {
     }
     if (!targetPort) {
       res.status(404).json({ error: "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0623\u064A \u0645\u0646\u0641\u0630 \u062A\u0633\u0644\u0633\u0644\u064A (COM Port) \u0645\u062A\u0635\u0644 \u0628\u0627\u0644\u0645\u064A\u0632\u0627\u0646", weightKg: 0 });
+      return;
+    }
+    if (!safePortRegex.test(targetPort)) {
+      res.status(400).json({ error: "\u0627\u0644\u0645\u0646\u0641\u0630 \u0627\u0644\u062A\u0633\u0644\u0633\u0644\u064A \u0627\u0644\u0645\u0643\u062A\u0634\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D", weightKg: 0 });
       return;
     }
     const psScript = `
@@ -66891,10 +67642,16 @@ async function recalculateSessionStats(sessionId) {
 }
 router18.get("/stocktaking", requireAuth, async (req, res) => {
   try {
-    const sessions = await db.select().from(stocktakingSessionsTable).orderBy(desc(stocktakingSessionsTable.createdAt));
+    const [sessions, warehouses] = await Promise.all([
+      db.select().from(stocktakingSessionsTable).orderBy(desc(stocktakingSessionsTable.createdAt)),
+      db.select().from(warehousesTable)
+    ]);
+    const whMap = new Map(warehouses.map((w) => [w.id, w.name]));
     res.json(
       sessions.map((s) => ({
         ...s,
+        warehouseId: Number(s.warehouseId || 1),
+        warehouseName: whMap.get(Number(s.warehouseId || 1)) ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A",
         createdAt: safeIsoString(s.createdAt),
         completedAt: s.completedAt ? safeIsoString(s.completedAt) : null
       }))
@@ -66905,27 +67662,38 @@ router18.get("/stocktaking", requireAuth, async (req, res) => {
   }
 });
 router18.post("/stocktaking", requireAuth, requirePermission("inventory", "stocktaking"), async (req, res) => {
-  const { title, type = "periodic", category = "all", notes = "" } = req.body;
+  const { title, type = "periodic", category = "all", notes = "", warehouseId } = req.body;
   if (!title?.trim()) {
     res.status(400).json({ error: "\u0639\u0646\u0648\u0627\u0646 \u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u0645\u0637\u0644\u0648\u0628" });
     return;
   }
   try {
+    const whResolved = await resolveWarehouse(warehouseId, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWarehouseName = whResolved.warehouse.name;
     const dateStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10).replace(/-/g, "");
     const randomCode = Math.floor(1e3 + Math.random() * 9e3);
     const sessionNumber = `ST-${dateStr}-${randomCode}`;
-    let productsQuery = db.select().from(productsTable);
     const products = category && category !== "all" ? await db.select().from(productsTable).where(eq(productsTable.category, category)) : await db.select().from(productsTable);
     if (products.length === 0) {
       res.status(400).json({ error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0646\u062A\u062C\u0627\u062A \u0645\u0637\u0627\u0628\u0642\u0629 \u0644\u0644\u0628\u062F\u0621 \u0641\u064A \u062C\u0631\u062F\u0647\u0627" });
       return;
     }
+    const whStockMap = await getWarehouseStockMap(
+      targetWarehouseId,
+      products.map((p) => p.id)
+    );
     const username = req.user?.username || "admin";
     const [session] = await db.insert(stocktakingSessionsTable).values({
       sessionNumber,
       title: title.trim(),
       type,
       category: category || "all",
+      warehouseId: targetWarehouseId,
       status: "in_progress",
       notes: notes.trim(),
       createdBy: username,
@@ -66952,7 +67720,7 @@ router18.post("/stocktaking", requireAuth, requirePermission("inventory", "stock
       costUsd: Number(prod.costUsd || 0),
       sellPriceLyd: Number(prod.sellPriceLyd || 0),
       sellPriceUsd: Number(prod.sellPriceUsd || 0),
-      systemStock: Number(prod.stock || 0),
+      systemStock: Number(whStockMap.get(prod.id) ?? 0),
       countedStock: null,
       difference: 0,
       varianceCostLyd: 0,
@@ -66976,11 +67744,13 @@ router18.post("/stocktaking", requireAuth, requirePermission("inventory", "stock
       action: "CREATE",
       entityType: "STOCKTAKING",
       entityId: session.id,
-      description: `\u0628\u062F\u0621 \u062C\u0644\u0633\u0629 \u062C\u0631\u062F \u0645\u062E\u0632\u0648\u0646 \u062C\u062F\u064A\u062F\u0629: ${session.title} (${sessionNumber}) \u0628\u0639\u062F\u062F \u0623\u0635\u0646\u0627\u0641 ${products.length}`,
-      metadata: { sessionId: session.id, sessionNumber, type, category, totalItems: products.length }
+      description: `\u0628\u062F\u0621 \u062C\u0644\u0633\u0629 \u062C\u0631\u062F \u0645\u062E\u0632\u0648\u0646 \u062C\u062F\u064A\u062F\u0629 \u0641\u064A "${targetWarehouseName}": ${session.title} (${sessionNumber}) \u0628\u0639\u062F\u062F \u0623\u0635\u0646\u0627\u0641 ${products.length}`,
+      metadata: { sessionId: session.id, sessionNumber, warehouseId: targetWarehouseId, type, category, totalItems: products.length }
     });
     res.status(201).json({
       ...session,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName,
       createdAt: safeIsoString(session.createdAt),
       completedAt: null
     });
@@ -67001,9 +67771,14 @@ router18.get("/stocktaking/:id", requireAuth, async (req, res) => {
       res.status(404).json({ error: "\u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
       return;
     }
-    const items = await db.select().from(stocktakingItemsTable).where(eq(stocktakingItemsTable.sessionId, id)).orderBy(stocktakingItemsTable.id);
+    const [items, whRows] = await Promise.all([
+      db.select().from(stocktakingItemsTable).where(eq(stocktakingItemsTable.sessionId, id)).orderBy(stocktakingItemsTable.id),
+      db.select({ name: warehousesTable.name }).from(warehousesTable).where(eq(warehousesTable.id, Number(session.warehouseId || 1)))
+    ]);
     res.json({
       ...session,
+      warehouseId: Number(session.warehouseId || 1),
+      warehouseName: whRows[0]?.name ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A",
       createdAt: safeIsoString(session.createdAt),
       completedAt: session.completedAt ? safeIsoString(session.completedAt) : null,
       items: items.map((it) => ({
@@ -67289,6 +68064,9 @@ router18.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventor
       return;
     }
     const items = await db.select().from(stocktakingItemsTable).where(eq(stocktakingItemsTable.sessionId, id));
+    const targetWarehouseId = Number(session.warehouseId || 1);
+    const [whRow] = await db.select({ name: warehousesTable.name }).from(warehousesTable).where(eq(warehousesTable.id, targetWarehouseId));
+    const targetWarehouseName = whRow?.name ?? "\u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A";
     const username = req.user?.username || "admin";
     const countedItems = items.filter((it) => it.isCounted === 1 && it.countedStock !== null);
     const productIds = countedItems.map((it) => it.productId);
@@ -67302,15 +68080,15 @@ router18.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventor
       const variance = Number(it.countedStock) - Number(it.systemStock);
       if (Math.abs(variance) > 1e-9) {
         batchOps.push(
-          db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} + ${variance})` }).where(eq(productsTable.id, it.productId)),
-          stockMovement({
+          ...applyWarehouseStockDelta({
+            warehouseId: targetWarehouseId,
             productId: it.productId,
-            change: variance,
+            delta: variance,
             reason: "stocktake",
             refType: "stocktake",
             refId: id,
             createdBy: req.user?.username,
-            note: `\u062C\u0631\u062F: \u0627\u0644\u0646\u0638\u0627\u0645 ${it.systemStock} \u2014 \u0627\u0644\u0645\u0639\u062F\u0648\u062F ${it.countedStock}`
+            note: `\u062C\u0631\u062F (${targetWarehouseName}): \u0627\u0644\u0646\u0638\u0627\u0645 ${it.systemStock} \u2014 \u0627\u0644\u0645\u0639\u062F\u0648\u062F ${it.countedStock}`
           })
         );
         adjustedProductsCount++;
@@ -67336,10 +68114,11 @@ router18.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventor
       action: "UPDATE",
       entityType: "STOCKTAKING",
       entityId: session.id,
-      description: `\u0627\u0639\u062A\u0645\u0627\u062F \u0648\u062A\u0631\u062D\u064A\u0644 \u062A\u0633\u0648\u064A\u0629 \u0627\u0644\u062C\u0631\u062F: ${session.title} (${session.sessionNumber}). \u062A\u0645 \u062A\u0639\u062F\u064A\u0644 \u0623\u0631\u0635\u062F\u0629 ${adjustedProductsCount} \u0645\u0646\u062A\u062C. \u0635\u0627\u0641\u064A \u0627\u0644\u0641\u0631\u0648\u0642\u0627\u062A: ${session.netVarianceLyd} \u062F.\u0644`,
+      description: `\u0627\u0639\u062A\u0645\u0627\u062F \u0648\u062A\u0631\u062D\u064A\u0644 \u062A\u0633\u0648\u064A\u0629 \u0627\u0644\u062C\u0631\u062F \u0641\u064A "${targetWarehouseName}": ${session.title} (${session.sessionNumber}). \u062A\u0645 \u062A\u0639\u062F\u064A\u0644 \u0623\u0631\u0635\u062F\u0629 ${adjustedProductsCount} \u0645\u0646\u062A\u062C. \u0635\u0627\u0641\u064A \u0627\u0644\u0641\u0631\u0648\u0642\u0627\u062A: ${session.netVarianceLyd} \u062F.\u0644`,
       metadata: {
         sessionId: session.id,
         sessionNumber: session.sessionNumber,
+        warehouseId: targetWarehouseId,
         adjustedProductsCount,
         netVarianceLyd: session.netVarianceLyd,
         netVarianceUsd: session.netVarianceUsd
@@ -67350,6 +68129,8 @@ router18.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventor
       message: `\u062A\u0645 \u0627\u0639\u062A\u0645\u0627\u062F \u0627\u0644\u062C\u0631\u062F \u0648\u062A\u0631\u062D\u064A\u0644 \u0623\u0631\u0635\u062F\u0629 ${adjustedProductsCount} \u0645\u0646\u062A\u062C \u0628\u0646\u062C\u0627\u062D`,
       session: {
         ...updatedSession,
+        warehouseId: targetWarehouseId,
+        warehouseName: targetWarehouseName,
         createdAt: safeIsoString(updatedSession.createdAt),
         completedAt: safeIsoString(updatedSession.completedAt)
       }
@@ -67558,7 +68339,7 @@ var pos_default = router19;
 // src/routes/insights.ts
 var import_express20 = __toESM(require_express2(), 1);
 var router20 = (0, import_express20.Router)();
-var q = async (sql3, args = []) => (await sqliteClient.execute({ sql: sql3, args })).rows;
+var q = async (sql4, args = []) => (await sqliteClient.execute({ sql: sql4, args })).rows;
 var num = (v) => Number(v ?? 0) || 0;
 router20.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "reports", "customers"), async (req, res) => {
   try {
@@ -67752,32 +68533,48 @@ router20.get("/reports/reorder", requireAuth, requirePermission("inventory", "pu
     `);
     const supMap = new Map(lastSupplier.map((r) => [num(r.product_id), r.supplier_name]));
     const products = await q(`SELECT id, name, category, unit, barcode, stock, min_stock, cost_lyd, cost_usd FROM products`);
+    const { byProduct } = await getAllWarehouseStocksForProducts(
+      products.map((p) => num(p.id))
+    );
     const suggestions = [];
     for (const p of products) {
+      const pid = num(p.id);
       const stock = num(p.stock);
       const minStock = num(p.min_stock);
-      const avgDaily = (soldMap.get(num(p.id)) ?? 0) / days;
+      const entries = byProduct.get(pid) ?? [];
+      const split = computeProductWarehouseSplit(entries, stock, minStock);
+      const avgDaily = (soldMap.get(pid) ?? 0) / days;
       const target = Math.max(avgDaily * (leadDays + coverDays), minStock);
       const daysOfCover = avgDaily > 0 ? stock / avgDaily : null;
-      const needs = stock <= minStock || daysOfCover !== null && daysOfCover < leadDays + coverDays / 2;
-      if (!needs) continue;
-      const suggestedQty = Math.max(1, Math.ceil(target - stock));
+      const needsSupplier = stock <= minStock || daysOfCover !== null && daysOfCover < leadDays + coverDays / 2;
+      const needsTransfer = split.shopTransferNeeded;
+      if (!needsSupplier && !needsTransfer) continue;
+      const suggestedQty = needsSupplier ? Math.max(1, Math.ceil(target - stock)) : 0;
+      const suggestedTransferQty = needsTransfer ? Math.min(split.externalStock, Math.max(1, Math.ceil(minStock - split.shopStock))) : 0;
+      const urgency = needsSupplier ? stock <= 0 ? "out" : daysOfCover !== null && daysOfCover <= leadDays ? "critical" : "low" : split.shopStock <= 0 ? "out" : "low";
       suggestions.push({
-        productId: num(p.id),
+        productId: pid,
         name: p.name,
         category: p.category,
         unit: p.unit,
         barcode: p.barcode,
         stock,
         minStock,
-        soldInPeriod: round22(soldMap.get(num(p.id)) ?? 0),
+        shopStock: split.shopStock,
+        externalStock: split.externalStock,
+        shopTransferNeeded: split.shopTransferNeeded,
+        supplierReorderNeeded: split.supplierReorderNeeded,
+        warehouseAlerts: split.warehouseAlerts,
+        warehouseStocks: entries,
+        soldInPeriod: round22(soldMap.get(pid) ?? 0),
         avgDailySales: round22(avgDaily),
         daysOfCover: daysOfCover === null ? null : Math.floor(daysOfCover),
         suggestedQty,
+        suggestedTransferQty,
         estCostLyd: round22(suggestedQty * num(p.cost_lyd)),
         estCostUsd: round22(suggestedQty * num(p.cost_usd)),
-        lastSupplier: supMap.get(num(p.id)) ?? null,
-        urgency: stock <= 0 ? "out" : daysOfCover !== null && daysOfCover <= leadDays ? "critical" : "low"
+        lastSupplier: supMap.get(pid) ?? null,
+        urgency
       });
     }
     const order = { out: 0, critical: 1, low: 2 };
@@ -68987,8 +69784,10 @@ router22.get("/scraps", requireAuth, requirePermission("inventory"), async (req,
       reason: stockScrapsTable.reason,
       notes: stockScrapsTable.notes,
       approvedBy: stockScrapsTable.approvedBy,
+      warehouseId: stockScrapsTable.warehouseId,
+      warehouseName: warehousesTable.name,
       createdAt: stockScrapsTable.createdAt
-    }).from(stockScrapsTable).innerJoin(productsTable, eq(stockScrapsTable.productId, productsTable.id)).orderBy(desc(stockScrapsTable.createdAt));
+    }).from(stockScrapsTable).innerJoin(productsTable, eq(stockScrapsTable.productId, productsTable.id)).leftJoin(warehousesTable, eq(stockScrapsTable.warehouseId, warehousesTable.id)).orderBy(desc(stockScrapsTable.createdAt));
     let rows = await (conditions.length > 0 ? queryBuilder.where(and(...conditions)) : queryBuilder);
     if (search && search.trim()) {
       const q2 = search.trim().toLowerCase();
@@ -69056,10 +69855,19 @@ router22.post(
         res.status(404).json({ error: "\u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
         return;
       }
-      const currentStock = Number(product.stock || 0);
-      if (scrapQty > currentStock + 1e-9) {
+      const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
+      if ("error" in whResolved) {
+        res.status(whResolved.status).json({ error: whResolved.error });
+        return;
+      }
+      const targetWarehouseId = whResolved.warehouse.id;
+      const targetWarehouseName = whResolved.warehouse.name;
+      const whStockMap = await getWarehouseStockMap(targetWarehouseId, [pId]);
+      const currentWhStock = whStockMap.get(pId) ?? 0;
+      if (scrapQty > currentWhStock + 1e-9) {
         res.status(400).json({
-          error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u0627\u062F \u0625\u062A\u0644\u0627\u0641\u0647\u0627 (${scrapQty}) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u062A\u0648\u0641\u0631 \u0628\u0627\u0644\u0645\u062E\u0632\u0648\u0646 (${currentStock})`
+          error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u0627\u062F \u0625\u062A\u0644\u0627\u0641\u0647\u0627 (${scrapQty}) \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u062A\u0648\u0641\u0631 \u0641\u064A "${targetWarehouseName}" (${currentWhStock})`,
+          code: "INSUFFICIENT_STOCK"
         });
         return;
       }
@@ -69083,24 +69891,24 @@ router22.post(
           reason: cleanReason,
           notes: cleanNotes,
           approvedBy,
-          expenseId: newExpenseId
+          expenseId: newExpenseId,
+          warehouseId: targetWarehouseId
         }).returning(),
-        // 2. Relative stock deduction (Rule 2)
-        db.update(productsTable).set({ stock: sql`MAX(0, ${productsTable.stock} - ${scrapQty})` }).where(eq(productsTable.id, pId)),
-        // 3. Stock movement log (Rule 3)
-        stockMovement({
+        // 2 & 3. Relative warehouse stock deduction + total stock sync + movement log
+        ...applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
           productId: pId,
-          change: -scrapQty,
+          delta: -scrapQty,
           reason: "scrap",
           refType: "stock_scrap",
           refId: newScrapId,
           createdBy: approvedBy,
-          note: `\u0625\u0647\u0644\u0627\u0643 \u0648\u0647\u0627\u0644\u0643 \u0645\u062E\u0632\u0646\u064A: ${cleanReason}${cleanNotes ? ` - ${cleanNotes}` : ""}`
+          note: `\u0625\u0647\u0644\u0627\u0643 \u0648\u0647\u0627\u0644\u0643 \u0645\u062E\u0632\u0646\u064A (${targetWarehouseName}): ${cleanReason}${cleanNotes ? ` - ${cleanNotes}` : ""}`
         }),
         // 4. Record loss expense in accounting P&L (non-cash inventory loss)
         db.insert(expensesTable).values({
           createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-          description: `\u062E\u0633\u0627\u0626\u0631 \u0625\u062A\u0644\u0627\u0641 \u0645\u062E\u0632\u0648\u0646: ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
+          description: `\u062E\u0633\u0627\u0626\u0631 \u0625\u062A\u0644\u0627\u0641 \u0645\u062E\u0632\u0648\u0646 (${targetWarehouseName}): ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
           amountLyd: totalLossLyd,
           amountUsd: 0,
           exchangeRate: 1,
@@ -69114,9 +69922,10 @@ router22.post(
         action: "stock_scrap",
         entityType: "product",
         entityId: pId,
-        description: `\u0625\u062A\u0644\u0627\u0641 ${scrapQty} ${product.unit} \u0645\u0646 "${product.name}" \u0628\u0642\u064A\u0645\u0629 \u062E\u0633\u0627\u0631\u0629 ${totalLossLyd} \u062F.\u0644 (\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644: ${scrapNumber})`
+        description: `\u0625\u062A\u0644\u0627\u0641 ${scrapQty} ${product.unit} \u0645\u0646 "${product.name}" \u0641\u064A "${targetWarehouseName}" \u0628\u0642\u064A\u0645\u0629 \u062E\u0633\u0627\u0631\u0629 ${totalLossLyd} \u062F.\u0644 (\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644: ${scrapNumber})`,
+        metadata: { warehouseId: targetWarehouseId, scrapNumber, quantity: scrapQty, totalLossLyd }
       });
-      res.status(201).json(scrapRecord);
+      res.status(201).json({ ...scrapRecord, warehouseName: targetWarehouseName });
     } catch (err) {
       req.log.error({ err }, "Create stock scrap error");
       res.status(500).json({ error: "Server error" });
@@ -69312,35 +70121,1535 @@ router23.post(
 );
 var landed_costs_default = router23;
 
-// src/routes/index.ts
+// src/routes/mobile.ts
+var import_express24 = __toESM(require_express2(), 1);
+init_bcryptjs();
+import crypto3 from "crypto";
+
+// src/lib/companionNetwork.ts
+import http from "http";
+import os2 from "os";
+import fs5 from "fs";
+import path5 from "path";
+import { spawn } from "child_process";
+var boundApp = null;
+var lanServer = null;
+var lanListeningPort = null;
+var tunnelChild = null;
+var tunnelPublicUrl = "";
+var tunnelStatus = "stopped";
+var tunnelError = "";
+var tunnelInstallInProgress = false;
+function getLanUrls(port2) {
+  const ifaces = os2.networkInterfaces();
+  const candidates = [];
+  for (const name of Object.keys(ifaces)) {
+    for (const iface of ifaces[name] || []) {
+      if (iface.family === "IPv4" && !iface.internal) {
+        const ip = iface.address;
+        if (!ip.startsWith("169.254.")) {
+          candidates.push(ip);
+        }
+      }
+    }
+  }
+  candidates.sort((a, b) => {
+    const score = (ip) => ip.startsWith("192.168.") ? 0 : ip.startsWith("10.") ? 1 : ip.startsWith("172.") ? 2 : 3;
+    return score(a) - score(b);
+  });
+  return candidates.map((ip) => `http://${ip}:${port2}`);
+}
+function attachCompanionApp(app2) {
+  boundApp = app2;
+}
+async function stopLanServer() {
+  if (!lanServer) {
+    lanListeningPort = null;
+    return;
+  }
+  await new Promise((resolve) => {
+    const srv = lanServer;
+    lanServer = null;
+    lanListeningPort = null;
+    try {
+      srv?.close(() => resolve());
+    } catch {
+      resolve();
+    }
+  });
+}
+async function startLanServer(port2) {
+  if (!boundApp) return null;
+  if (lanServer && lanListeningPort === port2) {
+    return lanListeningPort;
+  }
+  await stopLanServer();
+  return await new Promise((resolve) => {
+    const srv = http.createServer(boundApp);
+    srv.on("error", (err) => {
+      logger.warn({ err, port: port2 }, "Companion LAN server failed to bind");
+      lanServer = null;
+      lanListeningPort = null;
+      resolve(null);
+    });
+    srv.listen(port2, "0.0.0.0", () => {
+      lanServer = srv;
+      lanListeningPort = port2;
+      logger.info({ port: port2, urls: getLanUrls(port2) }, "Companion LAN listener active on 0.0.0.0");
+      resolve(port2);
+    });
+  });
+}
+function getCloudflaredPaths() {
+  const localToolsDir = path5.join(os2.homedir(), ".amjaad-tools");
+  const exeName = process.platform === "win32" ? "cloudflared.exe" : "cloudflared";
+  return [
+    path5.join(localToolsDir, exeName),
+    path5.resolve(process.cwd(), "tools", exeName),
+    path5.resolve(process.cwd(), "desktop-app", "tools", exeName),
+    path5.resolve(process.cwd(), "resources", "tools", exeName),
+    exeName
+    // system PATH
+  ];
+}
+function findCloudflaredBinary() {
+  for (const candidate of getCloudflaredPaths()) {
+    if (candidate === "cloudflared" || candidate === "cloudflared.exe") {
+      const pathEntries = (process.env.PATH || "").split(path5.delimiter).filter(Boolean);
+      for (const dir of pathEntries) {
+        const full = path5.join(dir, candidate);
+        if (fs5.existsSync(full)) return full;
+      }
+    } else if (fs5.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+async function installCloudflaredBinary() {
+  const existing = findCloudflaredBinary();
+  if (existing) {
+    return { installed: true, path: existing };
+  }
+  if (tunnelInstallInProgress) {
+    return { installed: false, error: "\u062C\u0627\u0631\u064A \u062A\u0646\u0632\u064A\u0644 \u0623\u062F\u0627\u0629 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u062D\u0627\u0644\u064A\u0627\u064B\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631" };
+  }
+  if (process.platform !== "win32") {
+    return { installed: false, error: "\u064A\u0631\u062C\u0649 \u062A\u062B\u0628\u064A\u062A cloudflared \u0645\u0646 \u0645\u062F\u064A\u0631 \u0627\u0644\u062D\u0632\u0645 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u0646\u0638\u0627\u0645" };
+  }
+  tunnelInstallInProgress = true;
+  try {
+    const toolsDir = path5.join(os2.homedir(), ".amjaad-tools");
+    fs5.mkdirSync(toolsDir, { recursive: true });
+    const dest = path5.join(toolsDir, "cloudflared.exe");
+    const url2 = "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe";
+    const resp = await fetch(url2);
+    if (!resp.ok) {
+      return { installed: false, error: `\u062A\u0639\u0630\u0631 \u062A\u0646\u0632\u064A\u0644 cloudflared (${resp.status})` };
+    }
+    const buf = Buffer.from(await resp.arrayBuffer());
+    const tmpDest = `${dest}.tmp`;
+    fs5.writeFileSync(tmpDest, buf);
+    fs5.renameSync(tmpDest, dest);
+    return { installed: true, path: dest };
+  } catch (err) {
+    return { installed: false, error: err?.message || "\u0641\u0634\u0644 \u062A\u0646\u0632\u064A\u0644 \u0623\u062F\u0627\u0629 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0639\u0646 \u0628\u064F\u0639\u062F" };
+  } finally {
+    tunnelInstallInProgress = false;
+  }
+}
+function stopCloudflareTunnel() {
+  if (tunnelChild) {
+    try {
+      tunnelChild.kill();
+    } catch {
+    }
+    tunnelChild = null;
+  }
+  tunnelPublicUrl = "";
+  tunnelStatus = "stopped";
+  tunnelError = "";
+}
+async function startCloudflareTunnel(localPort, tunnelToken) {
+  const bin = findCloudflaredBinary();
+  if (!bin) {
+    tunnelStatus = "error";
+    tunnelError = "\u0623\u062F\u0627\u0629 cloudflared \u063A\u064A\u0631 \u0645\u062B\u0628\u062A\u0629 \u0628\u0639\u062F \u0639\u0644\u0649 \u062C\u0647\u0627\u0632 \u0627\u0644\u0645\u062D\u0644";
+    return { url: "", status: tunnelStatus, error: tunnelError };
+  }
+  stopCloudflareTunnel();
+  tunnelStatus = "starting";
+  tunnelError = "";
+  const args = tunnelToken && tunnelToken.trim().length > 10 ? ["tunnel", "--no-autoupdate", "run", "--token", tunnelToken.trim()] : ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${localPort}`];
+  const child = spawn(bin, args, {
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true
+  });
+  tunnelChild = child;
+  const extractUrl = (chunk) => {
+    const text2 = chunk.toString("utf8");
+    const match = text2.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+    if (match && match[0]) {
+      tunnelPublicUrl = match[0];
+      tunnelStatus = "running";
+    }
+  };
+  child.stdout?.on("data", extractUrl);
+  child.stderr?.on("data", extractUrl);
+  child.on("exit", (code) => {
+    if (tunnelChild === child) {
+      tunnelChild = null;
+      if (tunnelStatus !== "stopped") {
+        tunnelStatus = code === 0 ? "stopped" : "error";
+        if (code !== 0 && !tunnelError) {
+          tunnelError = `\u062A\u0648\u0642\u0641 \u0646\u0641\u0642 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 (\u0631\u0645\u0632 ${code ?? "?"})`;
+        }
+      }
+    }
+  });
+  if (tunnelToken && tunnelToken.trim().length > 10) {
+    tunnelStatus = "running";
+    return { url: tunnelPublicUrl, status: tunnelStatus };
+  }
+  const deadline = Date.now() + 8e3;
+  while (Date.now() < deadline && !tunnelPublicUrl && tunnelChild === child) {
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return { url: tunnelPublicUrl, status: tunnelStatus, error: tunnelError || void 0 };
+}
+async function syncCompanionNetwork() {
+  const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+  const lanEnabled = Boolean(settings?.mobile_lan_enabled);
+  const rawPort2 = Number(settings?.mobile_lan_port || 38492);
+  const lanPort = Number.isFinite(rawPort2) && rawPort2 >= 1024 && rawPort2 <= 65535 ? rawPort2 : 38492;
+  const configuredRemote = String(settings?.mobile_remote_url || "").trim().replace(/\/+$/, "");
+  const tunnelEnabled = Boolean(settings?.mobile_tunnel_enabled);
+  const tunnelToken = String(settings?.mobile_tunnel_token || "").trim();
+  if (lanEnabled) {
+    await startLanServer(lanPort);
+  } else {
+    await stopLanServer();
+  }
+  const localTargetPort = Number(process.env.PORT || 38491);
+  if (tunnelEnabled && !tunnelChild) {
+    await startCloudflareTunnel(localTargetPort, tunnelToken);
+  } else if (!tunnelEnabled && tunnelChild) {
+    stopCloudflareTunnel();
+  }
+  const effectiveRemoteUrl = configuredRemote || tunnelPublicUrl;
+  return {
+    lanEnabled,
+    lanPort,
+    lanUrls: lanEnabled && lanListeningPort ? getLanUrls(lanListeningPort) : [],
+    tunnelStatus,
+    tunnelUrl: tunnelPublicUrl,
+    tunnelError,
+    cloudflaredInstalled: Boolean(findCloudflaredBinary()),
+    remoteUrl: effectiveRemoteUrl
+  };
+}
+function getCompanionNetworkSnapshot() {
+  const lanPort = lanListeningPort || 38492;
+  return {
+    lanActive: Boolean(lanServer && lanListeningPort),
+    lanPort,
+    lanUrls: lanServer && lanListeningPort ? getLanUrls(lanListeningPort) : [],
+    tunnelStatus,
+    tunnelUrl: tunnelPublicUrl,
+    tunnelError,
+    cloudflaredInstalled: Boolean(findCloudflaredBinary())
+  };
+}
+
+// src/routes/mobile.ts
 var router24 = (0, import_express24.Router)();
-router24.use(health_default);
-router24.use(auth_default);
-router24.use(dashboard_default);
-router24.use(products_default);
-router24.use(customers_default);
-router24.use(suppliers_default);
-router24.use(invoices_default);
-router24.use(purchases_default);
-router24.use(finance_default);
-router24.use(users_default);
-router24.use(register_default);
-router24.use(salaries_default);
-router24.use(audit_default);
-router24.use(settings_default);
-router24.use(backup_default);
-router24.use(requisitions_default);
-router24.use(hardware_default);
-router24.use(stocktaking_default);
-router24.use(pos_default);
-router24.use(insights_default);
-router24.use(packagings_default);
-router24.use(scraps_default);
-router24.use(landed_costs_default);
-var routes_default = router24;
+var pairingTickets = /* @__PURE__ */ new Map();
+function cleanExpiredTickets() {
+  const now = Date.now();
+  for (const [key, t] of pairingTickets.entries()) {
+    if (t.expiresAt <= now) pairingTickets.delete(key);
+  }
+}
+function defaultPermissionsForRole(role, userPerms) {
+  if (role === "admin") return userPerms;
+  if (role === "cashier") return ["sales", "inventory", "customers", "can_create_proforma"];
+  return ["sales", "inventory", "customers"];
+}
+function isLocalhostRequest(req) {
+  const ip = (req.ip || req.socket?.remoteAddress || "").replace("::ffff:", "");
+  return ip === "127.0.0.1" || ip === "::1" || ip === "localhost";
+}
+router24.get("/mobile/network-status", requireAuth, requirePermission("settings"), async (_req, res) => {
+  try {
+    const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+    const snap = getCompanionNetworkSnapshot();
+    const configuredRemote = String(settings?.mobile_remote_url || "").trim().replace(/\/+$/, "");
+    res.json({
+      lanEnabled: Boolean(settings?.mobile_lan_enabled),
+      lanActive: snap.lanActive,
+      lanPort: Number(settings?.mobile_lan_port || snap.lanPort || 38492),
+      lanUrls: snap.lanUrls,
+      tunnelEnabled: Boolean(settings?.mobile_tunnel_enabled),
+      tunnelStatus: snap.tunnelStatus,
+      tunnelUrl: snap.tunnelUrl,
+      tunnelError: snap.tunnelError,
+      cloudflaredInstalled: snap.cloudflaredInstalled,
+      configuredRemoteUrl: configuredRemote,
+      remoteUrl: configuredRemote || snap.tunnelUrl || "",
+      hasTunnelToken: Boolean(settings?.mobile_tunnel_token)
+    });
+  } catch (err) {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u062D\u0627\u0644\u0629 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0647\u0627\u062A\u0641" });
+  }
+});
+router24.put("/mobile/network-config", requireAuth, requirePermission("settings"), async (req, res) => {
+  try {
+    const {
+      mobile_lan_enabled,
+      mobile_lan_port,
+      mobile_remote_url,
+      mobile_tunnel_enabled,
+      mobile_tunnel_token
+    } = req.body || {};
+    const [existing] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+    if (!existing) {
+      res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u062D\u0641\u0638 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0645\u062A\u062C\u0631 \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629 \u0623\u0648\u0644\u0627\u064B" });
+      return;
+    }
+    const parsedPort = Number(mobile_lan_port);
+    const cleanPort = Number.isFinite(parsedPort) && parsedPort >= 1024 && parsedPort <= 65535 ? Math.round(parsedPort) : Number(existing.mobile_lan_port || 38492);
+    const cleanRemoteUrl = mobile_remote_url !== void 0 ? String(mobile_remote_url || "").trim().replace(/\/+$/, "") : String(existing.mobile_remote_url || "");
+    const cleanTunnelToken = mobile_tunnel_token !== void 0 ? String(mobile_tunnel_token || "").trim() : String(existing.mobile_tunnel_token || "");
+    await db.update(companySettingsTable).set({
+      mobile_lan_enabled: mobile_lan_enabled != null ? mobile_lan_enabled ? 1 : 0 : existing.mobile_lan_enabled,
+      mobile_lan_port: cleanPort,
+      mobile_remote_url: cleanRemoteUrl,
+      mobile_tunnel_enabled: mobile_tunnel_enabled != null ? mobile_tunnel_enabled ? 1 : 0 : existing.mobile_tunnel_enabled,
+      mobile_tunnel_token: cleanTunnelToken,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    }).where(eq(companySettingsTable.id, 1));
+    const status = await syncCompanionNetwork();
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: "mobile_network_updated",
+      entityType: "settings",
+      description: `\u062A\u062D\u062F\u064A\u062B \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0631\u0628\u0637 \u062A\u0637\u0628\u064A\u0642 \u0627\u0644\u0623\u0646\u062F\u0631\u0648\u064A\u062F (\u0648\u0627\u064A \u0641\u0627\u064A: ${status.lanEnabled ? "\u0645\u0641\u0639\u0651\u0644" : "\u0645\u062A\u0648\u0642\u0641"})`
+    });
+    res.json({
+      lanEnabled: status.lanEnabled,
+      lanActive: getCompanionNetworkSnapshot().lanActive,
+      lanPort: status.lanPort,
+      lanUrls: status.lanUrls,
+      tunnelEnabled: Boolean(mobile_tunnel_enabled ?? existing.mobile_tunnel_enabled),
+      tunnelStatus: status.tunnelStatus,
+      tunnelUrl: status.tunnelUrl,
+      tunnelError: status.tunnelError,
+      cloudflaredInstalled: status.cloudflaredInstalled,
+      configuredRemoteUrl: cleanRemoteUrl,
+      remoteUrl: status.remoteUrl
+    });
+  } catch (err) {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u062D\u0641\u0638 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0634\u0628\u0643\u0629 \u0627\u0644\u0647\u0627\u062A\u0641" });
+  }
+});
+router24.post("/mobile/tunnel/install", requireAuth, requireAdmin, async (_req, res) => {
+  const result = await installCloudflaredBinary();
+  if (!result.installed) {
+    res.status(400).json({ error: result.error || "\u0641\u0634\u0644 \u062A\u062B\u0628\u064A\u062A \u0623\u062F\u0627\u0629 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0639\u0646 \u0628\u064F\u0639\u062F" });
+    return;
+  }
+  res.json({ installed: true, cloudflaredInstalled: true });
+});
+router24.post("/mobile/tunnel/start", requireAuth, requirePermission("settings"), async (_req, res) => {
+  try {
+    const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+    await db.update(companySettingsTable).set({ mobile_tunnel_enabled: 1, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq(companySettingsTable.id, 1));
+    const localPort = Number(process.env.PORT || 38491);
+    const token = String(settings?.mobile_tunnel_token || "").trim();
+    const result = await startCloudflareTunnel(localPort, token);
+    if (result.error && !result.url) {
+      res.status(400).json({ error: result.error, status: result.status });
+      return;
+    }
+    res.json({ tunnelStatus: result.status, tunnelUrl: result.url });
+  } catch (err) {
+    res.status(500).json({ error: err?.message || "\u062A\u0639\u0630\u0631 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0646\u0641\u0642 \u0627\u0644\u062E\u0627\u0631\u062C\u064A" });
+  }
+});
+router24.post("/mobile/tunnel/stop", requireAuth, requirePermission("settings"), async (_req, res) => {
+  stopCloudflareTunnel();
+  await db.update(companySettingsTable).set({ mobile_tunnel_enabled: 0, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq(companySettingsTable.id, 1));
+  res.json({ tunnelStatus: "stopped", tunnelUrl: "" });
+});
+router24.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, res) => {
+  try {
+    cleanExpiredTickets();
+    const rawRole = String(req.body?.role || "admin");
+    const role = rawRole === "cashier" ? "cashier" : rawRole === "salesman" ? "salesman" : "admin";
+    const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+    const snap = getCompanionNetworkSnapshot();
+    const configuredRemote = String(settings?.mobile_remote_url || "").trim().replace(/\/+$/, "");
+    const remoteUrl = configuredRemote || snap.tunnelUrl || "";
+    const code = crypto3.randomBytes(3).toString("hex").toUpperCase();
+    const secret = crypto3.randomBytes(24).toString("hex");
+    const expiresAt = Date.now() + 5 * 60 * 1e3;
+    pairingTickets.set(code, {
+      code,
+      secret,
+      role,
+      userId: req.user.userId,
+      username: req.user.username,
+      expiresAt
+    });
+    const qrObject = {
+      v: 1,
+      shopName: settings?.name || "\u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A",
+      lanUrls: snap.lanUrls,
+      remoteUrl,
+      code,
+      secret,
+      role
+    };
+    res.json({
+      code,
+      secret,
+      role,
+      expiresAt: new Date(expiresAt).toISOString(),
+      lanUrls: snap.lanUrls,
+      remoteUrl,
+      qrPayload: JSON.stringify(qrObject)
+    });
+  } catch (err) {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0646\u0634\u0627\u0621 \u0631\u0645\u0632 \u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641" });
+  }
+});
+router24.post("/mobile/pair/redeem", async (req, res) => {
+  try {
+    const ipKey = `mobile_pair:${(req.ip || req.socket?.remoteAddress || "local").replace("::ffff:", "")}`;
+    const limit = checkLoginRateLimit(ipKey);
+    if (!limit.allowed) {
+      res.status(429).json({
+        error: `\u062A\u0645 \u062A\u062C\u0627\u0648\u0632 \u0639\u062F\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0627\u0644\u062E\u0627\u0637\u0626\u0629\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${Math.ceil(limit.retryAfterSec / 60)} \u062F\u0642\u064A\u0642\u0629`
+      });
+      return;
+    }
+    cleanExpiredTickets();
+    const deviceName = String(req.body?.deviceName || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F").trim().slice(0, 80) || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F";
+    const code = String(req.body?.code || "").trim().toUpperCase();
+    const secret = String(req.body?.secret || "").trim();
+    const username = String(req.body?.username || "").trim();
+    const password = String(req.body?.password || "");
+    let targetUserId;
+    let targetUsername;
+    let deviceRole = "salesman";
+    let userPerms = [];
+    if (code && secret) {
+      const ticket = pairingTickets.get(code);
+      if (!ticket || ticket.expiresAt <= Date.now()) {
+        recordFailedLogin(ipKey);
+        res.status(401).json({ error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637\u060C \u0623\u0646\u0634\u0626 \u0631\u0645\u0632\u0627\u064B \u062C\u062F\u064A\u062F\u0627\u064B \u0645\u0646 \u0627\u0644\u0643\u0645\u0628\u064A\u0648\u062A\u0631" });
+        return;
+      }
+      const secBufA = Buffer.from(ticket.secret);
+      const secBufB = Buffer.from(secret);
+      if (secBufA.length !== secBufB.length || !crypto3.timingSafeEqual(secBufA, secBufB)) {
+        recordFailedLogin(ipKey);
+        res.status(401).json({ error: "\u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" });
+        return;
+      }
+      clearFailedLogins(ipKey);
+      pairingTickets.delete(code);
+      const [u] = await db.select().from(usersTable).where(eq(usersTable.id, ticket.userId));
+      if (!u) {
+        res.status(401).json({ error: "\u0627\u0644\u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0631\u062A\u0628\u0637 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      targetUserId = u.id;
+      targetUsername = u.username;
+      deviceRole = ticket.role;
+      try {
+        userPerms = JSON.parse(u.permissions || "[]");
+      } catch {
+        userPerms = [];
+      }
+    } else if (username && password) {
+      const [u] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
+      if (!u) {
+        recordFailedLogin(ipKey);
+        res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
+        return;
+      }
+      const valid = await bcryptjs_default.compare(password, u.passwordHash);
+      if (!valid) {
+        recordFailedLogin(ipKey);
+        res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
+        return;
+      }
+      clearFailedLogins(ipKey);
+      targetUserId = u.id;
+      targetUsername = u.username;
+      try {
+        userPerms = JSON.parse(u.permissions || "[]");
+      } catch {
+        userPerms = [];
+      }
+      deviceRole = u.role === "admin" ? "admin" : userPerms.includes("can_create_proforma") ? "cashier" : "salesman";
+    } else {
+      res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u0645\u0633\u062D \u0631\u0645\u0632 QR \u0623\u0648 \u0625\u062F\u062E\u0627\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644" });
+      return;
+    }
+    const tokenId = crypto3.randomBytes(16).toString("hex");
+    const effectivePerms = defaultPermissionsForRole(deviceRole, userPerms);
+    const clientIp = (req.ip || "").replace("::ffff:", "").slice(0, 64);
+    const [created] = await db.insert(mobileDevicesTable).values({
+      deviceName,
+      role: deviceRole,
+      userId: targetUserId,
+      tokenId,
+      permissionsJson: JSON.stringify(effectivePerms),
+      lastSeenAt: (/* @__PURE__ */ new Date()).toISOString(),
+      lastIp: clientIp
+    }).returning();
+    const token = signToken(
+      {
+        userId: targetUserId,
+        username: targetUsername,
+        role: deviceRole === "admin" ? "admin" : "user",
+        permissions: effectivePerms,
+        deviceId: created.id,
+        tokenId,
+        deviceName
+      },
+      "365d"
+    );
+    const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+    const snap = getCompanionNetworkSnapshot();
+    const configuredRemote = String(settings?.mobile_remote_url || "").trim().replace(/\/+$/, "");
+    void logAudit({
+      userId: targetUserId,
+      username: targetUsername,
+      action: "mobile_device_paired",
+      entityType: "settings",
+      entityId: created.id,
+      description: `\u062A\u0645 \u0631\u0628\u0637 \u0647\u0627\u062A\u0641 \u062C\u062F\u064A\u062F: ${deviceName} (${deviceRole})`,
+      metadata: { sourceDevice: "mobile", deviceId: created.id, role: deviceRole }
+    });
+    res.json({
+      token,
+      device: {
+        id: created.id,
+        deviceName: created.deviceName,
+        role: created.role,
+        permissions: effectivePerms
+      },
+      shop: {
+        name: settings?.name || "\u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A",
+        phone: settings?.phone || "",
+        address: settings?.address || "",
+        footerNote: settings?.footer_note || "",
+        usdExchangeRate: Number(settings?.usd_exchange_rate || 7),
+        lanUrls: snap.lanUrls,
+        remoteUrl: configuredRemote || snap.tunnelUrl || ""
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641" });
+  }
+});
+router24.get("/mobile/devices", requireAuth, requirePermission("settings"), async (_req, res) => {
+  try {
+    const rows = await db.select().from(mobileDevicesTable).orderBy(desc(mobileDevicesTable.id));
+    res.json({ devices: rows });
+  } catch {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0623\u062C\u0647\u0632\u0629 \u0627\u0644\u0645\u0631\u062A\u0628\u0637\u0629" });
+  }
+});
+router24.post("/mobile/devices/:id/revoke", requireAuth, requireAdmin, async (req, res) => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u062C\u0647\u0627\u0632 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
+  try {
+    const [updated] = await db.update(mobileDevicesTable).set({ revokedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq(mobileDevicesTable.id, id)).returning();
+    if (!updated) {
+      res.status(404).json({ error: "\u0627\u0644\u062C\u0647\u0627\u0632 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+      return;
+    }
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "admin",
+      action: "mobile_device_revoked",
+      entityType: "settings",
+      entityId: id,
+      description: `\u062A\u0645 \u0625\u0644\u063A\u0627\u0621 \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0647\u0627\u062A\u0641: ${updated.deviceName}`
+    });
+    res.json({ success: true, device: updated });
+  } catch {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0644\u063A\u0627\u0621 \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u062C\u0647\u0627\u0632" });
+  }
+});
+router24.get("/mobile/stream", requireAuth, (req, res) => {
+  const isOwner = req.user?.role === "admin";
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+  res.write("retry: 3000\n\n");
+  res.write(": connected\n\n");
+  for (const evt of liveBus.getRecent(15, isOwner).reverse()) {
+    res.write(`id: ${evt.id}
+event: shop_event
+data: ${JSON.stringify(evt)}
+
+`);
+  }
+  const onEvent = (evt) => {
+    if (evt?.ownerOnly && !isOwner) return;
+    try {
+      res.write(`id: ${evt.id}
+event: shop_event
+data: ${JSON.stringify(evt)}
+
+`);
+    } catch {
+    }
+  };
+  liveBus.on("event", onEvent);
+  const keepAlive = setInterval(() => {
+    try {
+      res.write(": ping\n\n");
+    } catch {
+      clearInterval(keepAlive);
+    }
+  }, 15e3);
+  req.on("close", () => {
+    clearInterval(keepAlive);
+    liveBus.off("event", onEvent);
+    try {
+      res.end();
+    } catch {
+    }
+  });
+});
+router24.get("/mobile/overview", requireAuth, async (req, res) => {
+  try {
+    const isOwner = req.user?.role === "admin";
+    const dayStr = today();
+    const invDate = localDate("created_at");
+    const usdRate = await getCurrentRate();
+    const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+    const [todayStatsRes, returnsRes, activeShiftRows, vaultsRows, expensesRes, lowStockRows, discountUserRows] = await Promise.all([
+      sqliteClient.execute({
+        sql: `SELECT
+                COUNT(*) AS invoice_count,
+                COALESCE(SUM(total_lyd + returned_lyd), 0) AS gross_sales_lyd,
+                COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd + refunded_lyd ELSE 0 END), 0) AS gross_cash_lyd
+              FROM invoices
+              WHERE type != 'Proforma' AND ${invDate} = ?`,
+        args: [dayStr]
+      }),
+      sqliteClient.execute({
+        sql: `SELECT COALESCE(SUM(value_lyd), 0) AS ret_lyd, COALESCE(SUM(refund_lyd), 0) AS ref_lyd
+              FROM invoice_returns
+              WHERE ${localDate("created_at")} = ?`,
+        args: [dayStr]
+      }),
+      db.select().from(posSessionsTable).where(eq(posSessionsTable.status, "opened")).orderBy(desc(posSessionsTable.id)).limit(1),
+      isOwner ? db.select().from(vaultsTable).orderBy(asc(vaultsTable.id)) : Promise.resolve([]),
+      isOwner ? sqliteClient.execute({
+        sql: `SELECT COALESCE(SUM(amount_lyd), 0) AS exp_lyd FROM expenses WHERE ${localDate("created_at")} = ?`,
+        args: [dayStr]
+      }) : Promise.resolve({ rows: [{ exp_lyd: 0 }] }),
+      isOwner ? sqliteClient.execute(
+        `SELECT id, name, barcode, stock, min_stock, unit, sell_price_lyd
+             FROM products
+             WHERE stock <= min_stock
+             ORDER BY stock ASC
+             LIMIT 10`
+      ) : Promise.resolve({ rows: [] }),
+      !isOwner && req.user?.userId ? db.select({ maxDiscountPct: usersTable.maxDiscountPct }).from(usersTable).where(eq(usersTable.id, req.user.userId)).limit(1) : Promise.resolve([])
+    ]);
+    const maxDiscountPct = isOwner ? 0 : Number(discountUserRows?.[0]?.maxDiscountPct ?? 0);
+    const tRow = todayStatsRes.rows[0] || {};
+    const rRow = returnsRes.rows[0] || {};
+    const netSalesLyd = Math.max(0, Number(tRow.gross_sales_lyd || 0) - Number(rRow.ret_lyd || 0));
+    const netCashSalesLyd = Math.max(0, Number(tRow.gross_cash_lyd || 0) - Number(rRow.ref_lyd || 0));
+    let events = liveBus.getRecent(30, isOwner);
+    if (events.length === 0) {
+      const auditFallback = await db.select().from(auditLogsTable).orderBy(desc(auditLogsTable.id)).limit(20);
+      events = auditFallback.filter((a) => isOwner || a.entityType !== "finance" && a.entityType !== "salary").map((a) => ({
+        id: a.id,
+        timestamp: a.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
+        type: a.action,
+        severity: a.action.includes("delete") ? "critical" : a.action.includes("return") ? "warning" : "info",
+        title: (a.description || a.action).slice(0, 72),
+        description: a.description || a.action,
+        actor: a.username || "\u0646\u0638\u0627\u0645",
+        sourceDevice: "pc",
+        entityType: a.entityType,
+        entityId: a.entityId ?? void 0
+      }));
+    }
+    const activeShift = activeShiftRows[0] ? {
+      id: activeShiftRows[0].id,
+      sessionNumber: activeShiftRows[0].sessionNumber,
+      cashierUsername: activeShiftRows[0].cashierName,
+      openedAt: activeShiftRows[0].openedAt,
+      openingFloatLyd: Number(activeShiftRows[0].openingFloatLyd || 0)
+    } : null;
+    res.json({
+      shopName: settings?.name || "\u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A",
+      shopPhone: settings?.phone || "",
+      shopAddress: settings?.address || "",
+      footerNote: settings?.footer_note || "",
+      usdExchangeRate: usdRate,
+      serverTime: (/* @__PURE__ */ new Date()).toISOString(),
+      isOwner,
+      permissions: req.user?.permissions || [],
+      maxDiscountPct,
+      activeShift,
+      today: {
+        invoiceCount: Number(tRow.invoice_count || 0),
+        totalSalesLyd: Number(netSalesLyd.toFixed(2)),
+        totalSalesUsd: Number((usdRate > 0 ? netSalesLyd / usdRate : 0).toFixed(2)),
+        cashSalesLyd: Number(netCashSalesLyd.toFixed(2)),
+        returnsLyd: Number(Number(rRow.ret_lyd || 0).toFixed(2)),
+        ...isOwner ? { expensesLyd: Number(Number(expensesRes.rows?.[0]?.exp_lyd || 0).toFixed(2)) } : {}
+      },
+      vaults: isOwner ? vaultsRows.map((v) => ({
+        id: v.id,
+        name: v.name,
+        type: v.type,
+        currency: v.currency,
+        balance: Number(v.balance || 0)
+      })) : [],
+      lowStockItems: isOwner ? (lowStockRows.rows || []).map((p) => ({
+        id: Number(p.id),
+        name: String(p.name || ""),
+        barcode: String(p.barcode || ""),
+        stock: Number(p.stock || 0),
+        minStock: Number(p.min_stock || 0),
+        unit: String(p.unit || "\u0642\u0637\u0639\u0629"),
+        sellPriceLyd: Number(p.sell_price_lyd || 0)
+      })) : [],
+      recentEvents: events
+    });
+  } catch (err) {
+    req.log?.error({ err }, "Mobile overview failed");
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0644\u0648\u062D\u0629 \u0627\u0644\u0645\u0631\u0627\u0642\u0628\u0629 \u0627\u0644\u062D\u064A\u0629" });
+  }
+});
+router24.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "inventory"), async (req, res) => {
+  try {
+    const q2 = String(req.query.q || "").trim();
+    if (!q2) {
+      const top = await db.select().from(productsTable).orderBy(desc(productsTable.id)).limit(30);
+      res.json({ matchedPackaging: null, products: top });
+      return;
+    }
+    const [pkgMatch] = await db.select().from(productPackagingsTable).where(eq(productPackagingsTable.barcode, q2)).limit(1);
+    if (pkgMatch) {
+      const [parentProd] = await db.select().from(productsTable).where(eq(productsTable.id, pkgMatch.productId)).limit(1);
+      if (parentProd) {
+        const packagings = await db.select().from(productPackagingsTable).where(eq(productPackagingsTable.productId, parentProd.id));
+        const tiers = await db.select().from(productPriceTiersTable).where(eq(productPriceTiersTable.productId, parentProd.id));
+        res.json({
+          matchedPackaging: pkgMatch,
+          products: [{ ...parentProd, packagings, tiers }]
+        });
+        return;
+      }
+    }
+    const exactBarcode = await db.select().from(productsTable).where(eq(productsTable.barcode, q2)).limit(5);
+    const rows = exactBarcode.length > 0 ? exactBarcode : await db.select().from(productsTable).where(
+      or(
+        like(productsTable.name, `%${q2}%`),
+        like(productsTable.barcode, `%${q2}%`),
+        like(productsTable.category, `%${q2}%`)
+      )
+    ).orderBy(asc(productsTable.name)).limit(30);
+    const enriched = await Promise.all(
+      rows.map(async (p) => {
+        const [packagings, tiers] = await Promise.all([
+          db.select().from(productPackagingsTable).where(eq(productPackagingsTable.productId, p.id)),
+          db.select().from(productPriceTiersTable).where(eq(productPriceTiersTable.productId, p.id))
+        ]);
+        return { ...p, packagings, tiers };
+      })
+    );
+    res.json({ matchedPackaging: null, products: enriched });
+  } catch (err) {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u0627\u0644\u0628\u062D\u062B \u0641\u064A \u0627\u0644\u0623\u0635\u0646\u0627\u0641" });
+  }
+});
+router24.post("/mobile/print-invoice/:id", requireAuth, requirePermission("sales"), async (req, res) => {
+  const invoiceId = parseInt(String(req.params.id), 10);
+  if (isNaN(invoiceId)) {
+    res.status(400).json({ error: "\u0631\u0642\u0645 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
+  try {
+    const [inv] = await db.select().from(invoicesTable).where(eq(invoicesTable.id, invoiceId));
+    if (!inv) {
+      res.status(404).json({ error: "\u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+      return;
+    }
+    const [job] = await db.insert(mobilePrintJobsTable).values({
+      invoiceId,
+      requestedBy: req.user?.username || "mobile",
+      deviceName: req.user?.deviceName || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F",
+      status: "pending"
+    }).returning();
+    emitLiveEvent({
+      type: "COUNTER_PRINT_REQUEST",
+      severity: "info",
+      title: `\u0637\u0644\u0628 \u0637\u0628\u0627\u0639\u0629 \u0641\u0627\u062A\u0648\u0631\u0629 #${invoiceId} \u0639\u0644\u0649 \u0637\u0627\u0628\u0639\u0629 \u0627\u0644\u0643\u0627\u0634\u064A\u0631`,
+      description: `\u0637\u0644\u0628 \u0645\u0646 ${req.user?.deviceName || "\u0627\u0644\u0647\u0627\u062A\u0641"} \u0644\u0637\u0628\u0627\u0639\u0629 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 #${invoiceId}`,
+      actor: req.user?.username || "mobile",
+      sourceDevice: "mobile",
+      entityType: "invoice",
+      entityId: invoiceId
+    });
+    res.status(201).json({ jobId: job.id, status: job.status });
+  } catch (err) {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0631\u0633\u0627\u0644 \u0623\u0645\u0631 \u0627\u0644\u0637\u0628\u0627\u0639\u0629 \u0644\u0637\u0627\u0628\u0639\u0629 \u0627\u0644\u0643\u0627\u0634\u064A\u0631" });
+  }
+});
+router24.get("/mobile/print-jobs/pending", async (req, res) => {
+  if (!isLocalhostRequest(req)) {
+    res.status(403).json({ error: "\u0645\u062A\u0627\u062D \u0641\u0642\u0637 \u0645\u0646 \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644" });
+    return;
+  }
+  try {
+    const pendingJobs = await db.select().from(mobilePrintJobsTable).where(eq(mobilePrintJobsTable.status, "pending")).orderBy(asc(mobilePrintJobsTable.id)).limit(10);
+    if (pendingJobs.length === 0) {
+      res.json({ jobs: [] });
+      return;
+    }
+    const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+    const enriched = await Promise.all(
+      pendingJobs.map(async (job) => {
+        const [inv] = await db.select().from(invoicesTable).where(eq(invoicesTable.id, job.invoiceId));
+        if (!inv) return null;
+        const [custRows, items] = await Promise.all([
+          inv.customerId ? db.select().from(customersTable).where(eq(customersTable.id, inv.customerId)) : Promise.resolve([]),
+          sqliteClient.execute({
+            sql: `SELECT ii.*, p.name AS product_name, p.unit
+                  FROM invoice_items ii
+                  LEFT JOIN products p ON p.id = ii.product_id
+                  WHERE ii.invoice_id = ?
+                  ORDER BY ii.id`,
+            args: [inv.id]
+          })
+        ]);
+        const cust = custRows[0];
+        return {
+          jobId: job.id,
+          invoiceId: inv.id,
+          createdAt: inv.createdAt,
+          totalLyd: Number(inv.totalLyd || 0),
+          paidLyd: Number(inv.paidLyd || 0),
+          discountLyd: Number(inv.discountLyd || 0),
+          paymentMethod: inv.paymentMethod,
+          type: inv.type,
+          customerName: cust?.name || "\u0632\u0628\u0648\u0646 \u0639\u0627\u062F\u064A",
+          cashier: inv.createdBy || job.requestedBy,
+          items: (items.rows || []).map((it) => ({
+            productName: String(it.product_name || "\u0635\u0646\u0641"),
+            quantity: Number(it.quantity || 0),
+            unitPriceLyd: Number(it.unit_price_lyd || 0),
+            unit: String(it.unit || "\u0642\u0637\u0639\u0629"),
+            containedUnits: Number(it.contained_units || 1)
+          })),
+          company: {
+            name: settings?.name || "\u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A",
+            address: settings?.address || "",
+            phone: settings?.phone || "",
+            footerNote: settings?.footer_note || "",
+            receiptPrinter: settings?.receipt_printer || "",
+            autoCut: Number(settings?.auto_cut_paper ?? 1) === 1
+          }
+        };
+      })
+    );
+    res.json({ jobs: enriched.filter(Boolean) });
+  } catch (err) {
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u0642\u0631\u0627\u0621\u0629 \u0645\u0647\u0627\u0645 \u0627\u0644\u0637\u0628\u0627\u0639\u0629" });
+  }
+});
+router24.post("/mobile/print-jobs/:id/complete", async (req, res) => {
+  if (!isLocalhostRequest(req)) {
+    res.status(403).json({ error: "\u0645\u062A\u0627\u062D \u0641\u0642\u0637 \u0645\u0646 \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644" });
+    return;
+  }
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0647\u0645\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
+  const success2 = req.body?.success !== false;
+  const errorMessage = String(req.body?.error || "").slice(0, 300);
+  await db.update(mobilePrintJobsTable).set({
+    status: success2 ? "done" : "failed",
+    errorMessage,
+    completedAt: (/* @__PURE__ */ new Date()).toISOString()
+  }).where(eq(mobilePrintJobsTable.id, id));
+  res.json({ ok: true });
+});
+router24.get("/mobile/print-jobs/:id", requireAuth, async (req, res) => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) {
+    res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
+  const [job] = await db.select().from(mobilePrintJobsTable).where(eq(mobilePrintJobsTable.id, id));
+  if (!job) {
+    res.status(404).json({ error: "\u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+    return;
+  }
+  res.json(job);
+});
+var mobile_default = router24;
+
+// src/routes/warehouses.ts
+var import_express25 = __toESM(require_express2(), 1);
+var router25 = (0, import_express25.Router)();
+async function generateUniqueWarehouseCode() {
+  const existing = await db.select({ code: warehousesTable.code }).from(warehousesTable);
+  const used = new Set(existing.map((w) => String(w.code).toUpperCase()));
+  for (let n = existing.length + 1; n <= existing.length + 50; n++) {
+    const candidate = `WH-${String(n).padStart(2, "0")}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  while (true) {
+    const candidate = `WH-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    if (!used.has(candidate)) return candidate;
+  }
+}
+async function generateUniqueTransferNumber() {
+  const year = (/* @__PURE__ */ new Date()).getFullYear();
+  while (true) {
+    const seq = `${Date.now().toString().slice(-5)}${Math.floor(10 + Math.random() * 90)}`;
+    const candidate = `TR-${year}-${seq}`;
+    const [exists2] = await db.select({ id: stockTransfersTable.id }).from(stockTransfersTable).where(eq(stockTransfersTable.transferNumber, candidate)).limit(1);
+    if (!exists2) return candidate;
+  }
+}
+async function loadWarehouseSummaries() {
+  const warehouses = await db.select().from(warehousesTable).orderBy(desc(warehousesTable.isDefault), asc(warehousesTable.id));
+  const aggRows = await db.select({
+    warehouseId: warehouseStockTable.warehouseId,
+    productCount: sql`coalesce(sum(case when ${warehouseStockTable.stock} > 0 then 1 else 0 end), 0)`,
+    totalUnits: sql`coalesce(sum(${warehouseStockTable.stock}), 0)`
+  }).from(warehouseStockTable).groupBy(warehouseStockTable.warehouseId);
+  const aggMap = new Map(
+    aggRows.map((r) => [
+      Number(r.warehouseId),
+      {
+        productCount: Number(r.productCount || 0),
+        totalUnits: Math.round(Number(r.totalUnits || 0) * 1e3) / 1e3
+      }
+    ])
+  );
+  return warehouses.map((w) => {
+    const stats = aggMap.get(w.id) ?? { productCount: 0, totalUnits: 0 };
+    return {
+      id: w.id,
+      name: w.name,
+      code: w.code,
+      address: w.address ?? null,
+      phone: w.phone ?? null,
+      isDefault: Number(w.isDefault) === 1 || w.id === 1,
+      isActive: Number(w.isDefault) === 1 || w.id === 1 || Number(w.isActive) === 1,
+      productCount: stats.productCount,
+      totalUnits: stats.totalUnits,
+      createdAt: safeIsoString(w.createdAt)
+    };
+  });
+}
+router25.get("/warehouses", requireAuth, async (req, res) => {
+  try {
+    const list = await loadWarehouseSummaries();
+    res.json(list);
+  } catch (err) {
+    req.log.error({ err }, "List warehouses error");
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u062E\u0627\u0632\u0646" });
+  }
+});
+router25.post(
+  "/warehouses",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    try {
+      const name = String(req.body?.name ?? "").trim();
+      if (!name) {
+        res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u062E\u0632\u0646 \u0645\u0637\u0644\u0648\u0628" });
+        return;
+      }
+      const rawCode = String(req.body?.code ?? "").trim().toUpperCase();
+      let code;
+      if (rawCode) {
+        const [dup] = await db.select({ id: warehousesTable.id }).from(warehousesTable).where(eq(warehousesTable.code, rawCode)).limit(1);
+        if (dup) {
+          res.status(409).json({ error: `\u0631\u0645\u0632 \u0627\u0644\u0645\u062E\u0632\u0646 "${rawCode}" \u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0633\u0628\u0642\u0627\u064B` });
+          return;
+        }
+        code = rawCode;
+      } else {
+        code = await generateUniqueWarehouseCode();
+      }
+      const address = req.body?.address !== void 0 && req.body?.address !== null ? String(req.body.address).trim() || null : null;
+      const phone = req.body?.phone !== void 0 && req.body?.phone !== null ? String(req.body.phone).trim() || null : null;
+      const [created] = await db.insert(warehousesTable).values({
+        name,
+        code,
+        address,
+        phone,
+        isDefault: 0,
+        isActive: 1,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }).returning();
+      void logAudit({
+        userId: req.user?.userId,
+        username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+        action: "warehouse_created",
+        entityType: "warehouse",
+        entityId: created.id,
+        description: `\u0625\u0646\u0634\u0627\u0621 \u0645\u062E\u0632\u0646 \u062C\u062F\u064A\u062F: "${created.name}" (${created.code})`,
+        metadata: { code: created.code, address, phone }
+      });
+      res.status(201).json({
+        id: created.id,
+        name: created.name,
+        code: created.code,
+        address: created.address ?? null,
+        phone: created.phone ?? null,
+        isDefault: false,
+        isActive: true,
+        productCount: 0,
+        totalUnits: 0,
+        createdAt: safeIsoString(created.createdAt)
+      });
+    } catch (err) {
+      req.log.error({ err }, "Create warehouse error");
+      res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0645\u062E\u0632\u0646" });
+    }
+  }
+);
+router25.get("/warehouses/stock-matrix", requireAuth, async (req, res) => {
+  try {
+    const search = typeof req.query.search === "string" ? req.query.search.trim().toLowerCase() : "";
+    const category = typeof req.query.category === "string" ? req.query.category.trim() : "";
+    const lowOnly = req.query.lowOnly === "true" || req.query.lowOnly === "1";
+    const [warehouses, allProducts, allStockRows] = await Promise.all([
+      loadWarehouseSummaries(),
+      db.select().from(productsTable).orderBy(desc(productsTable.id)),
+      db.select().from(warehouseStockTable)
+    ]);
+    const cellMap = /* @__PURE__ */ new Map();
+    for (const row of allStockRows) {
+      cellMap.set(`${row.warehouseId}:${row.productId}`, row);
+    }
+    const filteredProducts = allProducts.filter((p) => {
+      if (category && category !== "all" && p.category !== category) return false;
+      if (search) {
+        const matchName = p.name?.toLowerCase().includes(search);
+        const matchBarcode = p.barcode?.toLowerCase().includes(search);
+        if (!matchName && !matchBarcode) return false;
+      }
+      return true;
+    });
+    const items = [];
+    for (const p of filteredProducts) {
+      const byWarehouse = {};
+      const entries = [];
+      const minStock = Number(p.minStock ?? 5);
+      const maxStock = Number(p.maxStock ?? 100);
+      for (const w of warehouses) {
+        const cell = cellMap.get(`${w.id}:${p.id}`);
+        const cellStock = Number(cell?.stock ?? 0);
+        const cellMin = Number(cell?.minStock ?? minStock);
+        const locationRack = String(cell?.locationRack ?? "");
+        byWarehouse[String(w.id)] = {
+          stock: cellStock,
+          minStock: cellMin,
+          locationRack
+        };
+        entries.push({
+          warehouseId: w.id,
+          warehouseName: w.name,
+          code: w.code,
+          isDefault: w.isDefault,
+          isActive: w.isActive,
+          stock: cellStock,
+          minStock: cellMin,
+          maxStock: Number(cell?.maxStock ?? maxStock),
+          locationRack
+        });
+      }
+      const totalStock = Number(p.stock ?? 0);
+      const split = computeProductWarehouseSplit(entries, totalStock, minStock);
+      if (lowOnly && !split.shopTransferNeeded && !split.supplierReorderNeeded) {
+        continue;
+      }
+      items.push({
+        productId: p.id,
+        name: p.name,
+        barcode: p.barcode ?? null,
+        category: p.category,
+        unit: p.unit,
+        totalStock,
+        minStock,
+        shopStock: split.shopStock,
+        externalStock: split.externalStock,
+        shopTransferNeeded: split.shopTransferNeeded,
+        supplierReorderNeeded: split.supplierReorderNeeded,
+        warehouseAlerts: split.warehouseAlerts,
+        byWarehouse
+      });
+    }
+    res.json({ warehouses, items });
+  } catch (err) {
+    req.log.error({ err }, "Stock matrix error");
+    res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0645\u0635\u0641\u0648\u0641\u0629 \u0627\u0644\u0645\u062E\u0632\u0648\u0646" });
+  }
+});
+router25.get(
+  "/warehouses/transfers",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    try {
+      const transfers = await db.select().from(stockTransfersTable).orderBy(desc(stockTransfersTable.id));
+      const warehouses = await db.select().from(warehousesTable);
+      const whNameMap = new Map(warehouses.map((w) => [w.id, w.name]));
+      const transferIds = transfers.map((t) => t.id);
+      const itemRows = transferIds.length > 0 ? await db.select({
+        id: stockTransferItemsTable.id,
+        transferId: stockTransferItemsTable.transferId,
+        productId: stockTransferItemsTable.productId,
+        productName: productsTable.name,
+        barcode: productsTable.barcode,
+        unit: productsTable.unit,
+        quantity: stockTransferItemsTable.quantity,
+        unitCostLyd: stockTransferItemsTable.unitCostLyd,
+        notes: stockTransferItemsTable.notes
+      }).from(stockTransferItemsTable).leftJoin(productsTable, eq(stockTransferItemsTable.productId, productsTable.id)).where(inArray(stockTransferItemsTable.transferId, transferIds)).orderBy(asc(stockTransferItemsTable.id)) : [];
+      const itemsByTransfer = /* @__PURE__ */ new Map();
+      for (const it of itemRows) {
+        const list = itemsByTransfer.get(it.transferId) ?? [];
+        list.push(it);
+        itemsByTransfer.set(it.transferId, list);
+      }
+      res.json(
+        transfers.map((t) => ({
+          id: t.id,
+          transferNumber: t.transferNumber,
+          fromWarehouseId: t.fromWarehouseId,
+          fromWarehouseName: whNameMap.get(t.fromWarehouseId) ?? `\u0645\u062E\u0632\u0646 #${t.fromWarehouseId}`,
+          toWarehouseId: t.toWarehouseId,
+          toWarehouseName: whNameMap.get(t.toWarehouseId) ?? `\u0645\u062E\u0632\u0646 #${t.toWarehouseId}`,
+          status: t.status,
+          notes: t.notes,
+          dispatchedBy: t.dispatchedBy ?? null,
+          dispatchedAt: t.dispatchedAt ? safeIsoString(t.dispatchedAt) : null,
+          receivedBy: t.receivedBy ?? null,
+          receivedAt: t.receivedAt ? safeIsoString(t.receivedAt) : null,
+          createdAt: safeIsoString(t.createdAt),
+          items: (itemsByTransfer.get(t.id) ?? []).map((it) => ({
+            id: it.id,
+            productId: it.productId,
+            productName: it.productName ?? "\u0645\u0646\u062A\u062C \u0645\u062D\u0630\u0648\u0641",
+            barcode: it.barcode ?? null,
+            unit: it.unit ?? "\u0642\u0637\u0639\u0629",
+            quantity: Number(it.quantity),
+            unitCostLyd: Number(it.unitCostLyd || 0),
+            notes: it.notes ?? ""
+          }))
+        }))
+      );
+    } catch (err) {
+      req.log.error({ err }, "List stock transfers error");
+      res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0633\u062C\u0644 \u0627\u0644\u062A\u062D\u0648\u064A\u0644\u0627\u062A \u0627\u0644\u0645\u062E\u0632\u0646\u064A\u0629" });
+    }
+  }
+);
+router25.post(
+  "/warehouses/transfers",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    try {
+      const fromWarehouseId = Number(req.body?.fromWarehouseId);
+      const toWarehouseId = Number(req.body?.toWarehouseId);
+      if (!Number.isInteger(fromWarehouseId) || !Number.isInteger(toWarehouseId) || fromWarehouseId <= 0 || toWarehouseId <= 0) {
+        res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u0645\u062E\u0632\u0646 \u0627\u0644\u0645\u0635\u062F\u0631 \u0648\u0645\u062E\u0632\u0646 \u0627\u0644\u0648\u062C\u0647\u0629" });
+        return;
+      }
+      if (fromWarehouseId === toWarehouseId) {
+        res.status(400).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0627\u0644\u062A\u062D\u0648\u064A\u0644 \u0645\u0646 \u0648\u0625\u0644\u0649 \u0646\u0641\u0633 \u0627\u0644\u0645\u062E\u0632\u0646" });
+        return;
+      }
+      const [fromResolved, toResolved] = await Promise.all([
+        resolveWarehouse(fromWarehouseId, { requireActive: true }),
+        resolveWarehouse(toWarehouseId, { requireActive: true })
+      ]);
+      if ("error" in fromResolved) {
+        res.status(fromResolved.status).json({ error: fromResolved.error });
+        return;
+      }
+      if ("error" in toResolved) {
+        res.status(toResolved.status).json({ error: toResolved.error });
+        return;
+      }
+      const fromWh = fromResolved.warehouse;
+      const toWh = toResolved.warehouse;
+      const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+      if (rawItems.length === 0) {
+        res.status(400).json({ error: "\u064A\u062C\u0628 \u0625\u0636\u0627\u0641\u0629 \u0635\u0646\u0641 \u0648\u0627\u062D\u062F \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u062A\u062D\u0648\u064A\u0644" });
+        return;
+      }
+      const mergedMap = /* @__PURE__ */ new Map();
+      for (const raw of rawItems) {
+        const pid = Number(raw?.productId);
+        const qty = Number(raw?.quantity);
+        if (!Number.isInteger(pid) || pid <= 0 || !Number.isFinite(qty) || qty <= 0) {
+          res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0646\u062A\u062C \u0623\u0648 \u0627\u0644\u0643\u0645\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0623\u062D\u062F \u0628\u0646\u0648\u062F \u0627\u0644\u062A\u062D\u0648\u064A\u0644" });
+          return;
+        }
+        const existingLine = mergedMap.get(pid);
+        const lineNotes = String(raw?.notes ?? "").trim();
+        if (existingLine) {
+          existingLine.quantity += qty;
+          if (lineNotes && !existingLine.notes) existingLine.notes = lineNotes;
+        } else {
+          mergedMap.set(pid, { productId: pid, quantity: qty, notes: lineNotes });
+        }
+      }
+      const lines = [...mergedMap.values()];
+      const productIds = lines.map((l) => l.productId);
+      const products = await db.select().from(productsTable).where(inArray(productsTable.id, productIds));
+      const productMap = new Map(products.map((p) => [p.id, p]));
+      const sourceStockMap = await getWarehouseStockMap(fromWarehouseId, productIds);
+      for (const line of lines) {
+        const prod = productMap.get(line.productId);
+        if (!prod) {
+          res.status(404).json({ error: `\u0627\u0644\u0645\u0646\u062A\u062C \u0631\u0642\u0645 #${line.productId} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F` });
+          return;
+        }
+        const availableAtSource = sourceStockMap.get(line.productId) ?? 0;
+        if (availableAtSource + 1e-9 < line.quantity) {
+          res.status(400).json({
+            error: `\u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u062A\u0648\u0641\u0631 \u0645\u0646 "${prod.name}" \u0641\u064A "${fromWh.name}" \u0647\u0648 (${availableAtSource} ${prod.unit}) \u0648\u0644\u0627 \u064A\u0643\u0641\u064A \u0644\u062A\u062D\u0648\u064A\u0644 (${line.quantity})`,
+            code: "INSUFFICIENT_STOCK"
+          });
+          return;
+        }
+      }
+      const transferNumber = await generateUniqueTransferNumber();
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+      const username = req.user?.username ?? "\u0646\u0638\u0627\u0645";
+      const cleanNotes = String(req.body?.notes ?? "").trim();
+      const newTransferId = sql`(SELECT MAX(id) FROM stock_transfers)`;
+      const [insertedTransfer] = await db.batch([
+        db.insert(stockTransfersTable).values({
+          transferNumber,
+          fromWarehouseId,
+          toWarehouseId,
+          status: "completed",
+          notes: cleanNotes,
+          dispatchedBy: username,
+          dispatchedAt: nowIso,
+          receivedBy: username,
+          receivedAt: nowIso,
+          createdAt: nowIso
+        }).returning(),
+        ...lines.flatMap((line) => {
+          const prod = productMap.get(line.productId);
+          return [
+            db.insert(stockTransferItemsTable).values({
+              transferId: newTransferId,
+              productId: line.productId,
+              quantity: line.quantity,
+              unitCostLyd: Number(prod.costLyd || 0),
+              notes: line.notes
+            }),
+            adjustWarehouseStock(fromWarehouseId, line.productId, -line.quantity),
+            adjustWarehouseStock(toWarehouseId, line.productId, line.quantity),
+            syncProductTotalStock(line.productId),
+            stockMovement({
+              productId: line.productId,
+              warehouseId: fromWarehouseId,
+              change: -line.quantity,
+              reason: "transfer_out",
+              refType: "stock_transfer",
+              refId: newTransferId,
+              createdBy: username,
+              note: `\u062A\u062D\u0648\u064A\u0644 \u0635\u0627\u062F\u0631 \u0625\u0644\u0649 ${toWh.name} (${transferNumber})`
+            }),
+            stockMovement({
+              productId: line.productId,
+              warehouseId: toWarehouseId,
+              change: line.quantity,
+              reason: "transfer_in",
+              refType: "stock_transfer",
+              refId: newTransferId,
+              createdBy: username,
+              note: `\u062A\u062D\u0648\u064A\u0644 \u0648\u0627\u0631\u062F \u0645\u0646 ${fromWh.name} (${transferNumber})`
+            })
+          ];
+        })
+      ]);
+      const createdTransfer = insertedTransfer[0];
+      const totalTransferredUnits = lines.reduce((s, l) => s + l.quantity, 0);
+      void logAudit({
+        userId: req.user?.userId,
+        username,
+        action: "stock_transfer",
+        entityType: "warehouse",
+        entityId: createdTransfer.id,
+        description: `\u062A\u062D\u0648\u064A\u0644 \u0645\u062E\u0632\u0646\u064A ${transferNumber} \u0645\u0646 "${fromWh.name}" \u0625\u0644\u0649 "${toWh.name}" (${lines.length} \u0623\u0635\u0646\u0627\u0641\u060C \u0625\u062C\u0645\u0627\u0644\u064A ${totalTransferredUnits} \u0648\u062D\u062F\u0629)`,
+        metadata: {
+          transferNumber,
+          fromWarehouseId,
+          toWarehouseId,
+          items: lines
+        }
+      });
+      emitLiveEvent({
+        type: "STOCK_TRANSFER",
+        severity: "info",
+        title: `\u062A\u062D\u0648\u064A\u0644 \u0645\u062E\u0632\u0646\u064A ${transferNumber}`,
+        description: `\u062A\u0645 \u062A\u062D\u0648\u064A\u0644 ${lines.length} \u0623\u0635\u0646\u0627\u0641 \u0645\u0646 "${fromWh.name}" \u0625\u0644\u0649 "${toWh.name}"`,
+        actor: username,
+        sourceDevice: req.user?.deviceId ? "mobile" : "pc",
+        entityType: "stock_transfer",
+        entityId: createdTransfer.id
+      });
+      const createdItems = await db.select({
+        id: stockTransferItemsTable.id,
+        productId: stockTransferItemsTable.productId,
+        productName: productsTable.name,
+        barcode: productsTable.barcode,
+        unit: productsTable.unit,
+        quantity: stockTransferItemsTable.quantity,
+        unitCostLyd: stockTransferItemsTable.unitCostLyd,
+        notes: stockTransferItemsTable.notes
+      }).from(stockTransferItemsTable).leftJoin(productsTable, eq(stockTransferItemsTable.productId, productsTable.id)).where(eq(stockTransferItemsTable.transferId, createdTransfer.id)).orderBy(asc(stockTransferItemsTable.id));
+      res.status(201).json({
+        id: createdTransfer.id,
+        transferNumber: createdTransfer.transferNumber,
+        fromWarehouseId,
+        fromWarehouseName: fromWh.name,
+        toWarehouseId,
+        toWarehouseName: toWh.name,
+        status: createdTransfer.status,
+        notes: createdTransfer.notes,
+        dispatchedBy: createdTransfer.dispatchedBy ?? null,
+        dispatchedAt: safeIsoString(createdTransfer.dispatchedAt),
+        receivedBy: createdTransfer.receivedBy ?? null,
+        receivedAt: safeIsoString(createdTransfer.receivedAt),
+        createdAt: safeIsoString(createdTransfer.createdAt),
+        items: createdItems.map((it) => ({
+          id: it.id,
+          productId: it.productId,
+          productName: it.productName ?? "\u0645\u0646\u062A\u062C",
+          barcode: it.barcode ?? null,
+          unit: it.unit ?? "\u0642\u0637\u0639\u0629",
+          quantity: Number(it.quantity),
+          unitCostLyd: Number(it.unitCostLyd || 0),
+          notes: it.notes ?? ""
+        }))
+      });
+    } catch (err) {
+      req.log.error({ err }, "Create stock transfer error");
+      res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u0646\u0641\u064A\u0630 \u0627\u0644\u062A\u062D\u0648\u064A\u0644 \u0627\u0644\u0645\u062E\u0632\u0646\u064A" });
+    }
+  }
+);
+router25.put(
+  "/warehouses/:id",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id) || id <= 0) {
+      res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u062E\u0632\u0646 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+      return;
+    }
+    try {
+      const [existing] = await db.select().from(warehousesTable).where(eq(warehousesTable.id, id));
+      if (!existing) {
+        res.status(404).json({ error: "\u0627\u0644\u0645\u062E\u0632\u0646 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      const isMain = id === 1 || Number(existing.isDefault) === 1;
+      if (isMain && (req.body?.isActive === false || req.body?.isActive === 0)) {
+        res.status(400).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0639\u0637\u064A\u0644 \u0627\u0644\u0645\u0633\u062A\u0648\u062F\u0639 \u0627\u0644\u0631\u0626\u064A\u0633\u064A \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A (\u0627\u0644\u0645\u062D\u0644)" });
+        return;
+      }
+      const name = req.body?.name !== void 0 ? String(req.body.name).trim() : existing.name;
+      if (!name) {
+        res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u062E\u0632\u0646 \u0645\u0637\u0644\u0648\u0628" });
+        return;
+      }
+      let code = existing.code;
+      if (req.body?.code !== void 0) {
+        const nextCode = String(req.body.code).trim().toUpperCase();
+        if (!nextCode) {
+          res.status(400).json({ error: "\u0631\u0645\u0632 \u0627\u0644\u0645\u062E\u0632\u0646 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+          return;
+        }
+        if (nextCode !== existing.code) {
+          const [dup] = await db.select({ id: warehousesTable.id }).from(warehousesTable).where(eq(warehousesTable.code, nextCode)).limit(1);
+          if (dup && dup.id !== id) {
+            res.status(409).json({ error: `\u0631\u0645\u0632 \u0627\u0644\u0645\u062E\u0632\u0646 "${nextCode}" \u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0633\u0628\u0642\u0627\u064B` });
+            return;
+          }
+          code = nextCode;
+        }
+      }
+      const address = req.body?.address !== void 0 ? req.body.address === null ? null : String(req.body.address).trim() || null : existing.address;
+      const phone = req.body?.phone !== void 0 ? req.body.phone === null ? null : String(req.body.phone).trim() || null : existing.phone;
+      const isActive = isMain ? 1 : req.body?.isActive !== void 0 ? req.body.isActive ? 1 : 0 : existing.isActive;
+      const [updated] = await db.update(warehousesTable).set({
+        name,
+        code,
+        address,
+        phone,
+        isDefault: isMain ? 1 : existing.isDefault,
+        isActive
+      }).where(eq(warehousesTable.id, id)).returning();
+      void logAudit({
+        userId: req.user?.userId,
+        username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+        action: "warehouse_updated",
+        entityType: "warehouse",
+        entityId: id,
+        description: `\u062A\u062D\u062F\u064A\u062B \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u062E\u0632\u0646: "${updated.name}" (${updated.code})`
+      });
+      const summaries = await loadWarehouseSummaries();
+      const summary = summaries.find((w) => w.id === id);
+      res.json(
+        summary ?? {
+          id: updated.id,
+          name: updated.name,
+          code: updated.code,
+          address: updated.address ?? null,
+          phone: updated.phone ?? null,
+          isDefault: isMain,
+          isActive: Number(updated.isActive) === 1,
+          productCount: 0,
+          totalUnits: 0,
+          createdAt: safeIsoString(updated.createdAt)
+        }
+      );
+    } catch (err) {
+      req.log.error({ err }, "Update warehouse error");
+      res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u062F\u064A\u062B \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u062E\u0632\u0646" });
+    }
+  }
+);
+router25.put(
+  "/warehouses/:id/rack",
+  requireAuth,
+  requirePermission("inventory"),
+  async (req, res) => {
+    const warehouseId = parseInt(req.params.id, 10);
+    if (isNaN(warehouseId) || warehouseId <= 0) {
+      res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u062E\u0632\u0646 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+      return;
+    }
+    try {
+      const resolved = await resolveWarehouse(warehouseId, { requireActive: false });
+      if ("error" in resolved) {
+        res.status(resolved.status).json({ error: resolved.error });
+        return;
+      }
+      const productId = Number(req.body?.productId);
+      if (!Number.isInteger(productId) || productId <= 0) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId));
+      if (!product) {
+        res.status(404).json({ error: "\u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
+        return;
+      }
+      const locationRack = String(req.body?.locationRack ?? "").trim().slice(0, 100);
+      const hasMinStock = req.body?.minStock !== void 0 && req.body?.minStock !== null && String(req.body.minStock).trim() !== "";
+      const parsedMin = hasMinStock ? Number(req.body.minStock) : void 0;
+      if (parsedMin !== void 0 && (!Number.isFinite(parsedMin) || parsedMin < 0)) {
+        res.status(400).json({ error: "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0645\u062E\u0632\u0648\u0646 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const [cell] = await db.insert(warehouseStockTable).values({
+        warehouseId,
+        productId,
+        stock: 0,
+        minStock: parsedMin ?? Number(product.minStock ?? 5),
+        maxStock: Number(product.maxStock ?? 100),
+        locationRack,
+        updatedAt: sql`CURRENT_TIMESTAMP`
+      }).onConflictDoUpdate({
+        target: [warehouseStockTable.warehouseId, warehouseStockTable.productId],
+        set: {
+          locationRack,
+          ...parsedMin !== void 0 ? { minStock: parsedMin } : {},
+          updatedAt: sql`CURRENT_TIMESTAMP`
+        }
+      }).returning();
+      res.json({
+        success: true,
+        warehouseId,
+        productId,
+        locationRack: cell.locationRack,
+        minStock: Number(cell.minStock),
+        stock: Number(cell.stock)
+      });
+    } catch (err) {
+      req.log.error({ err }, "Update warehouse rack error");
+      res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u062F\u064A\u062B \u0645\u0648\u0642\u0639 \u0627\u0644\u0631\u0641" });
+    }
+  }
+);
+var warehouses_default = router25;
+
+// src/routes/index.ts
+var router26 = (0, import_express26.Router)();
+router26.use(health_default);
+router26.use(auth_default);
+router26.use(dashboard_default);
+router26.use(products_default);
+router26.use(customers_default);
+router26.use(suppliers_default);
+router26.use(invoices_default);
+router26.use(purchases_default);
+router26.use(finance_default);
+router26.use(users_default);
+router26.use(register_default);
+router26.use(salaries_default);
+router26.use(audit_default);
+router26.use(settings_default);
+router26.use(backup_default);
+router26.use(requisitions_default);
+router26.use(hardware_default);
+router26.use(stocktaking_default);
+router26.use(pos_default);
+router26.use(insights_default);
+router26.use(packagings_default);
+router26.use(scraps_default);
+router26.use(landed_costs_default);
+router26.use(mobile_default);
+router26.use(warehouses_default);
+var routes_default = router26;
 
 // src/app.ts
-var app = (0, import_express25.default)();
+var app = (0, import_express27.default)();
 app.use(
   (0, import_pino_http.default)({
     logger,
@@ -69373,8 +71682,8 @@ app.use(
     credentials: true
   })
 );
-app.use(import_express25.default.json({ limit: "10mb" }));
-app.use(import_express25.default.urlencoded({ extended: true, limit: "10mb" }));
+app.use(import_express27.default.json({ limit: "10mb" }));
+app.use(import_express27.default.urlencoded({ extended: true, limit: "10mb" }));
 app.use("/api", routes_default);
 var app_default = app;
 
@@ -69446,6 +71755,10 @@ async function start() {
   await bootstrapDatabase();
   await initAuthSecret();
   startBackupScheduler();
+  attachCompanionApp(app_default);
+  syncCompanionNetwork().catch((err) => {
+    logger.warn({ err }, "Failed to start mobile companion network listener");
+  });
   app_default.listen(port, "127.0.0.1", (err) => {
     if (err) {
       logger.error({ err }, "Error listening on port");

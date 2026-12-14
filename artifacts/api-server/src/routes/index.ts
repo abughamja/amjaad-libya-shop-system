@@ -22,6 +22,8 @@ import insightsRouter from "./insights.js";
 import packagingsRouter from "./packagings.js";
 import scrapsRouter from "./scraps.js";
 import landedCostsRouter from "./landed_costs.js";
+import mobileRouter from "./mobile.js";
+import warehousesRouter from "./warehouses.js";
 
 const router: IRouter = Router();
 
@@ -48,5 +50,7 @@ router.use(insightsRouter);
 router.use(packagingsRouter);
 router.use(scrapsRouter);
 router.use(landedCostsRouter);
+router.use(mobileRouter);
+router.use(warehousesRouter);
 
 export default router;

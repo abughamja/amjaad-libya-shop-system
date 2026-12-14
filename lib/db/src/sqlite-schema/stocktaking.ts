@@ -7,6 +7,7 @@ export const stocktakingSessionsTable = sqliteTable("stocktaking_sessions", {
   title: text("title").notNull(),
   type: text("type").notNull().default("periodic"), // annual, monthly, periodic, category, custom
   category: text("category").notNull().default("all"),
+  warehouseId: integer("warehouse_id").notNull().default(1),
   status: text("status").notNull().default("in_progress"), // in_progress, completed, cancelled
   notes: text("notes").notNull().default(""),
   createdBy: text("created_by").notNull().default("admin"),

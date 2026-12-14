@@ -33,6 +33,8 @@ async function reset() {
 
   // SQLite tables in child-before-parent foreign-key order
   const tables = [
+    "mobile_print_jobs",
+    "mobile_devices",
     "daily_finance_summaries",
     "stock_transfer_items",
     "stock_transfers",

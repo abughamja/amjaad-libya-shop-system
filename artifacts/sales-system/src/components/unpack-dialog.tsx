@@ -1,26 +1,24 @@
 import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PackageOpen, ArrowRightLeft, Layers, Loader2, CheckCircle2, AlertCircle, Barcode, RefreshCw } from "lucide-react";
 import ReactBarcode from "react-barcode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumericInput, normalizeNumerals } from "@/components/numeric-input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-
-async function apiFetch<T = unknown>(path: string, options?: RequestInit): Promise<T> {
-  const token = localStorage.getItem("token");
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options?.headers ?? {}),
-    },
-  });
-  const data = await res.json();
-  if (!res.ok) throw data;
-  return data as T;
-}
+import { WarehouseBadge } from "@/components/warehouse-badge";
+import {
+  apiFetch,
+  getProductWarehouseStock,
+  getWarehouseDisplayName,
+  invalidateAllStockQueries,
+  isWarehouseActive,
+  ProductWarehouseStock,
+  Warehouse,
+  WAREHOUSES_QUERY_KEY,
+} from "@/lib/warehouses";
 
 interface UnpackInfo {
   parent: {
@@ -34,6 +32,7 @@ interface UnpackInfo {
     cost_lyd: number;
     package_size?: number | null;
     packageSize?: number | null;
+    warehouseStocks?: ProductWarehouseStock[];
   };
   child: {
     id: number;
@@ -43,6 +42,7 @@ interface UnpackInfo {
     stock: number;
     sell_price_lyd: number;
     cost_lyd: number;
+    warehouseStocks?: ProductWarehouseStock[];
   } | null;
   suggestedBarcode?: string;
   usdRate: number;
@@ -58,15 +58,26 @@ interface Props {
     sell_price_lyd?: number;
     costLyd?: number;
     cost_lyd?: number;
+    warehouseStocks?: ProductWarehouseStock[];
   } | null;
+  initialWarehouseId?: number;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-export function UnpackDialog({ product, onClose, onSuccess }: Props) {
+export function UnpackDialog({ product, initialWarehouseId = 1, onClose, onSuccess }: Props) {
+  const queryClient = useQueryClient();
   const [info, setInfo] = useState<UnpackInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [warehouseId, setWarehouseId] = useState<number>(initialWarehouseId || 1);
+
+  const { data: warehouses = [] } = useQuery<Warehouse[]>({
+    queryKey: WAREHOUSES_QUERY_KEY,
+    queryFn: () => apiFetch<Warehouse[]>("/api/warehouses"),
+    enabled: !!product,
+  });
+  const activeWarehouses = warehouses.filter((w) => isWarehouseActive(w));
 
   // Form states
   const [packagesCount, setPackagesCount] = useState<number>(1);
@@ -81,6 +92,7 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
 
   useEffect(() => {
     if (!product) return;
+    setWarehouseId(initialWarehouseId || 1);
     setLoading(true);
     setUserEditedPrice(false);
     apiFetch<UnpackInfo>(`/api/products/${product.id}/unpack-info`)
@@ -144,7 +156,18 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
 
   if (!product) return null;
 
-  const parentStock = Number(info?.parent.stock ?? product.stock ?? 0);
+  const selectedWarehouse =
+    activeWarehouses.find((w) => w.id === warehouseId) ??
+    warehouses.find((w) => w.id === warehouseId) ??
+    null;
+  const parentSource = info?.parent?.warehouseStocks?.length
+    ? info.parent
+    : product?.warehouseStocks?.length
+      ? product
+      : info?.parent ?? product;
+  const parentStock = parentSource?.warehouseStocks?.length
+    ? getProductWarehouseStock(parentSource, warehouseId)
+    : Number(info?.parent.stock ?? product.stock ?? 0);
   const parentUnit = info?.parent.unit ?? product.unit ?? "علبة";
   const parentSellLyd = Number(info?.parent.sell_price_lyd ?? info?.parent.sellPriceLyd ?? product.sell_price_lyd ?? product.sellPriceLyd ?? 0);
   const parentCostLyd = Number(info?.parent.cost_lyd ?? info?.parent.costLyd ?? product.cost_lyd ?? product.costLyd ?? 0);
@@ -173,9 +196,10 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
     setSubmitting(true);
     try {
       const finalPrice = parseFloat(piecePriceLyd) || calculatedPieceSellLyd;
-      const res: any = await apiFetch(`/api/products/${product.id}/unpack`, {
+      await apiFetch(`/api/products/${product.id}/unpack`, {
         method: "POST",
         body: JSON.stringify({
+          warehouseId,
           packagesCount,
           piecesPerPackage,
           piecePriceLyd: finalPrice,
@@ -186,9 +210,10 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
       });
 
       toast({
-        title: "تم فتح العلبة وتجزئة المخزون بنجاح ✅",
-        description: `تم فتح ${packagesCount} ${parentUnit} وإضافة ${totalPieces} ${childUnit} لمخزون التجزئة.`,
+        title: "تم فتح العلبة وتجزئة المخزون بنجاح",
+        description: `تم فتح ${packagesCount} ${parentUnit} وإضافة ${totalPieces} ${childUnit} لمخزون التجزئة في ${getWarehouseDisplayName(selectedWarehouse)}.`,
       });
+      invalidateAllStockQueries(queryClient);
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -204,11 +229,11 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
 
   return (
     <Dialog open={!!product} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[560px] dir-rtl text-right" dir="rtl">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[560px] dir-rtl text-right max-h-[90vh] overflow-y-auto" dir="rtl">
+        <DialogHeader className="text-right pr-8">
           <div className="flex items-center gap-2 text-primary font-bold">
             <PackageOpen className="h-6 w-6 text-amber-500" />
-            <DialogTitle className="text-xl">فتح علبة وتجزئة المخزون</DialogTitle>
+            <DialogTitle className="text-xl text-right">فتح علبة وتجزئة المخزون</DialogTitle>
           </div>
         </DialogHeader>
 
@@ -219,6 +244,38 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
           </div>
         ) : (
           <div className="space-y-4 pt-2">
+            {/* Warehouse Selector */}
+            {activeWarehouses.length > 0 && (
+              <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-foreground">
+                    المخزن المستهدف لفتح العلبة:
+                  </label>
+                  <WarehouseBadge warehouse={selectedWarehouse} compact />
+                </div>
+                <Select
+                  value={String(warehouseId)}
+                  onValueChange={(v) => setWarehouseId(Number(v))}
+                >
+                  <SelectTrigger className="h-9 bg-card text-xs font-semibold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeWarehouses.map((w) => {
+                      const stk = parentSource?.warehouseStocks?.length
+                        ? getProductWarehouseStock(parentSource, w.id)
+                        : Number(w.id === 1 ? info?.parent.stock ?? product.stock ?? 0 : 0);
+                      return (
+                        <SelectItem key={w.id} value={String(w.id)}>
+                          {getWarehouseDisplayName(w)} — المتوفر: {stk} {parentUnit}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             {/* Parent Product Info Card */}
             <div className="rounded-xl border bg-muted/30 p-3.5 space-y-2">
               <div className="flex items-center justify-between">
@@ -227,8 +284,8 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
                   <div className="text-base font-bold text-foreground">{product.name}</div>
                 </div>
                 <div className="text-left">
-                  <span className="text-xs text-muted-foreground">المخزون المتوفر:</span>
-                  <div className={`text-base font-bold ${parentStock <= 0 ? "text-red-500" : "text-emerald-600"}`}>
+                  <span className="text-xs text-muted-foreground">المتوفر في المخزن المحدد:</span>
+                  <div className={`text-base font-bold tabular-nums ${parentStock <= 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
                     {parentStock} {parentUnit}
                   </div>
                 </div>
@@ -322,8 +379,12 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
                   اسم صنف التجزئة المجزأ:
                 </label>
                 {info?.child && (
-                  <span className="text-[11px] bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded-full font-medium">
-                    مرتبط مسبقاً (مخزونه الحالي: {info.child.stock} {info.child.unit})
+                  <span className="text-[11px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-medium tabular-nums">
+                    مرتبط مسبقاً (بالمخزن المحدد:{" "}
+                    {info.child.warehouseStocks?.length
+                      ? getProductWarehouseStock(info.child, warehouseId)
+                      : info.child.stock}{" "}
+                    {info.child.unit})
                   </span>
                 )}
               </div>
@@ -405,7 +466,7 @@ export function UnpackDialog({ product, onClose, onSuccess }: Props) {
           </div>
         )}
 
-        <DialogFooter className="gap-2 sm:gap-0 pt-2 border-t mt-2">
+        <DialogFooter className="gap-2 sm:space-x-0 pt-2 border-t mt-2">
           <Button variant="outline" onClick={onClose} disabled={submitting}>
             إلغاء
           </Button>

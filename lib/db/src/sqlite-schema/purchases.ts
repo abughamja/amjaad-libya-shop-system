@@ -19,6 +19,7 @@ export const purchasesTable = sqliteTable("purchases", {
   returnedUsd: real("returned_usd").notNull().default(0),
   taxLyd: real("tax_lyd").notNull().default(0),
   vaultId: integer("vault_id"),
+  warehouseId: integer("warehouse_id").notNull().default(1),
 });
 
 export const purchaseItemsTable = sqliteTable("purchase_items", {

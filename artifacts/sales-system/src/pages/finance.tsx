@@ -521,7 +521,7 @@ export default function Finance() {
             <BadgeDollarSign className="h-4 w-4 text-primary" />
             <span className="text-xs font-semibold">الرواتب والسلفيات</span>
             {(salarySummary?.pendingAdvances || 0) > 0 && (
-              <Badge variant="destructive" className="text-[10px] px-1.5 py-0 h-4 font-mono font-bold">
+              <Badge variant="destructive" className="text-xs px-1.5 py-0 h-5 tabular-nums font-bold">
                 {salarySummary.pendingAdvances} د.ل سلف
               </Badge>
             )}
@@ -534,15 +534,15 @@ export default function Finance() {
               setNewUsdRate(String((companySettings as any)?.usd_exchange_rate || usdRate || 7.0));
               setIsUsdRateOpen(true);
             }}
-            className="flex items-center gap-2 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/5 hover:bg-amber-500/20 border border-amber-300 dark:border-amber-700/60 rounded-xl px-3.5 py-1.5 shadow-sm hover:shadow transition-all cursor-pointer group active:scale-95"
+            className="flex items-center gap-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 rounded-xl px-3.5 py-1.5 shadow-xs transition-all cursor-pointer group active:scale-95"
             title="انقر لتعديل سعر صرف الدولار وتحديث مؤشرات رأس المال والأسعار"
           >
             <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
-            <span className="text-xs text-muted-foreground font-medium">سعر صرف الدولار:</span>
-            <span className="font-mono font-black text-amber-800 dark:text-amber-300 text-sm bg-amber-100 dark:bg-amber-950 px-2 py-0.5 rounded border border-amber-300">
+            <span className="text-xs text-muted-foreground font-medium">سعر الصرف:</span>
+            <span className="tabular-nums font-extrabold text-amber-800 dark:text-amber-300 text-sm bg-background/80 px-2 py-0.5 rounded-lg border border-amber-500/25">
               1 $ = {usdRate} د.ل
             </span>
-            <span className="text-[10px] bg-amber-200/80 dark:bg-amber-900/80 text-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded font-bold">
+            <span className="text-xs text-amber-700 dark:text-amber-300 font-bold">
               تعديل
             </span>
           </button>
@@ -550,43 +550,43 @@ export default function Finance() {
       </div>
 
       <Tabs defaultValue={isAdmin ? "pnl" : "expenses"} className="space-y-6">
-        <TabsList className="w-full mb-6 bg-card border flex overflow-x-auto justify-start p-1 rounded-xl">
+        <TabsList className="w-full h-auto mb-6 bg-muted/50 border border-border flex overflow-x-auto justify-start p-1 rounded-2xl gap-1">
           {isAdmin && (
-            <TabsTrigger value="pnl" className="gap-1.5 px-4">
+            <TabsTrigger value="pnl" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <FileText className="h-4 w-4" />
               <span>قائمة الدخل والأرباح (P&L)</span>
             </TabsTrigger>
           )}
           {isAdmin && (
-            <TabsTrigger value="budget" className="gap-1.5 px-4">
+            <TabsTrigger value="budget" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <Calculator className="h-4 w-4" />
               <span>الميزانية التقديرية (Budget)</span>
             </TabsTrigger>
           )}
           {isAdmin && (
-            <TabsTrigger value="vaults" className="gap-1.5 px-4">
+            <TabsTrigger value="vaults" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <Landmark className="h-4 w-4" />
               <span>الخزائن والحسابات المصرفية</span>
             </TabsTrigger>
           )}
           {isAdmin && (
-            <TabsTrigger value="closure" className="gap-1.5 px-4">
+            <TabsTrigger value="closure" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <Lock className="h-4 w-4" />
               <span>قفل الخزينة والورديات</span>
             </TabsTrigger>
           )}
           {isAdmin && (
-            <TabsTrigger value="summary" className="gap-1.5 px-4">
+            <TabsTrigger value="summary" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <TrendingUp className="h-4 w-4" />
               <span>ملخص الخزينة ورأس المال</span>
             </TabsTrigger>
           )}
-          <TabsTrigger value="expenses" className="gap-1.5 px-4">
-            <ArrowUpRight className="h-4 w-4 text-red-500" />
+          <TabsTrigger value="expenses" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
+            <ArrowUpRight className="h-4 w-4 text-rose-500" />
             <span>المصروفات</span>
           </TabsTrigger>
           {isAdmin && (
-            <TabsTrigger value="transactions" className="gap-1.5 px-4">
+            <TabsTrigger value="transactions" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <ArrowDownLeft className="h-4 w-4 text-emerald-500" />
               <span>حركة الخزينة (دخول / خروج)</span>
             </TabsTrigger>
@@ -691,78 +691,78 @@ export default function Finance() {
 
               {/* Header KPI summary row with dual currency */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
-                <div className="bg-card rounded-xl border p-3.5 text-center shadow-sm flex flex-col justify-between">
+                <div className="bg-card rounded-2xl border border-border p-4 text-center shadow-xs flex flex-col justify-between">
                   <p className="text-xs text-muted-foreground mb-1 font-medium">عدد الفواتير</p>
-                  <p className="text-2xl font-black text-foreground font-mono">{dailyReport.invoiceCount}</p>
-                  <p className="text-[11px] text-muted-foreground mt-1">فاتورة مسجلة</p>
+                  <p className="text-2xl font-extrabold text-foreground tabular-nums">{dailyReport.invoiceCount}</p>
+                  <p className="text-xs text-muted-foreground mt-1">فاتورة مسجلة</p>
                 </div>
 
-                <div className="bg-blue-500/10 border border-blue-200 dark:border-blue-900/40 rounded-xl p-3.5 text-center shadow-sm flex flex-col justify-between">
-                  <p className="text-xs text-blue-900 dark:text-blue-300 font-bold mb-1">إجمالي المبيعات</p>
-                  <p className="text-xl font-black text-blue-700 dark:text-blue-400 font-mono">{fmt(dailyReport.totalRevenue)}</p>
-                  <Badge variant="outline" className="mx-auto mt-1 bg-blue-100 dark:bg-blue-950 font-mono text-[11px] text-blue-800 dark:text-blue-300 border-blue-300">
+                <div className="bg-card rounded-2xl border border-border p-4 text-center shadow-xs flex flex-col justify-between">
+                  <p className="text-xs text-muted-foreground font-bold mb-1">إجمالي المبيعات</p>
+                  <p className="text-xl font-extrabold text-foreground tabular-nums">{fmt(dailyReport.totalRevenue)}</p>
+                  <p className="text-xs font-bold tabular-nums text-sky-600 dark:text-sky-400 mt-1">
                     {fmtUsd(dailyReport.totalRevenueUsd)}
-                  </Badge>
+                  </p>
                 </div>
 
-                <div className="bg-amber-500/10 border border-amber-200 dark:border-amber-900/40 rounded-xl p-3.5 text-center shadow-sm flex flex-col justify-between">
-                  <p className="text-xs text-amber-900 dark:text-amber-300 font-bold mb-1">تكلفة البضاعة المباعة</p>
-                  <p className="text-xl font-black text-amber-700 dark:text-amber-400 font-mono">{fmt(dailyReport.totalCost)}</p>
-                  <Badge variant="outline" className="mx-auto mt-1 bg-amber-100 dark:bg-amber-950 font-mono text-[11px] text-amber-800 dark:text-amber-300 border-amber-300">
+                <div className="bg-card rounded-2xl border border-border p-4 text-center shadow-xs flex flex-col justify-between">
+                  <p className="text-xs text-muted-foreground font-bold mb-1">تكلفة البضاعة المباعة</p>
+                  <p className="text-xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">{fmt(dailyReport.totalCost)}</p>
+                  <p className="text-xs font-bold tabular-nums text-muted-foreground mt-1">
                     {fmtUsd(dailyReport.totalCostUsd)}
-                  </Badge>
+                  </p>
                 </div>
 
-                <div className="bg-emerald-500/10 border border-emerald-200 dark:border-emerald-900/40 rounded-xl p-3.5 text-center shadow-sm flex flex-col justify-between">
-                  <p className="text-xs text-emerald-900 dark:text-emerald-300 font-bold mb-1">الربح الإجمالي</p>
-                  <p className="text-xl font-black text-emerald-700 dark:text-emerald-400 font-mono">{fmt(dailyReport.grossProfit)}</p>
-                  <Badge variant="outline" className="mx-auto mt-1 bg-emerald-100 dark:bg-emerald-950 font-mono text-[11px] text-emerald-800 dark:text-emerald-300 border-emerald-300">
+                <div className="bg-card rounded-2xl border border-border p-4 text-center shadow-xs flex flex-col justify-between">
+                  <p className="text-xs text-muted-foreground font-bold mb-1">الربح الإجمالي</p>
+                  <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(dailyReport.grossProfit)}</p>
+                  <p className="text-xs font-bold tabular-nums text-emerald-600/80 dark:text-emerald-400/80 mt-1">
                     {fmtUsd(dailyReport.grossProfitUsd)}
-                  </Badge>
+                  </p>
                 </div>
 
-                <div className="bg-red-500/10 border border-red-200 dark:border-red-900/40 rounded-xl p-3.5 text-center shadow-sm flex flex-col justify-between">
-                  <p className="text-xs text-red-900 dark:text-red-300 font-bold mb-1">المصروفات اليومية</p>
-                  <p className="text-xl font-black text-red-600 dark:text-red-400 font-mono">{fmt(dailyReport.totalExpenses)}</p>
-                  <Badge variant="outline" className="mx-auto mt-1 bg-red-100 dark:bg-red-950 font-mono text-[11px] text-red-800 dark:text-red-300 border-red-300">
+                <div className="bg-card rounded-2xl border border-border p-4 text-center shadow-xs flex flex-col justify-between">
+                  <p className="text-xs text-muted-foreground font-bold mb-1">المصروفات اليومية</p>
+                  <p className="text-xl font-extrabold text-rose-600 dark:text-rose-400 tabular-nums">{fmt(dailyReport.totalExpenses)}</p>
+                  <p className="text-xs font-bold tabular-nums text-muted-foreground mt-1">
                     {fmtUsd(dailyReport.totalExpensesUsd)}
-                  </Badge>
+                  </p>
                 </div>
 
-                <div className={`rounded-xl border p-3.5 text-center shadow-sm flex flex-col justify-between ${dailyReport.netProfit >= 0 ? "bg-emerald-600/15 border-emerald-400" : "bg-red-600/15 border-red-400"}`}>
-                  <p className="text-xs font-bold mb-1">صافي الربح اليومي</p>
-                  <p className={`text-xl font-black font-mono ${dailyReport.netProfit >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-600"}`}>
+                <div className={`rounded-2xl border p-4 text-center shadow-xs flex flex-col justify-between ${dailyReport.netProfit >= 0 ? "bg-emerald-500/10 border-emerald-500/40" : "bg-rose-500/10 border-rose-500/40"}`}>
+                  <p className="text-xs font-bold mb-1 text-foreground">صافي الربح اليومي</p>
+                  <p className={`text-xl font-extrabold tabular-nums ${dailyReport.netProfit >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-400"}`}>
                     {fmt(dailyReport.netProfit)}
                   </p>
-                  <Badge variant="outline" className="mx-auto mt-1 font-mono text-[11px] font-bold">
+                  <p className="text-xs font-bold tabular-nums text-muted-foreground mt-1">
                     {fmtUsd(dailyReport.netProfitUsd)}
-                  </Badge>
+                  </p>
                 </div>
               </div>
 
               {/* Sales by payment method */}
-              <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
-                <div className="px-5 py-3 border-b font-bold text-sm text-foreground flex items-center justify-between bg-muted/20">
+              <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
+                <div className="px-5 py-3 border-b border-border font-bold text-sm text-foreground flex items-center justify-between bg-muted/25">
                   <div className="flex items-center gap-2">
                     <span>الإيرادات والمقبوضات حسب طريقة الدفع</span>
                     <span className="text-xs font-normal text-muted-foreground">(مبيعات + تحصيل ديون)</span>
                   </div>
-                  <span className="text-xs text-muted-foreground font-mono">1 $ = {reportUsdRate} د.ل</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">1 $ = {reportUsdRate} د.ل</span>
                 </div>
                 <div className="p-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     {(dailyReport?.salesByMethod || []).map((m: any) => {
                       const methodUsd = Number(m.totalUsd != null ? m.totalUsd : (reportUsdRate > 0 ? m.totalLyd / reportUsdRate : 0));
                       return (
-                        <div key={m.method} className={`rounded-xl border p-4 text-center ${methodColor(m.method)} flex flex-col justify-between min-h-[110px]`}>
+                        <div key={m.method} className={`rounded-2xl border p-4 text-center ${methodColor(m.method)} flex flex-col justify-between min-h-[112px]`}>
                           <div className="flex justify-between items-center mb-1">
                             <span className="text-xs font-bold">{paymentLabel(m.method)}</span>
-                            <Badge variant="secondary" className="text-[10px] py-0">{m.count} عملية</Badge>
+                            <Badge variant="secondary" className="text-xs py-0 tabular-nums">{m.count} عملية</Badge>
                           </div>
-                          <p className="text-xl font-black font-mono my-1">{fmt(m.totalLyd)}</p>
-                          <div className="flex justify-between items-center text-xs opacity-80 pt-1 border-t border-current/20">
+                          <p className="text-xl font-extrabold tabular-nums my-1">{fmt(m.totalLyd)}</p>
+                          <div className="flex justify-between items-center text-xs opacity-85 pt-1.5 border-t border-current/15">
                             <span>المعادل بالدولار:</span>
-                            <span className="font-mono font-bold">{fmtUsd(methodUsd)}</span>
+                            <span className="tabular-nums font-bold">{fmtUsd(methodUsd)}</span>
                           </div>
                         </div>
                       );

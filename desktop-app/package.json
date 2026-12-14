@@ -6,7 +6,7 @@
   "scripts": {
     "start": "electron .",
     "prebuild": "node copy-artifacts.js",
-    "build": "electron-packager . \"Amjaad Sales System\" --platform=win32 --arch=x64 --out=dist --overwrite --ignore=\"^/dist/\" --ignore=\"node_modules/@workspace\" --prune=false"
+    "build": "electron-packager . \"Amjaad Sales System\" --platform=win32 --arch=x64 --icon=icon.ico --out=dist --overwrite --ignore=\"^/dist/\" --ignore=\"node_modules/@workspace\" --prune=false"
   },
   "dependencies": {
     "@libsql/client": "^0.17.3",

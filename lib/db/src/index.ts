@@ -880,6 +880,53 @@ const MIGRATIONS: string[] = [
   "CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);",
   "CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(preferred_supplier_id);",
   "CREATE INDEX IF NOT EXISTS idx_purchase_items_product ON purchase_items(product_id);",
+
+  // Mobile Android POS + Live Companion tables & settings columns
+  "ALTER TABLE company_settings ADD COLUMN mobile_lan_enabled INTEGER NOT NULL DEFAULT 0;",
+  "ALTER TABLE company_settings ADD COLUMN mobile_lan_port INTEGER NOT NULL DEFAULT 38492;",
+  "ALTER TABLE company_settings ADD COLUMN mobile_remote_url TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_enabled INTEGER NOT NULL DEFAULT 0;",
+  "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_token TEXT NOT NULL DEFAULT '';",
+  `CREATE TABLE IF NOT EXISTS mobile_devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    device_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'salesman',
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_id TEXT NOT NULL UNIQUE,
+    permissions_json TEXT NOT NULL DEFAULT '[]',
+    last_seen_at TEXT,
+    last_ip TEXT NOT NULL DEFAULT '',
+    revoked_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_mobile_devices_token ON mobile_devices(token_id);",
+  `CREATE TABLE IF NOT EXISTS mobile_print_jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    requested_by TEXT NOT NULL DEFAULT '',
+    device_name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    error_message TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    completed_at TEXT
+  );`,
+  "CREATE INDEX IF NOT EXISTS idx_mobile_print_jobs_status ON mobile_print_jobs(status, id);",
+
+  // Multi-Warehouse Stock Attribution & Shop #1 Backfill
+  "ALTER TABLE invoices ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE purchases ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE stock_scraps ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE stock_movements ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "ALTER TABLE stocktaking_sessions ADD COLUMN warehouse_id INTEGER NOT NULL DEFAULT 1;",
+  "CREATE INDEX IF NOT EXISTS idx_invoices_warehouse ON invoices(warehouse_id);",
+  "CREATE INDEX IF NOT EXISTS idx_purchases_warehouse ON purchases(warehouse_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_scraps_warehouse ON stock_scraps(warehouse_id);",
+  "CREATE INDEX IF NOT EXISTS idx_stock_movements_warehouse ON stock_movements(warehouse_id, product_id, id);",
+  "CREATE INDEX IF NOT EXISTS idx_stocktaking_sessions_warehouse ON stocktaking_sessions(warehouse_id);",
+  `INSERT OR IGNORE INTO warehouse_stock (warehouse_id, product_id, stock, min_stock, max_stock)
+   SELECT 1, p.id, p.stock, p.min_stock, COALESCE(p.max_stock, 100)
+   FROM products p
+   WHERE NOT EXISTS (SELECT 1 FROM warehouse_stock ws WHERE ws.product_id = p.id);`,
 ];
 
 /**

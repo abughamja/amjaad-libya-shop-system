@@ -452,42 +452,45 @@ export function POSShiftCloseDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-1 text-sm">
-          {/* Shift Summary Card */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-muted/60 p-3 rounded-lg border">
+          {/* Top 3-Metric Shift Summary Ribbon */}
+          <div className="grid grid-cols-3 gap-2.5 bg-muted/40 p-3 rounded-xl border">
             <div>
-              <span className="text-xs text-muted-foreground block">العهدة الافتتاحية:</span>
-              <span className="font-mono font-bold">
-                {Number(liveMetrics?.openingFloatLyd || 0).toLocaleString("ar-LY")} د.ل
+              <span className="text-xs text-muted-foreground block">العهدة الافتتاحية</span>
+              <span className="font-bold text-base tabular-nums text-foreground">
+                {Number(liveMetrics?.openingFloatLyd || 0).toLocaleString("en-US")} د.ل
               </span>
             </div>
             <div>
-              <span className="text-xs text-muted-foreground block">مبيعات نقدية (+):</span>
-              <span className="font-mono font-bold text-emerald-600">
-                +{Number(liveMetrics?.cashSalesLyd || 0).toLocaleString("ar-LY")} د.ل
+              <span className="text-xs text-muted-foreground block">المبيعات النقدية (+)</span>
+              <span className="font-bold text-base tabular-nums text-emerald-600 dark:text-emerald-400">
+                +{Number(liveMetrics?.cashSalesLyd || 0).toLocaleString("en-US")} د.ل
+              </span>
+            </div>
+            <div className="bg-card px-2.5 py-1 rounded-lg border">
+              <span className="text-xs font-semibold text-primary block">المتوقع في الدرج</span>
+              <span className="font-extrabold text-base tabular-nums text-primary">
+                {expectedCashLyd.toLocaleString("en-US")} د.ل
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 px-1 text-xs text-muted-foreground">
+            <div>
+              مرتجعات:{" "}
+              <span className="font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                -{Number(liveMetrics?.cashRefundsLyd || 0).toLocaleString("en-US")} د.ل
               </span>
             </div>
             <div>
-              <span className="text-xs text-muted-foreground block">مرتجعات نقدية (-):</span>
-              <span className="font-mono font-bold text-rose-600">
-                -{Number(liveMetrics?.cashRefundsLyd || 0).toLocaleString("ar-LY")} د.ل
+              إيداعات:{" "}
+              <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                +{Number(liveMetrics?.cashInLyd || 0).toLocaleString("en-US")} د.ل
               </span>
             </div>
             <div>
-              <span className="text-xs text-muted-foreground block">إيداعات نقدية (+):</span>
-              <span className="font-mono font-bold text-emerald-700">
-                +{Number(liveMetrics?.cashInLyd || 0).toLocaleString("ar-LY")} د.ل
-              </span>
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground block">سحوبات نقدية (-):</span>
-              <span className="font-mono font-bold text-rose-700">
-                -{Number(liveMetrics?.cashOutLyd || 0).toLocaleString("ar-LY")} د.ل
-              </span>
-            </div>
-            <div className="bg-background/80 p-1.5 rounded border">
-              <span className="text-xs font-semibold text-primary block">النقد المتوقع بالدرج:</span>
-              <span className="font-mono font-extrabold text-base text-primary">
-                {expectedCashLyd.toLocaleString("ar-LY")} د.ل
+              سحوبات:{" "}
+              <span className="font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                -{Number(liveMetrics?.cashOutLyd || 0).toLocaleString("en-US")} د.ل
               </span>
             </div>
           </div>
@@ -497,13 +500,13 @@ export function POSShiftCloseDialog({
             <div className="flex items-center justify-between">
               <span className="font-bold text-xs flex items-center gap-1.5">
                 <Coins className="h-4 w-4 text-amber-600" />
-                جرد الفئات النقدية بالدرج:
+                عدّ فئات الدينار الليبي بالدرج:
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-6 text-xs text-primary"
+                className="h-7 text-xs text-primary"
                 onClick={() =>
                   setDenoms({ "50": 0, "20": 0, "10": 0, "5": 0, "1": 0, "0.5": 0 })
                 }
@@ -514,32 +517,32 @@ export function POSShiftCloseDialog({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {[
-                { key: "50", label: "50 د.ل (ورقة)", mult: 50 },
-                { key: "20", label: "20 د.ل (ورقة)", mult: 20 },
-                { key: "10", label: "10 د.ل (ورقة)", mult: 10 },
-                { key: "5", label: "5 د.ل (ورقة)", mult: 5 },
-                { key: "1", label: "1 د.ل (ورقة/قطعة)", mult: 1 },
-                { key: "0.5", label: "0.5 د.ل (نصف)", mult: 0.5 },
+                { key: "50", label: "فئة 50 د.ل ×", mult: 50 },
+                { key: "20", label: "فئة 20 د.ل ×", mult: 20 },
+                { key: "10", label: "فئة 10 د.ل ×", mult: 10 },
+                { key: "5", label: "فئة 5 د.ل ×", mult: 5 },
+                { key: "1", label: "فئة 1 د.ل ×", mult: 1 },
+                { key: "0.5", label: "نصف دينار ×", mult: 0.5 },
               ].map(({ key, label, mult }) => (
                 <div
                   key={key}
-                  className="flex flex-col p-2 rounded-md border bg-card text-card-foreground shadow-xs"
+                  className="flex flex-col p-2.5 rounded-lg border bg-card text-card-foreground"
                 >
-                  <span className="text-[11px] font-semibold text-muted-foreground mb-1">
-                    {label}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <NumericInput
-                      allowDecimals={false}
-                      value={denoms[key] || 0}
-                      onChange={(cnt) => updateDenom(key, cnt)}
-                      className="h-8 text-xs font-mono font-bold text-center"
-                      placeholder="0"
-                    />
-                    <span className="text-[11px] font-mono text-muted-foreground whitespace-nowrap">
-                      = {((denoms[key] || 0) * mult).toLocaleString("ar-LY")}
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-xs font-bold text-foreground">
+                      {label}
+                    </span>
+                    <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+                      {((denoms[key] || 0) * mult).toLocaleString("en-US")} د.ل
                     </span>
                   </div>
+                  <NumericInput
+                    allowDecimals={false}
+                    value={denoms[key] || 0}
+                    onChange={(cnt) => updateDenom(key, cnt)}
+                    className="h-9 text-sm font-bold text-center tabular-nums"
+                    placeholder="0"
+                  />
                 </div>
               ))}
             </div>
@@ -547,18 +550,18 @@ export function POSShiftCloseDialog({
 
           {/* Real-time Variance Box */}
           <div
-            className={`p-3 rounded-lg border flex flex-col sm:flex-row items-center justify-between gap-3 ${
+            className={`p-3 rounded-xl border flex flex-col sm:flex-row items-center justify-between gap-3 ${
               Math.abs(differenceLyd) <= 0.005
-                ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200"
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200"
                 : differenceLyd < -0.005
-                ? "bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200"
-                : "bg-blue-50 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 text-blue-900 dark:text-blue-200"
+                ? "bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-200"
+                : "bg-sky-500/10 border-sky-500/30 text-sky-800 dark:text-sky-200"
             }`}
           >
             <div>
-              <span className="text-xs block text-muted-foreground">النقد الفعلي المحسوب:</span>
-              <span className="font-mono font-bold text-lg">
-                {countedCashLyd.toLocaleString("ar-LY")} د.ل
+              <span className="text-xs block opacity-80">النقد الفعلي المعدود</span>
+              <span className="font-extrabold text-lg tabular-nums">
+                {countedCashLyd.toLocaleString("en-US")} د.ل
               </span>
             </div>
 
@@ -666,15 +669,14 @@ export function POSSessionStatusBanner({
   const expected = liveMetrics?.expectedCashLyd ?? session.openingFloatLyd;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-card border rounded-lg shadow-2xs text-xs">
-      <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3.5">
         {/* Active badge */}
         <div className="flex items-center gap-1.5">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          <span className="relative flex h-2 w-2">
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <span className="font-bold text-foreground">
+          <span className="font-bold text-foreground tabular-nums">
             {session.sessionNumber}
           </span>
         </div>
@@ -688,17 +690,17 @@ export function POSSessionStatusBanner({
         {/* Float */}
         <div className="hidden sm:flex items-center gap-1 text-muted-foreground">
           <span>العهدة:</span>
-          <span className="font-mono font-bold text-foreground">
-            {session.openingFloatLyd.toLocaleString("ar-LY")} د.ل
+          <span className="font-bold text-foreground tabular-nums">
+            {session.openingFloatLyd.toLocaleString("en-US")} د.ل
           </span>
         </div>
 
         {/* Expected Cash in Till */}
-        <div className="flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+        <div className="flex items-center gap-1.5 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-full font-semibold">
           <Wallet className="h-3.5 w-3.5" />
-          <span className="text-[11px] font-medium">نقد بالدرج:</span>
-          <span className="font-mono font-bold">
-            {Number(expected).toLocaleString("ar-LY")} د.ل
+          <span>الدرج المتوقع:</span>
+          <span className="font-extrabold tabular-nums">
+            {Number(expected).toLocaleString("en-US")} د.ل
           </span>
         </div>
       </div>
@@ -709,7 +711,7 @@ export function POSSessionStatusBanner({
           variant="outline"
           size="sm"
           onClick={onCashMove}
-          className="h-7 text-xs gap-1"
+          className="h-7 text-xs gap-1 cursor-pointer"
           title="تسجيل إيداع أو سحب نقدية من الدرج (F7)"
         >
           <Coins className="h-3.5 w-3.5 text-amber-600" />
@@ -720,7 +722,7 @@ export function POSSessionStatusBanner({
           variant="outline"
           size="sm"
           onClick={onCloseShift}
-          className="h-7 text-xs gap-1 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+          className="h-7 text-xs gap-1 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 border-rose-300/60 dark:border-rose-800/60 cursor-pointer"
           title="إغلاق الوردية وجرد الدرج (F12)"
         >
           <Lock className="h-3.5 w-3.5" />

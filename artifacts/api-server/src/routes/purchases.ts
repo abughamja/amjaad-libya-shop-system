@@ -12,9 +12,14 @@ import {
   vaultsTable,
   transactionsTable,
   purchasePaymentAllocationsTable,
+  warehousesTable,
 } from "@workspace/db";
 import { eq, desc, sql, inArray } from "drizzle-orm";
-import { stockMovement } from "../lib/stockLedger.js";
+import {
+  resolveWarehouse,
+  applyWarehouseStockDelta,
+  getWarehouseStockMap,
+} from "../lib/warehouseStock.js";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { CreatePurchaseBody } from "@workspace/api-zod";
 
@@ -36,11 +41,17 @@ router.get("/purchases", requireAuth, async (req, res) => {
         paidLyd: purchasesTable.paidLyd,
         exchangeRate: purchasesTable.exchangeRate,
         taxLyd: purchasesTable.taxLyd,
+        warehouseId: purchasesTable.warehouseId,
+        warehouseName: warehousesTable.name,
       })
       .from(purchasesTable)
       .leftJoin(
         suppliersTable,
         eq(purchasesTable.supplierId, suppliersTable.id),
+      )
+      .leftJoin(
+        warehousesTable,
+        eq(purchasesTable.warehouseId, warehousesTable.id),
       )
       .orderBy(desc(purchasesTable.createdAt));
     res.json(
@@ -54,6 +65,8 @@ router.get("/purchases", requireAuth, async (req, res) => {
           paidUsd: Number(p.paidUsd || (rate > 0 ? Number(p.paidLyd || 0) / rate : 0)),
           paidLyd: Number(p.paidLyd || 0),
           taxLyd: Number(p.taxLyd || 0),
+          warehouseId: Number(p.warehouseId || 1),
+          warehouseName: p.warehouseName ?? "المستودع الرئيسي",
           supplierName: p.supplierName ?? "مورد محذوف",
           createdAt: safeIsoString(p.createdAt),
         };
@@ -161,6 +174,14 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       chosenVaultId = defVault.length ? defVault[0].id : 1;
     }
 
+    const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
+    if ("error" in whResolved) {
+      res.status(whResolved.status).json({ error: whResolved.error });
+      return;
+    }
+    const targetWarehouseId = whResolved.warehouse.id;
+    const targetWarehouseName = whResolved.warehouse.name;
+
     const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
 
     // One atomic batch: the purchase, its lines, vault deduction and the stock/cost updates are saved together or not at all
@@ -177,6 +198,7 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
           exchangeRate: usdRate,
           taxLyd: Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0),
           vaultId: chosenVaultId,
+          warehouseId: targetWarehouseId,
         })
         .returning(),
       ...processedItems.map((item: any) =>
@@ -192,7 +214,6 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       ),
       ...processedItems.map((item: any) => {
         const updateFields: Record<string, unknown> = {
-          stock: sql`${productsTable.stock} + ${item.quantity}`,
           costLyd: item.unitCostLyd,
           costUsd: item.unitCostUsd,
           costCurrency: item.costCurrency,
@@ -204,17 +225,16 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
           updateFields.sellPriceUsd = Number(item.sellPriceUsd);
           updateFields.sellPriceLyd = Number(item.sellPriceUsd) * usdRate;
         }
-        return [
-          db.update(productsTable).set(updateFields).where(eq(productsTable.id, item.productId)),
-          stockMovement({
-            productId: item.productId,
-            change: item.quantity,
-            reason: "purchase",
-            refType: "purchase",
-            refId: newPurchaseId,
-            createdBy: req.user?.username,
-          }),
-        ];
+        return applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
+          productId: item.productId,
+          delta: item.quantity,
+          extraProductFields: updateFields,
+          reason: "purchase",
+          refType: "purchase",
+          refId: newPurchaseId,
+          createdBy: req.user?.username,
+        });
       }).flat(),
       ...(creditUsedLyd > 0
         ? [
@@ -237,19 +257,31 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
               amountLyd: actualCashPaidLyd,
               amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
               exchangeRate: usdRate,
-              description: `دفعة مشتريات نقدية فورية — فاتورة #${finalSupplierId}`,
+              description: `دفعة مشتريات نقدية فورية — للمورد #${finalSupplierId}`,
             }),
           ]
         : []),
-      ...(finalPaidLyd > 0
+      ...(actualCashPaidLyd > 0
         ? [
             db.insert(purchasePaymentAllocationsTable).values({
               paymentId: null,
               purchaseId: newPurchaseId as unknown as number,
               supplierId: finalSupplierId,
-              amountLyd: finalPaidLyd,
-              amountUsd: finalPaidUsd,
+              amountLyd: actualCashPaidLyd,
+              amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
               allocatedBy: "purchase_creation",
+            }),
+          ]
+        : []),
+      ...(creditUsedLyd > 0
+        ? [
+            db.insert(purchasePaymentAllocationsTable).values({
+              paymentId: null,
+              purchaseId: newPurchaseId as unknown as number,
+              supplierId: finalSupplierId,
+              amountLyd: creditUsedLyd,
+              amountUsd: usdRate > 0 ? creditUsedLyd / usdRate : 0,
+              allocatedBy: "supplier_credit",
             }),
           ]
         : []),
@@ -285,6 +317,7 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
         totalUsd: purchase.totalUsd,
         paidLyd: purchase.paidLyd,
         paidUsd: purchase.paidUsd,
+        warehouseId: targetWarehouseId,
         itemCount: processedItems.length,
       },
     });
@@ -298,6 +331,8 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       totalLyd: Number(purchase.totalLyd || 0),
       paidUsd: Number(purchase.paidUsd || 0),
       paidLyd: Number(purchase.paidLyd || 0),
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName,
     });
   } catch (err) {
     req.log.error({ err }, "Create purchase error");
@@ -324,6 +359,10 @@ router.get("/purchases/:id", requireAuth, async (req, res) => {
       .select()
       .from(suppliersTable)
       .where(eq(suppliersTable.id, purchase.supplierId));
+    const [wh] = await db
+      .select({ name: warehousesTable.name })
+      .from(warehousesTable)
+      .where(eq(warehousesTable.id, Number(purchase.warehouseId || 1)));
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const rate = Number(purchase.exchangeRate || (settings as any)?.usd_exchange_rate || 7.0);
 
@@ -364,6 +403,8 @@ router.get("/purchases/:id", requireAuth, async (req, res) => {
       paidLyd: Number(purchase.paidLyd || 0),
       returnedLyd: Number(purchase.returnedLyd || 0),
       returnedUsd: Number(purchase.returnedUsd || 0),
+      warehouseId: Number(purchase.warehouseId || 1),
+      warehouseName: wh?.name ?? "المستودع الرئيسي",
       returns: returns.map((r) => ({ ...r, createdAt: safeIsoString(r.createdAt) })),
       items: rawItems.map((i) => {
         const costLyd = Number(i.unitCostLyd || i.unitCost || 0);
@@ -405,24 +446,22 @@ router.delete("/purchases/:id", requireAuth, requirePermission("purchases", "can
     const returnIds = (
       await db.select({ id: purchaseReturnsTable.id }).from(purchaseReturnsTable).where(eq(purchaseReturnsTable.purchaseId, id))
     ).map((r) => r.id);
+    const targetWarehouseId = Number(purchase.warehouseId || 1);
     await db.batch([
       // Goods already returned to the supplier are not in stock any more
       ...items
         .filter((item) => item.quantity - item.returnedQuantity > 0)
-        .flatMap((item) => [
-          db
-            .update(productsTable)
-            .set({ stock: sql`MAX(0, ${productsTable.stock} - ${item.quantity - item.returnedQuantity})` })
-            .where(eq(productsTable.id, item.productId)),
-          stockMovement({
+        .flatMap((item) =>
+          applyWarehouseStockDelta({
+            warehouseId: targetWarehouseId,
             productId: item.productId,
-            change: -(item.quantity - item.returnedQuantity),
+            delta: -(item.quantity - item.returnedQuantity),
             reason: "purchase_deleted",
             refType: "purchase",
             refId: id,
             createdBy: req.user?.username,
           }),
-        ]),
+        ),
       ...(returnIds.length
         ? [db.delete(purchaseReturnItemsTable).where(inArray(purchaseReturnItemsTable.returnId, returnIds))]
         : []),
@@ -489,12 +528,13 @@ router.post("/purchases/:id/returns", requireAuth, requirePermission("purchases"
       res.status(404).json({ error: "فاتورة المشتريات غير موجودة" });
       return;
     }
+    const targetWarehouseId = Number(purchase.warehouseId || 1);
     const items = await db.select().from(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, id));
     const itemById = new Map(items.map((i) => [i.id, i]));
-    const products = items.length
-      ? await db.select().from(productsTable).where(inArray(productsTable.id, items.map((i) => i.productId)))
-      : [];
-    const stockLeft = new Map(products.map((p) => [p.id, Number(p.stock)]));
+    const stockLeft = await getWarehouseStockMap(
+      targetWarehouseId,
+      items.map((i) => i.productId),
+    );
 
     const qtyByItem = new Map<number, number>();
     for (const r of requested) {
@@ -553,13 +593,10 @@ router.post("/purchases/:id/returns", requireAuth, requirePermission("purchases"
           .update(purchaseItemsTable)
           .set({ returnedQuantity: sql`${purchaseItemsTable.returnedQuantity} + ${l.qty}` })
           .where(eq(purchaseItemsTable.id, l.item.id)),
-        db
-          .update(productsTable)
-          .set({ stock: sql`MAX(0, ${productsTable.stock} - ${l.qty})` })
-          .where(eq(productsTable.id, l.item.productId)),
-        stockMovement({
+        ...applyWarehouseStockDelta({
+          warehouseId: targetWarehouseId,
           productId: l.item.productId,
-          change: -l.qty,
+          delta: -l.qty,
           reason: "purchase_return",
           refType: "purchase",
           refId: id,
