@@ -10,6 +10,9 @@ export const usersTable = sqliteTable("users", {
   permissions: text("permissions").notNull().default("[]"),
   // Largest discount below list price this user may give, in percent
   maxDiscountPct: real("max_discount_pct").notNull().default(0),
+  // 1 while the account still uses a publicly known default password (e.g. admin123);
+  // the API refuses everything except changing it until it is cleared
+  mustChangePassword: integer("must_change_password").notNull().default(0),
 });
 
 export const insertUserSchema = createInsertSchema(usersTable).omit({

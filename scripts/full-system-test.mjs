@@ -222,7 +222,40 @@ async function runTest() {
       body: { username: "admin", password: "admin123" },
     });
     assert(loginRes.ok && loginRes.data?.token, "Admin login succeeded with JWT token");
-    const token = loginRes.data.token;
+    assert(loginRes.data.user?.mustChangePassword === true, "Default admin123 account is flagged mustChangePassword");
+    const defaultToken = loginRes.data.token;
+
+    // The API refuses everything except /auth/me and /auth/change-password until admin123 is replaced
+    const blockedRes = await apiFetch("/api/products", defaultToken);
+    assert(
+      blockedRes.status === 403 && blockedRes.data?.code === "PASSWORD_CHANGE_REQUIRED",
+      `Default-password account blocked with PASSWORD_CHANGE_REQUIRED (got ${blockedRes.status})`,
+    );
+    const meBlocked = await apiFetch("/api/auth/me", defaultToken);
+    assert(meBlocked.ok && meBlocked.data?.mustChangePassword === true, "/auth/me reachable and reports mustChangePassword");
+    const reuseDefault = await apiFetch("/api/auth/change-password", defaultToken, {
+      method: "POST",
+      body: { currentPassword: "admin123", newPassword: "admin123" },
+    });
+    assert(reuseDefault.status === 400 && reuseDefault.data?.code === "WEAK_PASSWORD", "Cannot 'change' to admin123 again");
+    const wrongCurrent = await apiFetch("/api/auth/change-password", defaultToken, {
+      method: "POST",
+      body: { currentPassword: "nope", newPassword: "ShopAdmin#2026" },
+    });
+    assert(wrongCurrent.status === 400 && wrongCurrent.data?.code === "WRONG_PASSWORD", "Wrong current password rejected");
+    const changeRes = await apiFetch("/api/auth/change-password", defaultToken, {
+      method: "POST",
+      body: { currentPassword: "admin123", newPassword: "ShopAdmin#2026" },
+    });
+    assert(changeRes.ok && changeRes.data?.token, "Admin changed the default password");
+    const token = changeRes.data.token;
+    const flagAfter = dbQuery("SELECT must_change_password AS f FROM users WHERE username='admin'");
+    assert(Number(flagAfter[0].f) === 0, "must_change_password cleared after change");
+    const oldPwLogin = await apiFetch("/api/auth/login", null, {
+      method: "POST",
+      body: { username: "admin", password: "admin123" },
+    });
+    assert(oldPwLogin.status === 401, "admin123 no longer logs in");
 
     const settingsUpdate = await apiFetch("/api/settings", token, {
       method: "PUT",
@@ -240,7 +273,7 @@ async function runTest() {
     assert(Number(settingsGet.data?.logo_width) === 140, "Logo width persisted as 140px");
     assert(settingsGet.data?.logo_position === "right", "Logo position persisted as 'right'");
     passedSteps++;
-    console.log("  ✅ Step 2 Passed: Auth guard (401), admin JWT login & settings verified.\n");
+    console.log("  ✅ Step 2 Passed: Auth guard (401), forced admin123 change, admin JWT login & settings verified.\n");
 
     // STEP 3: Customers (Walk-in General Customer vs Credit Customer with Limit)
     console.log("Step 3: Verifying walk-in customer & creating credit customer with limit...");

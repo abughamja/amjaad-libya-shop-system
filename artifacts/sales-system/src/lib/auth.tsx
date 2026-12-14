@@ -12,6 +12,7 @@ export interface AuthUser {
   role: string;
   permissions: string[];
   maxDiscountPct?: number;
+  mustChangePassword?: boolean;
 }
 
 interface AuthContextType {

@@ -312,6 +312,7 @@ const MIGRATIONS: string[] = [
   );`,
 
   // Upgrade alterations for pre-existing databases
+  "ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;",
   "ALTER TABLE employees ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;",
   "ALTER TABLE employees ADD COLUMN created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP;",
   "ALTER TABLE salary_payments ADD COLUMN created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP;",

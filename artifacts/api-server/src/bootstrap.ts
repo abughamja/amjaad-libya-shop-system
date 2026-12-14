@@ -1,5 +1,7 @@
 import { db, sqliteSchema } from "@workspace/db";
+import { eq } from "drizzle-orm";
 import { logger } from "./lib/logger";
+import { isKnownDefaultPassword, KNOWN_DEFAULT_PASSWORDS } from "./lib/passwordPolicy";
 
 export async function bootstrapDatabase() {
   try {
@@ -19,13 +21,33 @@ export async function bootstrapDatabase() {
         passwordHash: hash,
         role: "admin",
         permissions: "[]",
+        mustChangePassword: isKnownDefaultPassword(initialPassword) ? 1 : 0,
       };
-      
+
       // Insert into local
       await db.insert(sqliteSchema.usersTable).values(newAdmin);
       logger.info("Database bootstrap complete!");
     } else {
       logger.info("Local database already populated.");
+    }
+
+    // Existing shops may still be on admin123: flag those accounts so the next login must change it
+    const bcrypt = await import("bcryptjs");
+    const unflagged = await db
+      .select()
+      .from(sqliteSchema.usersTable)
+      .where(eq(sqliteSchema.usersTable.mustChangePassword, 0));
+    for (const u of unflagged) {
+      for (const pw of KNOWN_DEFAULT_PASSWORDS) {
+        if (await bcrypt.compare(pw, u.passwordHash)) {
+          await db
+            .update(sqliteSchema.usersTable)
+            .set({ mustChangePassword: 1 })
+            .where(eq(sqliteSchema.usersTable.id, u.id));
+          logger.warn({ username: u.username }, "Account uses a default password; it must be changed at next login.");
+          break;
+        }
+      }
     }
 
     // Ensure general customer exists

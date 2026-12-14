@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { requireAuth, requirePermission, type AuthPayload } from "../middlewares/auth.js";
 import { CreateUserBody, UpdateUserBody } from "@workspace/api-zod";
+import { isKnownDefaultPassword } from "../lib/passwordPolicy.js";
 
 const router = Router();
 
@@ -75,6 +76,7 @@ router.post("/users", requireAuth, requirePermission("users"), async (req, res) 
         role: parsed.data.role,
         permissions: JSON.stringify(parsed.data.permissions ?? []),
         maxDiscountPct: parseMaxDiscount(req.body.maxDiscountPct) ?? 0,
+        mustChangePassword: isKnownDefaultPassword(parsed.data.password) ? 1 : 0,
       })
       .returning();
     res.status(201).json(serialize(user));
@@ -135,6 +137,7 @@ router.put("/users/:id", requireAuth, requirePermission("users"), async (req, re
     }
     if (parsed.data.password) {
       updates.passwordHash = await bcrypt.hash(parsed.data.password, 10);
+      updates.mustChangePassword = isKnownDefaultPassword(parsed.data.password) ? 1 : 0;
     }
     const [user] = await db
       .update(usersTable)

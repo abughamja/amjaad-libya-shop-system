@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { useToast } from "@/hooks/use-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth, useIsAdmin, useHasPermission } from "@/lib/auth";
+import { ForcePasswordChangeDialog } from "@/components/force-password-change-dialog";
 import { ThemeProvider } from "@/lib/theme";
 import NotFound from "@/pages/not-found";
 import Layout from "@/components/layout";
@@ -305,6 +306,7 @@ function App() {
           <WouterRouter hook={useHashLocation}>
             <AuthProvider>
               <LiveSyncBridge />
+              <ForcePasswordChangeDialog />
               <AppRoutes />
             </AuthProvider>
           </WouterRouter>

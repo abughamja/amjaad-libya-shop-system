@@ -12,6 +12,8 @@ export interface AuthPayload {
   deviceId?: number;
   tokenId?: string;
   deviceName?: string;
+  maxDiscountPct?: number;
+  mustChangePassword?: boolean;
 }
 
 declare global {
@@ -62,6 +64,8 @@ export async function initAuthSecret(): Promise<void> {
 export function signToken(payload: AuthPayload, expiresIn: "7d" | "365d" = "7d"): string {
   return jwt.sign(payload, JWT_SECRET, { expiresIn });
 }
+
+const PASSWORD_CHANGE_ALLOWED_PATHS = new Set(["/api/auth/me", "/api/auth/change-password"]);
 
 function parsePermissions(raw: string | null | undefined): string[] {
   try {
@@ -126,6 +130,15 @@ export async function requireAuth(
         })
         .where(eq(mobileDevicesTable.id, device.id))
         .catch(() => {});
+    }
+
+    // Accounts still on a default password may only read who they are and change it
+    if (user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED_PATHS.has(req.originalUrl.split("?")[0])) {
+      res.status(403).json({
+        error: "يجب تغيير كلمة المرور الافتراضية قبل المتابعة",
+        code: "PASSWORD_CHANGE_REQUIRED",
+      });
+      return;
     }
 
     req.user = {

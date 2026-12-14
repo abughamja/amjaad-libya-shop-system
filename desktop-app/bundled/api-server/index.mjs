@@ -56134,7 +56134,10 @@ var usersTable = sqliteTable("users", {
   role: text("role").notNull().default("user"),
   permissions: text("permissions").notNull().default("[]"),
   // Largest discount below list price this user may give, in percent
-  maxDiscountPct: real("max_discount_pct").notNull().default(0)
+  maxDiscountPct: real("max_discount_pct").notNull().default(0),
+  // 1 while the account still uses a publicly known default password (e.g. admin123);
+  // the API refuses everything except changing it until it is cleared
+  mustChangePassword: integer("must_change_password").notNull().default(0)
 });
 var insertUserSchema = createInsertSchema(usersTable).omit({
   id: true
@@ -56672,6 +56675,7 @@ var MIGRATIONS = [
     timestamp INTEGER DEFAULT (unixepoch())
   );`,
   // Upgrade alterations for pre-existing databases
+  "ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;",
   "ALTER TABLE employees ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;",
   "ALTER TABLE employees ADD COLUMN created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP;",
   "ALTER TABLE salary_payments ADD COLUMN created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP;",
@@ -57396,6 +57400,7 @@ async function initAuthSecret() {
 function signToken(payload, expiresIn = "7d") {
   return import_jsonwebtoken.default.sign(payload, JWT_SECRET, { expiresIn });
 }
+var PASSWORD_CHANGE_ALLOWED_PATHS = /* @__PURE__ */ new Set(["/api/auth/me", "/api/auth/change-password"]);
 function parsePermissions(raw) {
   try {
     const parsed = JSON.parse(raw || "[]");
@@ -57439,6 +57444,13 @@ async function requireAuth(req, res, next) {
         lastIp: clientIp.slice(0, 64)
       }).where(eq(mobileDevicesTable.id, device.id)).catch(() => {
       });
+    }
+    if (user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED_PATHS.has(req.originalUrl.split("?")[0])) {
+      res.status(403).json({
+        error: "\u064A\u062C\u0628 \u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629 \u0642\u0628\u0644 \u0627\u0644\u0645\u062A\u0627\u0628\u0639\u0629",
+        code: "PASSWORD_CHANGE_REQUIRED"
+      });
+      return;
     }
     req.user = {
       userId: user.id,
@@ -57521,85 +57533,6 @@ function clearFailedLogins(key) {
   buckets.delete(key);
 }
 
-// src/routes/auth.ts
-var router2 = (0, import_express2.Router)();
-router2.post("/auth/login", async (req, res) => {
-  const ipKey = `login:${(req.ip || req.socket?.remoteAddress || "local").replace("::ffff:", "")}`;
-  const limit = checkLoginRateLimit(ipKey);
-  if (!limit.allowed) {
-    res.status(429).json({
-      error: `\u062A\u0645 \u062A\u062C\u0627\u0648\u0632 \u0639\u062F\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0627\u0644\u062E\u0627\u0637\u0626\u0629\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${Math.ceil(limit.retryAfterSec / 60)} \u062F\u0642\u064A\u0642\u0629`
-    });
-    return;
-  }
-  const parsed = LoginBody.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Invalid input" });
-    return;
-  }
-  const { username, password } = parsed.data;
-  try {
-    const user = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
-    if (!user[0]) {
-      recordFailedLogin(ipKey);
-      res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
-      return;
-    }
-    const valid = await bcryptjs_default.compare(password, user[0].passwordHash);
-    if (!valid) {
-      recordFailedLogin(ipKey);
-      res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
-      return;
-    }
-    clearFailedLogins(ipKey);
-    const permissions = JSON.parse(user[0].permissions || "[]");
-    const maxDiscountPct = Number(user[0].maxDiscountPct ?? 0);
-    const payload = {
-      userId: user[0].id,
-      username: user[0].username,
-      role: user[0].role,
-      permissions,
-      maxDiscountPct
-    };
-    const token = signToken(payload);
-    res.json({
-      token,
-      user: {
-        id: user[0].id,
-        username: user[0].username,
-        role: user[0].role,
-        permissions,
-        maxDiscountPct
-      }
-    });
-  } catch (err) {
-    req.log.error({ err }, "Login error");
-    res.status(500).json({ error: "Server error" });
-  }
-});
-router2.get("/auth/me", requireAuth, async (req, res) => {
-  if (req.user?.userId) {
-    const [row] = await db.select({ maxDiscountPct: usersTable.maxDiscountPct, permissions: usersTable.permissions, role: usersTable.role }).from(usersTable).where(eq(usersTable.id, req.user.userId)).limit(1);
-    if (row) {
-      res.json({
-        ...req.user,
-        role: row.role,
-        permissions: JSON.parse(row.permissions || "[]"),
-        maxDiscountPct: Number(row.maxDiscountPct ?? 0)
-      });
-      return;
-    }
-  }
-  res.json(req.user);
-});
-var auth_default = router2;
-
-// src/routes/dashboard.ts
-var import_express4 = __toESM(require_express2(), 1);
-
-// src/routes/customers.ts
-var import_express3 = __toESM(require_express2(), 1);
-
 // src/lib/liveBus.ts
 import { EventEmitter } from "events";
 var LiveEventBus = class extends EventEmitter {
@@ -57667,6 +57600,154 @@ async function logAudit(entry) {
   } catch {
   }
 }
+
+// src/lib/passwordPolicy.ts
+var KNOWN_DEFAULT_PASSWORDS = /* @__PURE__ */ new Set(["admin123"]);
+var MIN_PASSWORD_LENGTH = 6;
+function isKnownDefaultPassword(password) {
+  return KNOWN_DEFAULT_PASSWORDS.has(password);
+}
+function newPasswordError(password) {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return `\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 ${MIN_PASSWORD_LENGTH} \u0623\u062D\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644`;
+  }
+  if (isKnownDefaultPassword(password)) {
+    return "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629\u060C \u0627\u062E\u062A\u0631 \u0643\u0644\u0645\u0629 \u0645\u0631\u0648\u0631 \u0623\u062E\u0631\u0649";
+  }
+  return null;
+}
+
+// src/routes/auth.ts
+var router2 = (0, import_express2.Router)();
+router2.post("/auth/login", async (req, res) => {
+  const ipKey = `login:${(req.ip || req.socket?.remoteAddress || "local").replace("::ffff:", "")}`;
+  const limit = checkLoginRateLimit(ipKey);
+  if (!limit.allowed) {
+    res.status(429).json({
+      error: `\u062A\u0645 \u062A\u062C\u0627\u0648\u0632 \u0639\u062F\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0627\u0644\u062E\u0627\u0637\u0626\u0629\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${Math.ceil(limit.retryAfterSec / 60)} \u062F\u0642\u064A\u0642\u0629`
+    });
+    return;
+  }
+  const parsed = LoginBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid input" });
+    return;
+  }
+  const { username, password } = parsed.data;
+  try {
+    const user = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
+    if (!user[0]) {
+      recordFailedLogin(ipKey);
+      res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
+      return;
+    }
+    const valid = await bcryptjs_default.compare(password, user[0].passwordHash);
+    if (!valid) {
+      recordFailedLogin(ipKey);
+      res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
+      return;
+    }
+    clearFailedLogins(ipKey);
+    const permissions = JSON.parse(user[0].permissions || "[]");
+    const maxDiscountPct = Number(user[0].maxDiscountPct ?? 0);
+    const mustChangePassword = user[0].mustChangePassword === 1;
+    const payload = {
+      userId: user[0].id,
+      username: user[0].username,
+      role: user[0].role,
+      permissions,
+      maxDiscountPct,
+      mustChangePassword
+    };
+    const token = signToken(payload);
+    res.json({
+      token,
+      user: {
+        id: user[0].id,
+        username: user[0].username,
+        role: user[0].role,
+        permissions,
+        maxDiscountPct,
+        mustChangePassword
+      }
+    });
+  } catch (err) {
+    req.log.error({ err }, "Login error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router2.get("/auth/me", requireAuth, async (req, res) => {
+  if (req.user?.userId) {
+    const [row] = await db.select({
+      maxDiscountPct: usersTable.maxDiscountPct,
+      permissions: usersTable.permissions,
+      role: usersTable.role,
+      mustChangePassword: usersTable.mustChangePassword
+    }).from(usersTable).where(eq(usersTable.id, req.user.userId)).limit(1);
+    if (row) {
+      res.json({
+        ...req.user,
+        role: row.role,
+        permissions: JSON.parse(row.permissions || "[]"),
+        maxDiscountPct: Number(row.maxDiscountPct ?? 0),
+        mustChangePassword: row.mustChangePassword === 1
+      });
+      return;
+    }
+  }
+  res.json(req.user);
+});
+router2.post("/auth/change-password", requireAuth, async (req, res) => {
+  const currentPassword = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+  const newPassword = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+  const policyError = newPasswordError(newPassword);
+  if (policyError) {
+    res.status(400).json({ error: policyError, code: "WEAK_PASSWORD" });
+    return;
+  }
+  if (newPassword === currentPassword) {
+    res.status(400).json({ error: "\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u062C\u062F\u064A\u062F\u0629 \u064A\u062C\u0628 \u0623\u0646 \u062A\u062E\u062A\u0644\u0641 \u0639\u0646 \u0627\u0644\u062D\u0627\u0644\u064A\u0629", code: "WEAK_PASSWORD" });
+    return;
+  }
+  try {
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.user.userId)).limit(1);
+    if (!user || !await bcryptjs_default.compare(currentPassword, user.passwordHash)) {
+      res.status(400).json({ error: "\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629", code: "WRONG_PASSWORD" });
+      return;
+    }
+    const passwordHash = await bcryptjs_default.hash(newPassword, 10);
+    await db.update(usersTable).set({ passwordHash, mustChangePassword: 0 }).where(eq(usersTable.id, user.id));
+    await logAudit({
+      userId: user.id,
+      username: user.username,
+      action: "password_change",
+      entityType: "user",
+      entityId: user.id,
+      description: "\u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631"
+    });
+    const permissions = JSON.parse(user.permissions || "[]");
+    const maxDiscountPct = Number(user.maxDiscountPct ?? 0);
+    const token = signToken({
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      permissions,
+      maxDiscountPct,
+      mustChangePassword: false
+    });
+    res.json({ token });
+  } catch (err) {
+    req.log.error({ err }, "Change password error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+var auth_default = router2;
+
+// src/routes/dashboard.ts
+var import_express4 = __toESM(require_express2(), 1);
+
+// src/routes/customers.ts
+var import_express3 = __toESM(require_express2(), 1);
 
 // src/lib/settlements.ts
 function normalizePaymentMethod(method) {
@@ -63871,7 +63952,8 @@ router10.post("/users", requireAuth, requirePermission("users"), async (req, res
       passwordHash,
       role: parsed.data.role,
       permissions: JSON.stringify(parsed.data.permissions ?? []),
-      maxDiscountPct: parseMaxDiscount(req.body.maxDiscountPct) ?? 0
+      maxDiscountPct: parseMaxDiscount(req.body.maxDiscountPct) ?? 0,
+      mustChangePassword: isKnownDefaultPassword(parsed.data.password) ? 1 : 0
     }).returning();
     res.status(201).json(serialize(user));
   } catch (err) {
@@ -63923,6 +64005,7 @@ router10.put("/users/:id", requireAuth, requirePermission("users"), async (req, 
     }
     if (parsed.data.password) {
       updates.passwordHash = await bcryptjs_default.hash(parsed.data.password, 10);
+      updates.mustChangePassword = isKnownDefaultPassword(parsed.data.password) ? 1 : 0;
     }
     const [user] = await db.update(usersTable).set(updates).where(eq(usersTable.id, id)).returning();
     if (!user) {
@@ -71693,22 +71776,34 @@ async function bootstrapDatabase() {
     const users = await db.select().from(sqlite_schema_exports.usersTable).limit(1);
     if (users.length === 0) {
       logger.info("Local database is empty. Creating default admin account...");
-      const bcrypt = await Promise.resolve().then(() => (init_bcryptjs(), bcryptjs_exports));
+      const bcrypt2 = await Promise.resolve().then(() => (init_bcryptjs(), bcryptjs_exports));
       const initialPassword = process.env.ADMIN_INITIAL_PASSWORD || "admin123";
       if (!process.env.ADMIN_INITIAL_PASSWORD) {
         logger.warn("WARNING: ADMIN_INITIAL_PASSWORD env variable not set. Creating default admin with password 'admin123'. Please change immediately.");
       }
-      const hash2 = await bcrypt.hash(initialPassword, 10);
+      const hash2 = await bcrypt2.hash(initialPassword, 10);
       const newAdmin = {
         username: "admin",
         passwordHash: hash2,
         role: "admin",
-        permissions: "[]"
+        permissions: "[]",
+        mustChangePassword: isKnownDefaultPassword(initialPassword) ? 1 : 0
       };
       await db.insert(sqlite_schema_exports.usersTable).values(newAdmin);
       logger.info("Database bootstrap complete!");
     } else {
       logger.info("Local database already populated.");
+    }
+    const bcrypt = await Promise.resolve().then(() => (init_bcryptjs(), bcryptjs_exports));
+    const unflagged = await db.select().from(sqlite_schema_exports.usersTable).where(eq(sqlite_schema_exports.usersTable.mustChangePassword, 0));
+    for (const u of unflagged) {
+      for (const pw of KNOWN_DEFAULT_PASSWORDS) {
+        if (await bcrypt.compare(pw, u.passwordHash)) {
+          await db.update(sqlite_schema_exports.usersTable).set({ mustChangePassword: 1 }).where(eq(sqlite_schema_exports.usersTable.id, u.id));
+          logger.warn({ username: u.username }, "Account uses a default password; it must be changed at next login.");
+          break;
+        }
+      }
     }
     const hasGeneral = (await db.select().from(sqlite_schema_exports.customersTable)).some((c) => c.isGeneral === 1);
     if (!hasGeneral) {
