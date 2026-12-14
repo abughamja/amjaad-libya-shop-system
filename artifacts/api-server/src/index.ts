@@ -13,6 +13,17 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+// A stray rejection must not take the till down; log it and keep serving.
+process.on("unhandledRejection", (reason) => {
+  logger.error({ err: reason }, "Unhandled promise rejection");
+});
+// After an uncaught exception the process state is unknown: log and exit so the
+// desktop app restarts a clean backend (SQLite WAL keeps committed writes safe).
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "Uncaught exception, exiting");
+  process.exit(1);
+});
+
 async function start() {
   await migrateDatabase();
   await bootstrapDatabase();

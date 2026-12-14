@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
@@ -44,5 +44,28 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 app.use("/api", router);
+
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "المسار غير موجود", code: "NOT_FOUND" });
+});
+
+// Last stop for errors thrown or passed to next(err): always answer JSON (never Express's HTML
+// page or a hung request) and log the cause, without leaking internals to the client.
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+  if (err?.type === "entity.parse.failed") {
+    res.status(400).json({ error: "بيانات الطلب غير صالحة", code: "INVALID_JSON" });
+    return;
+  }
+  if (err?.type === "entity.too.large") {
+    res.status(413).json({ error: "حجم البيانات المرسلة كبير جداً", code: "PAYLOAD_TOO_LARGE" });
+    return;
+  }
+  (req.log ?? logger).error({ err }, "Unhandled request error");
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  res.status(500).json({ error: "حدث خطأ غير متوقع في الخادم، حاول مرة أخرى", code: "SERVER_ERROR" });
+});
 
 export default app;

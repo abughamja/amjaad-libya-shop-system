@@ -71768,6 +71768,25 @@ app.use(
 app.use(import_express27.default.json({ limit: "10mb" }));
 app.use(import_express27.default.urlencoded({ extended: true, limit: "10mb" }));
 app.use("/api", routes_default);
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "\u0627\u0644\u0645\u0633\u0627\u0631 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", code: "NOT_FOUND" });
+});
+app.use((err, req, res, _next) => {
+  if (err?.type === "entity.parse.failed") {
+    res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0637\u0644\u0628 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_JSON" });
+    return;
+  }
+  if (err?.type === "entity.too.large") {
+    res.status(413).json({ error: "\u062D\u062C\u0645 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0631\u0633\u0644\u0629 \u0643\u0628\u064A\u0631 \u062C\u062F\u0627\u064B", code: "PAYLOAD_TOO_LARGE" });
+    return;
+  }
+  (req.log ?? logger).error({ err }, "Unhandled request error");
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  res.status(500).json({ error: "\u062D\u062F\u062B \u062E\u0637\u0623 \u063A\u064A\u0631 \u0645\u062A\u0648\u0642\u0639 \u0641\u064A \u0627\u0644\u062E\u0627\u062F\u0645\u060C \u062D\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062E\u0631\u0649", code: "SERVER_ERROR" });
+});
 var app_default = app;
 
 // src/bootstrap.ts
@@ -71845,6 +71864,13 @@ var port = Number(rawPort);
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
+process.on("unhandledRejection", (reason) => {
+  logger.error({ err: reason }, "Unhandled promise rejection");
+});
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "Uncaught exception, exiting");
+  process.exit(1);
+});
 async function start() {
   await migrateDatabase();
   await bootstrapDatabase();

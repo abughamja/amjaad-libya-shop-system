@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth, useIsAdmin, useHasPermission } from "@/lib/auth";
 import { ForcePasswordChangeDialog } from "@/components/force-password-change-dialog";
+import { AppErrorBoundary } from "@/components/error-boundary";
 import { ThemeProvider } from "@/lib/theme";
 import NotFound from "@/pages/not-found";
 import Layout from "@/components/layout";
@@ -307,7 +308,9 @@ function App() {
             <AuthProvider>
               <LiveSyncBridge />
               <ForcePasswordChangeDialog />
-              <AppRoutes />
+              <AppErrorBoundary>
+                <AppRoutes />
+              </AppErrorBoundary>
             </AuthProvider>
           </WouterRouter>
           <Toaster />

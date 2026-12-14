@@ -9,6 +9,8 @@ const os = require("os");
 
 let mainWindow;
 let backendProcess;
+let isQuitting = false;
+const backendRestarts = [];
 
 const isDev = process.env.NODE_ENV !== "production" && !app.isPackaged;
 
@@ -54,6 +56,17 @@ function migrateLegacyDataDir(dataDir) {
   }
   return `Copied existing database from ${legacyDb} to ${newDb}\n`;
 }
+
+// Main-process errors go to the shop's log instead of killing the app mid-sale.
+function logMainError(label, err) {
+  try {
+    const line = `[${new Date().toISOString()}] ${label}: ${err && err.stack ? err.stack : err}\n`;
+    fs.appendFileSync(path.join(getDataDir(), "backend-debug.log"), line);
+  } catch (e) { }
+  console.error(label, err);
+}
+process.on("uncaughtException", (err) => logMainError("Main uncaught exception", err));
+process.on("unhandledRejection", (reason) => logMainError("Main unhandled rejection", reason));
 
 // Helper to locate raw-printer.ps1 portably across dev and packaged distributions
 function getRawPrinterScriptPath() {
@@ -1062,6 +1075,20 @@ async function handleElectronScaleRead(args) {
       shell.openExternal(navigationUrl);
     });
 
+    // A crashed or hung page must not leave the cashier with a blank window
+    mainWindow.webContents.on("render-process-gone", (event, details) => {
+      logMainError("Renderer process gone", details && details.reason);
+      if (details && details.reason !== "clean-exit" && mainWindow && !mainWindow.isDestroyed()) {
+        setTimeout(() => {
+          if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.reload();
+        }, 1000);
+      }
+    });
+    mainWindow.on("unresponsive", () => logMainError("Main window unresponsive", "no response from page"));
+    mainWindow.webContents.on("did-fail-load", (event, errorCode, errorDescription, validatedURL) => {
+      logMainError("Page failed to load", `${errorCode} ${errorDescription} ${validatedURL}`);
+    });
+
     // Forward console messages to terminal
     mainWindow.webContents.on("console-message", (event, level, message, line, sourceId) => {
       console.log(`[Browser Console]: ${message} (line ${line} in ${sourceId})`);
@@ -1213,6 +1240,21 @@ async function handleElectronScaleRead(args) {
             logFile,
             `Backend exited with code ${code} and signal ${signal}\n`,
           );
+          backendProcess = null;
+          if (isQuitting) return;
+          // Bring the backend back after a crash, but give up if it keeps dying
+          // (e.g. a corrupt database) instead of looping forever.
+          const now = Date.now();
+          while (backendRestarts.length && now - backendRestarts[0] > 10 * 60 * 1000) backendRestarts.shift();
+          if (backendRestarts.length >= 5) {
+            fs.appendFileSync(logFile, "Backend crashed 5 times in 10 minutes; not restarting.\n");
+            return;
+          }
+          backendRestarts.push(now);
+          fs.appendFileSync(logFile, "Restarting backend in 2 seconds...\n");
+          setTimeout(() => {
+            if (!isQuitting) startBackend().catch((e) => logMainError("Backend restart failed", e));
+          }, 2000);
         });
 
         // Wait for backend to be fully online and ready
@@ -1239,6 +1281,10 @@ async function handleElectronScaleRead(args) {
     if (process.platform !== "darwin") {
       app.quit();
     }
+  });
+
+  app.on("before-quit", () => {
+    isQuitting = true;
   });
 
   app.on("quit", () => {
