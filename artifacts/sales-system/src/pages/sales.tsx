@@ -20,6 +20,7 @@ import {
   Product,
 } from "@workspace/api-client-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { getDesktopIpc } from "@/lib/desktop";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -1024,9 +1025,9 @@ export default function Sales() {
     try {
       let weightKg = 0;
       // 1. Try Electron IPC
-      if (typeof window !== "undefined" && (window as any).require) {
+      if (getDesktopIpc()) {
         try {
-          const { ipcRenderer } = (window as any).require("electron");
+          const ipcRenderer = getDesktopIpc()!;
           const res = await ipcRenderer.invoke("read-scale-weight");
           if (res && res.success && Number(res.weightKg) > 0) {
             weightKg = Number(res.weightKg);
@@ -1364,9 +1365,9 @@ export default function Sales() {
 
   const handleManualKickDrawer = async () => {
     const printerName = localStorage.getItem("receipt_printer") || "";
-    if (typeof window !== "undefined" && (window as any).require) {
+    if (getDesktopIpc()) {
       try {
-        const { ipcRenderer } = (window as any).require("electron");
+        const ipcRenderer = getDesktopIpc()!;
         const res = await ipcRenderer.invoke("kick-cash-drawer", { printerName });
         if (res && res.success) {
           toast({ title: "تم فتح درج النقدية ⚡" });
@@ -1508,9 +1509,9 @@ export default function Sales() {
           ? (localStorage.getItem("receipt_printer") || (companySettings as any)?.receipt_printer || "")
           : (localStorage.getItem("a4_printer") || (companySettings as any)?.a4_printer || "Microsoft Print to PDF");
 
-      if (typeof window !== "undefined" && (window as any).require) {
+      if (getDesktopIpc()) {
         try {
-          const { ipcRenderer } = (window as any).require("electron");
+          const ipcRenderer = getDesktopIpc()!;
           const printEl = document.getElementById("print-invoice");
           if (printEl) {
             const htmlContent = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>طباعة فاتورة</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;margin:0 auto;padding:0;${format === "receipt" ? "width:70mm;max-width:70mm;text-align:center;overflow:hidden;" : ""}}hr{border:none;border-top:1px dashed #000;margin:6px 0;}table{width:100%;border-collapse:collapse;table-layout:fixed;}th,td{padding:3px 2px;text-align:right;font-size:11px;word-wrap:break-word;overflow-wrap:break-word;}</style></head><body>${printEl.innerHTML}</body></html>`;

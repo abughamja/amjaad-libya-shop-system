@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { getDesktopIpc } from "@/lib/desktop";
 import {
   useListProducts,
   useCreateProduct,
@@ -412,9 +413,9 @@ export default function Inventory() {
       const fetchPrinters = async () => {
         setIsLoadingPrinters(true);
         let list: any[] = [];
-        if (typeof window !== "undefined" && (window as any).require) {
+        if (getDesktopIpc()) {
           try {
-            const { ipcRenderer } = (window as any).require("electron");
+            const ipcRenderer = getDesktopIpc()!;
             const res = await ipcRenderer.invoke("get-printers");
             if (res && res.success && Array.isArray(res.printers)) {
               list = res.printers;
@@ -744,9 +745,9 @@ export default function Inventory() {
           const base64Data = uint8ArrayToBase64(rawPayload);
 
           // In Electron: send directly via hardened print-raw IPC
-          if (typeof window !== "undefined" && (window as any).require) {
+          if (getDesktopIpc()) {
             try {
-              const { ipcRenderer } = (window as any).require("electron");
+              const ipcRenderer = getDesktopIpc()!;
               const res = await ipcRenderer.invoke("print-raw", {
                 printerName: barcodePrinter,
                 base64Data,
@@ -857,9 +858,9 @@ export default function Inventory() {
           </style></head>
           <body>${labelsHtml}</body></html>`;
 
-        if (typeof window !== "undefined" && (window as any).require) {
+        if (getDesktopIpc()) {
           try {
-            const { ipcRenderer } = (window as any).require("electron");
+            const ipcRenderer = getDesktopIpc()!;
             const res = await ipcRenderer.invoke("print-silent", {
               printerName: barcodePrinter,
               htmlContent,
@@ -2138,9 +2139,9 @@ export default function Inventory() {
                       size="sm"
                       className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground"
                       onClick={async () => {
-                        if (typeof window !== "undefined" && (window as any).require) {
+                        if (getDesktopIpc()) {
                           try {
-                            const { ipcRenderer } = (window as any).require("electron");
+                            const ipcRenderer = getDesktopIpc()!;
                             const r = await ipcRenderer.invoke("get-printers");
                             if (r?.printers) {
                               setAvailablePrinters(r.printers);

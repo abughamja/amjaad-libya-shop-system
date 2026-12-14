@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { getDesktopIpc } from "@/lib/desktop";
 import {
   openWhatsApp,
   customerStatementMessage,
@@ -273,9 +274,9 @@ function CustomerDetail({
   // Like sales receipts: straight to the receipt printer in the desktop app, else the print dialog
   const handlePrintReceipt = async () => {
     const printEl = document.getElementById("print-payment-receipt");
-    if (printEl && (window as any).require) {
+    if (printEl && getDesktopIpc()) {
       try {
-        const { ipcRenderer } = (window as any).require("electron");
+        const ipcRenderer = getDesktopIpc()!;
         const printerName = localStorage.getItem("receipt_printer") || "";
         const res = await ipcRenderer.invoke("print-silent", {
           printerName,

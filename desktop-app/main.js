@@ -1032,8 +1032,11 @@ async function handleElectronScaleRead(args) {
       height: 800,
       ...(windowIcon ? { icon: windowIcon } : {}),
       webPreferences: {
-        nodeIntegration: true,
-        contextIsolation: false,
+        // The UI never gets Node.js; hardware calls go through preload.js only.
+        preload: path.join(__dirname, "preload.js"),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
       },
       title: "Amjaad Sales System",
     });

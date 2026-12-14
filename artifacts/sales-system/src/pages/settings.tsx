@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { getDesktopIpc } from "@/lib/desktop";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
@@ -262,9 +263,9 @@ export default function Settings() {
     try {
       let list: any[] = [];
 
-      if (typeof window !== "undefined" && (window as any).require) {
+      if (getDesktopIpc()) {
         try {
-          const { ipcRenderer } = (window as any).require("electron");
+          const ipcRenderer = getDesktopIpc()!;
           const res = await ipcRenderer.invoke("get-printers");
           if (res && res.success && Array.isArray(res.printers)) {
             list = res.printers;
@@ -499,9 +500,9 @@ export default function Settings() {
           const base64Data = uint8ArrayToBase64(rawPayload);
 
           // 1. Try Electron print-raw
-          if (typeof window !== "undefined" && (window as any).require) {
+          if (getDesktopIpc()) {
             try {
-              const { ipcRenderer } = (window as any).require("electron");
+              const ipcRenderer = getDesktopIpc()!;
               const res = await ipcRenderer.invoke("print-raw", {
                 printerName,
                 base64Data,
@@ -548,9 +549,9 @@ export default function Settings() {
         }
       }
 
-      if (typeof window !== "undefined" && (window as any).require) {
+      if (getDesktopIpc()) {
         try {
-          const { ipcRenderer } = (window as any).require("electron");
+          const ipcRenderer = getDesktopIpc()!;
           let htmlContent = "";
           if (format === "receipt") {
             htmlContent = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>تجربة 80مم</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;text-align:center;padding:4px;margin:0 auto;width:70mm;max-width:70mm;overflow:hidden;}h2{margin:0 0 5px;font-size:16px;}p{margin:3px 0;font-size:12px;}hr{border:none;border-top:1px dashed #000;margin:6px 0;}</style></head><body><h2>تجربة طابعة 80مم</h2><p>الطابعة: ${printerName}</p><hr/><p>نظام أمجاد للمبيعات — اختبار الاتصال</p></body></html>`;
