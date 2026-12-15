@@ -1,0 +1,30 @@
+{
+  "success": true,
+  "message": "تم اعتماد الجرد وترحيل أرصدة 1 منتج بنجاح",
+  "session": {
+    "id": 1,
+    "sessionNumber": "ST-20261215-4978",
+    "title": "جرد من الهاتف",
+    "type": "periodic",
+    "category": "all",
+    "warehouseId": 1,
+    "status": "completed",
+    "notes": "",
+    "createdBy": "admin",
+    "appliedBy": "admin",
+    "totalItemsCount": 1,
+    "countedItemsCount": 1,
+    "matchedItemsCount": 0,
+    "surplusItemsCount": 0,
+    "shortageItemsCount": 1,
+    "totalShortageLyd": 30,
+    "totalSurplusLyd": 0,
+    "netVarianceLyd": -30,
+    "totalShortageUsd": 4.29,
+    "totalSurplusUsd": 0,
+    "netVarianceUsd": -4.29,
+    "createdAt": "2026-12-15T00:35:15.000Z",
+    "completedAt": "2026-12-15T00:35:15.000Z",
+    "warehouseName": "المستودع الرئيسي"
+  }
+}

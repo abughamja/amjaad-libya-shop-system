@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "name": "المستودع الرئيسي",
+    "code": "WH-MAIN",
+    "address": null,
+    "phone": null,
+    "isDefault": true,
+    "isActive": true,
+    "productCount": 1,
+    "totalUnits": 48,
+    "createdAt": "2026-12-15T00:35:14.000Z"
+  }
+]

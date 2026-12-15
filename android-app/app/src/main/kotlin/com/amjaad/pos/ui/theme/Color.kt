@@ -39,3 +39,15 @@ val primaryDark = EmeraldVibrant
 val primaryContainerDark = MarineNavy
 val secondaryDark = NightSurfaceHigh
 val tertiaryDark = AmberUsdBright
+
+// Big-button redesign: calm background, one blue for actions, and the same three
+// meaning colours everywhere (green = good / paid, red = owed / problem, amber = check this).
+val ShopBg = Color(0xFFF5F4F0)
+val ShopCard = Color(0xFFFFFFFF)
+val ShopBorder = Color(0xFFE4E2DC)
+val ShopInk = Color(0xFF1C1B19)
+val ShopMuted = Color(0xFF6B6862)
+val ActionBlue = Color(0xFF1E40AF)
+val GoodGreen = Color(0xFF15803D)
+val BadRed = Color(0xFFB91C1C)
+val WarnAmber = Color(0xFFB45309)

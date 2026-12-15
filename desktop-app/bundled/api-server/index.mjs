@@ -68923,7 +68923,7 @@ router20.get("/reports/sales-by-cashier", requireAuth, requirePermission("financ
     res.status(500).json({ error: "Server error" });
   }
 });
-async function stillUnpaidForDay(date5) {
+async function stillUnpaidForRange(from, to) {
   const invoices = await q(`
     SELECT id, customer_id, total_lyd, paid_lyd, ${localDate("created_at")} AS day
     FROM invoices
@@ -68940,46 +68940,47 @@ async function stillUnpaidForDay(date5) {
     const pay = remainingPay.get(cid) ?? 0;
     const settled = Math.min(pay, owed);
     remainingPay.set(cid, pay - settled);
-    if (String(inv.day) === date5) unpaid += owed - settled;
+    const day = String(inv.day);
+    if (day >= from && day <= to) unpaid += owed - settled;
   }
   return unpaid;
 }
-async function buildDailySummary(date5) {
+async function buildPeriodSummary(from, to) {
   const rate = await getCurrentRate();
   const [sales] = await q(
     `SELECT COUNT(*) AS cnt,
             COALESCE(SUM(total_lyd + returned_lyd), 0) AS gross,
             COALESCE(SUM(paid_lyd + refunded_lyd), 0) AS paid_at_sale,
             COALESCE(SUM(discount_lyd), 0) AS discount
-     FROM invoices WHERE type != 'Proforma' AND ${localDate("created_at")} = ?`,
-    [date5]
+     FROM invoices WHERE type != 'Proforma' AND ${localDate("created_at")} BETWEEN ? AND ?`,
+    [from, to]
   );
   const [cost] = await q(
     `SELECT COALESCE(SUM(ii.quantity * ii.unit_cost_lyd), 0) AS cost
      FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id
-     WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} = ?`,
-    [date5]
+     WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} BETWEEN ? AND ?`,
+    [from, to]
   );
   const [rets] = await q(
     `SELECT COUNT(*) AS cnt, COALESCE(SUM(value_lyd), 0) AS value, COALESCE(SUM(cost_lyd), 0) AS cost,
             COALESCE(SUM(refund_lyd), 0) AS refund
-     FROM invoice_returns WHERE ${localDate("created_at")} = ?`,
-    [date5]
+     FROM invoice_returns WHERE ${localDate("created_at")} BETWEEN ? AND ?`,
+    [from, to]
   );
   const [payments] = await q(
-    `SELECT COALESCE(SUM(amount_lyd), 0) AS total FROM customer_payments WHERE ${localDate("created_at")} = ?`,
-    [date5]
+    `SELECT COALESCE(SUM(amount_lyd), 0) AS total FROM customer_payments WHERE ${localDate("created_at")} BETWEEN ? AND ?`,
+    [from, to]
   );
   const [expenses] = await q(
-    `SELECT COALESCE(SUM(amount_lyd), 0) AS total FROM expenses WHERE ${localDate("created_at")} = ?`,
-    [date5]
+    `SELECT COALESCE(SUM(amount_lyd), 0) AS total FROM expenses WHERE ${localDate("created_at")} BETWEEN ? AND ?`,
+    [from, to]
   );
   const top = await q(
     `SELECT p.name, SUM(ii.quantity) AS qty, SUM(ii.quantity * ii.unit_price_lyd) AS revenue
      FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id LEFT JOIN products p ON p.id = ii.product_id
-     WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} = ?
+     WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} BETWEEN ? AND ?
      GROUP BY ii.product_id ORDER BY revenue DESC LIMIT 5`,
-    [date5]
+    [from, to]
   );
   const [lowStock] = await q(`SELECT COUNT(*) AS c FROM products WHERE stock <= min_stock`);
   const [debt] = await q(`
@@ -68995,10 +68996,11 @@ async function buildDailySummary(date5) {
   const netCost = num(cost?.cost) - num(rets?.cost);
   const grossProfit = netSales - netCost;
   const cashIn = num(sales?.paid_at_sale) + num(payments?.total) - num(rets?.refund);
-  const newCredit = await stillUnpaidForDay(date5);
+  const newCredit = await stillUnpaidForRange(from, to);
   const exp = num(expenses?.total);
-  const summary = {
-    date: date5,
+  return {
+    from,
+    to,
     usdRate: rate,
     invoiceCount: num(sales?.cnt),
     grossSalesLyd: round22(grossSales),
@@ -69018,6 +69020,10 @@ async function buildDailySummary(date5) {
     outstandingDebtLyd: round22(num(debt?.total)),
     topProducts: top.map((t) => ({ name: t.name ?? "\u0645\u0646\u062A\u062C \u0645\u062D\u0630\u0648\u0641", quantity: round22(num(t.qty)), revenueLyd: round22(num(t.revenue)) }))
   };
+}
+async function buildDailySummary(date5) {
+  const { from: _from, to: _to, ...totals } = await buildPeriodSummary(date5, date5);
+  const summary = { date: date5, ...totals };
   const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const message = [
     `\u{1F4CA} \u0645\u0644\u062E\u0635 \u064A\u0648\u0645 ${date5}`,
@@ -69032,7 +69038,7 @@ async function buildDailySummary(date5) {
     `\u{1F3E6} \u0625\u062C\u0645\u0627\u0644\u064A \u062F\u064A\u0648\u0646 \u0627\u0644\u0639\u0645\u0644\u0627\u0621: ${fmt(summary.outstandingDebtLyd)} \u062F.\u0644`,
     `\u26A0\uFE0F \u0623\u0635\u0646\u0627\u0641 \u062A\u062D\u062A \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649: ${summary.lowStockCount}`,
     summary.topProducts.length ? `\u{1F51D} \u0627\u0644\u0623\u0643\u062B\u0631 \u0645\u0628\u064A\u0639\u0627\u064B: ${summary.topProducts.map((t) => `${t.name} (${fmt(t.quantity)})`).join("\u060C ")}` : null,
-    `\u{1F4B1} \u0633\u0639\u0631 \u0627\u0644\u062F\u0648\u0644\u0627\u0631: ${rate} \u062F.\u0644`
+    `\u{1F4B1} \u0633\u0639\u0631 \u0627\u0644\u062F\u0648\u0644\u0627\u0631: ${summary.usdRate} \u062F.\u0644`
   ].filter(Boolean).join("\n");
   return { ...summary, message };
 }
@@ -70923,6 +70929,57 @@ router24.get("/mobile/overview", requireAuth, async (req, res) => {
   } catch (err) {
     req.log?.error({ err }, "Mobile overview failed");
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0644\u0648\u062D\u0629 \u0627\u0644\u0645\u0631\u0627\u0642\u0628\u0629 \u0627\u0644\u062D\u064A\u0629" });
+  }
+});
+var REPORT_PERIODS = /* @__PURE__ */ new Set(["today", "week", "month"]);
+router24.get("/mobile/report", requireAuth, async (req, res) => {
+  try {
+    const period = REPORT_PERIODS.has(String(req.query.period)) ? String(req.query.period) : "today";
+    const to = today();
+    const from = period === "week" ? daysAgo(6) : period === "month" ? `${to.slice(0, 8)}01` : to;
+    const isOwner = req.user?.role === "admin";
+    const [summary, debtorRows, lowStockRows] = await Promise.all([
+      buildPeriodSummary(from, to),
+      sqliteClient.execute(
+        `SELECT id, name, debt FROM (
+           SELECT c.id, c.name,
+             COALESCE((SELECT SUM(total_lyd - paid_lyd) FROM invoices WHERE customer_id = c.id AND type != 'Proforma'), 0)
+             - COALESCE((SELECT SUM(amount_lyd) FROM customer_payments WHERE customer_id = c.id), 0) AS debt
+           FROM customers c
+         )
+         WHERE debt > 0.005
+         ORDER BY debt DESC
+         LIMIT 5`
+      ),
+      sqliteClient.execute(
+        `SELECT id, name, stock, min_stock, unit FROM products
+         WHERE stock <= min_stock
+         ORDER BY stock ASC, name ASC
+         LIMIT 8`
+      )
+    ]);
+    const { grossProfitLyd, expensesLyd, netAfterExpensesLyd, ...shared } = summary;
+    res.json({
+      period,
+      isOwner,
+      ...shared,
+      ...isOwner ? { grossProfitLyd, expensesLyd, netAfterExpensesLyd } : {},
+      topDebtors: debtorRows.rows.map((r) => ({
+        id: Number(r.id),
+        name: String(r.name ?? ""),
+        debtLyd: Math.round(Number(r.debt || 0) * 100) / 100
+      })),
+      lowStockItems: lowStockRows.rows.map((r) => ({
+        id: Number(r.id),
+        name: String(r.name ?? ""),
+        stock: Number(r.stock || 0),
+        minStock: Number(r.min_stock || 0),
+        unit: String(r.unit || "\u0642\u0637\u0639\u0629")
+      }))
+    });
+  } catch (err) {
+    req.log?.error({ err }, "Mobile report failed");
+    res.status(500).json({ error: "\u062A\u0639\u0630\u0631 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u062A\u0642\u0631\u064A\u0631" });
   }
 });
 router24.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "inventory"), async (req, res) => {

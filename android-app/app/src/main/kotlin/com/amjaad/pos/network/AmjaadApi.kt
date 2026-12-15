@@ -136,10 +136,10 @@ class AmjaadApi(private val store: PreferencesStore) {
             if (requireToken && store.authToken.isNotBlank()) {
                 reqBuilder.header("Authorization", "Bearer ${store.authToken}")
             }
-            if (method == "POST") {
-                reqBuilder.post((bodyJson ?: "{}").toRequestBody(jsonMedia))
-            } else {
-                reqBuilder.get()
+            when (method) {
+                "POST" -> reqBuilder.post((bodyJson ?: "{}").toRequestBody(jsonMedia))
+                "PUT" -> reqBuilder.put((bodyJson ?: "{}").toRequestBody(jsonMedia))
+                else -> reqBuilder.get()
             }
 
             try {
@@ -323,6 +323,60 @@ class AmjaadApi(private val store: PreferencesStore) {
         val raw = executeJson("/mobile/print-invoice/$invoiceId", method = "POST")
         return json.decodeFromString(raw)
     }
+
+    // --- Returns ---------------------------------------------------------------
+
+    suspend fun returnInvoiceItems(invoiceId: Int, lines: List<ReturnLineRequest>): ReturnItemsResponse {
+        val raw = executeJson(
+            path = "/invoices/$invoiceId/returns",
+            method = "POST",
+            bodyJson = json.encodeToString(ReturnItemsRequest(lines)),
+        )
+        return json.decodeFromString(raw)
+    }
+
+    // --- Customer payments -----------------------------------------------------
+
+    suspend fun addCustomerPayment(customerId: Int, req: CustomerPaymentRequest): CustomerPaymentResponse {
+        val raw = executeJson(
+            path = "/customers/$customerId/payments",
+            method = "POST",
+            bodyJson = json.encodeToString(req),
+        )
+        return json.decodeFromString(raw)
+    }
+
+    // --- Stock count (جرد) -----------------------------------------------------
+
+    suspend fun fetchWarehouses(): List<WarehouseItem> = json.decodeFromString(executeJson("/warehouses"))
+
+    suspend fun fetchStocktakeSessions(): List<StocktakeSession> = json.decodeFromString(executeJson("/stocktaking"))
+
+    suspend fun createStocktake(req: CreateStocktakeRequest): StocktakeSession {
+        val raw = executeJson("/stocktaking", method = "POST", bodyJson = json.encodeToString(req))
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun fetchStocktake(id: Int): StocktakeSessionDetail = json.decodeFromString(executeJson("/stocktaking/$id"))
+
+    suspend fun setStocktakeCount(sessionId: Int, itemId: Int, counted: Double): StocktakeItemUpdateResponse {
+        val raw = executeJson(
+            path = "/stocktaking/$sessionId/items/$itemId",
+            method = "PUT",
+            bodyJson = json.encodeToString(UpdateStocktakeItemRequest(counted)),
+        )
+        return json.decodeFromString(raw)
+    }
+
+    suspend fun applyStocktake(sessionId: Int): StocktakeApplyResponse {
+        val raw = executeJson("/stocktaking/$sessionId/apply", method = "POST")
+        return json.decodeFromString(raw)
+    }
+
+    // --- Reports -----------------------------------------------------------------
+
+    suspend fun fetchReport(period: String): MobileReport =
+        json.decodeFromString(executeJson("/mobile/report?period=$period"))
 
     fun connectLiveStream(
         onEvent: (LiveShopEvent) -> Unit,

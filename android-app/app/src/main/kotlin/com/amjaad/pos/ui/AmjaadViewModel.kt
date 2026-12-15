@@ -6,7 +6,7 @@ import android.media.ToneGenerator
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.amjaad.pos.data.*
-import com.amjaad.pos.network.AmjaadApi
+import com.amjaad.pos.network.AmjaadServices
 import com.amjaad.pos.network.ConnectionMode
 import com.amjaad.pos.network.UnauthorizedException
 import com.amjaad.pos.notifications.LiveAlertNotifier
@@ -58,6 +58,10 @@ data class MainUiState(
     val selectedCustomerId: Int? = null,
     val paymentMethod: String = "CASH",
     val customPaidLyd: String = "",
+    /** Cash the customer handed over; only used to show the change, never sent as paid. */
+    val cashReceived: String = "",
+    /** Change to give back for the sale just finished, shown on the receipt screen. */
+    val lastChangeLyd: Double? = null,
     val discountMode: String = "lyd",
     val discountInput: String = "",
     val isProformaMode: Boolean = false,
@@ -101,6 +105,13 @@ data class MainUiState(
     val cartNetTotalLyd: Double
         get() = kotlin.math.round((cartSubtotalLyd - invoiceExtraDiscountLyd).coerceAtLeast(0.0) * 100.0) / 100.0
 
+    val cashReceivedLyd: Double?
+        get() = cashReceived.toDoubleOrNull()
+
+    /** Positive: change to give back. Negative: the customer still has to pay this much. */
+    val cashChangeLyd: Double?
+        get() = cashReceivedLyd?.let { kotlin.math.round((it - cartNetTotalLyd) * 100.0) / 100.0 }
+
     val combinedDiscountLyd: Double
         get() {
             val itemDrops = cart.sumOf { ((it.listPriceLyd - it.unitPriceLyd).coerceAtLeast(0.0)) * it.quantity }
@@ -109,8 +120,8 @@ data class MainUiState(
 }
 
 class AmjaadViewModel(application: Application) : AndroidViewModel(application) {
-    val store = PreferencesStore(application)
-    private val api = AmjaadApi(store)
+    val store = AmjaadServices.store(application)
+    private val api = AmjaadServices.api(application)
     private val btManager = BluetoothPrinterManager(application)
     private val notifier = LiveAlertNotifier(application)
     private val json = Json { ignoreUnknownKeys = true }
@@ -139,6 +150,10 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
     init {
+        // Any screen that finds the phone's login rejected sends the app back to pairing
+        viewModelScope.launch {
+            AmjaadServices.sessionRevoked.collect { msg -> handleRevoked(msg) }
+        }
         if (store.isPaired) {
             refreshAll()
             startLiveStream()
@@ -636,6 +651,15 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
         _state.update { it.copy(customPaidLyd = text) }
     }
 
+    fun setCashReceived(text: String) {
+        _state.update { it.copy(cashReceived = text) }
+    }
+
+    /** "الزبون دفع المبلغ بالضبط" */
+    fun setCashExact() {
+        _state.update { it.copy(cashReceived = String.format(Locale.US, "%.2f", it.cartNetTotalLyd)) }
+    }
+
     fun submitSale() {
         val cur = _state.value
         if (cur.cart.isEmpty() || cur.isCheckingOut) return
@@ -658,6 +682,14 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                     return
                 }
             }
+        }
+
+        val change = if (!cur.isProformaMode && cur.paymentMethod == "CASH") cur.cashChangeLyd else null
+        if (change != null && change < -0.005) {
+            _state.update {
+                it.copy(errorMessage = "المبلغ المستلم أقل من المطلوب بـ ${formatLyd(-change)}")
+            }
+            return
         }
 
         val custId = cur.selectedCustomerId ?: cur.customers.firstOrNull()?.id ?: 1
@@ -719,6 +751,8 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                         isCheckingOut = false,
                         cart = emptyList(),
                         customPaidLyd = "",
+                        cashReceived = "",
+                        lastChangeLyd = change?.takeIf { c -> c > 0.005 },
                         discountInput = "",
                         discountMode = "lyd",
                         isProformaMode = false,
@@ -757,7 +791,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun dismissInvoiceModal() {
-        _state.update { it.copy(activeInvoiceModal = null) }
+        _state.update { it.copy(activeInvoiceModal = null, lastChangeLyd = null) }
     }
 
     fun printOnShopCounter(invoiceId: Int) {

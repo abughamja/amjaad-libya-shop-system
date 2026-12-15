@@ -186,7 +186,17 @@ data class InvoiceItemLine(
     val unitPriceLyd: Double = 0.0,
     val containedUnits: Double = 1.0,
     val unit: String = "قطعة",
-)
+    val productUnit: String? = null,
+    val packagingId: Int? = null,
+    val returnedQuantity: Double = 0.0,
+) {
+    /** How much of this line can still be brought back (in the unit it was sold in). */
+    val returnableQuantity: Double
+        get() = (quantity - returnedQuantity).coerceAtLeast(0.0)
+
+    val displayUnit: String
+        get() = productUnit?.takeIf { it.isNotBlank() } ?: unit
+}
 
 @Serializable
 data class InvoiceDetail(
@@ -269,4 +279,191 @@ data class CartItem(
     val listPriceLyd: Double = unitPriceLyd,
     val minPriceLyd: Double,
     val availableBaseStock: Double,
+)
+
+// ---------------------------------------------------------------------------
+// Returns, customer payments, stock count and reports (phone tasks)
+// ---------------------------------------------------------------------------
+
+@Serializable
+data class ReturnLineRequest(
+    val itemId: Int,
+    val returnQty: Double,
+)
+
+@Serializable
+data class ReturnItemsRequest(
+    val items: List<ReturnLineRequest>,
+)
+
+@Serializable
+data class ReturnItemsResponse(
+    val success: Boolean = false,
+    val refundedLyd: Double = 0.0,
+    val returnedValueLyd: Double = 0.0,
+)
+
+@Serializable
+data class CustomerPaymentRequest(
+    val amountLyd: Double,
+    val paymentMethod: String,
+    val description: String? = null,
+)
+
+@Serializable
+data class CustomerPaymentResponse(
+    val id: Int = 0,
+    val amountLyd: Double = 0.0,
+    val paymentMethod: String = "CASH",
+    val customerName: String = "",
+    val balanceAfterLyd: Double = 0.0,
+    val creditAfterLyd: Double = 0.0,
+)
+
+@Serializable
+data class WarehouseItem(
+    val id: Int = 0,
+    val name: String = "",
+    val isDefault: Boolean = false,
+    val isActive: Boolean = true,
+)
+
+@Serializable
+data class StocktakeSession(
+    val id: Int = 0,
+    val sessionNumber: String = "",
+    val title: String = "",
+    val status: String = "in_progress",
+    val warehouseId: Int = 1,
+    val warehouseName: String = "",
+    val createdAt: String = "",
+    val createdBy: String? = null,
+    val totalItemsCount: Int = 0,
+    val countedItemsCount: Int = 0,
+    val matchedItemsCount: Int = 0,
+    val surplusItemsCount: Int = 0,
+    val shortageItemsCount: Int = 0,
+) {
+    val isOpen: Boolean get() = status == "in_progress"
+    val changedItemsCount: Int get() = surplusItemsCount + shortageItemsCount
+}
+
+@Serializable
+data class StocktakeItem(
+    val id: Int = 0,
+    val productId: Int = 0,
+    val productName: String = "",
+    val barcode: String? = null,
+    val unit: String = "قطعة",
+    val systemStock: Double = 0.0,
+    val countedStock: Double? = null,
+    val difference: Double = 0.0,
+    val isCounted: Int = 0,
+) {
+    val counted: Boolean get() = isCounted == 1 && countedStock != null
+}
+
+@Serializable
+data class StocktakeSessionDetail(
+    val id: Int = 0,
+    val sessionNumber: String = "",
+    val title: String = "",
+    val status: String = "in_progress",
+    val warehouseId: Int = 1,
+    val warehouseName: String = "",
+    val createdAt: String = "",
+    val totalItemsCount: Int = 0,
+    val countedItemsCount: Int = 0,
+    val matchedItemsCount: Int = 0,
+    val surplusItemsCount: Int = 0,
+    val shortageItemsCount: Int = 0,
+    val items: List<StocktakeItem> = emptyList(),
+) {
+    /** Counted products whose count differs from the system; applying changes their stock. */
+    val changedItemsCount: Int get() = surplusItemsCount + shortageItemsCount
+
+    fun withStats(s: StocktakeSession): StocktakeSessionDetail = copy(
+        status = s.status,
+        totalItemsCount = s.totalItemsCount,
+        countedItemsCount = s.countedItemsCount,
+        matchedItemsCount = s.matchedItemsCount,
+        surplusItemsCount = s.surplusItemsCount,
+        shortageItemsCount = s.shortageItemsCount,
+    )
+}
+
+@Serializable
+data class CreateStocktakeRequest(
+    val title: String,
+    val warehouseId: Int,
+    val type: String = "periodic",
+    val category: String = "all",
+    val notes: String = "",
+)
+
+@Serializable
+data class UpdateStocktakeItemRequest(
+    val countedStock: Double,
+)
+
+@Serializable
+data class StocktakeItemUpdateResponse(
+    val item: StocktakeItem = StocktakeItem(),
+    val session: StocktakeSession = StocktakeSession(),
+)
+
+@Serializable
+data class StocktakeApplyResponse(
+    val success: Boolean = false,
+    val message: String = "",
+)
+
+@Serializable
+data class ReportTopProduct(
+    val name: String = "",
+    val quantity: Double = 0.0,
+    val revenueLyd: Double = 0.0,
+)
+
+@Serializable
+data class ReportDebtor(
+    val id: Int = 0,
+    val name: String = "",
+    val debtLyd: Double = 0.0,
+)
+
+@Serializable
+data class ReportLowStock(
+    val id: Int = 0,
+    val name: String = "",
+    val stock: Double = 0.0,
+    val minStock: Double = 0.0,
+    val unit: String = "قطعة",
+)
+
+/** GET /mobile/report: profit and expenses are only present for owner phones. */
+@Serializable
+data class MobileReport(
+    val period: String = "today",
+    val from: String = "",
+    val to: String = "",
+    val isOwner: Boolean = false,
+    val invoiceCount: Int = 0,
+    val grossSalesLyd: Double = 0.0,
+    val returnsLyd: Double = 0.0,
+    val returnCount: Int = 0,
+    val netSalesLyd: Double = 0.0,
+    val discountLyd: Double = 0.0,
+    val collectedLyd: Double = 0.0,
+    val customerPaymentsLyd: Double = 0.0,
+    val refundsLyd: Double = 0.0,
+    val newCreditLyd: Double = 0.0,
+    val outstandingDebtLyd: Double = 0.0,
+    val lowStockCount: Int = 0,
+    val grossProfitLyd: Double? = null,
+    val expensesLyd: Double? = null,
+    val netAfterExpensesLyd: Double? = null,
+    val topProducts: List<ReportTopProduct> = emptyList(),
+    val topDebtors: List<ReportDebtor> = emptyList(),
+    val lowStockItems: List<ReportLowStock> = emptyList(),
 )

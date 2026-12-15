@@ -1,0 +1,29 @@
+{
+  "period": "week",
+  "isOwner": false,
+  "from": "2026-12-09",
+  "to": "2026-12-15",
+  "usdRate": 7,
+  "invoiceCount": 1,
+  "grossSalesLyd": 60,
+  "returnsLyd": 20,
+  "returnCount": 1,
+  "netSalesLyd": 40,
+  "netSalesUsd": 5.71,
+  "discountLyd": 0,
+  "collectedLyd": 50,
+  "customerPaymentsLyd": 50,
+  "refundsLyd": 0,
+  "newCreditLyd": 0,
+  "lowStockCount": 0,
+  "outstandingDebtLyd": 0,
+  "topProducts": [
+    {
+      "name": "سكر 1 كيلو",
+      "quantity": 3,
+      "revenueLyd": 60
+    }
+  ],
+  "topDebtors": [],
+  "lowStockItems": []
+}

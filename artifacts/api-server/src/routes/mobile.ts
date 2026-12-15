@@ -21,7 +21,8 @@ import {
 import { eq, desc, asc, or, like, sql } from "drizzle-orm";
 import { requireAuth, requireAdmin, requirePermission, signToken } from "../middlewares/auth.js";
 import { getCurrentRate } from "../lib/pricing.js";
-import { localDate, today } from "../lib/sqlDates.js";
+import { localDate, today, daysAgo } from "../lib/sqlDates.js";
+import { buildPeriodSummary } from "./insights.js";
 import { liveBus, emitLiveEvent } from "../lib/liveBus.js";
 import {
   syncCompanionNetwork,
@@ -623,6 +624,68 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
   } catch (err) {
     req.log?.error({ err }, "Mobile overview failed");
     res.status(500).json({ error: "فشل تحميل لوحة المراقبة الحية" });
+  }
+});
+
+// Plain-language period report for the phone ("كم بعنا؟ من عليه ديون؟ ما الذي قارب على النفاد؟").
+// Same formulas as the PC daily summary; profit and expenses are only sent to owner phones.
+const REPORT_PERIODS = new Set(["today", "week", "month"]);
+
+router.get("/mobile/report", requireAuth, async (req, res) => {
+  try {
+    const period = REPORT_PERIODS.has(String(req.query.period)) ? String(req.query.period) : "today";
+    const to = today();
+    const from =
+      period === "week"
+        ? daysAgo(6)
+        : period === "month"
+          ? `${to.slice(0, 8)}01`
+          : to;
+    const isOwner = req.user?.role === "admin";
+
+    const [summary, debtorRows, lowStockRows] = await Promise.all([
+      buildPeriodSummary(from, to),
+      sqliteClient.execute(
+        `SELECT id, name, debt FROM (
+           SELECT c.id, c.name,
+             COALESCE((SELECT SUM(total_lyd - paid_lyd) FROM invoices WHERE customer_id = c.id AND type != 'Proforma'), 0)
+             - COALESCE((SELECT SUM(amount_lyd) FROM customer_payments WHERE customer_id = c.id), 0) AS debt
+           FROM customers c
+         )
+         WHERE debt > 0.005
+         ORDER BY debt DESC
+         LIMIT 5`,
+      ),
+      sqliteClient.execute(
+        `SELECT id, name, stock, min_stock, unit FROM products
+         WHERE stock <= min_stock
+         ORDER BY stock ASC, name ASC
+         LIMIT 8`,
+      ),
+    ]);
+
+    const { grossProfitLyd, expensesLyd, netAfterExpensesLyd, ...shared } = summary;
+    res.json({
+      period,
+      isOwner,
+      ...shared,
+      ...(isOwner ? { grossProfitLyd, expensesLyd, netAfterExpensesLyd } : {}),
+      topDebtors: debtorRows.rows.map((r: any) => ({
+        id: Number(r.id),
+        name: String(r.name ?? ""),
+        debtLyd: Math.round(Number(r.debt || 0) * 100) / 100,
+      })),
+      lowStockItems: lowStockRows.rows.map((r: any) => ({
+        id: Number(r.id),
+        name: String(r.name ?? ""),
+        stock: Number(r.stock || 0),
+        minStock: Number(r.min_stock || 0),
+        unit: String(r.unit || "قطعة"),
+      })),
+    });
+  } catch (err) {
+    req.log?.error({ err }, "Mobile report failed");
+    res.status(500).json({ error: "تعذر تحميل التقرير" });
   }
 });
 

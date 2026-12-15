@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -45,6 +46,20 @@ fun CameraBarcodeScanner(
     hintText: String = "وجّه الكاميرا نحو الباركود أو رمز QR",
     onCodeScanned: (String) -> Unit,
 ) {
+    if (LocalInspectionMode.current) {
+        // Design previews have no camera: show where the camera picture goes
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(185.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(hintText, color = Color.White, fontWeight = FontWeight.SemiBold)
+        }
+        return
+    }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasPermission by remember {

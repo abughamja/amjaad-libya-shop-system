@@ -1,0 +1,26 @@
+[
+  {
+    "id": 1,
+    "createdAt": "2026-12-15T00:35:15.324Z",
+    "customerId": 2,
+    "customerName": "محل النور",
+    "totalLyd": 60,
+    "totalUsd": 8.571428571428571,
+    "paidLyd": 0,
+    "paidUsd": 0,
+    "exchangeRate": 7,
+    "paymentMethod": "CASH",
+    "status": "UNPAID",
+    "type": "Standard",
+    "createdBy": "admin",
+    "discountLyd": 0,
+    "returnedLyd": 0,
+    "quotedAt": null,
+    "taxLyd": 0,
+    "dueDate": null,
+    "warehouseId": 1,
+    "warehouseName": "المستودع الرئيسي",
+    "settlements": [],
+    "paidMethods": []
+  }
+]

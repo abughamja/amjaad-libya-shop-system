@@ -30,6 +30,7 @@ fun ReceiptActionDialog(
     onPrintBluetooth: () -> Unit,
     onShareWhatsApp: () -> Unit,
     onDismiss: () -> Unit,
+    changeLyd: Double? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -45,6 +46,23 @@ fun ReceiptActionDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (changeLyd != null && changeLyd > 0.005) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = com.amjaad.pos.ui.theme.Shop.tones.good.copy(alpha = 0.12f),
+                        border = BorderStroke(1.5.dp, com.amjaad.pos.ui.theme.Shop.tones.good),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Text("أعد للزبون الباقي", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                formatLyd(changeLyd),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = com.amjaad.pos.ui.theme.Shop.tones.good,
+                            )
+                        }
+                    }
+                }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant,
@@ -89,7 +107,7 @@ fun ReceiptActionDialog(
                     enabled = !isPrinting,
                     colors = ButtonDefaults.buttonColors(containerColor = MarineNavy),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
                 ) {
                     Icon(Icons.Default.Print, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(8.dp))
@@ -102,7 +120,7 @@ fun ReceiptActionDialog(
                     enabled = !isPrinting,
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
                 ) {
                     Icon(Icons.Default.Bluetooth, contentDescription = null, tint = Color.White)
                     Spacer(Modifier.width(8.dp))
@@ -119,7 +137,7 @@ fun ReceiptActionDialog(
                     enabled = !isPrinting,
                     border = BorderStroke(1.5.dp, SkyInfo),
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, tint = SkyInfo)
                     Spacer(Modifier.width(8.dp))

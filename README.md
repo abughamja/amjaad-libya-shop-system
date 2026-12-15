@@ -19,7 +19,7 @@ An Arabic (right-to-left), 100% offline point-of-sale and shop management system
 | **Salaries, Payroll & Payslips (الرواتب وقسائم القبض)** | • **Dynamic Salary Rules (هيكل قواعد الرواتب)**: Configurable allowance and deduction rules (`salary_rules`, `payslip_lines`).<br>• **Official Printable Arabic Payslip (قسيمة راتب عربية رسمية)**: Dual-mode A4 and 80mm thermal receipt views with itemized gross earnings, deductions breakdown, net pay in Libyan Dinars (words and numbers), and dual signature blocks.<br>• **صرف السلف النقدية (Cash Advances)**: Atomic vault disbursement + `CASH_OUT` ledger entry (and full vault refund + `CASH_IN` if cancelled before settlement).<br>• **كشف حساب الموظف وتصدير Excel / واتساب**. |
 | **Reports (التقارير التحليلية)** | Inventory valuation (**FIFO vs AVCO**), **Tax Register** (Output vs Input tax), **Customer & Category Profitability**, **Customer & Supplier Ageing**, item profitability, cashier & peak-hour analytics, reorder suggestions, dead stock, and universal **UTF-8 BOM Excel (`.csv`)** + print exports. |
 | **Users, Security & Backups** | Mandatory JWT authentication (`app_secrets`) with login/pairing brute-force rate limiting (`429`); granular role-aware permissions (`getFirstPermittedRoute`) mirrored on the server; non-blocking Radix UI dialogs everywhere; full audit log; automatic daily `VACUUM INTO` database snapshots + emergency pre-restore snapshot with auto-rollback, plus FK-safe JSON backup export and restore across all **52 data tables** (everything except `app_secrets` and `offline_sync_queue`). |
-| **Android Mobile App (`android-app/`)** | Companion POS & Live Control APK (Kotlin + Jetpack Compose): connects over shop Wi-Fi (`38492`) or outside the shop (Cloudflare Tunnel / Tailscale) using password login or QR pairing, optional Biometric/PIN App Lock, live SSE + 3.5s sync, bidirectional USD rate control, mobile POS with discounts, Bluetooth ESC/POS printing, counter printing, and WhatsApp sharing. |
+| **Android Mobile App (`android-app/`)** | Companion POS & Live Control APK (Kotlin + Jetpack Compose): connects over shop Wi-Fi (`38492`) or outside the shop (Cloudflare Tunnel / Tailscale) using password login or QR pairing, optional Biometric/PIN App Lock, live SSE + 3.5s sync, bidirectional USD rate control, mobile POS with discounts, Bluetooth ESC/POS printing, counter printing, and WhatsApp sharing. Big-button home screen with task tiles: sell (typed cash with automatic change), returns, customer debt payments, camera stock count (جرد), and plain-language reports for today / 7 days / this month (`GET /api/mobile/report`; profit and expenses only on owner phones). |
 
 ---
 
@@ -111,6 +111,15 @@ pnpm.cmd --filter @workspace/sales-system run build
 node desktop-app/copy-artifacts.js
 node desktop-app/sync-dist.js
 ```
+### Android app (build and test)
+Needs the Android SDK and JDK 17 (`%LOCALAPPDATA%\Android\jdk17` on the dev PC):
+```bash
+cd android-app
+set JAVA_HOME=%LOCALAPPDATA%\Android\jdk17
+gradlew.bat assembleDebug testDebugUnitTest
+```
+`ApiContractTest` decodes real server responses from `app/src/test/resources/api-fixtures/`. After changing an endpoint the phone uses, rebuild the API and re-record them with `node scripts/capture-phone-fixtures.mjs` (throwaway database, never the shop's). Screen designs with sample data are in `ui/screens/DesignPreviews.kt` and render without a phone via `android preview render` from `android-app/app`.
+
 ### Windows installer (new shop computer)
 ```bash
 pnpm.cmd run build:installer

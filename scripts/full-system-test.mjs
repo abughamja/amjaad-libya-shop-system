@@ -1023,6 +1023,32 @@ async function runTest() {
     });
     assert(doneJob.ok, "Completed remote counter print job cleanly");
 
+    // Phone period report: same formulas as the PC daily summary; profit/expenses only for owner phones
+    const ownerReport = await apiFetch("/api/mobile/report?period=today", token);
+    const pcDaily = await apiFetch("/api/reports/daily-summary", token);
+    assert(ownerReport.ok && pcDaily.ok, "Owner phone report and PC daily summary loaded");
+    for (const k of ["invoiceCount", "netSalesLyd", "returnsLyd", "collectedLyd", "newCreditLyd", "grossProfitLyd", "expensesLyd", "outstandingDebtLyd"]) {
+      assert(
+        Math.abs(Number(ownerReport.data[k]) - Number(pcDaily.data[k])) < 0.01,
+        `Phone report ${k} matches PC daily summary (${ownerReport.data[k]} vs ${pcDaily.data[k]})`,
+      );
+    }
+    const monthReport = await apiFetch("/api/mobile/report?period=month", token);
+    assert(
+      monthReport.ok && monthReport.data.from.endsWith("-01") && monthReport.data.netSalesLyd >= ownerReport.data.netSalesLyd - 0.01,
+      "Month report starts on the 1st and covers today's sales",
+    );
+    const salesmanReport = await apiFetch("/api/mobile/report?period=week", mobileToken);
+    assert(
+      salesmanReport.ok && salesmanReport.data.isOwner === false &&
+        salesmanReport.data.grossProfitLyd === undefined && salesmanReport.data.expensesLyd === undefined,
+      "Salesman phone report hides profit and expenses",
+    );
+    assert(
+      Array.isArray(salesmanReport.data.topDebtors) && Array.isArray(salesmanReport.data.lowStockItems),
+      "Phone report lists top debtors and low-stock items",
+    );
+
     // Revoking device token immediately locks phone out with 401
     const revokeRes = await apiFetch(`/api/mobile/devices/${mobileDeviceId}/revoke`, token, { method: "POST" });
     assert(revokeRes.ok, "Admin revoked paired mobile device");

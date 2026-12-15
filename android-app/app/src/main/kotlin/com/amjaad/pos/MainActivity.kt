@@ -4,23 +4,23 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -38,14 +38,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.amjaad.pos.network.ConnectionMode
 import com.amjaad.pos.ui.AmjaadViewModel
+import com.amjaad.pos.ui.components.ErrorBanner
 import com.amjaad.pos.ui.components.ReceiptActionDialog
+import com.amjaad.pos.ui.components.ScreenHeader
 import com.amjaad.pos.ui.screens.*
+import com.amjaad.pos.ui.tasks.PaymentViewModel
+import com.amjaad.pos.ui.tasks.ReportsViewModel
+import com.amjaad.pos.ui.tasks.ReturnsViewModel
+import com.amjaad.pos.ui.tasks.StockCountViewModel
 import com.amjaad.pos.ui.theme.AmjaadMobileTheme
 import com.amjaad.pos.ui.theme.EmeraldPrimary
-import com.amjaad.pos.ui.theme.EmeraldVibrant
 import com.amjaad.pos.ui.theme.MarineNavy
+import com.amjaad.pos.ui.theme.Shop
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -122,224 +127,129 @@ private fun AmjaadRootApp(
         return
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var screen by rememberSaveable { mutableStateOf(AppScreen.Home) }
+    val goHome = { screen = AppScreen.Home }
+    BackHandler(enabled = screen != AppScreen.Home) { screen = AppScreen.Home }
+
+    val returnsVm: ReturnsViewModel = viewModel()
+    val paymentVm: PaymentViewModel = viewModel()
+    val stockCountVm: StockCountViewModel = viewModel()
+    val reportsVm: ReportsViewModel = viewModel()
+
+    // Fresh data for the screen being opened
+    LaunchedEffect(screen) {
+        when (screen) {
+            AppScreen.Sell -> vm.onTabSelected(0)
+            AppScreen.Home, AppScreen.Live -> vm.onTabSelected(1)
+            AppScreen.Invoices -> vm.onTabSelected(2)
+            AppScreen.Settings -> vm.onTabSelected(3)
+            else -> Unit
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Surface(color = MarineNavy, modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.White,
-                            modifier = Modifier.size(38.dp),
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_amjaad_emblem),
-                                contentDescription = "شعار أمجاد",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(4.dp),
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = state.shopName.ifBlank { "أمجاد للمبيعات" },
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(
-                                    imageVector = when (state.connectionMode) {
-                                        ConnectionMode.WIFI_LAN -> Icons.Default.Wifi
-                                        ConnectionMode.REMOTE_TUNNEL -> Icons.Default.Public
-                                        ConnectionMode.DISCONNECTED -> Icons.Default.CloudOff
-                                    },
-                                    contentDescription = null,
-                                    tint = if (state.connectionMode == ConnectionMode.DISCONNECTED) Color(0xFFFBBF24) else Color(0xFF6EE7B7),
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = when (state.connectionMode) {
-                                        ConnectionMode.WIFI_LAN -> "واي فاي المحل"
-                                        ConnectionMode.REMOTE_TUNNEL -> "اتصال خارجي آمن"
-                                        ConnectionMode.DISCONNECTED -> "بانتظار الاتصال..."
-                                    },
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        onClick = { if (state.canEditUsdRate) vm.openUsdRateDialog(true) },
-                        enabled = state.canEditUsdRate,
-                        shape = RoundedCornerShape(10.dp),
-                        color = EmeraldVibrant.copy(alpha = 0.22f),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = "1$ = ${String.format(Locale.US, "%.2f", state.overview.usdExchangeRate)} د.ل",
-                                color = Color(0xFFFCD34D),
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            if (state.canEditUsdRate) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "تعديل سعر الصرف",
-                                    tint = Color(0xFFFCD34D),
-                                    modifier = Modifier.size(13.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0; vm.onTabSelected(0) },
-                    icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
-                    label = { Text("البيع") },
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1; vm.onTabSelected(1) },
-                    icon = { Icon(Icons.Default.Sensors, contentDescription = null) },
-                    label = { Text("المباشر") },
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2; vm.onTabSelected(2) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null) },
-                    label = { Text("الفواتير") },
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3; vm.onTabSelected(3) },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text("الإعدادات") },
-                )
+            if (screen == AppScreen.Home) {
+                HomeTopBar(shopName = state.shopName, connectionMode = state.connectionMode)
+            } else {
+                ScreenHeader(title = screen.title, onHome = goHome)
             }
         },
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (state.errorMessage != null) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = state.errorMessage,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(onClick = vm::clearMessages) {
-                                Text("حسناً")
-                            }
-                        }
-                    }
+            state.errorMessage?.let { msg ->
+                ErrorBanner(
+                    text = msg,
+                    onDismiss = vm::clearMessages,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            state.toastMessage?.let { msg ->
+                Surface(
+                    color = Shop.tones.good.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = msg,
+                        color = Shop.tones.good,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
                 }
+            }
 
-                if (state.toastMessage != null) {
-                    Surface(
-                        color = EmeraldVibrant.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, EmeraldVibrant),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = state.toastMessage,
-                            color = EmeraldVibrant,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-
-                Box(modifier = Modifier.weight(1f)) {
-                    when (selectedTab) {
-                        0 -> PosSellScreen(
-                            state = state,
-                            onBarcodeScanned = vm::onBarcodeScannedAtPos,
-                            onSearchChange = vm::searchCatalog,
-                            onAddToCart = vm::addProductToCart,
-                            onUpdateQty = vm::updateCartQty,
-                            onUpdatePrice = vm::updateCartItemPrice,
-                            onRemoveCartItem = vm::removeCartItem,
-                            onSelectCustomer = vm::selectCustomer,
-                            onSelectPaymentMethod = vm::selectPaymentMethod,
-                            onCustomPaidChange = vm::setCustomPaidLyd,
-                            onSetDiscountMode = vm::setDiscountMode,
-                            onSetDiscountInput = vm::setDiscountInput,
-                            onApplyDiscountPreset = vm::applyDiscountPresetPct,
-                            onSetProformaMode = vm::setProformaMode,
-                            onSubmitSale = vm::submitSale,
-                        )
-                        1 -> LiveMonitorScreen(
-                            state = state,
-                            onRefresh = vm::refreshAll,
-                        )
-                        2 -> InvoicesInventoryScreen(
-                            state = state,
-                            onOpenInvoice = vm::openInvoiceModal,
-                            onSearchCatalog = vm::searchCatalog,
-                        )
-                        3 -> SettingsMobileScreen(
-                            state = state,
-                            onReconnect = {
-                                vm.refreshAll()
-                                vm.startLiveStream()
-                            },
-                            onEditUsdRate = { vm.openUsdRateDialog(true) },
-                            onRefreshPrinters = vm::refreshBtPrinters,
-                            onSelectPrinter = vm::selectBtPrinter,
-                            onSetPaperWidth = vm::setBtPaperWidth,
-                            onTestBtPrint = vm::testBluetoothPrint,
-                            onSetTheme = vm::setThemeMode,
-                            onSetAlerts = vm::setAlertsEnabled,
-                            onSetAppLock = vm::setAppLockEnabled,
-                            onDisconnect = vm::disconnectDevice,
-                        )
-                    }
+            Box(modifier = Modifier.weight(1f)) {
+                when (screen) {
+                    AppScreen.Home -> HomeScreen(
+                        todaySalesLyd = state.overview.today.totalSalesLyd,
+                        todayInvoiceCount = state.overview.today.invoiceCount,
+                        usdRate = state.overview.usdExchangeRate,
+                        canEditUsdRate = state.canEditUsdRate,
+                        onEditUsdRate = { vm.openUsdRateDialog(true) },
+                        onOpen = { screen = it },
+                    )
+                    AppScreen.Sell -> PosSellScreen(
+                        state = state,
+                        onBarcodeScanned = vm::onBarcodeScannedAtPos,
+                        onSearchChange = vm::searchCatalog,
+                        onAddToCart = vm::addProductToCart,
+                        onUpdateQty = vm::updateCartQty,
+                        onUpdatePrice = vm::updateCartItemPrice,
+                        onRemoveCartItem = vm::removeCartItem,
+                        onSelectCustomer = vm::selectCustomer,
+                        onSelectPaymentMethod = vm::selectPaymentMethod,
+                        onCustomPaidChange = vm::setCustomPaidLyd,
+                        onCashReceivedChange = vm::setCashReceived,
+                        onCashExact = vm::setCashExact,
+                        onSetDiscountMode = vm::setDiscountMode,
+                        onSetDiscountInput = vm::setDiscountInput,
+                        onApplyDiscountPreset = vm::applyDiscountPresetPct,
+                        onSetProformaMode = vm::setProformaMode,
+                        onSubmitSale = vm::submitSale,
+                    )
+                    AppScreen.Returns -> ReturnsScreen(vm = returnsVm, onHome = goHome, onChanged = vm::refreshAll)
+                    AppScreen.Payment -> PaymentScreen(vm = paymentVm, onHome = goHome, onChanged = vm::refreshAll)
+                    AppScreen.StockCount -> StockCountScreen(
+                        vm = stockCountVm,
+                        isOwner = state.overview.isOwner,
+                        onHome = goHome,
+                        onChanged = vm::refreshAll,
+                    )
+                    AppScreen.Reports -> ReportsScreen(vm = reportsVm)
+                    AppScreen.Invoices -> InvoicesInventoryScreen(
+                        state = state,
+                        onOpenInvoice = vm::openInvoiceModal,
+                        onSearchCatalog = vm::searchCatalog,
+                    )
+                    AppScreen.Live -> LiveMonitorScreen(
+                        state = state,
+                        onRefresh = vm::refreshAll,
+                    )
+                    AppScreen.Settings -> SettingsMobileScreen(
+                        state = state,
+                        onReconnect = {
+                            vm.refreshAll()
+                            vm.startLiveStream()
+                        },
+                        onEditUsdRate = { vm.openUsdRateDialog(true) },
+                        onRefreshPrinters = vm::refreshBtPrinters,
+                        onSelectPrinter = vm::selectBtPrinter,
+                        onSetPaperWidth = vm::setBtPaperWidth,
+                        onTestBtPrint = vm::testBluetoothPrint,
+                        onSetTheme = vm::setThemeMode,
+                        onSetAlerts = vm::setAlertsEnabled,
+                        onSetAppLock = vm::setAppLockEnabled,
+                        onDisconnect = vm::disconnectDevice,
+                    )
                 }
             }
         }
@@ -364,6 +274,7 @@ private fun AmjaadRootApp(
             onPrintBluetooth = { vm.printOverBluetooth(modalInvoice) },
             onShareWhatsApp = { vm.shareOnWhatsApp(modalInvoice) },
             onDismiss = vm::dismissInvoiceModal,
+            changeLyd = state.lastChangeLyd,
         )
     }
 }

@@ -614,7 +614,7 @@ router.get("/reports/sales-by-cashier", requireAuth, requirePermission("finance"
  * debt reports), and returns already reduce the invoice, so a credit sale drops
  * out of this figure once it has been paid off.
  */
-async function stillUnpaidForDay(date: string): Promise<number> {
+async function stillUnpaidForRange(from: string, to: string): Promise<number> {
   const invoices = await q(`
     SELECT id, customer_id, total_lyd, paid_lyd, ${localDate("created_at")} AS day
     FROM invoices
@@ -631,47 +631,53 @@ async function stillUnpaidForDay(date: string): Promise<number> {
     const pay = remainingPay.get(cid) ?? 0;
     const settled = Math.min(pay, owed);
     remainingPay.set(cid, pay - settled);
-    if (String(inv.day) === date) unpaid += owed - settled;
+    const day = String(inv.day);
+    if (day >= from && day <= to) unpaid += owed - settled;
   }
   return unpaid;
 }
 
-export async function buildDailySummary(date: string) {
+/**
+ * Sales summary for the shop days from..to (inclusive, YYYY-MM-DD). Invoices count at gross
+ * value on their sale day and returns are subtracted on the return day (AGENTS rule 6), so
+ * the same numbers come out whether you ask for one day or a whole month.
+ */
+export async function buildPeriodSummary(from: string, to: string) {
   const rate = await getCurrentRate();
   const [sales] = await q(
     `SELECT COUNT(*) AS cnt,
             COALESCE(SUM(total_lyd + returned_lyd), 0) AS gross,
             COALESCE(SUM(paid_lyd + refunded_lyd), 0) AS paid_at_sale,
             COALESCE(SUM(discount_lyd), 0) AS discount
-     FROM invoices WHERE type != 'Proforma' AND ${localDate("created_at")} = ?`,
-    [date],
+     FROM invoices WHERE type != 'Proforma' AND ${localDate("created_at")} BETWEEN ? AND ?`,
+    [from, to],
   );
   const [cost] = await q(
     `SELECT COALESCE(SUM(ii.quantity * ii.unit_cost_lyd), 0) AS cost
      FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id
-     WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} = ?`,
-    [date],
+     WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} BETWEEN ? AND ?`,
+    [from, to],
   );
   const [rets] = await q(
     `SELECT COUNT(*) AS cnt, COALESCE(SUM(value_lyd), 0) AS value, COALESCE(SUM(cost_lyd), 0) AS cost,
             COALESCE(SUM(refund_lyd), 0) AS refund
-     FROM invoice_returns WHERE ${localDate("created_at")} = ?`,
-    [date],
+     FROM invoice_returns WHERE ${localDate("created_at")} BETWEEN ? AND ?`,
+    [from, to],
   );
   const [payments] = await q(
-    `SELECT COALESCE(SUM(amount_lyd), 0) AS total FROM customer_payments WHERE ${localDate("created_at")} = ?`,
-    [date],
+    `SELECT COALESCE(SUM(amount_lyd), 0) AS total FROM customer_payments WHERE ${localDate("created_at")} BETWEEN ? AND ?`,
+    [from, to],
   );
   const [expenses] = await q(
-    `SELECT COALESCE(SUM(amount_lyd), 0) AS total FROM expenses WHERE ${localDate("created_at")} = ?`,
-    [date],
+    `SELECT COALESCE(SUM(amount_lyd), 0) AS total FROM expenses WHERE ${localDate("created_at")} BETWEEN ? AND ?`,
+    [from, to],
   );
   const top = await q(
     `SELECT p.name, SUM(ii.quantity) AS qty, SUM(ii.quantity * ii.unit_price_lyd) AS revenue
      FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id LEFT JOIN products p ON p.id = ii.product_id
-     WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} = ?
+     WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} BETWEEN ? AND ?
      GROUP BY ii.product_id ORDER BY revenue DESC LIMIT 5`,
-    [date],
+    [from, to],
   );
   const [lowStock] = await q(`SELECT COUNT(*) AS c FROM products WHERE stock <= min_stock`);
   const [debt] = await q(`
@@ -688,11 +694,12 @@ export async function buildDailySummary(date: string) {
   const netCost = num(cost?.cost) - num(rets?.cost);
   const grossProfit = netSales - netCost;
   const cashIn = num(sales?.paid_at_sale) + num(payments?.total) - num(rets?.refund);
-  const newCredit = await stillUnpaidForDay(date);
+  const newCredit = await stillUnpaidForRange(from, to);
   const exp = num(expenses?.total);
 
-  const summary = {
-    date,
+  return {
+    from,
+    to,
     usdRate: rate,
     invoiceCount: num(sales?.cnt),
     grossSalesLyd: round2(grossSales),
@@ -712,6 +719,11 @@ export async function buildDailySummary(date: string) {
     outstandingDebtLyd: round2(num(debt?.total)),
     topProducts: top.map((t) => ({ name: t.name ?? "منتج محذوف", quantity: round2(num(t.qty)), revenueLyd: round2(num(t.revenue)) })),
   };
+}
+
+export async function buildDailySummary(date: string) {
+  const { from: _from, to: _to, ...totals } = await buildPeriodSummary(date, date);
+  const summary = { date, ...totals };
   const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const message = [
     `📊 ملخص يوم ${date}`,
@@ -726,7 +738,7 @@ export async function buildDailySummary(date: string) {
     `🏦 إجمالي ديون العملاء: ${fmt(summary.outstandingDebtLyd)} د.ل`,
     `⚠️ أصناف تحت الحد الأدنى: ${summary.lowStockCount}`,
     summary.topProducts.length ? `🔝 الأكثر مبيعاً: ${summary.topProducts.map((t) => `${t.name} (${fmt(t.quantity)})`).join("، ")}` : null,
-    `💱 سعر الدولار: ${rate} د.ل`,
+    `💱 سعر الدولار: ${summary.usdRate} د.ل`,
   ]
     .filter(Boolean)
     .join("\n");

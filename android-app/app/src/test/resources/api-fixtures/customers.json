@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "name": "زبون عام",
+    "phone": null,
+    "address": null,
+    "isGeneral": true,
+    "creditLimitLyd": 0,
+    "totalDebt": 0
+  },
+  {
+    "id": 2,
+    "name": "محل النور",
+    "phone": "0910000000",
+    "address": "طرابلس",
+    "isGeneral": false,
+    "creditLimitLyd": 2000,
+    "totalDebt": 40
+  }
+]
