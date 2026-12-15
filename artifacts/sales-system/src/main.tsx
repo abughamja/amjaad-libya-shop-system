@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { setBaseUrl, setAuthTokenGetter } from "@workspace/api-client-react";
 import App from "./App";
+import "./cairo-font.css";
 import "./index.css";
 
 // Configure API client directly for local desktop communication

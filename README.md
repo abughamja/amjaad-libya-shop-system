@@ -121,7 +121,7 @@ Builds the UI and API, then writes `desktop-app/installer-out/Amjaad-Sales-Syste
 - for "all users" installs, opens TCP 38492 in Windows Firewall (private/domain networks) for the phone companion;
 - keeps the shop data on uninstall (`%APPDATA%\Amjaad Sales System\` is never deleted).
 
-Not included: printer / scale drivers (install the vendor's driver, e.g. XP-80) and the Cairo font (the UI uses Segoe UI/Tahoma when offline). The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" — click **More info → Run anyway**.
+The Cairo font is bundled into the UI (`src/cairo-font.css`), so screens look the same without internet. Not included: printer / scale drivers (install the vendor's driver, e.g. XP-80). The installer is not code-signed, so Windows SmartScreen shows "Windows protected your PC" — click **More info → Run anyway**.
 
 To build a clean standalone offline ZIP installer (automatically excluding any `*.sqlite*`, `backups/`, logs, and `.env`):
 ```bash

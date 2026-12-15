@@ -1,27 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&display=swap");
-
-/* Offline local font fallbacks for standalone Electron execution */
-@font-face {
-  font-family: "Cairo";
-  src: local("Cairo"), local("Cairo-Regular"), local("Segoe UI"), local("Tahoma");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Cairo";
-  src: local("Cairo SemiBold"), local("Cairo-SemiBold"), local("Segoe UI Semibold"), local("Tahoma");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Cairo";
-  src: local("Cairo Bold"), local("Cairo-Bold"), local("Segoe UI Bold"), local("Tahoma");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* Cairo ships inside the app (src/cairo-font.css, imported in main.tsx) so it works offline */
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
