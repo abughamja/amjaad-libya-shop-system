@@ -58,11 +58,21 @@ function migrateLegacyDataDir(dataDir) {
   return `Copied existing database from ${legacyDb} to ${newDb}\n`;
 }
 
+// The shop's log is capped: past 5 MB the file becomes backend-debug.old.log (replacing the
+// previous one), so a PC left running for years never fills its disk.
+const LOG_MAX_BYTES = 5 * 1024 * 1024;
+function appendLog(file, text) {
+  try {
+    if (fs.statSync(file).size > LOG_MAX_BYTES) fs.renameSync(file, file.replace(/\.log$/, ".old.log"));
+  } catch (e) { }
+  fs.appendFileSync(file, text);
+}
+
 // Main-process errors go to the shop's log instead of killing the app mid-sale.
 function logMainError(label, err) {
   try {
     const line = `[${new Date().toISOString()}] ${label}: ${err && err.stack ? err.stack : err}\n`;
-    fs.appendFileSync(path.join(getDataDir(), "backend-debug.log"), line);
+    appendLog(path.join(getDataDir(), "backend-debug.log"), line);
   } catch (e) { }
   console.error(label, err);
 }
@@ -1174,7 +1184,7 @@ async function handleElectronScaleRead(args) {
       const dataDir = getDataDir();
       const logFile = path.join(dataDir, "backend-debug.log");
       if (active) {
-        fs.appendFileSync(logFile, "Backend already running and responding on port 38491. Using active server.\n");
+        appendLog(logFile, "Backend already running and responding on port 38491. Using active server.\n");
         return;
       }
 
@@ -1197,14 +1207,14 @@ async function handleElectronScaleRead(args) {
 
       try {
         const moved = migrateLegacyDataDir(dataDir);
-        if (moved) fs.appendFileSync(logFile, moved);
+        if (moved) appendLog(logFile, moved);
       } catch (e) {
-        fs.appendFileSync(logFile, `Legacy database copy failed: ${e.message}\n`);
+        appendLog(logFile, `Legacy database copy failed: ${e.message}\n`);
       }
       const databaseUrl =
         process.env.DATABASE_URL || `file:${path.join(dataDir, "local_database.sqlite")}`;
 
-      fs.appendFileSync(logFile, `Starting production backend: ${backendPath}\n`);
+      appendLog(logFile, `Starting production backend: ${backendPath}\n`);
 
       global.backendLastError = "";
 
@@ -1224,20 +1234,20 @@ async function handleElectronScaleRead(args) {
         });
 
         backendProcess.stdout.on("data", (data) =>
-          fs.appendFileSync(logFile, `Backend: ${data}`),
+          appendLog(logFile, `Backend: ${data}`),
         );
         backendProcess.stderr.on("data", (data) => {
           const msg = data.toString();
-          global.backendLastError += msg;
-          fs.appendFileSync(logFile, `Backend Err: ${msg}`);
+          global.backendLastError = (global.backendLastError + msg).slice(-20000);
+          appendLog(logFile, `Backend Err: ${msg}`);
         });
         backendProcess.on("error", (err) => {
           global.backendLastError += `Spawn Error: ${err.message}\n`;
-          fs.appendFileSync(logFile, `Backend Spawn Error: ${err.message}\n`);
+          appendLog(logFile, `Backend Spawn Error: ${err.message}\n`);
         });
         backendProcess.on("exit", (code, signal) => {
           global.backendLastError += `\nBackend exited with code ${code} and signal ${signal}\n`;
-          fs.appendFileSync(
+          appendLog(
             logFile,
             `Backend exited with code ${code} and signal ${signal}\n`,
           );
@@ -1248,11 +1258,11 @@ async function handleElectronScaleRead(args) {
           const now = Date.now();
           while (backendRestarts.length && now - backendRestarts[0] > 10 * 60 * 1000) backendRestarts.shift();
           if (backendRestarts.length >= 5) {
-            fs.appendFileSync(logFile, "Backend crashed 5 times in 10 minutes; not restarting.\n");
+            appendLog(logFile, "Backend crashed 5 times in 10 minutes; not restarting.\n");
             return;
           }
           backendRestarts.push(now);
-          fs.appendFileSync(logFile, "Restarting backend in 2 seconds...\n");
+          appendLog(logFile, "Restarting backend in 2 seconds...\n");
           setTimeout(() => {
             if (!isQuitting) startBackend().catch((e) => logMainError("Backend restart failed", e));
           }, 2000);
@@ -1261,13 +1271,13 @@ async function handleElectronScaleRead(args) {
         // Wait for backend to be fully online and ready
         try {
           await waitForServer("http://127.0.0.1:38491/api/healthz", 15000);
-          fs.appendFileSync(logFile, "Backend server is online and accepting requests.\n");
+          appendLog(logFile, "Backend server is online and accepting requests.\n");
         } catch (e) {
-          fs.appendFileSync(logFile, `Backend wait timeout: ${e.message}\n`);
+          appendLog(logFile, `Backend wait timeout: ${e.message}\n`);
         }
       } catch (err) {
         global.backendLastError += `Try Catch Error: ${err.message}\n`;
-        fs.appendFileSync(logFile, `Try Catch Error: ${err.message}\n`);
+        appendLog(logFile, `Try Catch Error: ${err.message}\n`);
       }
     }
   }

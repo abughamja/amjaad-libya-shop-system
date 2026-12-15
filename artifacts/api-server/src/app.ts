@@ -9,6 +9,13 @@ const app: Express = express();
 app.use(
   pinoHttp({
     logger,
+    // Phones and the print-job poller call every few seconds; logging each success would grow the
+    // shop's log by megabytes a day. Only failed requests are written.
+    customLogLevel(_req, res, err) {
+      if (err || res.statusCode >= 500) return "error";
+      if (res.statusCode >= 400) return "warn";
+      return "silent";
+    },
     serializers: {
       req(req) {
         return {
