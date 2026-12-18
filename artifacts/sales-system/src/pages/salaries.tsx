@@ -580,12 +580,10 @@ function PaySalaryDialog({
     if (vaults?.length && !vaultId) setVaultId(String(vaults[0].id));
   }, [vaults]);
 
-  if (!item) return null;
-
-  const basicSalary = Number(item.basicSalary || 0);
-  const advances = Number(item.advances || 0);
-  const deductions = Number(item.deductions || 0);
-  const bonuses = Number(item.bonuses || 0);
+  const basicSalary = Number(item?.basicSalary || 0);
+  const advances = Number(item?.advances || 0);
+  const deductions = Number(item?.deductions || 0);
+  const bonuses = Number(item?.bonuses || 0);
 
   const activeRulesList = (salaryRules || []).filter((r) => r.isActive);
   const extraAllowances =
@@ -624,7 +622,7 @@ function PaySalaryDialog({
       return apiFetch("/api/salaries/pay", {
         method: "POST",
         body: JSON.stringify({
-          employeeId: item.employeeId,
+          employeeId: item?.employeeId,
           paymentMonth: month,
           paymentDate,
           vaultId: Number(vaultId),
@@ -642,12 +640,16 @@ function PaySalaryDialog({
       qc.invalidateQueries({ queryKey: ["advances"] });
       toast({
         title: "تم صرف صافي الراتب بنجاح ✅",
-        description: `تم صرف ${fmt(netPayable)} للموظف ${item.name} لشهر ${fmtMonth(month)} مع تسوية السلف.`,
+        description: `تم صرف ${fmt(netPayable)} للموظف ${item?.name} لشهر ${fmtMonth(month)} مع تسوية السلف.`,
       });
       onClose();
     },
     onError: (e: any) => toast({ title: e?.error ?? "خطأ في صرف الراتب", variant: "destructive" }),
   });
+
+  // Keep every hook above this line: an early return before useMutation changed the hook count
+  // between renders (item null -> set) and crashed the screen when «صرف الصافي» was pressed.
+  if (!item) return null;
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
