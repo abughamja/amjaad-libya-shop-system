@@ -300,6 +300,7 @@ export function ReorderTab() {
                       const purchasable = data.suggestions.filter((s: any) => Number(s.suggestedQty) > 0);
                       return (
                         <Checkbox
+                          aria-label="تحديد كل الأصناف المقترحة"
                           disabled={purchasable.length === 0}
                           checked={purchasable.length > 0 && purchasable.every((s: any) => s.productId in selected)}
                           onCheckedChange={(v) =>
@@ -326,7 +327,11 @@ export function ReorderTab() {
                   <TableRow key={s.productId}>
                     <TableCell>
                       {Number(s.suggestedQty) > 0 ? (
-                        <Checkbox checked={s.productId in selected} onCheckedChange={() => toggle(s.productId, s.suggestedQty)} />
+                        <Checkbox
+                          aria-label={`تحديد ${s.name}`}
+                          checked={s.productId in selected}
+                          onCheckedChange={() => toggle(s.productId, s.suggestedQty)}
+                        />
                       ) : (
                         <span className="text-[11px] text-muted-foreground" title="يتوفر رصيد في المخزن الخارجي">
                           —

@@ -1365,19 +1365,29 @@ export default function Sales() {
 
   const handleManualKickDrawer = async () => {
     const printerName = localStorage.getItem("receipt_printer") || "";
-    if (getDesktopIpc()) {
-      try {
-        const ipcRenderer = getDesktopIpc()!;
-        const res = await ipcRenderer.invoke("kick-cash-drawer", { printerName });
-        if (res && res.success) {
-          toast({ title: "تم فتح درج النقدية ⚡" });
-          return;
-        }
-      } catch (err) {
-        console.warn("Manual kick-cash-drawer error", err);
-      }
+    const ipcRenderer = getDesktopIpc();
+    if (!ipcRenderer) {
+      toast({
+        variant: "destructive",
+        title: "تعذر فتح الدرج",
+        description: "فتح درج النقدية متاح فقط في تطبيق سطح المكتب المتصل بطابعة الإيصالات.",
+      });
+      return;
     }
-    toast({ title: "نبضة فتح درج النقدية ⚡", description: `تم إرسال إشارة الفتح إلى ${printerName}` });
+    try {
+      const res = await ipcRenderer.invoke("kick-cash-drawer", { printerName });
+      if (res && res.success) {
+        toast({ title: "تم فتح درج النقدية ⚡" });
+        return;
+      }
+      toast({
+        variant: "destructive",
+        title: "تعذر فتح الدرج",
+        description: res?.error || "تأكد من توصيل طابعة الإيصالات واختيارها في الإعدادات.",
+      });
+    } catch (err: any) {
+      toast({ variant: "destructive", title: "تعذر فتح الدرج", description: err?.message || "خطأ غير معروف" });
+    }
   };
 
   /* ── Keyboard shortcuts (POS) ── */
@@ -2986,6 +2996,10 @@ export default function Sales() {
                         <FormItem>
                           <FormLabel className="text-xs">العميل</FormLabel>
                           <Select
+                            // Remount once a real customer is chosen: when the POS is reopened with
+                            // customers already cached, the walk-in id arrives in the effect right
+                            // after mount and the trigger otherwise stays blank.
+                            key={field.value ? "customer-set" : "customer-unset"}
                             onValueChange={(val) => {
                               field.onChange(Number(val));
                               const cust = customers?.find((c) => c.id === Number(val));

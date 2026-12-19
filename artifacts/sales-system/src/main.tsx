@@ -4,16 +4,19 @@ import App from "./App";
 import "./cairo-font.css";
 import "./index.css";
 
-// Configure API client directly for local desktop communication
-setBaseUrl("http://127.0.0.1:38491");
+// The desktop build talks straight to its bundled API on 38491. Under the Vite dev server keep
+// /api relative, so the dev proxy (BACKEND_PORT) decides where calls go: a developer or a test
+// in a browser must never write into the installed shop app's live database by accident.
+const API_ORIGIN = import.meta.env.DEV ? "" : "http://127.0.0.1:38491";
+setBaseUrl(API_ORIGIN || null);
 setAuthTokenGetter(() => localStorage.getItem("token"));
 
 // Global fetch interceptor to guarantee direct routing without complications
 const originalFetch = window.fetch;
 window.fetch = async (input, init = {}) => {
   let urlStr = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-  if (urlStr.startsWith("/api")) {
-    urlStr = "http://127.0.0.1:38491" + urlStr;
+  if (API_ORIGIN && urlStr.startsWith("/api")) {
+    urlStr = API_ORIGIN + urlStr;
   }
   
   const token = localStorage.getItem("token");

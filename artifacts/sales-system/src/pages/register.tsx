@@ -37,7 +37,11 @@ import {
 } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { getListProductsQueryKey } from "@workspace/api-client-react";
+import {
+  getListExpensesQueryKey,
+  getListProductsQueryKey,
+  getListTransactionsQueryKey,
+} from "@workspace/api-client-react";
 
 async function apiFetch<T = unknown>(
   path: string,
@@ -242,10 +246,9 @@ export default function Register() {
     queryClient.invalidateQueries({ queryKey: ["register-preview"] });
     queryClient.invalidateQueries({ queryKey: ["finance-summary"] });
     queryClient.invalidateQueries({ queryKey: ["daily-report"] });
-    queryClient.invalidateQueries({ queryKey: ["finance-expenses"] });
-    queryClient.invalidateQueries({ queryKey: ["finance-transactions"] });
-    queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
-    queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+    // Keys used by the finance page's expense / cash-movement lists (generated client).
+    queryClient.invalidateQueries({ queryKey: getListExpensesQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListTransactionsQueryKey() });
   };
 
   async function handleClose() {

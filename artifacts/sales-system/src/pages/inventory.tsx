@@ -1778,6 +1778,13 @@ export default function Inventory() {
                             {(!categories || !categories.length) && (
                               <SelectItem value="عام">عام</SelectItem>
                             )}
+                            {/* Keep showing a category that was deleted from the list
+                                (products store the name as text), instead of a blank field. */}
+                            {field.value &&
+                              !(categories ?? []).some((c) => c.name === field.value) &&
+                              !(!categories?.length && field.value === "عام") && (
+                                <SelectItem value={field.value}>{field.value}</SelectItem>
+                              )}
                           </SelectContent>
                         </Select>
                         <FormMessage />
