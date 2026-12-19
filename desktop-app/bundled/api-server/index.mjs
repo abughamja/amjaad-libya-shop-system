@@ -21285,27 +21285,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module.exports = Router27;
+    module.exports = Router28;
     module.exports.Route = Route;
-    function Router27(options) {
-      if (!(this instanceof Router27)) {
-        return new Router27(options);
+    function Router28(options) {
+      if (!(this instanceof Router28)) {
+        return new Router28(options);
       }
       const opts = options || {};
-      function router27(req, res, next) {
-        router27.handle(req, res, next);
+      function router28(req, res, next) {
+        router28.handle(req, res, next);
       }
-      Object.setPrototypeOf(router27, this);
-      router27.caseSensitive = opts.caseSensitive;
-      router27.mergeParams = opts.mergeParams;
-      router27.params = {};
-      router27.strict = opts.strict;
-      router27.stack = [];
-      return router27;
+      Object.setPrototypeOf(router28, this);
+      router28.caseSensitive = opts.caseSensitive;
+      router28.mergeParams = opts.mergeParams;
+      router28.params = {};
+      router28.strict = opts.strict;
+      router28.stack = [];
+      return router28;
     }
-    Router27.prototype = function() {
+    Router28.prototype = function() {
     };
-    Router27.prototype.param = function param(name, fn) {
+    Router28.prototype.param = function param(name, fn) {
       if (!name) {
         throw new TypeError("argument name is required");
       }
@@ -21325,7 +21325,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router27.prototype.handle = function handle(req, res, callback) {
+    Router28.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -21452,7 +21452,7 @@ var require_router = __commonJS({
         }
       }
     };
-    Router27.prototype.use = function use(handler) {
+    Router28.prototype.use = function use(handler) {
       let offset = 0;
       let path6 = "/";
       if (typeof handler !== "function") {
@@ -21485,7 +21485,7 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router27.prototype.route = function route(path6) {
+    Router28.prototype.route = function route(path6) {
       const route2 = new Route(path6);
       const layer = new Layer(path6, {
         sensitive: this.caseSensitive,
@@ -21500,7 +21500,7 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router27.prototype[method] = function(path6) {
+      Router28.prototype[method] = function(path6) {
         const route = this.route(path6);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
@@ -21683,13 +21683,13 @@ var require_application = __commonJS({
     var compileTrust = require_utils3().compileTrust;
     var resolve = __require("node:path").resolve;
     var once = require_once();
-    var Router27 = require_router();
+    var Router28 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports = module.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init() {
-      var router27 = null;
+      var router28 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -21698,13 +21698,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router27 === null) {
-            router27 = new Router27({
+          if (router28 === null) {
+            router28 = new Router28({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router27;
+          return router28;
         }
       });
     };
@@ -21775,15 +21775,15 @@ var require_application = __commonJS({
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router27 = this.router;
+      var router28 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router27.use(path6, fn2);
+          return router28.use(path6, fn2);
         }
         debug(".use app under %s", path6);
         fn2.mountpath = path6;
         fn2.parent = this;
-        router27.use(path6, function mounted_app(req, res, next) {
+        router28.use(path6, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -24404,7 +24404,7 @@ var require_express = __commonJS({
     var EventEmitter2 = __require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router27 = require_router();
+    var Router28 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -24426,8 +24426,8 @@ var require_express = __commonJS({
     exports.application = proto;
     exports.request = req;
     exports.response = res;
-    exports.Route = Router27.Route;
-    exports.Router = Router27;
+    exports.Route = Router28.Route;
+    exports.Router = Router28;
     exports.json = bodyParser.json;
     exports.raw = bodyParser.raw;
     exports.static = require_serve_static();
@@ -34779,12 +34779,12 @@ var require_jsonwebtoken = __commonJS({
 });
 
 // src/app.ts
-var import_express27 = __toESM(require_express2(), 1);
+var import_express28 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_pino_http = __toESM(require_logger(), 1);
 
 // src/routes/index.ts
-var import_express26 = __toESM(require_express2(), 1);
+var import_express27 = __toESM(require_express2(), 1);
 
 // src/routes/health.ts
 var import_express = __toESM(require_express2(), 1);
@@ -62765,6 +62765,10 @@ async function requireAuth(req, res, next) {
       });
       return;
     }
+    if (payload.mustChangePassword && !user.mustChangePassword) {
+      res.status(401).json({ error: "\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631\u060C \u064A\u0631\u062C\u0649 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0645\u062C\u062F\u062F\u0627\u064B" });
+      return;
+    }
     req.user = {
       userId: user.id,
       username: user.username,
@@ -63062,6 +63066,36 @@ var import_express4 = __toESM(require_express2(), 1);
 // src/routes/customers.ts
 var import_express3 = __toESM(require_express2(), 1);
 
+// src/lib/clientErrors.ts
+function errorTexts(err) {
+  const parts = [];
+  let cur = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    parts.push(String(cur.code ?? ""), String(cur.message ?? cur));
+    cur = cur.cause;
+  }
+  return parts.join(" ");
+}
+function clientError(err) {
+  const text2 = errorTexts(err);
+  if (/SQLITE_CONSTRAINT_UNIQUE|SQLITE_CONSTRAINT_PRIMARYKEY|UNIQUE constraint failed/i.test(text2)) {
+    return { status: 409, body: { error: "\u0647\u0630\u0627 \u0627\u0644\u0633\u062C\u0644 \u0645\u0648\u062C\u0648\u062F \u0645\u0633\u0628\u0642\u0627\u064B", code: "DUPLICATE" } };
+  }
+  if (/SQLITE_CONSTRAINT_FOREIGNKEY|FOREIGN KEY constraint failed/i.test(text2)) {
+    return {
+      status: 409,
+      body: { error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0646\u0641\u064A\u0630 \u0627\u0644\u0639\u0645\u0644\u064A\u0629: \u0627\u0644\u0633\u062C\u0644 \u064A\u0634\u064A\u0631 \u0625\u0644\u0649 \u0633\u062C\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0623\u0648 \u0645\u0633\u062A\u062E\u062F\u0645 \u0641\u064A \u0633\u062C\u0644\u0627\u062A \u0623\u062E\u0631\u0649", code: "INVALID_REFERENCE" }
+    };
+  }
+  if (/finite numbers|Unsupported type of value|can only bind/i.test(text2)) {
+    return { status: 400, body: { error: "\u0642\u064A\u0645\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0631\u0633\u0644\u0629", code: "INVALID_INPUT" } };
+  }
+  if (/No values to set/i.test(text2)) {
+    return { status: 400, body: { error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A \u0644\u0644\u062A\u0639\u062F\u064A\u0644", code: "NOTHING_TO_UPDATE" } };
+  }
+  return null;
+}
+
 // src/lib/settlements.ts
 function normalizePaymentMethod(method) {
   const m = String(method || "").toUpperCase();
@@ -63129,6 +63163,7 @@ async function settlementsByInvoice(customerIds) {
 
 // src/lib/pricing.ts
 var round22 = (n) => Math.round(n * 100) / 100;
+var MAX_AMOUNT = 1e9;
 async function getCurrentRate() {
   const [settings] = await db.select({ rate: companySettingsTable.usd_exchange_rate }).from(companySettingsTable).where(eq(companySettingsTable.id, 1));
   const rate = Number(settings?.rate);
@@ -63589,7 +63624,7 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
     return;
   }
   const parsed = AddCustomerPaymentBody.safeParse(req.body);
-  if (!parsed.success) {
+  if (!parsed.success || !(parsed.data.amountLyd > 0)) {
     res.status(400).json({ error: "Invalid input" });
     return;
   }
@@ -63599,6 +63634,14 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
       res.status(404).json({ error: "\u0627\u0644\u0639\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
       return;
     }
+    if (req.body.vaultId) {
+      const vid = Number(req.body.vaultId);
+      const vRes = Number.isInteger(vid) ? await sqliteClient.execute({ sql: "SELECT id FROM vaults WHERE id = ?", args: [vid] }) : { rows: [] };
+      if (!vRes.rows.length) {
+        res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+        return;
+      }
+    }
     const currentRate = req.body.exchangeRate && Number(req.body.exchangeRate) > 0 ? Number(req.body.exchangeRate) : await getCurrentRate();
     const amountUsd = req.body.amountUsd !== void 0 && Number(req.body.amountUsd) > 0 ? Number(req.body.amountUsd) : currentRate > 0 ? round23(parsed.data.amountLyd / currentRate) : 0;
     let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
@@ -63607,10 +63650,12 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
       chosenVaultId = defRes.rows.length ? Number(defRes.rows[0].id) : 1;
     }
     const unpaidInvoices = (await sqliteClient.execute({
-      sql: `SELECT id, total_lyd, paid_lyd, exchange_rate
-              FROM invoices
-              WHERE customer_id = ? AND type != 'Proforma' AND (total_lyd - paid_lyd) > 0.005
-              ORDER BY created_at ASC, id ASC`,
+      sql: `SELECT i.id, i.exchange_rate,
+                     i.total_lyd - i.paid_lyd - COALESCE((SELECT SUM(a.amount_lyd) FROM invoice_payment_allocations a
+                                                          WHERE a.invoice_id = i.id AND a.payment_id IS NOT NULL), 0) AS open_lyd
+              FROM invoices i
+              WHERE i.customer_id = ? AND i.type != 'Proforma'
+              ORDER BY i.created_at ASC, i.id ASC`,
       args: [id]
     })).rows;
     const batchStmts = [
@@ -63648,7 +63693,7 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
     let remainingPayment = Number(parsed.data.amountLyd);
     for (const inv of unpaidInvoices) {
       if (remainingPayment <= 5e-3) break;
-      const unpaid = Number(inv.total_lyd) - Number(inv.paid_lyd);
+      const unpaid = Number(inv.open_lyd);
       if (unpaid <= 5e-3) continue;
       const toApply = Math.min(remainingPayment, unpaid);
       const invRate = Number(inv.exchange_rate || currentRate || 7);
@@ -63691,6 +63736,11 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
       ...receipt
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Add customer payment error");
     res.status(500).json({ error: "Server error" });
   }
@@ -64147,6 +64197,7 @@ var dashboard_default = router4;
 // src/routes/products.ts
 var import_express5 = __toESM(require_express2(), 1);
 var router5 = (0, import_express5.Router)();
+var inRange = (n) => n === null || n === void 0 || Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
 function generateBarcode() {
   const prefix = "200";
   const digits = Array.from(
@@ -64273,6 +64324,10 @@ router5.post("/products", requireAuth, requirePermission("inventory", "can_creat
     const preferredSupplierId = req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null;
     const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, minStock * 3) : null;
     const reorderMultiple = req.body.reorderMultiple !== void 0 ? toFiniteNumber(req.body.reorderMultiple, 1) : 1;
+    if (![costLyd, costUsd, sellPriceLyd, sellPriceUsd, minSellPriceLyd, minSellPriceUsd, stock, minStock, maxStock, reorderMultiple].every(inRange)) {
+      res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0633\u0639\u0631 \u0623\u0648 \u0627\u0644\u0643\u0645\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 (\u0644\u0627 \u064A\u064F\u0642\u0628\u0644 \u0631\u0635\u064A\u062F \u0633\u0627\u0644\u0628)", code: "INVALID_INPUT" });
+      return;
+    }
     const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
     if ("error" in whResolved) {
       res.status(whResolved.status).json({ error: whResolved.error });
@@ -64314,6 +64369,11 @@ router5.post("/products", requireAuth, requirePermission("inventory", "can_creat
     const { byProduct } = await getAllWarehouseStocksForProducts([product.id]);
     res.status(201).json(formatProduct(product, byProduct.get(product.id) ?? []));
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create product error");
     res.status(500).json({ error: "Server error" });
   }
@@ -64387,6 +64447,22 @@ router5.put("/products/:id", requireAuth, requirePermission("inventory", "can_ed
     const preferredSupplierId = req.body.preferredSupplierId !== void 0 ? req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null : existing.preferredSupplierId;
     const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, null) : existing.maxStock;
     const reorderMultiple = req.body.reorderMultiple !== void 0 ? toFiniteNumber(req.body.reorderMultiple, 1) : existing.reorderMultiple;
+    const changedOutOfRange = [
+      [costLyd, existing.costLyd],
+      [costUsd, existing.costUsd],
+      [sellPriceLyd, existing.sellPriceLyd],
+      [sellPriceUsd, existing.sellPriceUsd],
+      [minSellPriceLyd, existing.minSellPriceLyd],
+      [minSellPriceUsd, existing.minSellPriceUsd],
+      [stock, existing.stock],
+      [minStock, existing.minStock],
+      [maxStock, existing.maxStock],
+      [reorderMultiple, existing.reorderMultiple]
+    ].some(([n, old]) => n !== old && !inRange(n));
+    if (changedOutOfRange) {
+      res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0633\u0639\u0631 \u0623\u0648 \u0627\u0644\u0643\u0645\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 (\u0644\u0627 \u064A\u064F\u0642\u0628\u0644 \u0631\u0635\u064A\u062F \u0633\u0627\u0644\u0628)", code: "INVALID_INPUT" });
+      return;
+    }
     const stockChange = stock - Number(existing.stock);
     const hasStockEdit = Math.abs(stockChange) > 1e-9;
     let targetWarehouseId = 1;
@@ -64436,6 +64512,11 @@ router5.put("/products/:id", requireAuth, requirePermission("inventory", "can_ed
     const { byProduct } = await getAllWarehouseStocksForProducts([id]);
     res.json(formatProduct(product, byProduct.get(id) ?? []));
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Update product error");
     res.status(500).json({ error: "Server error" });
   }
@@ -64478,6 +64559,11 @@ router5.delete("/products/:id", requireAuth, requirePermission("inventory", "can
     });
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Delete product error");
     res.status(500).json({ error: "Server error" });
   }
@@ -64587,6 +64673,14 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
       return;
     }
     const totalPieces = packagesCount * piecesPerPackage;
+    if (!inRange(totalPieces)) {
+      res.status(400).json({ error: "\u0639\u062F\u062F \u0627\u0644\u0642\u0637\u0639 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D", code: "INVALID_QUANTITY" });
+      return;
+    }
+    if (![req.body.childName, req.body.childUnit, req.body.childBarcode].every((v) => v === void 0 || v === null || typeof v === "string")) {
+      res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0635\u0646\u0641 \u0627\u0644\u062A\u062C\u0632\u0626\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+      return;
+    }
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const usdRate = Number(settings?.usd_exchange_rate) || 7;
     const childName = (req.body.childName || `${parent.name} (\u0628\u0627\u0644\u0642\u0637\u0639\u0629)`).trim();
@@ -64684,8 +64778,13 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
       piecesAdded: totalPieces
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Unpack product error");
-    res.status(500).json({ error: err?.message || "Server error during unpack" });
+    res.status(500).json({ error: "Server error during unpack" });
   }
 });
 router5.get("/categories", requireAuth, async (req, res) => {
@@ -64698,15 +64797,20 @@ router5.get("/categories", requireAuth, async (req, res) => {
   }
 });
 router5.post("/categories", requireAuth, requirePermission("inventory"), async (req, res) => {
-  const { name } = req.body;
-  if (!name) {
+  const { name } = req.body ?? {};
+  if (typeof name !== "string" || !name.trim()) {
     res.status(400).json({ error: "Name required" });
     return;
   }
   try {
-    const [cat] = await db.insert(categoriesTable).values({ name }).returning();
+    const [cat] = await db.insert(categoriesTable).values({ name: name.trim() }).returning();
     res.status(201).json(cat);
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create category error");
     res.status(500).json({ error: "Server error" });
   }
@@ -64721,6 +64825,11 @@ router5.delete("/categories/:id", requireAuth, requirePermission("inventory"), a
     await db.delete(categoriesTable).where(eq(categoriesTable.id, id));
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Delete category error");
     res.status(500).json({ error: "Server error" });
   }
@@ -64951,7 +65060,7 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
     return;
   }
   const parsed = AddSupplierPaymentBody.safeParse(req.body);
-  if (!parsed.success) {
+  if (!parsed.success || !(parsed.data.amountLyd > 0) || parsed.data.amountUsd < 0) {
     res.status(400).json({ error: "Invalid input" });
     return;
   }
@@ -64962,6 +65071,13 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
       return;
     }
     let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (chosenVaultId !== null) {
+      const [vault] = Number.isInteger(chosenVaultId) ? await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, chosenVaultId)) : [];
+      if (!vault) {
+        res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+        return;
+      }
+    }
     if (!chosenVaultId) {
       const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
       chosenVaultId = defRes.rows.length ? Number(defRes.rows[0].id) : 1;
@@ -65050,6 +65166,11 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
     });
     res.status(201).json({ ...payment, createdAt: safeIsoString2(payment.createdAt) });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Add supplier payment error");
     res.status(500).json({ error: "Server error" });
   }
@@ -65075,9 +65196,24 @@ router6.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermiss
     const vaultId = payment.vault_id ? Number(payment.vault_id) : 1;
     const amtUsd = Number(payment.amount_usd || 0);
     const allocRes = await sqliteClient.execute({
-      sql: "SELECT * FROM purchase_payment_allocations WHERE payment_id = ?",
+      sql: `SELECT a.*, p.paid_lyd AS purchase_paid_lyd
+            FROM purchase_payment_allocations a
+            LEFT JOIN purchases p ON p.id = a.purchase_id
+            WHERE a.payment_id = ?`,
       args: [paymentId]
     });
+    const fromPaid = allocRes.rows.map((a) => Math.max(0, Math.min(Number(a.amount_lyd || 0), Number(a.purchase_paid_lyd ?? 0))));
+    const fromCredit = Math.round((amtLyd - fromPaid.reduce((s, x) => s + x, 0)) * 100) / 100;
+    if (fromCredit > 5e-3) {
+      const supRes = await sqliteClient.execute({ sql: "SELECT credit_lyd FROM suppliers WHERE id = ?", args: [id] });
+      if (Number(supRes.rows[0]?.credit_lyd ?? 0) + 5e-3 < fromCredit) {
+        res.status(409).json({
+          error: "\u062C\u0632\u0621 \u0645\u0646 \u0647\u0630\u0647 \u0627\u0644\u062F\u0641\u0639\u0629 \u0623\u0635\u0628\u062D \u0631\u0635\u064A\u062F\u0627\u064B \u062F\u0627\u0626\u0646\u0627\u064B \u0648\u0627\u0633\u062A\u064F\u062E\u062F\u0645 \u0641\u064A \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0644\u0627\u062D\u0642\u0629\u060C \u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u0644\u063A\u0627\u0624\u0647\u0627",
+          code: "PAYMENT_CREDIT_SPENT"
+        });
+        return;
+      }
+    }
     const batchStmts = [];
     if (amtLyd > 0 && vaultId) {
       batchStmts.push({
@@ -65090,23 +65226,21 @@ router6.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermiss
         args: [amtLyd, amtLyd, amtUsd, 7, `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0645\u0648\u0631\u062F \u0645\u0644\u063A\u0627\u0629 \u0631\u0642\u0645 #${paymentId}`]
       });
     }
-    let allocatedTotal = 0;
-    for (const alloc of allocRes.rows) {
-      const allocAmt = Number(alloc.amount_lyd || 0);
-      allocatedTotal += allocAmt;
+    allocRes.rows.forEach((alloc, i) => {
+      const takeBack = fromPaid[i];
+      if (takeBack <= 0) return;
       batchStmts.push({
         sql: `UPDATE purchases
               SET paid_lyd = MAX(0, paid_lyd - ?),
                   paid_usd = MAX(0, (paid_lyd - ?) / COALESCE(NULLIF(exchange_rate, 0), 7.0))
               WHERE id = ?`,
-        args: [allocAmt, allocAmt, alloc.purchase_id]
+        args: [takeBack, takeBack, alloc.purchase_id]
       });
-    }
-    const excessCredit = amtLyd - allocatedTotal;
-    if (excessCredit > 5e-3) {
+    });
+    if (fromCredit > 5e-3) {
       batchStmts.push({
         sql: "UPDATE suppliers SET credit_lyd = MAX(0, credit_lyd - ?) WHERE id = ?",
-        args: [excessCredit, id]
+        args: [fromCredit, id]
       });
     }
     batchStmts.push({
@@ -65129,6 +65263,11 @@ router6.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermiss
     });
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Cancel supplier payment error");
     res.status(500).json({ error: "Server error" });
   }
@@ -65232,6 +65371,12 @@ var ReturnItemsBody = external_exports.object({
     returnQty: external_exports.number().positive()
   })).min(1)
 });
+var FRACTIONAL_UNITS = /* @__PURE__ */ new Set(["\u0645\u062A\u0631", "\u0643\u064A\u0644\u0648 \u062C\u0631\u0627\u0645"]);
+var wholeUnitsOk = (unit, baseUnits) => FRACTIONAL_UNITS.has(String(unit ?? "").trim()) || Math.abs(baseUnits - Math.round(baseUnits)) < 1e-9;
+var isCashMethod = (m) => {
+  const u = String(m || "").toUpperCase();
+  return u === "CASH" || u.includes("CASH") || u === "\u0646\u0642\u062F\u064A";
+};
 var router7 = (0, import_express7.Router)();
 router7.get("/invoices", requireAuth, async (req, res) => {
   try {
@@ -65323,6 +65468,17 @@ router7.get("/invoices", requireAuth, async (req, res) => {
   }
 });
 async function checkSaleLines(lines, user, rate, opts) {
+  for (const line of lines) {
+    if (!Number.isInteger(line.productId) || line.productId <= 0) {
+      return { error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0635\u0627\u0644\u062D \u0641\u064A \u0623\u062D\u062F \u0627\u0644\u0623\u0635\u0646\u0627\u0641" };
+    }
+    if (!Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.unitPriceLyd) || line.unitPriceLyd < 0) {
+      return { error: "\u0643\u0645\u064A\u0629 \u0623\u0648 \u0633\u0639\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D \u0641\u064A \u0623\u062D\u062F \u0627\u0644\u0623\u0635\u0646\u0627\u0641" };
+    }
+    if (line.packagingId !== void 0 && (!Number.isInteger(line.packagingId) || line.packagingId <= 0)) {
+      return { error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0639\u0628\u0648\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D", code: "INVALID_PACKAGING" };
+    }
+  }
   const ids = [...new Set(lines.map((l) => l.productId))];
   const pkgIds = [...new Set(lines.map((l) => l.packagingId).filter((id) => Boolean(id && id > 0)))];
   const products = ids.length ? await db.select().from(productsTable).where(inArray(productsTable.id, ids)) : [];
@@ -65332,21 +65488,27 @@ async function checkSaleLines(lines, user, rate, opts) {
   const tiers = await loadTiers(ids);
   const maxPct = opts.proforma ? Infinity : await maxDiscountPctFor(user);
   const warehouseStocksMap = !opts.proforma ? (await getAllWarehouseStocksForProducts(ids)).byProduct : /* @__PURE__ */ new Map();
+  const factorOf = (l) => {
+    if (!l.packagingId) return 1;
+    const pkg = pkgById.get(l.packagingId);
+    if (pkg) return pkg.productId === l.productId ? Number(pkg.containedUnits || 1) : null;
+    return l.containedUnits && l.containedUnits > 0 ? l.containedUnits : null;
+  };
   const qtyByProduct = /* @__PURE__ */ new Map();
   for (const l of lines) {
-    const pkg = l.packagingId ? pkgById.get(l.packagingId) : void 0;
-    const factor = l.containedUnits && l.containedUnits > 0 ? l.containedUnits : Number(pkg?.containedUnits || 1);
+    const factor = factorOf(l);
+    if (factor === null) return { error: "\u0627\u0644\u0639\u0628\u0648\u0629 \u0627\u0644\u0645\u062D\u062F\u062F\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0635\u0646\u0641", code: "INVALID_PACKAGING" };
     qtyByProduct.set(l.productId, (qtyByProduct.get(l.productId) ?? 0) + l.quantity * factor);
   }
   const enriched = [];
   for (const line of lines) {
-    if (!Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.unitPriceLyd) || line.unitPriceLyd < 0) {
-      return { error: "\u0643\u0645\u064A\u0629 \u0623\u0648 \u0633\u0639\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D \u0641\u064A \u0623\u062D\u062F \u0627\u0644\u0623\u0635\u0646\u0627\u0641" };
-    }
     const product = byId.get(line.productId);
     if (!product) return { error: `\u0627\u0644\u0645\u0646\u062A\u062C \u0631\u0642\u0645 ${line.productId} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0648\u0646` };
     const pkg = line.packagingId ? pkgById.get(line.packagingId) : void 0;
-    const factor = line.containedUnits && line.containedUnits > 0 ? line.containedUnits : Number(pkg?.containedUnits || 1);
+    const factor = factorOf(line) ?? 1;
+    if (!wholeUnitsOk(product.unit, line.quantity * factor)) {
+      return { error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0645\u0646 "${product.name}" \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0639\u062F\u062F\u0627\u064B \u0635\u062D\u064A\u062D\u0627\u064B \u0645\u0646 \u0627\u0644\u0648\u062D\u062F\u0627\u062A (${product.unit})`, code: "INVALID_QUANTITY" };
+    }
     const unitList = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
     const lineList = line.packagingId ? pkg && Number(pkg.salePriceLyd) > 0 ? Number(pkg.salePriceLyd) : round22(unitList * factor) : unitList;
     const baseMinSell = Number(product.minSellPriceLyd || 0);
@@ -65472,12 +65634,16 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
       res.status(400).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u0646\u0634\u0627\u0621 \u0641\u0627\u062A\u0648\u0631\u0629 \u0628\u062F\u0648\u0646 \u0623\u0635\u0646\u0627\u0641" });
       return;
     }
+    if (!rawItems.every((item) => item && typeof item === "object")) {
+      res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0623\u0635\u0646\u0627\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
+      return;
+    }
     const lines = rawItems.map((item) => ({
       productId: Number(item.productId ?? item.product_id ?? item.id),
       quantity: Number(item.quantity ?? item.qty ?? item.count ?? 1),
       unitPriceLyd: Number(item.unitPriceLyd ?? item.unit_price_lyd ?? item.unitPrice ?? item.unit_price ?? item.price ?? 0),
-      packagingId: item.packagingId ? Number(item.packagingId) : item.packaging_id ? Number(item.packaging_id) : void 0,
-      containedUnits: item.containedUnits ? Number(item.containedUnits) : item.contained_units ? Number(item.contained_units) : 1
+      packagingId: item.packagingId ? Number(item.packagingId) : item.packaging_id ? Number(item.packaging_id) : void 0
+      // containedUnits is still accepted but ignored: the packaging itself says how many base units it holds
     }));
     const paidLyd = Number(req.body.paidLyd ?? req.body.paid_lyd ?? req.body.paid ?? 0);
     const paymentMethod = String(req.body.paymentMethod ?? req.body.payment_method ?? req.body.payment ?? "CASH");
@@ -65507,8 +65673,18 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
       return;
     }
     const checked = checkedResult.lines;
-    let finalCustomerId = Number(req.body.customerId ?? req.body.customer_id ?? 0);
-    const [cust] = finalCustomerId ? await db.select().from(customersTable).where(eq(customersTable.id, finalCustomerId)) : [];
+    const rawCustomerId = req.body.customerId ?? req.body.customer_id;
+    const customerGiven = rawCustomerId !== void 0 && rawCustomerId !== null && rawCustomerId !== "" && Number(rawCustomerId) !== 0;
+    let finalCustomerId = Number(rawCustomerId ?? 0);
+    if (customerGiven && (!Number.isInteger(finalCustomerId) || finalCustomerId <= 0)) {
+      res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0639\u0645\u064A\u0644 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+      return;
+    }
+    const [cust] = customerGiven ? await db.select().from(customersTable).where(eq(customersTable.id, finalCustomerId)) : [];
+    if (customerGiven && !cust) {
+      res.status(404).json({ error: "\u0627\u0644\u0639\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", code: "CUSTOMER_NOT_FOUND" });
+      return;
+    }
     if (!cust) {
       const [general] = await db.select().from(customersTable).where(eq(customersTable.isGeneral, 1)).limit(1);
       if (!general) {
@@ -65519,6 +65695,18 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     }
     let activeSessionId = req.body.sessionId ? Number(req.body.sessionId) : null;
     let activeVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    const knownVaultIds = new Set((await db.select({ id: vaultsTable.id }).from(vaultsTable)).map((v) => v.id));
+    if (activeSessionId !== null) {
+      const [givenSession] = Number.isInteger(activeSessionId) ? await db.select({ id: posSessionsTable.id }).from(posSessionsTable).where(eq(posSessionsTable.id, activeSessionId)) : [];
+      if (!givenSession) {
+        res.status(400).json({ error: "\u0648\u0631\u062F\u064A\u0629 \u0646\u0642\u0637\u0629 \u0627\u0644\u0628\u064A\u0639 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_SESSION" });
+        return;
+      }
+    }
+    if (activeVaultId !== null && !knownVaultIds.has(activeVaultId)) {
+      res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+      return;
+    }
     if (!activeSessionId && !isProforma) {
       let session = null;
       if (req.user?.userId) {
@@ -65548,6 +65736,24 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
         referenceNumber: p.referenceNumber ? String(p.referenceNumber) : null,
         vaultId: p.vaultId ? Number(p.vaultId) : activeVaultId || 1
       })).filter((p) => p.amountLyd > 0);
+      if (paymentLines.some((p) => !knownVaultIds.has(p.vaultId))) {
+        res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u0627\u0644\u0645\u062D\u062F\u062F\u0629 \u0641\u064A \u0625\u062D\u062F\u0649 \u0637\u0631\u0642 \u0627\u0644\u062F\u0641\u0639 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+        return;
+      }
+      let excess = round22(paymentLines.reduce((s, p) => s + p.amountLyd, 0) - totalLyd);
+      if (excess > 5e-3) {
+        const giveBackOrder = [
+          ...paymentLines.filter((p) => isCashMethod(p.paymentMethod)).reverse(),
+          ...paymentLines.filter((p) => !isCashMethod(p.paymentMethod)).reverse()
+        ];
+        for (const p of giveBackOrder) {
+          if (excess <= 5e-3) break;
+          const cut = Math.min(p.amountLyd, excess);
+          p.amountLyd = round22(p.amountLyd - cut);
+          excess = round22(excess - cut);
+        }
+        paymentLines = paymentLines.filter((p) => p.amountLyd > 5e-3);
+      }
     }
     const effectivePaid = paymentLines.length > 0 ? round22(paymentLines.reduce((s, p) => s + p.amountLyd, 0)) : Math.max(0, Math.min(Number.isFinite(paidLyd) ? paidLyd : 0, totalLyd));
     const cappedPaid = Math.min(effectivePaid, totalLyd);
@@ -65576,7 +65782,11 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     const invoiceStatus = cappedPaid >= totalLyd ? "PAID" : cappedPaid > 0 ? "PARTIAL" : "UNPAID";
     const discountLyd = round22(discountOf(checked));
     const inputTaxLyd = req.body.taxLyd ?? req.body.tax_lyd;
-    const taxLyd = inputTaxLyd != null ? Number(inputTaxLyd) : 0;
+    const taxLyd = inputTaxLyd != null && inputTaxLyd !== "" ? Number(inputTaxLyd) : 0;
+    if (!Number.isFinite(taxLyd) || taxLyd < 0) {
+      res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0636\u0631\u064A\u0628\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
+      return;
+    }
     const dueDate = req.body.dueDate ?? req.body.due_date ?? null;
     const newInvoiceId = sql`(SELECT MAX(id) FROM invoices)`;
     const finalPaymentMethod = paymentLines.length > 1 ? "MULTI" : paymentLines.length === 1 ? paymentLines[0].paymentMethod : paymentMethod || "Cash";
@@ -65700,6 +65910,11 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
       warehouseName: targetWarehouseName
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create invoice error");
     res.status(500).json({ error: "Server error" });
   }
@@ -65766,6 +65981,21 @@ router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
       return;
     }
     const discountLyd = round22(discountOf(checked));
+    let convSessionId = null;
+    let convVaultId = req.body?.vaultId ? Number(req.body.vaultId) : null;
+    const [ownSession] = req.user?.userId ? await db.select().from(posSessionsTable).where(and(eq(posSessionsTable.status, "opened"), eq(posSessionsTable.cashierUserId, req.user.userId))).orderBy(desc(posSessionsTable.id)).limit(1) : [];
+    const [anySession] = ownSession ? [ownSession] : await db.select().from(posSessionsTable).where(eq(posSessionsTable.status, "opened")).orderBy(desc(posSessionsTable.id)).limit(1);
+    if (anySession) {
+      convSessionId = anySession.id;
+      if (!convVaultId) convVaultId = anySession.vaultId;
+    }
+    const payVaultId = convVaultId ?? 1;
+    const [payVault] = Number.isInteger(payVaultId) ? await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, payVaultId)) : [];
+    if (!payVault) {
+      res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+      return;
+    }
+    const payMethod = paymentMethod.toUpperCase();
     await db.batch([
       db.update(invoicesTable).set({
         type: "Standard",
@@ -65782,7 +66012,9 @@ router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
         createdBy: req.user?.username ?? "",
         discountLyd,
         dueDate: req.body?.dueDate ? String(req.body.dueDate) : quote.dueDate,
-        warehouseId: targetWarehouseId
+        warehouseId: targetWarehouseId,
+        sessionId: convSessionId,
+        vaultId: payVaultId
       }).where(eq(invoicesTable.id, id)),
       // Replace the quote lines with lines frozen at today's sale
       db.delete(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id)),
@@ -65800,7 +66032,28 @@ router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
           createdBy: req.user?.username,
           note: l.packagingId ? `\u062A\u062D\u0648\u064A\u0644 \u0639\u0631\u0636 \u0633\u0639\u0631 \u0628\u0639\u0628\u0648\u0629 (\u0645\u0639\u0627\u0645\u0644 ${factor})` : ""
         });
-      })
+      }),
+      ...cappedPaid > 0 ? [
+        db.insert(invoicePaymentsTable).values({
+          invoiceId: id,
+          paymentMethod: payMethod,
+          amountLyd: cappedPaid,
+          vaultId: payVaultId,
+          referenceNumber: null,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        }),
+        ...isCashMethod(payMethod) ? [
+          db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${cappedPaid}` }).where(eq(vaultsTable.id, payVaultId))
+        ] : [],
+        db.insert(invoicePaymentAllocationsTable).values({
+          paymentId: null,
+          invoiceId: id,
+          customerId: quote.customerId,
+          amountLyd: cappedPaid,
+          amountUsd: usdRate > 0 ? cappedPaid / usdRate : 0,
+          allocatedBy: "sale"
+        })
+      ] : []
     ]);
     await reconcileCustomerInvoices(quote.customerId);
     void logAudit({
@@ -65814,6 +66067,11 @@ router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
     });
     res.json({ success: true, id, totalLyd, paidLyd: cappedPaid, warehouseId: targetWarehouseId });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Convert quote error");
     res.status(500).json({ error: "Server error" });
   }
@@ -65947,33 +66205,20 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
     const items = await db.select().from(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id));
     const returnIds = (await db.select({ id: invoiceReturnsTable.id }).from(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id))).map((r) => r.id);
     const splitPayments = await db.select().from(invoicePaymentsTable).where(eq(invoicePaymentsTable.invoiceId, id));
-    const isCashMethod = (m) => {
-      const u = String(m || "").toUpperCase();
-      return u === "CASH" || u.includes("CASH") || u === "\u0646\u0642\u062F\u064A";
-    };
-    const cashReversalsByVault = /* @__PURE__ */ new Map();
-    let totalCashRemaining = 0;
-    if (inv.type !== "Proforma" && Number(inv.paidLyd) > 0) {
+    const vaultDeltas = /* @__PURE__ */ new Map();
+    const addVaultDelta = (vid, amt) => vaultDeltas.set(vid, round22((vaultDeltas.get(vid) ?? 0) + amt));
+    if (inv.type !== "Proforma") {
+      const refunded = Number(inv.refundedLyd || 0);
       if (splitPayments.length > 0) {
-        let budget = Number(inv.paidLyd);
         for (const sp of splitPayments) {
-          if (budget <= 5e-3) break;
-          if (!isCashMethod(sp.paymentMethod)) continue;
-          const revAmt = round22(Math.min(Number(sp.amountLyd || 0), budget));
-          if (revAmt > 0) {
-            const vid = Number(sp.vaultId || inv.vaultId || 1);
-            cashReversalsByVault.set(vid, round22((cashReversalsByVault.get(vid) ?? 0) + revAmt));
-            totalCashRemaining = round22(totalCashRemaining + revAmt);
-            budget = round22(budget - revAmt);
-          }
+          if (isCashMethod(sp.paymentMethod)) addVaultDelta(Number(sp.vaultId || inv.vaultId || 1), -Number(sp.amountLyd || 0));
         }
       } else if (isCashMethod(inv.paymentMethod)) {
-        const revAmt = round22(Number(inv.paidLyd));
-        const vid = Number(inv.vaultId || 1);
-        cashReversalsByVault.set(vid, revAmt);
-        totalCashRemaining = revAmt;
+        addVaultDelta(Number(inv.vaultId || 1), -(Number(inv.paidLyd || 0) + refunded));
       }
+      if (refunded > 5e-3) addVaultDelta(Number(inv.vaultId || 1), refunded);
     }
+    const totalCashRemaining = round22(-[...vaultDeltas.values()].reduce((s, d) => s + d, 0));
     const targetWarehouseId = Number(inv.warehouseId || 1);
     await db.batch([
       ...inv.type === "Proforma" ? [] : items.filter((item) => item.quantity - item.returnedQuantity > 0).flatMap((item) => {
@@ -65991,16 +66236,16 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
         });
       }),
       ...returnIds.length ? [db.delete(invoiceReturnItemsTable).where(inArray(invoiceReturnItemsTable.returnId, returnIds))] : [],
-      ...totalCashRemaining > 0 ? [
-        ...[...cashReversalsByVault.entries()].map(
-          ([vid, amt]) => db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${amt}` }).where(eq(vaultsTable.id, vid))
-        ),
+      ...[...vaultDeltas.entries()].filter(([, amt]) => Math.abs(amt) > 5e-3).map(
+        ([vid, amt]) => db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${amt}` }).where(eq(vaultsTable.id, vid))
+      ),
+      ...Math.abs(totalCashRemaining) > 5e-3 ? [
         db.insert(transactionsTable).values({
-          type: "CASH_OUT",
-          amount: totalCashRemaining,
+          type: totalCashRemaining > 0 ? "CASH_OUT" : "CASH_IN",
+          amount: Math.abs(totalCashRemaining),
           currency: "LYD",
-          amountLyd: totalCashRemaining,
-          amountUsd: Number(inv.exchangeRate) > 0 ? totalCashRemaining / Number(inv.exchangeRate) : 0,
+          amountLyd: Math.abs(totalCashRemaining),
+          amountUsd: Number(inv.exchangeRate) > 0 ? Math.abs(totalCashRemaining) / Number(inv.exchangeRate) : 0,
           exchangeRate: Number(inv.exchangeRate) || 7,
           description: `\u0625\u0644\u063A\u0627\u0621 \u0648\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0645\u0628\u064A\u0639\u0627\u062A \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u062D\u0630\u0648\u0641\u0629 #${id}`
         })
@@ -66025,6 +66270,11 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
     });
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Delete invoice error");
     res.status(500).json({ error: "Server error" });
   }
@@ -66065,8 +66315,23 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
       res.status(400).json({ error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0643\u0645\u064A\u0627\u062A \u0642\u0627\u0628\u0644\u0629 \u0644\u0644\u0625\u0631\u062C\u0627\u0639" });
       return;
     }
+    const unitRows = await db.select({ id: productsTable.id, name: productsTable.name, unit: productsTable.unit }).from(productsTable).where(inArray(productsTable.id, [...new Set(lines.map((l) => l.item.productId))]));
+    const unitById = new Map(unitRows.map((p) => [p.id, p]));
+    for (const l of lines) {
+      const factor = l.item.containedUnits && Number(l.item.containedUnits) > 0 ? Number(l.item.containedUnits) : 1;
+      const closesLine = Math.abs(l.qty - (l.item.quantity - l.item.returnedQuantity)) < 1e-9;
+      const p = unitById.get(l.item.productId);
+      if (!closesLine && !wholeUnitsOk(p?.unit, l.qty * factor)) {
+        res.status(400).json({ error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639\u0629 \u0645\u0646 "${p?.name ?? "\u0627\u0644\u0635\u0646\u0641"}" \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0639\u062F\u062F\u0627\u064B \u0635\u062D\u064A\u062D\u0627\u064B \u0645\u0646 \u0627\u0644\u0648\u062D\u062F\u0627\u062A`, code: "INVALID_QUANTITY" });
+        return;
+      }
+    }
     const rate = Number(invoice.exchangeRate) > 0 ? Number(invoice.exchangeRate) : 7;
-    const valueLyd = round22(lines.reduce((s, l) => s + l.qty * l.item.unitPriceLyd, 0));
+    const returningNow = new Map(lines.map((l) => [l.item.id, l.qty]));
+    const emptiesInvoice = invItems.every((it) => it.quantity - it.returnedQuantity - (returningNow.get(it.id) ?? 0) <= 1e-9);
+    const netLeft = round22(Math.max(0, Number(invoice.totalLyd)));
+    const linesValueLyd = round22(lines.reduce((s, l) => s + l.qty * l.item.unitPriceLyd, 0));
+    const valueLyd = emptiesInvoice ? netLeft : Math.min(linesValueLyd, netLeft);
     const valueUsd = lines.reduce((s, l) => s + l.qty * (Number(l.item.unitPriceUsd) || l.item.unitPriceLyd / rate), 0);
     const costLyd = lines.reduce((s, l) => s + l.qty * l.item.unitCostLyd, 0);
     const costUsd = lines.reduce((s, l) => s + l.qty * (Number(l.item.unitCostUsd) || l.item.unitCostLyd / rate), 0);
@@ -66146,6 +66411,11 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
     });
     res.json({ success: true, refundedLyd: cashRefundLyd, returnedValueLyd: valueLyd });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Return invoice items error");
     res.status(500).json({ error: "Server error" });
   }
@@ -66210,6 +66480,10 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       res.status(400).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u0646\u0634\u0627\u0621 \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0628\u062F\u0648\u0646 \u0623\u0635\u0646\u0627\u0641" });
       return;
     }
+    if (!rawItems.every((i) => i && typeof i === "object")) {
+      res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0623\u0635\u0646\u0627\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
+      return;
+    }
     const supplierId = req.body.supplierId ?? req.body.supplier_id;
     const paidLyd = req.body.paidLyd ?? req.body.paid_lyd;
     const paidUsd = req.body.paidUsd ?? req.body.paid_usd;
@@ -66238,7 +66512,7 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       };
     });
     for (const item of processedItems) {
-      if (!Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitCostLyd) || item.unitCostLyd < 0) {
+      if (!Number.isInteger(item.productId) || item.productId <= 0 || !Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitCostLyd) || item.unitCostLyd < 0) {
         res.status(400).json({ error: "\u0643\u0645\u064A\u0629 \u0623\u0648 \u062A\u0643\u0644\u0641\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0623\u062D\u062F \u0627\u0644\u0623\u0635\u0646\u0627\u0641" });
         return;
       }
@@ -66248,8 +66522,17 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
         return;
       }
     }
+    const supplierGiven = supplierId !== void 0 && supplierId !== null && supplierId !== "" && Number(supplierId) !== 0;
     let finalSupplierId = Number(supplierId || 1);
+    if (supplierGiven && (!Number.isInteger(finalSupplierId) || finalSupplierId <= 0)) {
+      res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+      return;
+    }
     const [sup] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, finalSupplierId));
+    if (!sup && supplierGiven) {
+      res.status(404).json({ error: "\u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", code: "SUPPLIER_NOT_FOUND" });
+      return;
+    }
     if (!sup) {
       const [firstSup] = await db.select().from(suppliersTable).limit(1);
       if (firstSup) {
@@ -66263,7 +66546,23 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       }
     }
     let finalPaidLyd = paidLyd !== void 0 ? Number(paidLyd) : paidUsd !== void 0 ? Number(paidUsd) * usdRate : 0;
+    if (!Number.isFinite(finalPaidLyd) || finalPaidLyd < 0) {
+      res.status(400).json({ error: "\u0627\u0644\u0645\u0628\u0644\u063A \u0627\u0644\u0645\u062F\u0641\u0648\u0639 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+      return;
+    }
     let finalPaidUsd = paidUsd !== void 0 ? Number(paidUsd) : usdRate > 0 ? finalPaidLyd / usdRate : 0;
+    if (!Number.isFinite(finalPaidUsd)) finalPaidUsd = usdRate > 0 ? finalPaidLyd / usdRate : 0;
+    const taxLyd = Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0);
+    if (!Number.isFinite(taxLyd) || taxLyd < 0) {
+      res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0636\u0631\u064A\u0628\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
+      return;
+    }
+    const cashPaidLyd = finalPaidLyd;
+    const overpaidLyd = Math.max(0, Math.round((cashPaidLyd - calculatedTotalLyd) * 100) / 100);
+    if (overpaidLyd > 0) {
+      finalPaidLyd = calculatedTotalLyd;
+      finalPaidUsd = usdRate > 0 ? calculatedTotalLyd / usdRate : 0;
+    }
     const [supplierRow] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, finalSupplierId));
     const creditUsedLyd = Math.max(
       0,
@@ -66273,11 +66572,57 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       finalPaidLyd += creditUsedLyd;
       finalPaidUsd += usdRate > 0 ? creditUsedLyd / usdRate : 0;
     }
-    const actualCashPaidLyd = Math.max(0, finalPaidLyd - creditUsedLyd);
+    const actualCashPaidLyd = cashPaidLyd;
     let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (chosenVaultId !== null) {
+      const [vault] = Number.isInteger(chosenVaultId) ? await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, chosenVaultId)) : [];
+      if (!vault) {
+        res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+        return;
+      }
+    }
     if (actualCashPaidLyd > 0 && !chosenVaultId) {
       const defVault = await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.isDefault, 1)).limit(1);
       chosenVaultId = defVault.length ? defVault[0].id : 1;
+    }
+    const overpayOps = [];
+    if (overpaidLyd > 0) {
+      const older = await db.select({ id: purchasesTable.id, totalLyd: purchasesTable.totalLyd, paidLyd: purchasesTable.paidLyd, exchangeRate: purchasesTable.exchangeRate }).from(purchasesTable).where(eq(purchasesTable.supplierId, finalSupplierId)).orderBy(purchasesTable.createdAt);
+      overpayOps.push(
+        db.insert(supplierPaymentsTable).values({
+          supplierId: finalSupplierId,
+          amountLyd: overpaidLyd,
+          amountUsd: usdRate > 0 ? overpaidLyd / usdRate : 0,
+          paymentMethod: "Cash",
+          description: sql`'زيادة مدفوعة مع فاتورة الشراء #' || (SELECT MAX(id) FROM purchases)`,
+          vaultId: chosenVaultId
+        })
+      );
+      let left = overpaidLyd;
+      for (const p of older) {
+        if (left <= 5e-3) break;
+        const unpaid = Number(p.totalLyd) - Number(p.paidLyd);
+        if (unpaid <= 5e-3) continue;
+        const toApply = Math.round(Math.min(left, unpaid) * 100) / 100;
+        const rate = Number(p.exchangeRate) || 7;
+        overpayOps.push(
+          db.update(purchasesTable).set({ paidLyd: sql`${purchasesTable.paidLyd} + ${toApply}`, paidUsd: sql`(${purchasesTable.paidLyd} + ${toApply}) / ${rate}` }).where(eq(purchasesTable.id, p.id)),
+          db.insert(purchasePaymentAllocationsTable).values({
+            paymentId: sql`(SELECT MAX(id) FROM supplier_payments)`,
+            purchaseId: p.id,
+            supplierId: finalSupplierId,
+            amountLyd: toApply,
+            amountUsd: toApply / rate,
+            allocatedBy: "fifo"
+          })
+        );
+        left = Math.round((left - toApply) * 100) / 100;
+      }
+      if (left > 5e-3) {
+        overpayOps.push(
+          db.update(suppliersTable).set({ creditLyd: sql`${suppliersTable.creditLyd} + ${left}` }).where(eq(suppliersTable.id, finalSupplierId))
+        );
+      }
     }
     const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
     if ("error" in whResolved) {
@@ -66296,7 +66641,7 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
         paidUsd: finalPaidUsd,
         paidLyd: finalPaidLyd,
         exchangeRate: usdRate,
-        taxLyd: Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0),
+        taxLyd,
         vaultId: chosenVaultId,
         warehouseId: targetWarehouseId
       }).returning(),
@@ -66350,16 +66695,17 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
           description: `\u062F\u0641\u0639\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0646\u0642\u062F\u064A\u0629 \u0641\u0648\u0631\u064A\u0629 \u2014 \u0644\u0644\u0645\u0648\u0631\u062F #${finalSupplierId}`
         })
       ] : [],
-      ...actualCashPaidLyd > 0 ? [
+      ...actualCashPaidLyd - overpaidLyd > 5e-3 ? [
         db.insert(purchasePaymentAllocationsTable).values({
           paymentId: null,
           purchaseId: newPurchaseId,
           supplierId: finalSupplierId,
-          amountLyd: actualCashPaidLyd,
-          amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
+          amountLyd: actualCashPaidLyd - overpaidLyd,
+          amountUsd: usdRate > 0 ? (actualCashPaidLyd - overpaidLyd) / usdRate : 0,
           allocatedBy: "purchase_creation"
         })
       ] : [],
+      ...overpayOps,
       ...creditUsedLyd > 0 ? [
         db.insert(purchasePaymentAllocationsTable).values({
           paymentId: null,
@@ -66416,6 +66762,11 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
       warehouseName: targetWarehouseName
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create purchase error");
     res.status(500).json({ error: "Server error" });
   }
@@ -66498,6 +66849,26 @@ router8.delete("/purchases/:id", requireAuth, requirePermission("purchases", "ca
     }
     const items = await db.select().from(purchaseItemsTable).where(eq(purchaseItemsTable.purchaseId, id));
     const returnIds = (await db.select({ id: purchaseReturnsTable.id }).from(purchaseReturnsTable).where(eq(purchaseReturnsTable.purchaseId, id))).map((r) => r.id);
+    const [landed] = await db.select({ id: purchaseLandedCostsTable.id }).from(purchaseLandedCostsTable).where(eq(purchaseLandedCostsTable.purchaseId, id)).limit(1);
+    if (landed) {
+      res.status(409).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062D\u0630\u0641 \u0641\u0627\u062A\u0648\u0631\u0629 \u0634\u0631\u0627\u0621 \u0648\u064F\u0632\u0651\u0639\u062A \u0639\u0644\u064A\u0647\u0627 \u062A\u0643\u0627\u0644\u064A\u0641 \u0634\u062D\u0646 \u0623\u0648 \u062C\u0645\u0627\u0631\u0643", code: "PURCHASE_HAS_LANDED_COSTS" });
+      return;
+    }
+    const allocs = await db.select().from(purchasePaymentAllocationsTable).where(eq(purchasePaymentAllocationsTable.purchaseId, id));
+    const paidNow = Number(purchase.paidLyd) || 0;
+    const cashAtCreation = allocs.length === 0 ? paidNow : allocs.filter((a) => a.allocatedBy === "purchase_creation").reduce((s, a) => s + Number(a.amountLyd || 0), 0);
+    const cashBack = Math.round(cashAtCreation * 100) / 100;
+    const creditDelta = Math.round((paidNow - cashAtCreation) * 100) / 100;
+    if (creditDelta < 0) {
+      const [sup] = await db.select({ creditLyd: suppliersTable.creditLyd }).from(suppliersTable).where(eq(suppliersTable.id, purchase.supplierId));
+      if (Number(sup?.creditLyd ?? 0) + creditDelta < -5e-3) {
+        res.status(409).json({
+          error: "\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u0648\u0631\u062F \u0627\u0644\u0646\u0627\u062A\u062C \u0639\u0646 \u0645\u0631\u062A\u062C\u0639\u0627\u062A \u0647\u0630\u0647 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0627\u0633\u062A\u064F\u062E\u062F\u0645 \u0641\u064A \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0644\u0627\u062D\u0642\u0629\u060C \u0644\u0627 \u064A\u0645\u0643\u0646 \u062D\u0630\u0641\u0647\u0627",
+          code: "PURCHASE_CREDIT_SPENT"
+        });
+        return;
+      }
+    }
     const targetWarehouseId = Number(purchase.warehouseId || 1);
     await db.batch([
       // Goods already returned to the supplier are not in stock any more
@@ -66513,17 +66884,20 @@ router8.delete("/purchases/:id", requireAuth, requirePermission("purchases", "ca
         })
       ),
       ...returnIds.length ? [db.delete(purchaseReturnItemsTable).where(inArray(purchaseReturnItemsTable.returnId, returnIds))] : [],
-      ...Number(purchase.paidLyd) > 0 ? [
-        db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${Number(purchase.paidLyd)}` }).where(eq(vaultsTable.id, purchase.vaultId || 1)),
+      ...cashBack > 0 ? [
+        db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${cashBack}` }).where(eq(vaultsTable.id, purchase.vaultId || 1)),
         db.insert(transactionsTable).values({
           type: "CASH_IN",
-          amount: Number(purchase.paidLyd),
+          amount: cashBack,
           currency: "LYD",
-          amountLyd: Number(purchase.paidLyd),
-          amountUsd: Number(purchase.exchangeRate) > 0 ? Number(purchase.paidLyd) / Number(purchase.exchangeRate) : 0,
+          amountLyd: cashBack,
+          amountUsd: Number(purchase.exchangeRate) > 0 ? cashBack / Number(purchase.exchangeRate) : 0,
           exchangeRate: Number(purchase.exchangeRate) || 7,
           description: `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0646\u0642\u062F\u064A \u0644\u062D\u0630\u0641 \u0641\u0627\u062A\u0648\u0631\u0629 \u0634\u0631\u0627\u0621 #${id}`
         })
+      ] : [],
+      ...Math.abs(creditDelta) > 5e-3 ? [
+        db.update(suppliersTable).set({ creditLyd: sql`MAX(0, ${suppliersTable.creditLyd} + ${creditDelta})` }).where(eq(suppliersTable.id, purchase.supplierId))
       ] : [],
       db.delete(purchasePaymentAllocationsTable).where(eq(purchasePaymentAllocationsTable.purchaseId, id)),
       db.delete(purchaseReturnsTable).where(eq(purchaseReturnsTable.purchaseId, id)),
@@ -66546,6 +66920,11 @@ router8.delete("/purchases/:id", requireAuth, requirePermission("purchases", "ca
     });
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Delete purchase error");
     res.status(500).json({ error: "Server error" });
   }
@@ -66592,7 +66971,12 @@ router8.post("/purchases/:id/returns", requireAuth, requirePermission("purchases
       return;
     }
     const rate = Number(purchase.exchangeRate) > 0 ? Number(purchase.exchangeRate) : 7;
-    const costLyd = (i) => Number(i.unitCostLyd || i.unitCost || 0);
+    const landedLines = await db.select({ purchaseItemId: purchaseLandedCostLinesTable.purchaseItemId, previousUnitCostLyd: purchaseLandedCostLinesTable.previousUnitCostLyd }).from(purchaseLandedCostLinesTable).where(inArray(purchaseLandedCostLinesTable.purchaseItemId, items.length ? items.map((i) => i.id) : [0])).orderBy(asc(purchaseLandedCostLinesTable.id));
+    const supplierUnitCost = /* @__PURE__ */ new Map();
+    for (const l of landedLines) {
+      if (!supplierUnitCost.has(l.purchaseItemId)) supplierUnitCost.set(l.purchaseItemId, Number(l.previousUnitCostLyd || 0));
+    }
+    const costLyd = (i) => supplierUnitCost.get(i.id) ?? Number(i.unitCostLyd || i.unitCost || 0);
     const costUsd = (i) => Number(i.unitCostUsd || costLyd(i) / rate);
     const valueLyd = Math.round(lines.reduce((s, l) => s + l.qty * costLyd(l.item), 0) * 100) / 100;
     const valueUsd = lines.reduce((s, l) => s + l.qty * costUsd(l.item), 0);
@@ -66655,6 +67039,11 @@ router8.post("/purchases/:id/returns", requireAuth, requirePermission("purchases
     });
     res.json({ success: true, valueLyd, creditLyd, newTotalLyd: newTotal });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Purchase return error");
     res.status(500).json({ error: "Server error" });
   }
@@ -66822,10 +67211,21 @@ router9.post("/finance/expenses", requireAuth, requirePermission("finance", "reg
       return;
     }
     const amt = Number(req.body.amountLyd ?? req.body.amount ?? req.body.amount_lyd ?? req.body.cost ?? 0);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > MAX_AMOUNT) {
+      res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0645\u0635\u0631\u0648\u0641 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629", code: "INVALID_AMOUNT" });
+      return;
+    }
     const cat = String(req.body.category || req.body.categoryName || "\u0639\u0627\u0645");
     const currentRate = req.body.exchangeRate && Number(req.body.exchangeRate) > 0 ? Number(req.body.exchangeRate) : await getCurrentRate();
     const amountUsd = req.body.amountUsd !== void 0 && Number(req.body.amountUsd) > 0 ? Number(req.body.amountUsd) : currentRate > 0 ? round22(amt / currentRate) : 0;
     let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (chosenVaultId) {
+      const vRes = Number.isInteger(chosenVaultId) ? await sqliteClient.execute({ sql: "SELECT id FROM vaults WHERE id = ?", args: [chosenVaultId] }) : { rows: [] };
+      if (!vRes.rows.length) {
+        res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+        return;
+      }
+    }
     if (!chosenVaultId) {
       const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
       chosenVaultId = defRes.rows.length ? Number(defRes.rows[0].id) : 1;
@@ -66862,6 +67262,11 @@ router9.post("/finance/expenses", requireAuth, requirePermission("finance", "reg
     });
     res.status(201).json(formatExpense(expense));
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create expense error");
     res.status(500).json({ error: "Server error" });
   }
@@ -66888,11 +67293,17 @@ router9.delete(
         res.status(400).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062D\u0630\u0641 \u0645\u0635\u0631\u0648\u0641 \u0627\u0644\u0631\u0627\u062A\u0628 \u0645\u0628\u0627\u0634\u0631\u0629\u060C \u064A\u0631\u062C\u0649 \u0625\u0644\u063A\u0627\u0621 \u0635\u0631\u0641 \u0627\u0644\u0631\u0627\u062A\u0628 \u0645\u0646 \u0634\u0627\u0634\u0629 \u0627\u0644\u0645\u0631\u062A\u0628\u0627\u062A" });
         return;
       }
+      const linkedScrap = await sqliteClient.execute({ sql: "SELECT id FROM stock_scraps WHERE expense_id = ?", args: [id] });
+      if (linkedScrap.rows.length > 0 && exp.category === "\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641") {
+        res.status(409).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062D\u0630\u0641 \u062E\u0633\u0627\u0631\u0629 \u0627\u0644\u0625\u062A\u0644\u0627\u0641 \u0645\u0628\u0627\u0634\u0631\u0629\u060C \u0641\u0647\u064A \u0645\u0631\u062A\u0628\u0637\u0629 \u0628\u0633\u062C\u0644 \u0625\u062A\u0644\u0627\u0641 \u0627\u0644\u0645\u062E\u0632\u0648\u0646", code: "EXPENSE_LINKED_TO_SCRAP" });
+        return;
+      }
       const expAmt = Number(exp.amount_lyd || 0);
-      const expVaultId = exp.vault_id ? Number(exp.vault_id) : 1;
+      const expVaultId = exp.vault_id ? Number(exp.vault_id) : null;
       const rate = Number(exp.exchange_rate || 7);
       const expAmtUsd = rate > 0 ? round22(expAmt / rate) : 0;
       const batchStmts = [
+        { sql: "UPDATE stock_scraps SET expense_id = NULL WHERE expense_id = ?", args: [id] },
         { sql: "DELETE FROM expenses WHERE id = ?", args: [id] }
       ];
       if (expAmt > 0 && expVaultId) {
@@ -66913,11 +67324,16 @@ router9.delete(
         action: "expense_deleted",
         entityType: "expense",
         entityId: id,
-        description: `\u062D\u0630\u0641 \u0645\u0635\u0631\u0648\u0641: "${exp?.description ?? `#${id}`}" \u2014 ${expAmt.toLocaleString("ar-LY")} \u062F.\u0644 (\u062A\u0645 \u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0627\u0644\u0645\u0628\u0644\u063A \u0644\u0644\u062E\u0632\u064A\u0646\u0629)`,
+        description: `\u062D\u0630\u0641 \u0645\u0635\u0631\u0648\u0641: "${exp?.description ?? `#${id}`}" \u2014 ${expAmt.toLocaleString("ar-LY")} \u062F.\u0644${expVaultId ? " (\u062A\u0645 \u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0627\u0644\u0645\u0628\u0644\u063A \u0644\u0644\u062E\u0632\u064A\u0646\u0629)" : ""}`,
         metadata: { amountLyd: expAmt, category: exp?.category, vaultId: expVaultId }
       });
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Delete expense error");
       res.status(500).json({ error: "Server error" });
     }
@@ -66944,7 +67360,11 @@ router9.post("/finance/transactions", requireAuth, requirePermission("finance", 
     const type = rawType.includes("OUT") || rawType.includes("EXPENSE") || rawType.includes("WITHDRAW") ? "OUT" : "IN";
     const currency = String(req.body.currency || "LYD").toUpperCase() === "USD" ? "USD" : "LYD";
     const amount = Number(req.body.amount ?? req.body.amountLyd ?? req.body.amountUsd ?? 0);
-    const description = req.body.description ?? null;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
+      res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u062D\u0631\u0643\u0629 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629", code: "INVALID_AMOUNT" });
+      return;
+    }
+    const description = req.body.description == null ? null : String(req.body.description);
     const [setting] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const usdRate = Number(req.body?.exchangeRate || setting?.usd_exchange_rate || 7);
     const isUsd = currency === "USD";
@@ -66962,6 +67382,11 @@ router9.post("/finance/transactions", requireAuth, requirePermission("finance", 
     }).returning();
     res.status(201).json({ ...tx, createdAt: safeIsoString(tx.createdAt) });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create transaction error");
     res.status(500).json({ error: "Server error" });
   }
@@ -68062,6 +68487,10 @@ router9.get(
   async (req, res) => {
     try {
       const customerId = Number(req.params.customerId);
+      if (!Number.isInteger(customerId)) {
+        res.status(400).json({ error: "Invalid id" });
+        return;
+      }
       const invoices = await query(
         `
       SELECT i.id, i.total_lyd, i.paid_lyd,
@@ -68121,6 +68550,11 @@ router9.get(
       processed.reverse();
       res.json({ invoices: processed });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Customer invoices error");
       res.status(500).json({ error: "Server error" });
     }
@@ -68445,6 +68879,10 @@ router9.post("/finance/vaults", requireAuth, requirePermission("finance", "can_m
     const type = String(req.body.type || "MAIN_VAULT");
     const currency = String(req.body.currency || "LYD");
     const initialBalance = Number(req.body.balance || 0);
+    if (!Number.isFinite(initialBalance) || Math.abs(initialBalance) > MAX_AMOUNT) {
+      res.status(400).json({ error: "\u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A \u063A\u064A\u0631 \u0635\u062D\u064A\u062D", code: "INVALID_AMOUNT" });
+      return;
+    }
     const notes = String(req.body.notes || "");
     const insertRes = await sqliteClient.execute({
       sql: "INSERT INTO vaults (name, type, currency, balance, is_default, notes) VALUES (?, ?, ?, ?, 0, ?) RETURNING *",
@@ -68461,6 +68899,11 @@ router9.post("/finance/vaults", requireAuth, requirePermission("finance", "can_m
     });
     res.status(201).json(created);
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create vault error");
     res.status(500).json({ error: "Server error" });
   }
@@ -68471,16 +68914,37 @@ router9.post("/finance/vaults/transfer", requireAuth, requirePermission("finance
     const toId = Number(req.body.toVaultId);
     const amount = Number(req.body.amount || 0);
     const notes = String(req.body.notes || "").trim();
-    const currency = String(req.body.currency || "LYD");
+    const currency = String(req.body.currency || "LYD").toUpperCase();
     if (!fromId || !toId || fromId === toId) {
       res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u062E\u0632\u064A\u0646\u062A\u064A\u0646 \u0645\u062E\u062A\u0644\u0641\u062A\u064A\u0646 \u0644\u0644\u062A\u062D\u0648\u064A\u0644" });
       return;
     }
-    if (isNaN(amount) || amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
       res.status(400).json({ error: "\u0645\u0628\u0644\u063A \u0627\u0644\u062A\u062D\u0648\u064A\u0644 \u064A\u062C\u0628 \u0623\u0646 \u064A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631" });
       return;
     }
-    const currentRate = await getCurrentRate();
+    const vaultRows = Number.isInteger(fromId) && Number.isInteger(toId) ? (await sqliteClient.execute({ sql: "SELECT id, currency FROM vaults WHERE id IN (?, ?)", args: [fromId, toId] })).rows : [];
+    const fromVault = vaultRows.find((v) => Number(v.id) === fromId);
+    const toVault = vaultRows.find((v) => Number(v.id) === toId);
+    if (!fromVault || !toVault) {
+      res.status(404).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "VAULT_NOT_FOUND" });
+      return;
+    }
+    const bodyRate = Number(req.body.exchangeRate);
+    const currentRate = Number.isFinite(bodyRate) && bodyRate > 0 ? bodyRate : await getCurrentRate();
+    const inVaultCurrency = (vaultCurrency) => {
+      const vc = String(vaultCurrency || "LYD").toUpperCase();
+      if (vc === currency) return amount;
+      if (currency === "LYD" && vc === "USD") return currentRate > 0 ? round22(amount / currentRate) : NaN;
+      if (currency === "USD" && vc === "LYD") return round22(amount * currentRate);
+      return NaN;
+    };
+    const fromAmount = inVaultCurrency(fromVault.currency);
+    const toAmount = inVaultCurrency(toVault.currency);
+    if (!(fromAmount > 0) || !(toAmount > 0)) {
+      res.status(400).json({ error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0627\u0644\u062A\u062D\u0648\u064A\u0644 \u0628\u064A\u0646 \u0647\u0627\u062A\u064A\u0646 \u0627\u0644\u0639\u0645\u0644\u062A\u064A\u0646", code: "CURRENCY_MISMATCH" });
+      return;
+    }
     const transferNum = `TRF-${Date.now().toString().slice(-6)}`;
     const createdBy = req.user?.username ?? "admin";
     const nowIso = (/* @__PURE__ */ new Date()).toISOString();
@@ -68488,11 +68952,11 @@ router9.post("/finance/vaults/transfer", requireAuth, requirePermission("finance
       [
         {
           sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
-          args: [amount, fromId]
+          args: [fromAmount, fromId]
         },
         {
           sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
-          args: [amount, toId]
+          args: [toAmount, toId]
         },
         {
           sql: `INSERT INTO vault_transfers (transfer_number, from_vault_id, to_vault_id, amount, currency, exchange_rate, notes, created_by, created_at)
@@ -68508,10 +68972,15 @@ router9.post("/finance/vaults/transfer", requireAuth, requirePermission("finance
       action: "vault_transfer",
       entityType: "vault_transfer",
       description: `\u062A\u062D\u0648\u064A\u0644 \u0633\u064A\u0648\u0644\u0629: ${amount.toLocaleString("ar-LY")} ${currency} \u0645\u0646 \u062E\u0632\u0627\u0646\u0629 #${fromId} \u0625\u0644\u0649 \u062E\u0632\u0627\u0646\u0629 #${toId} \u2014 \u0625\u064A\u0635\u0627\u0644: ${transferNum}`,
-      metadata: { fromId, toId, amount, currency, transferNum, notes }
+      metadata: { fromId, toId, amount, currency, fromAmount, toAmount, exchangeRate: currentRate, transferNum, notes }
     });
-    res.status(201).json({ success: true, transferNumber: transferNum });
+    res.status(201).json({ success: true, transferNumber: transferNum, fromAmount, toAmount });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Vault transfer error");
     res.status(500).json({ error: "Server error" });
   }
@@ -68590,12 +69059,23 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
                COALESCE(SUM(amount_usd), 0) AS total_tx_in_usd
         FROM transactions
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
-          AND (type = 'IN' OR type = 'CASH_IN' OR type = '\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631' OR type = 'INCOME')
+          AND (type = 'IN' OR type = '\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631' OR type = 'INCOME')
       `,
       args: [startDate, endDate]
     });
-    const txInLyd = Number(txInRes.rows[0]?.total_tx_in || 0);
-    const txInUsd = Number(txInRes.rows[0]?.total_tx_in_usd || 0);
+    const posMovesRes = await sqliteClient.execute({
+      sql: `
+        SELECT COALESCE(SUM(CASE WHEN type = 'IN' THEN amount_lyd ELSE 0 END), 0) AS cash_in,
+               COALESCE(SUM(CASE WHEN type = 'OUT' THEN amount_lyd ELSE 0 END), 0) AS cash_out
+        FROM pos_cash_moves
+        WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+      `,
+      args: [startDate, endDate]
+    });
+    const posCashInLyd = Number(posMovesRes.rows[0]?.cash_in || 0);
+    const posCashOutLyd = Number(posMovesRes.rows[0]?.cash_out || 0);
+    const txInLyd = Number(txInRes.rows[0]?.total_tx_in || 0) + posCashInLyd;
+    const txInUsd = Number(txInRes.rows[0]?.total_tx_in_usd || 0) + (usdRate > 0 ? posCashInLyd / usdRate : 0);
     const nonCashRes = await sqliteClient.execute({
       sql: `
         SELECT payment_method,
@@ -68624,6 +69104,7 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
                COALESCE(SUM(case when amount_usd > 0 then amount_usd when exchange_rate > 0 then amount_lyd / exchange_rate else 0 end), 0) AS total_expenses_usd
         FROM expenses
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+          AND COALESCE(category, '') != '\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641' -- scrap losses are stock written off, not cash paid
       `,
       args: [startDate, endDate]
     });
@@ -68676,11 +69157,22 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
         payQueues.set(sid, Math.max(0, avail - applied));
       }
     }
+    const creationCash = /* @__PURE__ */ new Map();
+    if (purchasesInRange.length > 0) {
+      const allocRows = (await sqliteClient.execute({
+        sql: `SELECT purchase_id, COALESCE(SUM(CASE WHEN allocated_by = 'purchase_creation' THEN amount_lyd ELSE 0 END), 0) AS cash
+              FROM purchase_payment_allocations
+              WHERE purchase_id IN (${purchasesInRange.map(() => "?").join(",")})
+              GROUP BY purchase_id`,
+        args: purchasesInRange.map((p) => Number(p.id))
+      })).rows;
+      for (const r of allocRows) creationCash.set(Number(r.purchase_id), Number(r.cash || 0));
+    }
     let initialPurchasesPaidLyd = 0;
     let initialPurchasesPaidUsd = 0;
     for (const p of purchasesInRange) {
       const allocated = suppAllocMap.get(Number(p.id)) ?? 0;
-      const initialPaid = Math.max(0, Number(p.paid_lyd || 0) - allocated);
+      const initialPaid = creationCash.has(Number(p.id)) ? creationCash.get(Number(p.id)) : Math.max(0, Number(p.paid_lyd || 0) - allocated);
       const rate = Number(p.exchange_rate) || usdRate || 7;
       initialPurchasesPaidLyd += initialPaid;
       initialPurchasesPaidUsd += rate > 0 ? initialPaid / rate : 0;
@@ -68691,12 +69183,33 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
                COALESCE(SUM(amount_usd), 0) AS total_tx_out_usd
         FROM transactions
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
-          AND (type = 'OUT' OR type = 'CASH_OUT' OR type = '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631' OR type = 'EXPENSE')
+          AND (type = 'OUT' OR type = '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631' OR type = 'EXPENSE')
       `,
       args: [startDate, endDate]
     });
-    const txOutLyd = Number(txOutRes.rows[0]?.total_tx_out || 0);
-    const txOutUsd = Number(txOutRes.rows[0]?.total_tx_out_usd || 0);
+    const advancesRes = await sqliteClient.execute({
+      sql: `
+        SELECT COALESCE(SUM(amount_lyd), 0) AS total
+        FROM salary_advances
+        WHERE type = 'advance' AND vault_id IS NOT NULL
+          AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+      `,
+      args: [startDate, endDate]
+    });
+    const landedRes = await sqliteClient.execute({
+      sql: `
+        SELECT COALESCE(SUM(amount_lyd), 0) AS total
+        FROM purchase_landed_costs
+        WHERE vault_id IS NOT NULL
+          AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+      `,
+      args: [startDate, endDate]
+    });
+    const salaryAdvancesLyd = Number(advancesRes.rows[0]?.total || 0);
+    const landedCostsPaidLyd = Number(landedRes.rows[0]?.total || 0);
+    const otherCashOutLyd = posCashOutLyd + salaryAdvancesLyd + landedCostsPaidLyd;
+    const txOutLyd = Number(txOutRes.rows[0]?.total_tx_out || 0) + otherCashOutLyd;
+    const txOutUsd = Number(txOutRes.rows[0]?.total_tx_out_usd || 0) + (usdRate > 0 ? otherCashOutLyd / usdRate : 0);
     const purchasesPaidLyd = round22(initialPurchasesPaidLyd);
     const purchasesPaidUsd = round22(initialPurchasesPaidUsd);
     const totalOutflowLyd = round22(expensesLyd + purchasesPaidLyd + suppPayLyd + txOutLyd + cashRefundsLyd);
@@ -68722,6 +69235,7 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
         debtCashUsd: round22(debtCashUsd),
         txInLyd: round22(txInLyd),
         txInUsd: round22(txInUsd),
+        posCashInLyd: round22(posCashInLyd),
         totalInflowLyd,
         totalInflowsLyd: totalInflowLyd,
         totalInflowUsd,
@@ -68738,6 +69252,9 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
         suppPayUsd: round22(suppPayUsd),
         txOutLyd: round22(txOutLyd),
         txOutUsd: round22(txOutUsd),
+        posCashOutLyd: round22(posCashOutLyd),
+        salaryAdvancesLyd: round22(salaryAdvancesLyd),
+        landedCostsPaidLyd: round22(landedCostsPaidLyd),
         totalOutflowLyd,
         totalOutflowsLyd: totalOutflowLyd,
         totalOutflowUsd,
@@ -68748,6 +69265,11 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
       electronicCollections: nonCashRes.rows
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Cash flow error");
     res.status(500).json({ error: "Server error" });
   }
@@ -68853,6 +69375,10 @@ router9.post("/finance/budget", requireAuth, requirePermission("finance", "can_m
       res.status(400).json({ error: "\u0627\u0644\u0634\u0647\u0631 \u0648\u0628\u0646\u062F \u0627\u0644\u0645\u064A\u0632\u0627\u0646\u064A\u0629 \u0645\u0637\u0644\u0648\u0628\u0627\u0646" });
       return;
     }
+    if (!Number.isFinite(budgetLyd) || budgetLyd < 0 || budgetLyd > MAX_AMOUNT) {
+      res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0645\u064A\u0632\u0627\u0646\u064A\u0629 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629", code: "INVALID_AMOUNT" });
+      return;
+    }
     const [existing] = await db.select().from(budgetsTable).where(and(eq(budgetsTable.month, month), eq(budgetsTable.category, category)));
     let savedId;
     if (existing) {
@@ -68873,6 +69399,11 @@ router9.post("/finance/budget", requireAuth, requirePermission("finance", "can_m
     });
     res.json({ success: true, id: savedId, month, category, budgetLyd, notes });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Save budget error");
     res.status(500).json({ error: "Server error" });
   }
@@ -68914,8 +69445,13 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM supplier_payments WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
           args: [partnerId]
         }),
+        // One row per purchase that has allocation rows: the cash handed over at purchase time. A purchase
+        // paid only from supplier credit has rows but no cash; only purchases older than the allocation
+        // ledger (no rows at all) fall back to the old guess below.
         sqliteClient.execute({
-          sql: "SELECT purchase_id, amount_lyd FROM purchase_payment_allocations WHERE supplier_id = ? AND payment_id IS NULL AND allocated_by = 'purchase_creation'",
+          sql: `SELECT purchase_id,
+                       COALESCE(SUM(CASE WHEN payment_id IS NULL AND allocated_by = 'purchase_creation' THEN amount_lyd ELSE 0 END), 0) AS amount_lyd
+                FROM purchase_payment_allocations WHERE supplier_id = ? GROUP BY purchase_id`,
           args: [partnerId]
         })
       ]);
@@ -69215,6 +69751,16 @@ var finance_default = router9;
 var import_express10 = __toESM(require_express2(), 1);
 init_bcryptjs();
 var router10 = (0, import_express10.Router)();
+function shortPasswordError(password) {
+  return password !== void 0 && password.length < MIN_PASSWORD_LENGTH ? `\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 ${MIN_PASSWORD_LENGTH} \u0623\u062D\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644` : null;
+}
+function saveUserError(err) {
+  const ce = clientError(err);
+  if (ce?.body.code === "DUPLICATE") {
+    return { status: 409, body: { error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0633\u0628\u0642\u0627\u064B\u060C \u0627\u062E\u062A\u0631 \u0627\u0633\u0645\u0627\u064B \u0622\u062E\u0631", code: "DUPLICATE" } };
+  }
+  return ce;
+}
 function escalationError(actor, role, permissions, target) {
   if (actor?.role === "admin") return null;
   if (role === "admin" || target?.role === "admin") {
@@ -69258,6 +69804,11 @@ router10.post("/users", requireAuth, requirePermission("users"), async (req, res
     res.status(403).json({ error: createErr });
     return;
   }
+  const createPwErr = shortPasswordError(parsed.data.password);
+  if (createPwErr) {
+    res.status(400).json({ error: createPwErr, code: "WEAK_PASSWORD" });
+    return;
+  }
   try {
     const passwordHash = await bcryptjs_default.hash(parsed.data.password, 10);
     const [user] = await db.insert(usersTable).values({
@@ -69270,6 +69821,11 @@ router10.post("/users", requireAuth, requirePermission("users"), async (req, res
     }).returning();
     res.status(201).json(serialize(user));
   } catch (err) {
+    const ce = saveUserError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create user error");
     res.status(500).json({ error: "Server error" });
   }
@@ -69317,6 +69873,11 @@ router10.put("/users/:id", requireAuth, requirePermission("users"), async (req, 
       updates.maxDiscountPct = maxDiscount;
     }
     if (parsed.data.password) {
+      const updatePwErr = shortPasswordError(parsed.data.password);
+      if (updatePwErr) {
+        res.status(400).json({ error: updatePwErr, code: "WEAK_PASSWORD" });
+        return;
+      }
       updates.passwordHash = await bcryptjs_default.hash(parsed.data.password, 10);
       updates.mustChangePassword = isKnownDefaultPassword(parsed.data.password) ? 1 : 0;
     }
@@ -69327,6 +69888,11 @@ router10.put("/users/:id", requireAuth, requirePermission("users"), async (req, 
     }
     res.json(serialize(user));
   } catch (err) {
+    const ce = saveUserError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Update user error");
     res.status(500).json({ error: "Server error" });
   }
@@ -69925,7 +70491,12 @@ router11.get("/register/active-session", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.post("/register/sessions/open", requireAuth, async (req, res) => {
+router11.post("/register/sessions/open", requireAuth, requirePermission("sales", "register"), async (req, res) => {
+  const floatRaw = Number(req.body?.openingFloatLyd || 0);
+  if (!Number.isFinite(floatRaw)) {
+    res.status(400).json({ error: "\u0627\u0644\u0639\u0647\u062F\u0629 \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
+    return;
+  }
   try {
     const cashierUserId = req.user?.userId || 1;
     const cashierName = req.user?.username || "admin";
@@ -69942,9 +70513,15 @@ router11.post("/register/sessions/open", requireAuth, async (req, res) => {
       });
       return;
     }
-    const openingFloatLyd = Math.max(0, Number(req.body.openingFloatLyd || 0));
+    const openingFloatLyd = Math.max(0, floatRaw);
     let vaultId = req.body.vaultId ? Number(req.body.vaultId) : 0;
-    if (!vaultId) {
+    if (vaultId) {
+      const [vault] = await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, vaultId));
+      if (!vault) {
+        res.status(404).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u0627\u0644\u0645\u062E\u062A\u0627\u0631\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+        return;
+      }
+    } else {
       const tills = await db.select().from(vaultsTable).where(eq(vaultsTable.type, "CASH_TILL")).limit(1);
       if (tills.length > 0) {
         vaultId = tills[0].id;
@@ -69988,7 +70565,7 @@ router11.post("/register/sessions/open", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.post("/register/sessions/:id/cash-move", requireAuth, async (req, res) => {
+router11.post("/register/sessions/:id/cash-move", requireAuth, requirePermission("sales", "register"), async (req, res) => {
   const sessionId = parseInt(req.params.id);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
@@ -70000,7 +70577,7 @@ router11.post("/register/sessions/:id/cash-move", requireAuth, async (req, res) 
     return;
   }
   const amt = Number(amountLyd);
-  if (isNaN(amt) || amt <= 0) {
+  if (!Number.isFinite(amt) || amt <= 0) {
     res.status(400).json({ error: "\u0627\u0644\u0645\u0628\u0644\u063A \u064A\u062C\u0628 \u0623\u0646 \u064A\u0643\u0648\u0646 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631" });
     return;
   }
@@ -70063,14 +70640,14 @@ router11.post("/register/sessions/:id/cash-move", requireAuth, async (req, res) 
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.post("/register/sessions/:id/close", requireAuth, async (req, res) => {
+router11.post("/register/sessions/:id/close", requireAuth, requirePermission("sales", "register"), async (req, res) => {
   const sessionId = parseInt(req.params.id);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
     return;
   }
   const countedCashLyd = Number(req.body.countedCashLyd);
-  if (isNaN(countedCashLyd) || countedCashLyd < 0) {
+  if (!Number.isFinite(countedCashLyd) || countedCashLyd < 0) {
     res.status(400).json({ error: "\u0627\u0644\u0645\u0628\u0644\u063A \u0627\u0644\u0645\u062D\u0633\u0648\u0628 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" });
     return;
   }
@@ -70241,6 +70818,14 @@ var register_default = router11;
 // src/routes/salaries.ts
 var import_express12 = __toESM(require_express2(), 1);
 var router12 = (0, import_express12.Router)();
+var isOptionalText = (v) => v === void 0 || v === null || typeof v === "string";
+var isMonth = (v) => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+var isAmount = (n) => Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
+var nextMonth = (month) => {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+};
+var carryNotePrefix = (month) => `\u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 \u063A\u064A\u0631 \u0645\u063A\u0637\u0649 \u0645\u0646 \u0631\u0627\u062A\u0628 \u0634\u0647\u0631 ${month} (\u0642\u0633\u064A\u0645\u0629 #`;
 var query2 = async (sqlText, params = []) => {
   const cleaned = sqlText.replace(/::date/gi, "").replace(/::int/gi, "").replace(/::text/gi, "");
   const expandedArgs = [];
@@ -70308,11 +70893,15 @@ router12.post(
         linkedUserId,
         notes
       } = req.body;
-      if (!name?.trim()) {
+      if (typeof name !== "string" || !name.trim()) {
         res.status(400).json({ error: "\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0644\u0648\u0628" });
         return;
       }
-      if (!monthlySalaryLyd || Number(monthlySalaryLyd) < 0) {
+      if (![position, phone, notes, hireDate].every(isOptionalText)) {
+        res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0648\u0638\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+        return;
+      }
+      if (!monthlySalaryLyd || !isAmount(Number(monthlySalaryLyd))) {
         res.status(400).json({ error: "\u0627\u0644\u0631\u0627\u062A\u0628 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
         return;
       }
@@ -70333,6 +70922,11 @@ router12.post(
       );
       res.status(201).json({ id: result.rows[0].id, success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Create employee error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70355,14 +70949,23 @@ router12.put(
         linkedUserId,
         notes
       } = req.body;
-      if (!name?.trim()) {
+      if (typeof name !== "string" || !name.trim()) {
         res.status(400).json({ error: "\u0627\u0644\u0627\u0633\u0645 \u0645\u0637\u0644\u0648\u0628" });
+        return;
+      }
+      if (![position, phone, notes, hireDate].every(isOptionalText)) {
+        res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0648\u0638\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+        return;
+      }
+      const salary = monthlySalaryLyd === void 0 || monthlySalaryLyd === null || monthlySalaryLyd === "" ? null : Number(monthlySalaryLyd);
+      if (salary !== null && !isAmount(salary)) {
+        res.status(400).json({ error: "\u0627\u0644\u0631\u0627\u062A\u0628 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
         return;
       }
       await query2(
         `
       UPDATE employees SET
-        name = $1, position = $2, phone = $3, monthly_salary_lyd = $4,
+        name = $1, position = $2, phone = $3, monthly_salary_lyd = COALESCE($4, monthly_salary_lyd),
         hire_date = $5, is_active = $6, linked_user_id = $7, notes = $8
       WHERE id = $9
     `,
@@ -70370,7 +70973,7 @@ router12.put(
           name.trim(),
           (position ?? "\u0645\u0648\u0638\u0641").trim(),
           phone?.trim() || null,
-          Number(monthlySalaryLyd),
+          salary,
           hireDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
           isActive !== false,
           linkedUserId || null,
@@ -70380,6 +70983,11 @@ router12.put(
       );
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Update employee error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70392,6 +71000,24 @@ router12.delete(
   async (req, res) => {
     try {
       const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0648\u0638\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const history = await query2(
+        `SELECT
+           (SELECT COUNT(*) FROM salary_payments WHERE employee_id = $1) AS payments,
+           (SELECT COUNT(*) FROM salary_advances WHERE employee_id = $1 AND status <> 'cancelled') AS advances`,
+        [id]
+      );
+      const h = history.rows[0];
+      if (Number(h?.payments || 0) > 0 || Number(h?.advances || 0) > 0) {
+        res.status(409).json({
+          error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062D\u0630\u0641 \u0645\u0648\u0638\u0641 \u0644\u0647 \u0631\u0648\u0627\u062A\u0628 \u0623\u0648 \u0633\u0644\u0641 \u0645\u0633\u062C\u0644\u0629. \u0623\u0648\u0642\u0641 \u062A\u0641\u0639\u064A\u0644\u0647 \u0645\u0646 \xAB\u062A\u0639\u062F\u064A\u0644\xBB \u0628\u062F\u0644\u0627\u064B \u0645\u0646 \u0627\u0644\u062D\u0630\u0641",
+          code: "EMPLOYEE_HAS_HISTORY"
+        });
+        return;
+      }
       const payments = await query2(
         "SELECT linked_expense_id FROM salary_payments WHERE employee_id = $1 AND linked_expense_id IS NOT NULL",
         [id]
@@ -70406,6 +71032,11 @@ router12.delete(
       await query2("DELETE FROM employees WHERE id = $1", [id]);
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Delete employee error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70453,6 +71084,11 @@ router12.get(
         }))
       );
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "List payments error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70469,13 +71105,24 @@ router12.post(
         res.status(400).json({ error: "\u0627\u0644\u0645\u0648\u0638\u0641 \u0645\u0637\u0644\u0648\u0628" });
         return;
       }
-      if (!amountLyd || Number(amountLyd) <= 0) {
+      if (!amountLyd || !(Number(amountLyd) > 0) || !isAmount(Number(amountLyd))) {
         res.status(400).json({ error: "\u0627\u0644\u0645\u0628\u0644\u063A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
         return;
       }
-      if (!paymentMonth || !/^\d{4}-\d{2}$/.test(paymentMonth)) {
+      if (!isMonth(paymentMonth)) {
         res.status(400).json({ error: "\u0627\u0644\u0634\u0647\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (YYYY-MM)" });
         return;
+      }
+      if (!isOptionalText(notes) || !isOptionalText(paymentDate)) {
+        res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062F\u0641\u0639\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+        return;
+      }
+      if (req.body.vaultId) {
+        const vRes = await query2("SELECT id FROM vaults WHERE id = $1", [Number(req.body.vaultId)]);
+        if (!vRes.rows.length) {
+          res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+          return;
+        }
       }
       const emp = await query2("SELECT name FROM employees WHERE id = $1", [
         Number(employeeId)
@@ -70554,6 +71201,11 @@ router12.post(
       });
       res.status(201).json({ id: payId, linkedExpenseId: expenseId, success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Record payment error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70567,7 +71219,7 @@ router12.delete(
     try {
       const id = Number(req.params.id);
       const p = await query2(
-        "SELECT id, amount_lyd, net_paid_lyd, vault_id, linked_expense_id FROM salary_payments WHERE id = $1",
+        "SELECT id, employee_id, payment_month, amount_lyd, net_paid_lyd, vault_id, linked_expense_id FROM salary_payments WHERE id = $1",
         [id]
       );
       if (!p.rows.length) {
@@ -70578,7 +71230,23 @@ router12.delete(
       const refundLyd = Number(payment.net_paid_lyd || payment.amount_lyd || 0);
       const vaultId = payment.vault_id ? Number(payment.vault_id) : null;
       const expId = payment.linked_expense_id;
+      const carryNote = `${carryNotePrefix(String(payment.payment_month))}${id})`;
+      const carryRes = await query2(
+        "SELECT id, status, settled_in_payment_id FROM salary_advances WHERE employee_id = $1 AND type = 'deduction' AND notes = $2",
+        [payment.employee_id, carryNote]
+      );
+      const carriedSettled = carryRes.rows.find((r) => r.status === "settled");
+      if (carriedSettled) {
+        res.status(409).json({
+          error: `\u0627\u0644\u0631\u0635\u064A\u062F \u0627\u0644\u0645\u0631\u062D\u0651\u0644 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u0631\u0627\u062A\u0628 \u062A\u0645 \u062E\u0635\u0645\u0647 \u0641\u064A \u0642\u0633\u064A\u0645\u0629 \u0644\u0627\u062D\u0642\u0629 (#${carriedSettled.settled_in_payment_id})\u060C \u064A\u0631\u062C\u0649 \u0625\u0644\u063A\u0627\u0621 \u062A\u0644\u0643 \u0627\u0644\u0642\u0633\u064A\u0645\u0629 \u0623\u0648\u0644\u0627\u064B`,
+          code: "CARRY_ALREADY_SETTLED"
+        });
+        return;
+      }
       const batchStmts = [];
+      for (const r of carryRes.rows) {
+        batchStmts.push({ sql: "DELETE FROM salary_advances WHERE id = ?", args: [r.id] });
+      }
       if (vaultId && refundLyd > 0) {
         batchStmts.push({
           sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
@@ -70606,6 +71274,11 @@ router12.delete(
       await sqliteClient.batch(batchStmts, "write");
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Delete payment error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70704,6 +71377,11 @@ router12.get(
         }))
       );
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "List advances error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70721,8 +71399,16 @@ router12.post(
         return;
       }
       const amount = Number(amountLyd);
-      if (!amount || amount <= 0) {
+      if (!amount || amount <= 0 || !isAmount(amount)) {
         res.status(400).json({ error: "\u0627\u0644\u0645\u0628\u0644\u063A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      if (payrollMonth !== void 0 && payrollMonth !== null && payrollMonth !== "" && !isMonth(payrollMonth)) {
+        res.status(400).json({ error: "\u0627\u0644\u0634\u0647\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (YYYY-MM)" });
+        return;
+      }
+      if (!isOptionalText(notes) || !isOptionalText(date5)) {
+        res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0633\u0644\u0641\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
         return;
       }
       const pType = type === "deduction" || type === "bonus" ? type : "advance";
@@ -70742,6 +71428,10 @@ router12.post(
       if (pType === "advance") {
         chosenVaultId = vaultId ? Number(vaultId) : 1;
         const vaultRes = await query2("SELECT id, name, balance FROM vaults WHERE id = $1", [chosenVaultId]);
+        if (!vaultRes.rows.length && vaultId) {
+          res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+          return;
+        }
         if (!vaultRes.rows.length) {
           const anyVault = await query2("SELECT id, name FROM vaults LIMIT 1");
           chosenVaultId = anyVault.rows.length ? anyVault.rows[0].id : null;
@@ -70802,6 +71492,11 @@ router12.post(
       });
       res.status(201).json({ success: true, id: advanceId });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Record advance error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70852,6 +71547,11 @@ router12.delete(
       }
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Delete advance error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70957,6 +71657,11 @@ router12.get(
         rows
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Get payroll sheet error");
       res.status(500).json({ error: "Server error" });
     }
@@ -70979,6 +71684,20 @@ router12.post(
       } = req.body;
       if (!employeeId) {
         res.status(400).json({ error: "\u0627\u0644\u0645\u0648\u0638\u0641 \u0645\u0637\u0644\u0648\u0628" });
+        return;
+      }
+      if (paymentMonth !== void 0 && paymentMonth !== null && paymentMonth !== "" && !isMonth(paymentMonth)) {
+        res.status(400).json({ error: "\u0627\u0644\u0634\u0647\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (YYYY-MM)" });
+        return;
+      }
+      if (!isOptionalText(notes) || !isOptionalText(paymentDate)) {
+        res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0631\u0627\u062A\u0628 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+        return;
+      }
+      const inputRules = Array.isArray(req.body.rules) ? req.body.rules : [];
+      const ruleAmount = (r) => Number(r?.amountLyd || r?.amount || 0);
+      if (!isAmount(Number(customBonus || 0)) || !isAmount(Number(customDeduction || 0)) || inputRules.some((r) => !r || typeof r !== "object" || !isAmount(ruleAmount(r)))) {
+        res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0645\u0643\u0627\u0641\u0623\u0629 \u0623\u0648 \u0627\u0644\u062E\u0635\u0645 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_AMOUNT" });
         return;
       }
       const month = paymentMonth || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
@@ -71012,18 +71731,29 @@ router12.post(
         else if (row.type === "deduction") deductionsSum += Number(row.total);
         else if (row.type === "bonus") bonusesSum += Number(row.total);
       }
-      const inputRules = Array.isArray(req.body.rules) ? req.body.rules : [];
       let rulesAllowances = 0;
       let rulesDeductions = 0;
       for (const r of inputRules) {
-        const amt = Number(r.amountLyd || r.amount || 0);
+        const amt = ruleAmount(r);
         if (r.categoryCode === "ALW") rulesAllowances += amt;
         else if (r.categoryCode === "DED") rulesDeductions += amt;
       }
       bonusesSum += rulesAllowances;
       deductionsSum += rulesDeductions;
-      const netToPay = Math.max(0, basicSalary + bonusesSum - advancesSum - deductionsSum);
+      const round25 = (n) => Math.round(n * 100) / 100;
+      const grossPay = basicSalary + bonusesSum;
+      const deductionsCovered = round25(Math.min(deductionsSum, Math.max(0, grossPay)));
+      const advancesCovered = round25(Math.min(advancesSum, Math.max(0, grossPay - deductionsCovered)));
+      const carriedForward = round25(advancesSum + deductionsSum - advancesCovered - deductionsCovered);
+      const netToPay = Math.max(0, round25(grossPay - advancesCovered - deductionsCovered));
       const chosenVaultId = vaultId ? Number(vaultId) : 1;
+      if (vaultId) {
+        const vRes = await query2("SELECT id FROM vaults WHERE id = $1", [chosenVaultId]);
+        if (!vRes.rows.length) {
+          res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+          return;
+        }
+      }
       const settingRes = await query2("SELECT usd_exchange_rate FROM company_settings WHERE id = 1");
       const usdRate = Number(settingRes.rows[0]?.usd_exchange_rate) || 7;
       const netToPayUsd = usdRate > 0 ? Math.round(netToPay / usdRate * 100) / 100 : 0;
@@ -71051,8 +71781,8 @@ router12.post(
           Number(employeeId),
           netToPay,
           basicSalary,
-          advancesSum,
-          deductionsSum,
+          advancesCovered,
+          deductionsCovered,
           bonusesSum,
           netToPay,
           chosenVaultId,
@@ -71066,11 +71796,11 @@ router12.post(
               VALUES ((SELECT MAX(id) FROM salary_payments), '\u0627\u0644\u0645\u0631\u062A\u0628 \u0627\u0644\u0623\u0633\u0627\u0633\u064A', 'BASIC', ?)`,
         args: [basicSalary]
       });
-      if (advancesSum > 0) {
+      if (advancesCovered > 0) {
         batchStmts.push({
           sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
                 VALUES ((SELECT MAX(id) FROM salary_payments), '\u0633\u0644\u0641\u064A\u0627\u062A \u0645\u0633\u062A\u0631\u062F\u0629', 'DED', ?)`,
-          args: [advancesSum]
+          args: [advancesCovered]
         });
       }
       if (Number(customBonus || 0) > 0) {
@@ -71098,11 +71828,30 @@ router12.post(
         }
       }
       batchStmts.push({
-        sql: `UPDATE salary_advances 
-              SET status = 'settled', settled_in_payment_id = (SELECT MAX(id) FROM salary_payments) 
+        sql: `UPDATE salary_advances
+              SET status = 'settled', settled_in_payment_id = (SELECT MAX(id) FROM salary_payments)
               WHERE employee_id = ? AND payroll_month = ? AND status = 'pending'`,
         args: [Number(employeeId), month]
       });
+      if (carriedForward > 5e-3) {
+        batchStmts.push({
+          sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                VALUES ((SELECT MAX(id) FROM salary_payments), '\u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 \u0644\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A', 'CARRY', ?)`,
+          args: [carriedForward]
+        });
+        batchStmts.push({
+          sql: `INSERT INTO salary_advances (employee_id, type, amount_lyd, date, payroll_month, vault_id, status, notes, created_by)
+                VALUES (?, 'deduction', ?, ?, ?, NULL, 'pending', ? || (SELECT MAX(id) FROM salary_payments) || ')', ?)`,
+          args: [
+            Number(employeeId),
+            carriedForward,
+            pDate,
+            nextMonth(month),
+            carryNotePrefix(month),
+            req.user?.username || "admin"
+          ]
+        });
+      }
       await sqliteClient.batch(batchStmts, "write");
       const payRes = await query2("SELECT MAX(id) as id FROM salary_payments");
       const paymentId = Number(payRes.rows[0]?.id);
@@ -71112,17 +71861,24 @@ router12.post(
         action: "salary_paid",
         entityType: "salary_payment",
         entityId: paymentId,
-        description: `\u0635\u0631\u0641 \u0635\u0627\u0641\u064A \u0631\u0627\u062A\u0628 \u0627\u0644\u0645\u0648\u0638\u0641 "${emp.name}" \u0644\u0634\u0647\u0631 ${monthLabel} \u0628\u0645\u0628\u0644\u063A ${netToPay} \u062F.\u0644 (\u0627\u0644\u0623\u0633\u0627\u0633\u064A: ${basicSalary} \u062F.\u0644\u060C \u062E\u0635\u0645 \u0633\u0644\u0641: ${advancesSum} \u062F.\u0644)`
+        description: `\u0635\u0631\u0641 \u0635\u0627\u0641\u064A \u0631\u0627\u062A\u0628 \u0627\u0644\u0645\u0648\u0638\u0641 "${emp.name}" \u0644\u0634\u0647\u0631 ${monthLabel} \u0628\u0645\u0628\u0644\u063A ${netToPay} \u062F.\u0644 (\u0627\u0644\u0623\u0633\u0627\u0633\u064A: ${basicSalary} \u062F.\u0644\u060C \u062E\u0635\u0645 \u0633\u0644\u0641: ${advancesCovered} \u062F.\u0644${carriedForward > 5e-3 ? `\u060C \u0645\u0631\u062D\u0651\u0644 \u0644\u0644\u0634\u0647\u0631 \u0627\u0644\u062A\u0627\u0644\u064A: ${carriedForward} \u062F.\u0644` : ""})`
       });
       res.status(201).json({
         success: true,
         paymentId,
         netPaidLyd: netToPay,
-        advancesDeducted: advancesSum,
-        deductions: deductionsSum,
-        bonuses: bonusesSum
+        advancesDeducted: advancesCovered,
+        deductions: deductionsCovered,
+        bonuses: bonusesSum,
+        carriedForwardLyd: carriedForward > 5e-3 ? carriedForward : 0,
+        carriedToMonth: carriedForward > 5e-3 ? nextMonth(month) : null
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Pay salary error");
       res.status(500).json({ error: "Server error" });
     }
@@ -71190,6 +71946,11 @@ router12.get(
         payments
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Employee statement error");
       res.status(500).json({ error: "Server error" });
     }
@@ -71244,6 +72005,11 @@ router12.get(
         }))
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Get payslip error");
       res.status(500).json({ error: "Server error" });
     }
@@ -71270,8 +72036,12 @@ router12.get("/salaries/rules", requireAuth, async (req, res) => {
 router12.post("/salaries/rules", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
   try {
     const { categoryCode, name, defaultAmountLyd, isPercentage, percentageRate } = req.body;
-    if (!name?.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0628\u0646\u062F \u0645\u0637\u0644\u0648\u0628" });
+      return;
+    }
+    if (!isAmount(Number(defaultAmountLyd || 0)) || !isAmount(Number(percentageRate || 0))) {
+      res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0628\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_AMOUNT" });
       return;
     }
     const cat = categoryCode === "DED" ? "DED" : "ALW";
@@ -71290,6 +72060,11 @@ router12.post("/salaries/rules", requireAuth, requirePermission("salaries", "can
       isActive: Boolean(r.is_active)
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create salary rule error");
     res.status(500).json({ error: "Server error" });
   }
@@ -71298,6 +72073,10 @@ router12.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "
   try {
     const id = Number(req.params.id);
     const { name, categoryCode, defaultAmountLyd, isPercentage, percentageRate, isActive } = req.body;
+    if (!isOptionalText(name) || defaultAmountLyd !== void 0 && !isAmount(Number(defaultAmountLyd)) || percentageRate !== void 0 && !isAmount(Number(percentageRate))) {
+      res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0628\u0646\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+      return;
+    }
     const resRow = await query2(`
       UPDATE salary_rules
       SET name = COALESCE($1, name),
@@ -71331,6 +72110,11 @@ router12.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "
       isActive: Boolean(r.is_active)
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Update salary rule error");
     res.status(500).json({ error: "Server error" });
   }
@@ -71341,6 +72125,11 @@ router12.delete("/salaries/rules/:id", requireAuth, requirePermission("salaries"
     await query2("DELETE FROM salary_rules WHERE id = $1", [id]);
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Delete salary rule error");
     res.status(500).json({ error: "Server error" });
   }
@@ -71352,13 +72141,19 @@ var import_express13 = __toESM(require_express2(), 1);
 var router13 = (0, import_express13.Router)();
 router13.get("/audit-logs", requireAuth, requirePermission("reports"), async (req, res) => {
   try {
-    const limit = Math.min(parseInt(req.query.limit) || 100, 500);
-    const offset = parseInt(req.query.offset) || 0;
-    const action = req.query.action;
-    const entityType = req.query.entity_type;
-    const from = req.query.from;
-    const to = req.query.to;
-    const search = req.query.search;
+    const text2 = (v) => typeof v === "string" ? v : void 0;
+    const limit = Math.max(1, Math.min(parseInt(text2(req.query.limit) ?? "") || 100, 500));
+    const offset = Math.max(0, parseInt(text2(req.query.offset) ?? "") || 0);
+    const action = text2(req.query.action);
+    const entityType = text2(req.query.entity_type);
+    const from = text2(req.query.from);
+    const to = text2(req.query.to);
+    const search = text2(req.query.search);
+    const isDay = (v) => v === void 0 || v === "" || !Number.isNaN(new Date(v).getTime());
+    if (!isDay(from) || !isDay(to) || req.query.from !== void 0 && from === void 0 || req.query.to !== void 0 && to === void 0) {
+      res.status(400).json({ error: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E \u063A\u064A\u0631 \u0635\u0627\u0644\u062D", code: "INVALID_DATE" });
+      return;
+    }
     const conditions = [];
     if (action) {
       conditions.push(eq(auditLogsTable.action, action));
@@ -71396,6 +72191,11 @@ router13.get("/audit-logs", requireAuth, requirePermission("reports"), async (re
       }))
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "List audit logs error");
     res.status(500).json({ error: "Server error" });
   }
@@ -71405,6 +72205,16 @@ var audit_default = router13;
 // src/routes/settings.ts
 var import_express14 = __toESM(require_express2(), 1);
 var router14 = (0, import_express14.Router)();
+var MAX_USD_RATE = 1e3;
+function publicSettings(row) {
+  const { mobile_tunnel_token: _token, ...rest } = row;
+  return {
+    ...rest,
+    logo_width: Number(row.logo_width ?? 100),
+    logo_position: row.logo_position || "center",
+    usd_exchange_rate: Number(row.usd_exchange_rate || 7)
+  };
+}
 router14.get("/settings", requireAuth, async (req, res) => {
   try {
     const [setting] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
@@ -71427,12 +72237,7 @@ router14.get("/settings", requireAuth, async (req, res) => {
       });
       return;
     }
-    res.json({
-      ...setting,
-      logo_width: Number(setting.logo_width ?? 100),
-      logo_position: setting.logo_position || "center",
-      usd_exchange_rate: Number(setting.usd_exchange_rate || 7)
-    });
+    res.json(publicSettings(setting));
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0634\u0631\u0643\u0629" });
@@ -71465,7 +72270,22 @@ router14.put("/settings", requireAuth, requirePermission("settings"), async (req
       owner_phone,
       backup_dir,
       backup_keep_days
-    } = req.body;
+    } = req.body ?? {};
+    const numbers = { tax_rate, logo_width, auto_cash_drawer, auto_cut_paper, print_copies, customer_display_enabled, backup_keep_days };
+    for (const [field, value] of Object.entries(numbers)) {
+      if (value != null && value !== "" && !Number.isFinite(Number(value))) {
+        res.status(400).json({ error: `\u0642\u064A\u0645\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0627\u0644\u062D\u0642\u0644 ${field}`, code: "INVALID_INPUT" });
+        return;
+      }
+    }
+    if (tax_rate != null && (Number(tax_rate) < 0 || Number(tax_rate) > 100)) {
+      res.status(400).json({ error: "\u0646\u0633\u0628\u0629 \u0627\u0644\u0636\u0631\u064A\u0628\u0629 \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0628\u064A\u0646 0 \u0648 100", code: "INVALID_INPUT" });
+      return;
+    }
+    if (Number(usd_exchange_rate) > MAX_USD_RATE) {
+      res.status(400).json({ error: `\u0633\u0639\u0631 \u0627\u0644\u0635\u0631\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D (\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u0642\u0635\u0649 ${MAX_USD_RATE} \u062F.\u0644)`, code: "INVALID_INPUT" });
+      return;
+    }
     const [existing] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const sentRate = Number(usd_exchange_rate);
     const rate = sentRate > 0 ? sentRate : Number(existing?.usd_exchange_rate || 7);
@@ -71541,12 +72361,7 @@ router14.put("/settings", requireAuth, requirePermission("settings"), async (req
       res.status(500).json({ error: "\u0641\u0634\u0644 \u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0634\u0631\u0643\u0629 \u0628\u0639\u062F \u0627\u0644\u062D\u0641\u0638" });
       return;
     }
-    res.json({
-      ...updated,
-      logo_width: Number(updated.logo_width ?? 100),
-      logo_position: updated.logo_position || "center",
-      usd_exchange_rate: Number(updated.usd_exchange_rate || 7)
-    });
+    res.json(publicSettings(updated));
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062D\u0641\u0638 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0634\u0631\u0643\u0629" });
@@ -71576,7 +72391,7 @@ router14.post("/settings/exchange-rate", requireAuth, requirePermission("setting
   try {
     const rawRate = req.body.rate ?? req.body.usd_exchange_rate;
     const rate = Number(rawRate);
-    if (!rate || rate <= 0 || isNaN(rate)) {
+    if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_USD_RATE) {
       res.status(400).json({ error: "\u0633\u0639\u0631 \u0627\u0644\u0635\u0631\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
       return;
     }
@@ -71927,6 +72742,9 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
       query3("SELECT * FROM mobile_devices ORDER BY id"),
       query3("SELECT * FROM mobile_print_jobs ORDER BY id")
     ]);
+    const isAdmin = req.user?.role === "admin";
+    const companySettings = settings.rows[0] ? { ...settings.rows[0] } : null;
+    if (companySettings && !isAdmin) delete companySettings.mobile_tunnel_token;
     const backup = {
       version: "1.0",
       exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -71946,9 +72764,9 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
         salaryPayments: salaryPayments.rows,
         customerPayments: customerPayments.rows,
         supplierPayments: supplierPayments.rows,
-        companySettings: settings.rows[0] ?? null,
+        companySettings,
         auditLogs: auditLogs.rows,
-        users: users.rows,
+        users: isAdmin ? users.rows : [],
         requisitions: requisitions.rows,
         requisitionItems: requisitionItems.rows,
         invoiceReturns: invoiceReturns.rows,
@@ -72050,9 +72868,9 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
     "company_settings"
   ];
   try {
-    const rawData = req.body.data || req.body;
-    if (!rawData || typeof rawData !== "object") {
-      res.status(400).json({ error: "\u0645\u0644\u0641 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    const rawData = req.body?.data || req.body;
+    if (!rawData || typeof rawData !== "object" || Array.isArray(rawData) || !["products", "customers", "invoices"].every((key) => Array.isArray(rawData[key]))) {
+      res.status(400).json({ error: "\u0627\u0644\u0645\u0644\u0641 \u0644\u064A\u0633 \u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u0635\u0627\u0644\u062D\u0629 \u0645\u0646 \u0627\u0644\u0646\u0638\u0627\u0645", code: "INVALID_BACKUP" });
       return;
     }
     try {
@@ -72206,6 +73024,23 @@ var backup_default = router15;
 // src/routes/requisitions.ts
 var import_express16 = __toESM(require_express2(), 1);
 var router16 = (0, import_express16.Router)();
+var isText = (v) => v === void 0 || v === null || typeof v === "string";
+function optionalId(raw) {
+  if (raw === void 0 || raw === null || raw === "" || raw === 0 || raw === "0") return void 0;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+async function missingReference(supplierId, productId) {
+  if (supplierId) {
+    const [s] = await db.select({ id: suppliersTable.id }).from(suppliersTable).where(eq(suppliersTable.id, supplierId));
+    if (!s) return "\u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F";
+  }
+  if (productId) {
+    const [p] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.id, productId));
+    if (!p) return "\u0627\u0644\u0645\u0646\u062A\u062C \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F";
+  }
+  return null;
+}
 router16.get("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
   try {
     const list = await db.select({
@@ -72291,19 +73126,34 @@ router16.post(
 );
 router16.post("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const { title, notes, supplierId } = req.body;
-  if (!title?.trim()) {
+  if (typeof title !== "string" || !title.trim() || !isText(notes)) {
     res.status(400).json({ error: "\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0645\u0637\u0644\u0648\u0628" });
     return;
   }
+  const supId = optionalId(supplierId);
+  if (supId === null) {
+    res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
   try {
+    const missing = await missingReference(supId);
+    if (missing) {
+      res.status(404).json({ error: missing });
+      return;
+    }
     const [req_] = await db.insert(requisitionsTable).values({
       title: title.trim(),
       notes: notes?.trim() ?? "",
       status: "pending",
-      supplierId: supplierId ? Number(supplierId) : null
+      supplierId: supId ?? null
     }).returning();
     res.status(201).json({ ...req_, createdAt: safeIsoString(req_.createdAt) });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create requisition error");
     res.status(500).json({ error: "Server error" });
   }
@@ -72333,13 +73183,29 @@ router16.put("/requisitions/:id", requireAuth, requirePermission("requisitions")
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { title, notes, status, supplierId } = req.body;
+  const { title, notes, status, supplierId } = req.body ?? {};
   try {
     const updateData = {};
     if (title !== void 0) updateData.title = String(title).trim();
     if (notes !== void 0) updateData.notes = String(notes).trim();
     if (status !== void 0) updateData.status = String(status);
-    if (supplierId !== void 0) updateData.supplierId = supplierId ? Number(supplierId) : null;
+    if (supplierId !== void 0) {
+      const supId = optionalId(supplierId);
+      if (supId === null) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      const missing = await missingReference(supId);
+      if (missing) {
+        res.status(404).json({ error: missing });
+        return;
+      }
+      updateData.supplierId = supId ?? null;
+    }
+    if (Object.keys(updateData).length === 0) {
+      res.status(400).json({ error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A \u0644\u0644\u062A\u0639\u062F\u064A\u0644", code: "NOTHING_TO_UPDATE" });
+      return;
+    }
     const [updated] = await db.update(requisitionsTable).set(updateData).where(eq(requisitionsTable.id, id)).returning();
     if (!updated) {
       res.status(404).json({ error: "Not found" });
@@ -72347,6 +73213,11 @@ router16.put("/requisitions/:id", requireAuth, requirePermission("requisitions")
     }
     res.json({ ...updated, createdAt: safeIsoString(updated.createdAt) });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Update requisition error");
     res.status(500).json({ error: "Server error" });
   }
@@ -72381,7 +73252,19 @@ router16.post(
       const productIds = reqItems.map((i) => i.productId).filter((pid) => pid != null && pid > 0);
       const productRows = productIds.length ? await db.select().from(productsTable).where(inArray(productsTable.id, productIds)) : [];
       const productMap = new Map(productRows.map((p) => [p.id, p]));
-      let finalSupplierId = req.body.supplierId ? Number(req.body.supplierId) : requisition.supplierId;
+      const bodySupplierId = optionalId(req.body?.supplierId);
+      if (bodySupplierId === null) {
+        res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0645\u0648\u0631\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+        return;
+      }
+      if (bodySupplierId) {
+        const missing = await missingReference(bodySupplierId);
+        if (missing) {
+          res.status(404).json({ error: missing, code: "SUPPLIER_NOT_FOUND" });
+          return;
+        }
+      }
+      let finalSupplierId = bodySupplierId ?? requisition.supplierId;
       if (!finalSupplierId) {
         const itemWithSup = reqItems.find((i) => i.supplierId != null);
         if (itemWithSup?.supplierId) {
@@ -72422,6 +73305,10 @@ router16.post(
           p = createdProd;
         }
         const qty = Number(item.quantity || 1);
+        if (!Number.isFinite(qty) || qty <= 0) {
+          res.status(400).json({ error: `\u0643\u0645\u064A\u0629 \u0627\u0644\u0635\u0646\u0641 "${item.name}" \u0641\u064A \u0627\u0644\u0637\u0644\u0628 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629` });
+          return;
+        }
         const costLyd = Number(item.estimatedCostLyd || p.costLyd || 0);
         const costUsd = usdRate > 0 ? costLyd / usdRate : 0;
         totalPurchaseLyd += qty * costLyd;
@@ -72434,6 +73321,8 @@ router16.post(
       }
       const totalPurchaseUsd = usdRate > 0 ? totalPurchaseLyd / usdRate : 0;
       const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
+      const [supplierRow] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, finalSupplierId));
+      const creditUsedLyd = Math.round(Math.max(0, Math.min(Number(supplierRow?.creditLyd ?? 0), totalPurchaseLyd)) * 100) / 100;
       const whResolved = await resolveWarehouse(req.body?.warehouseId, { requireActive: true });
       if ("error" in whResolved) {
         res.status(whResolved.status).json({ error: whResolved.error });
@@ -72447,8 +73336,8 @@ router16.post(
           supplierId: finalSupplierId,
           totalLyd: totalPurchaseLyd,
           totalUsd: totalPurchaseUsd,
-          paidLyd: 0,
-          paidUsd: 0,
+          paidLyd: creditUsedLyd,
+          paidUsd: usdRate > 0 ? creditUsedLyd / usdRate : 0,
           exchangeRate: usdRate,
           taxLyd: 0,
           warehouseId: targetWarehouseId
@@ -72483,7 +73372,19 @@ router16.post(
         db.update(requisitionsTable).set({
           status: "converted",
           purchaseId: newPurchaseId
-        }).where(eq(requisitionsTable.id, id))
+        }).where(eq(requisitionsTable.id, id)),
+        // 5. Consume supplier credit (same records as POST /purchases)
+        ...creditUsedLyd > 0 ? [
+          db.update(suppliersTable).set({ creditLyd: sql`MAX(0, ${suppliersTable.creditLyd} - ${creditUsedLyd})` }).where(eq(suppliersTable.id, finalSupplierId)),
+          db.insert(purchasePaymentAllocationsTable).values({
+            paymentId: null,
+            purchaseId: newPurchaseId,
+            supplierId: finalSupplierId,
+            amountLyd: creditUsedLyd,
+            amountUsd: usdRate > 0 ? creditUsedLyd / usdRate : 0,
+            allocatedBy: "supplier_credit"
+          })
+        ] : []
       ]);
       const createdPurchase = insertedPurchase[0];
       void logAudit({
@@ -72501,6 +73402,11 @@ router16.post(
         message: `\u062A\u0645 \u062A\u062D\u0648\u064A\u0644 \u0627\u0644\u0637\u0644\u0628 #${id} \u0625\u0644\u0649 \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${createdPurchase.id} \u0628\u0646\u062C\u0627\u062D`
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Convert requisition to purchase error");
       res.status(500).json({ error: "Server error" });
     }
@@ -72527,24 +73433,42 @@ router16.post("/requisitions/:id/items", requireAuth, requirePermission("requisi
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body;
-  if (!name?.trim()) {
+  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body ?? {};
+  if (typeof name !== "string" || !name.trim() || !isText(notes) || !isText(unit)) {
     res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0635\u0646\u0641 \u0645\u0637\u0644\u0648\u0628" });
     return;
   }
+  const qty = quantity === void 0 || quantity === null || quantity === "" ? 1 : Number(quantity);
+  const cost = Number(estimatedCostLyd || 0);
+  const prodId = optionalId(productId);
+  const supId = optionalId(supplierId);
+  if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0 || prodId === null || supId === null) {
+    res.status(400).json({ error: "\u0627\u0644\u0643\u0645\u064A\u0629 \u0623\u0648 \u0627\u0644\u062A\u0643\u0644\u0641\u0629 \u0623\u0648 \u0627\u0644\u0645\u0639\u0631\u0641\u0627\u062A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
+    return;
+  }
   try {
+    const missing = await missingReference(supId, prodId);
+    if (missing) {
+      res.status(404).json({ error: missing });
+      return;
+    }
     const [item] = await db.insert(requisitionItemsTable).values({
       requisitionId,
       name: name.trim(),
-      quantity: quantity ?? 1,
+      quantity: qty,
       unit: unit ?? "\u0642\u0637\u0639\u0629",
       notes: notes?.trim() ?? "",
-      productId: productId ? Number(productId) : null,
-      supplierId: supplierId ? Number(supplierId) : null,
-      estimatedCostLyd: Number(estimatedCostLyd || 0)
+      productId: prodId ?? null,
+      supplierId: supId ?? null,
+      estimatedCostLyd: cost
     }).returning();
     res.status(201).json(item);
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Add requisition item error");
     res.status(500).json({ error: "Server error" });
   }
@@ -72555,23 +73479,46 @@ router16.put("/requisitions/items/:id", requireAuth, requirePermission("requisit
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body;
+  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body ?? {};
+  const qty = quantity !== void 0 ? Number(quantity) : void 0;
+  const cost = estimatedCostLyd !== void 0 ? Number(estimatedCostLyd) : void 0;
+  const prodId = productId !== void 0 ? optionalId(productId) : void 0;
+  const supId = supplierId !== void 0 ? optionalId(supplierId) : void 0;
+  if (name !== void 0 && (typeof name !== "string" || !name.trim()) || !isText(notes) || !isText(unit) || qty !== void 0 && (!Number.isFinite(qty) || qty <= 0) || cost !== void 0 && (!Number.isFinite(cost) || cost < 0) || prodId === null || supId === null) {
+    res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0635\u0646\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
+    return;
+  }
+  const set2 = {
+    ...name !== void 0 ? { name: name.trim() } : {},
+    ...qty !== void 0 ? { quantity: qty } : {},
+    ...unit !== void 0 ? { unit: String(unit ?? "\u0642\u0637\u0639\u0629") } : {},
+    ...notes !== void 0 ? { notes: notes?.trim() ?? "" } : {},
+    ...productId !== void 0 ? { productId: prodId ?? null } : {},
+    ...supplierId !== void 0 ? { supplierId: supId ?? null } : {},
+    ...cost !== void 0 ? { estimatedCostLyd: cost } : {}
+  };
+  if (Object.keys(set2).length === 0) {
+    res.status(400).json({ error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A \u0644\u0644\u062A\u0639\u062F\u064A\u0644", code: "NOTHING_TO_UPDATE" });
+    return;
+  }
   try {
-    const [updated] = await db.update(requisitionItemsTable).set({
-      ...name !== void 0 ? { name: name.trim() } : {},
-      ...quantity !== void 0 ? { quantity } : {},
-      ...unit !== void 0 ? { unit } : {},
-      ...notes !== void 0 ? { notes: notes.trim() } : {},
-      ...productId !== void 0 ? { productId: productId ? Number(productId) : null } : {},
-      ...supplierId !== void 0 ? { supplierId: supplierId ? Number(supplierId) : null } : {},
-      ...estimatedCostLyd !== void 0 ? { estimatedCostLyd: Number(estimatedCostLyd) } : {}
-    }).where(eq(requisitionItemsTable.id, id)).returning();
+    const missing = await missingReference(supId ?? void 0, prodId ?? void 0);
+    if (missing) {
+      res.status(404).json({ error: missing });
+      return;
+    }
+    const [updated] = await db.update(requisitionItemsTable).set(set2).where(eq(requisitionItemsTable.id, id)).returning();
     if (!updated) {
       res.status(404).json({ error: "Not found" });
       return;
     }
     res.json(updated);
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Update requisition item error");
     res.status(500).json({ error: "Server error" });
   }
@@ -72988,6 +73935,8 @@ var hardware_default = router17;
 // src/routes/stocktaking.ts
 var import_express18 = __toESM(require_express2(), 1);
 var router18 = (0, import_express18.Router)();
+var isOptionalText2 = (v) => v === void 0 || v === null || typeof v === "string";
+var isCount = (n) => Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
 async function recalculateSessionStats(sessionId) {
   const items = await db.select().from(stocktakingItemsTable).where(eq(stocktakingItemsTable.sessionId, sessionId));
   let countedItemsCount = 0;
@@ -73059,8 +74008,12 @@ router18.get("/stocktaking", requireAuth, async (req, res) => {
 });
 router18.post("/stocktaking", requireAuth, requirePermission("inventory", "stocktaking"), async (req, res) => {
   const { title, type = "periodic", category = "all", notes = "", warehouseId } = req.body;
-  if (!title?.trim()) {
+  if (typeof title !== "string" || !title.trim()) {
     res.status(400).json({ error: "\u0639\u0646\u0648\u0627\u0646 \u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u0645\u0637\u0644\u0648\u0628" });
+    return;
+  }
+  if (typeof type !== "string" || typeof category !== "string" || !isOptionalText2(notes)) {
+    res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
     return;
   }
   try {
@@ -73091,7 +74044,7 @@ router18.post("/stocktaking", requireAuth, requirePermission("inventory", "stock
       category: category || "all",
       warehouseId: targetWarehouseId,
       status: "in_progress",
-      notes: notes.trim(),
+      notes: (notes ?? "").trim(),
       createdBy: username,
       totalItemsCount: products.length,
       countedItemsCount: 0,
@@ -73151,6 +74104,11 @@ router18.post("/stocktaking", requireAuth, requirePermission("inventory", "stock
       completedAt: null
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create stocktaking session error");
     res.status(500).json({ error: "Server error" });
   }
@@ -73193,7 +74151,15 @@ router18.put("/stocktaking/:id", requireAuth, requirePermission("inventory"), as
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { title, notes, type } = req.body;
+  const { title, notes, type } = req.body ?? {};
+  if (![title, notes, type].every((v) => v === void 0 || typeof v === "string") || title !== void 0 && !title.trim()) {
+    res.status(400).json({ error: "\u0628\u064A\u0627\u0646\u0627\u062A \u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+    return;
+  }
+  if (title === void 0 && notes === void 0 && type === void 0) {
+    res.status(400).json({ error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A \u0644\u0644\u062A\u0639\u062F\u064A\u0644", code: "NOTHING_TO_UPDATE" });
+    return;
+  }
   try {
     const [existing] = await db.select({ status: stocktakingSessionsTable.status }).from(stocktakingSessionsTable).where(eq(stocktakingSessionsTable.id, id));
     if (!existing) {
@@ -73219,6 +74185,11 @@ router18.put("/stocktaking/:id", requireAuth, requirePermission("inventory"), as
       completedAt: updated.completedAt ? safeIsoString(updated.completedAt) : null
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Update stocktaking session error");
     res.status(500).json({ error: "Server error" });
   }
@@ -73230,9 +74201,17 @@ router18.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("i
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { countedStock, notes, isCounted } = req.body;
+  const { countedStock, notes, isCounted } = req.body ?? {};
+  if (countedStock !== void 0 && countedStock !== null && !isCount(Number(countedStock))) {
+    res.status(400).json({ error: "\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062F\u0648\u062F\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_QUANTITY" });
+    return;
+  }
+  if (!isOptionalText2(notes)) {
+    res.status(400).json({ error: "\u0627\u0644\u0645\u0644\u0627\u062D\u0638\u0627\u062A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+    return;
+  }
   try {
-    const [session] = await db.select({ status: stocktakingSessionsTable.status }).from(stocktakingSessionsTable).where(eq(stocktakingSessionsTable.id, sessionId));
+    const [session] = await db.select({ status: stocktakingSessionsTable.status, warehouseId: stocktakingSessionsTable.warehouseId }).from(stocktakingSessionsTable).where(eq(stocktakingSessionsTable.id, sessionId));
     if (!session) {
       res.status(404).json({ error: "\u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
       return;
@@ -73253,23 +74232,26 @@ router18.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("i
     }
     let actualCountedStock = countedStock;
     let actualIsCounted = isCounted;
+    let systemStock = item.systemStock;
     if (actualCountedStock !== void 0 && actualCountedStock !== null) {
       actualCountedStock = Number(actualCountedStock);
       actualIsCounted = 1;
+      const whNow = await getWarehouseStockMap(Number(session.warehouseId || 1), [item.productId]);
+      systemStock = Number(whNow.get(item.productId) ?? 0);
     } else if (actualCountedStock === null) {
       actualIsCounted = 0;
     }
-    const effectiveStock = actualCountedStock !== null && actualCountedStock !== void 0 ? actualCountedStock : item.systemStock;
-    const difference = actualIsCounted === 1 ? (actualCountedStock ?? 0) - item.systemStock : 0;
+    const difference = (actualIsCounted ?? item.isCounted) === 1 ? (actualCountedStock ?? item.countedStock ?? 0) - systemStock : 0;
     const varianceCostLyd = difference * item.costLyd;
     const varianceCostUsd = difference * item.costUsd;
     const [updatedItem] = await db.update(stocktakingItemsTable).set({
+      systemStock,
       countedStock: actualCountedStock !== void 0 ? actualCountedStock : item.countedStock,
       isCounted: actualIsCounted !== void 0 ? actualIsCounted : item.isCounted,
       difference,
       varianceCostLyd,
       varianceCostUsd,
-      ...notes !== void 0 ? { notes: notes.trim() } : {},
+      ...typeof notes === "string" ? { notes: notes.trim() } : {},
       updatedAt: sql`CURRENT_TIMESTAMP`
     }).where(eq(stocktakingItemsTable.id, itemId)).returning();
     const updatedSession = await recalculateSessionStats(sessionId);
@@ -73285,6 +74267,11 @@ router18.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("i
       }
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Update stocktaking item error");
     res.status(500).json({ error: "Server error" });
   }
@@ -73295,14 +74282,19 @@ router18.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { barcode, quantity = 1 } = req.body;
-  const rawBarcode = barcode?.trim();
+  const { barcode, quantity = 1 } = req.body ?? {};
+  const rawBarcode = typeof barcode === "string" ? barcode.trim() : typeof barcode === "number" && Number.isFinite(barcode) ? String(barcode) : "";
   if (!rawBarcode) {
     res.status(400).json({ error: "\u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F \u0645\u0637\u0644\u0648\u0628" });
     return;
   }
+  const scanQty = Number(quantity || 1);
+  if (!isCount(scanQty) || scanQty === 0) {
+    res.status(400).json({ error: "\u0627\u0644\u0643\u0645\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_QUANTITY" });
+    return;
+  }
   try {
-    const [session] = await db.select({ status: stocktakingSessionsTable.status }).from(stocktakingSessionsTable).where(eq(stocktakingSessionsTable.id, sessionId));
+    const [session] = await db.select({ status: stocktakingSessionsTable.status, warehouseId: stocktakingSessionsTable.warehouseId }).from(stocktakingSessionsTable).where(eq(stocktakingSessionsTable.id, sessionId));
     if (!session) {
       res.status(404).json({ error: "\u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
       return;
@@ -73322,11 +74314,14 @@ router18.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory
       return;
     }
     const currentCount = item.isCounted === 1 && item.countedStock !== null ? item.countedStock : 0;
-    const newCountedStock = currentCount + Number(quantity || 1);
-    const difference = newCountedStock - item.systemStock;
+    const newCountedStock = currentCount + scanQty;
+    const whNow = await getWarehouseStockMap(Number(session.warehouseId || 1), [item.productId]);
+    const systemStock = Number(whNow.get(item.productId) ?? 0);
+    const difference = newCountedStock - systemStock;
     const varianceCostLyd = difference * item.costLyd;
     const varianceCostUsd = difference * item.costUsd;
     const [updatedItem] = await db.update(stocktakingItemsTable).set({
+      systemStock,
       countedStock: newCountedStock,
       isCounted: 1,
       difference,
@@ -73349,6 +74344,11 @@ router18.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory
       }
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Scan barcode stocktaking error");
     res.status(500).json({ error: "Server error" });
   }
@@ -73361,7 +74361,7 @@ router18.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("in
   }
   const { action } = req.body;
   try {
-    const [session] = await db.select({ status: stocktakingSessionsTable.status }).from(stocktakingSessionsTable).where(eq(stocktakingSessionsTable.id, sessionId));
+    const [session] = await db.select({ status: stocktakingSessionsTable.status, warehouseId: stocktakingSessionsTable.warehouseId }).from(stocktakingSessionsTable).where(eq(stocktakingSessionsTable.id, sessionId));
     if (!session) {
       res.status(404).json({ error: "\u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
       return;
@@ -73371,13 +74371,18 @@ router18.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("in
       return;
     }
     const items = await db.select().from(stocktakingItemsTable).where(eq(stocktakingItemsTable.sessionId, sessionId));
+    const uncounted = items.filter((it) => it.isCounted === 0 || it.countedStock === null);
+    const whNow = action === "set_uncounted_zero" || action === "set_uncounted_system" ? await getWarehouseStockMap(Number(session.warehouseId || 1), uncounted.map((it) => it.productId)) : /* @__PURE__ */ new Map();
+    const stockNowOf = (productId) => Number(whNow.get(productId) ?? 0);
     const updateOps = [];
     if (action === "set_uncounted_zero") {
       for (const it of items) {
         if (it.isCounted === 0 || it.countedStock === null) {
-          const diff = -it.systemStock;
+          const sys = stockNowOf(it.productId);
+          const diff = -sys;
           updateOps.push(
             db.update(stocktakingItemsTable).set({
+              systemStock: sys,
               countedStock: 0,
               isCounted: 1,
               difference: diff,
@@ -73391,9 +74396,11 @@ router18.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("in
     } else if (action === "set_uncounted_system") {
       for (const it of items) {
         if (it.isCounted === 0 || it.countedStock === null) {
+          const sys = stockNowOf(it.productId);
           updateOps.push(
             db.update(stocktakingItemsTable).set({
-              countedStock: it.systemStock,
+              systemStock: sys,
+              countedStock: sys,
               isCounted: 1,
               difference: 0,
               varianceCostLyd: 0,
@@ -73439,6 +74446,11 @@ router18.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("in
       }))
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Bulk update stocktaking error");
     res.status(500).json({ error: "Server error" });
   }
@@ -73532,6 +74544,11 @@ router18.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventor
       }
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Apply stocktaking reconciliation error");
     res.status(500).json({ error: "Server error" });
   }
@@ -73563,6 +74580,11 @@ router18.delete("/stocktaking/:id", requireAuth, requirePermission("inventory"),
     });
     res.json({ success: true, message: "\u062A\u0645 \u062D\u0630\u0641 \u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u0628\u0646\u062C\u0627\u062D" });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Delete stocktaking session error");
     res.status(500).json({ error: "Server error" });
   }
@@ -73989,7 +75011,7 @@ router20.get("/reports/reorder", requireAuth, requirePermission("inventory", "pu
 });
 router20.post("/reports/reorder/requisition", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
-  const clean = items.map((i) => ({ productId: Number(i.productId), quantity: Number(i.quantity) })).filter((i) => i.productId > 0 && i.quantity > 0);
+  const clean = items.map((i) => ({ productId: Number(i?.productId), quantity: Number(i?.quantity) })).filter((i) => Number.isInteger(i.productId) && i.productId > 0 && Number.isFinite(i.quantity) && i.quantity > 0 && i.quantity <= MAX_AMOUNT);
   if (clean.length === 0) {
     res.status(400).json({ error: "\u0627\u062E\u062A\u0631 \u0635\u0646\u0641\u0627\u064B \u0648\u0627\u062D\u062F\u0627\u064B \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644" });
     return;
@@ -74023,6 +75045,11 @@ router20.post("/reports/reorder/requisition", requireAuth, requirePermission("re
     });
     res.status(201).json({ id: num(created?.id), title });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Reorder requisition error");
     res.status(500).json({ error: "Server error" });
   }
@@ -74376,6 +75403,10 @@ router20.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
     const endDate = dateParam(req.query.endDate, defaultEnd);
     const startMs = (/* @__PURE__ */ new Date(startDate + "T00:00:00")).getTime();
     const endMs = (/* @__PURE__ */ new Date(endDate + "T23:59:59")).getTime();
+    if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+      res.status(400).json({ error: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E \u063A\u064A\u0631 \u0635\u0627\u0644\u062D", code: "INVALID_DATE" });
+      return;
+    }
     const durationMs = Math.max(endMs - startMs, 864e5);
     const priorEndMs = startMs - 1e3;
     const priorStartMs = priorEndMs - durationMs;
@@ -74499,6 +75530,11 @@ router20.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
       growth
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "P&L report error");
     res.status(500).json({ error: "Server error" });
   }
@@ -75046,6 +76082,11 @@ router21.post(
       });
       res.status(201).json(created);
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Create packaging error");
       res.status(500).json({ error: "Server error" });
     }
@@ -75074,13 +76115,34 @@ router21.put(
         salePriceLyd,
         salePriceUsd,
         isDefaultSale
-      } = req.body;
+      } = req.body ?? {};
       const updateData = {};
-      if (packageName !== void 0) updateData.packageName = String(packageName).trim();
-      if (barcode !== void 0) updateData.barcode = String(barcode).trim();
+      if (packageName !== void 0) {
+        if (typeof packageName !== "string" || !packageName.trim()) {
+          res.status(400).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0639\u0628\u0648\u0629 \u0645\u0637\u0644\u0648\u0628 (\u0645\u062B\u0627\u0644: \u0643\u0631\u062A\u0648\u0646\u0629 24 \u0642\u0637\u0639\u0629)" });
+          return;
+        }
+        updateData.packageName = packageName.trim();
+      }
+      if (barcode !== void 0) {
+        const code = typeof barcode === "string" || typeof barcode === "number" ? String(barcode).trim() : "";
+        if (!code) {
+          res.status(400).json({ error: "\u0628\u0627\u0631\u0643\u0648\u062F \u0627\u0644\u0639\u0628\u0648\u0629 \u0645\u0637\u0644\u0648\u0628" });
+          return;
+        }
+        if (code !== existing.barcode) {
+          const [otherPkg] = await db.select({ id: productPackagingsTable.id }).from(productPackagingsTable).where(eq(productPackagingsTable.barcode, code));
+          const [otherProd] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.barcode, code));
+          if (otherPkg && otherPkg.id !== id || otherProd) {
+            res.status(409).json({ error: "\u0647\u0630\u0627 \u0627\u0644\u0628\u0627\u0631\u0643\u0648\u062F \u0645\u0633\u062A\u062E\u062F\u0645 \u0628\u0627\u0644\u0641\u0639\u0644 \u0644\u0645\u0646\u062A\u062C \u0623\u0648 \u0639\u0628\u0648\u0629 \u0623\u062E\u0631\u0649", code: "DUPLICATE" });
+            return;
+          }
+        }
+        updateData.barcode = code;
+      }
       if (containedUnits !== void 0) {
         const u = Number(containedUnits);
-        if (!Number.isFinite(u) || u <= 0) {
+        if (!Number.isFinite(u) || u <= 0 || u > MAX_AMOUNT) {
           res.status(400).json({ error: "\u0639\u062F\u062F \u0627\u0644\u0648\u062D\u062F\u0627\u062A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
           return;
         }
@@ -75088,17 +76150,33 @@ router21.put(
       }
       if (salePriceLyd !== void 0) {
         const p = Number(salePriceLyd);
-        if (!Number.isFinite(p) || p < 0) {
+        if (!Number.isFinite(p) || p < 0 || p > MAX_AMOUNT) {
           res.status(400).json({ error: "\u0633\u0639\u0631 \u0628\u064A\u0639 \u0627\u0644\u0639\u0628\u0648\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
           return;
         }
         updateData.salePriceLyd = p;
       }
-      if (salePriceUsd !== void 0) updateData.salePriceUsd = Number(salePriceUsd);
+      if (salePriceUsd !== void 0) {
+        const p = Number(salePriceUsd || 0);
+        if (!Number.isFinite(p) || p < 0 || p > MAX_AMOUNT) {
+          res.status(400).json({ error: "\u0633\u0639\u0631 \u0628\u064A\u0639 \u0627\u0644\u0639\u0628\u0648\u0629 \u0628\u0627\u0644\u062F\u0648\u0644\u0627\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+          return;
+        }
+        updateData.salePriceUsd = p;
+      }
       if (isDefaultSale !== void 0) updateData.isDefaultSale = isDefaultSale ? 1 : 0;
+      if (Object.keys(updateData).length === 0) {
+        res.status(400).json({ error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A \u0644\u0644\u062A\u0639\u062F\u064A\u0644", code: "NOTHING_TO_UPDATE" });
+        return;
+      }
       const [updated] = await db.update(productPackagingsTable).set(updateData).where(eq(productPackagingsTable.id, id)).returning();
       res.json(updated);
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Update packaging error");
       res.status(500).json({ error: "Server error" });
     }
@@ -75122,6 +76200,11 @@ router21.delete(
       }
       res.json({ success: true, message: "\u062A\u0645 \u062D\u0630\u0641 \u0627\u0644\u0639\u0628\u0648\u0629 \u0628\u0646\u062C\u0627\u062D" });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Delete packaging error");
       res.status(500).json({ error: "Server error" });
     }
@@ -75282,8 +76365,18 @@ router22.post(
       const scrapNumber = `SCRAP-${(/* @__PURE__ */ new Date()).getFullYear()}-${scrapSeq}`;
       const newScrapId = sql`(SELECT MAX(id) FROM stock_scraps)`;
       const newExpenseId = sql`(SELECT MAX(id) FROM expenses)`;
-      const [insertedScrap] = await db.batch([
-        // 1. Insert scrap record
+      const batchResults = await db.batch([
+        // 1. Record loss expense in accounting P&L (non-cash inventory loss). It goes first so the
+        //    scrap below links to this expense through (SELECT MAX(id) FROM expenses).
+        db.insert(expensesTable).values({
+          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+          description: `\u062E\u0633\u0627\u0626\u0631 \u0625\u062A\u0644\u0627\u0641 \u0645\u062E\u0632\u0648\u0646 (${targetWarehouseName}): ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
+          amountLyd: totalLossLyd,
+          amountUsd: 0,
+          exchangeRate: 1,
+          category: "\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641"
+        }),
+        // 2. Insert scrap record
         db.insert(stockScrapsTable).values({
           scrapNumber,
           productId: pId,
@@ -75296,7 +76389,7 @@ router22.post(
           expenseId: newExpenseId,
           warehouseId: targetWarehouseId
         }).returning(),
-        // 2 & 3. Relative warehouse stock deduction + total stock sync + movement log
+        // 3 & 4. Relative warehouse stock deduction + total stock sync + movement log
         ...applyWarehouseStockDelta({
           warehouseId: targetWarehouseId,
           productId: pId,
@@ -75306,18 +76399,9 @@ router22.post(
           refId: newScrapId,
           createdBy: approvedBy,
           note: `\u0625\u0647\u0644\u0627\u0643 \u0648\u0647\u0627\u0644\u0643 \u0645\u062E\u0632\u0646\u064A (${targetWarehouseName}): ${cleanReason}${cleanNotes ? ` - ${cleanNotes}` : ""}`
-        }),
-        // 4. Record loss expense in accounting P&L (non-cash inventory loss)
-        db.insert(expensesTable).values({
-          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-          description: `\u062E\u0633\u0627\u0626\u0631 \u0625\u062A\u0644\u0627\u0641 \u0645\u062E\u0632\u0648\u0646 (${targetWarehouseName}): ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
-          amountLyd: totalLossLyd,
-          amountUsd: 0,
-          exchangeRate: 1,
-          category: "\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641"
         })
       ]);
-      const scrapRecord = insertedScrap[0];
+      const scrapRecord = batchResults[1][0];
       void logAudit({
         userId: req.user?.userId,
         username: approvedBy,
@@ -75329,6 +76413,11 @@ router22.post(
       });
       res.status(201).json({ ...scrapRecord, warehouseName: targetWarehouseName });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Create stock scrap error");
       res.status(500).json({ error: "Server error" });
     }
@@ -75407,6 +76496,13 @@ router23.post(
       const cleanMethod = String(allocationMethod).toLowerCase() === "by_quantity" ? "by_quantity" : "by_value";
       const cleanNotes = String(notes || "").trim();
       const targetVaultId = vaultId ? Number(vaultId) : null;
+      if (targetVaultId !== null) {
+        const [vault] = Number.isInteger(targetVaultId) ? await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, targetVaultId)) : [];
+        if (!vault) {
+          res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+          return;
+        }
+      }
       let totalWeight = 0;
       const weights = items.map((item) => {
         const qty = Number(item.quantity || 1);
@@ -75474,14 +76570,11 @@ router23.post(
         );
         const prod = productMap.get(alloc.productId);
         if (prod) {
-          const qOld = Math.max(0, Number(prod.stock || 0));
+          const qOnHand = Math.max(0, Number(prod.stock || 0));
           const cOld = Number(prod.costLyd || 0);
-          const qNew = alloc.qty;
-          const cNew = alloc.adjustedUnitCostLyd;
-          let newAvcoCost = cNew;
-          if (qOld + qNew > 0) {
-            newAvcoCost = round24((qOld * cOld + qNew * cNew) / (qOld + qNew));
-          }
+          const unitsHere = Math.min(qOnHand, alloc.qty);
+          const newAvcoCost = qOnHand > 0 ? round24((qOnHand * cOld + alloc.allocatedLyd / alloc.qty * unitsHere) / qOnHand) : alloc.adjustedUnitCostLyd;
+          prod.costLyd = newAvcoCost;
           batchOps.push(
             db.update(productsTable).set({ costLyd: newAvcoCost }).where(eq(productsTable.id, alloc.productId))
           );
@@ -75516,6 +76609,11 @@ router23.post(
         allocations
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) {
+        res.status(ce.status).json(ce.body);
+        return;
+      }
       req.log.error({ err }, "Allocate landed costs error");
       res.status(500).json({ error: "Server error" });
     }
@@ -75989,6 +77087,13 @@ router24.post("/mobile/pair/redeem", async (req, res) => {
         return;
       }
       clearFailedLogins(ipKey);
+      if (u.mustChangePassword) {
+        res.status(403).json({
+          error: "\u063A\u064A\u0651\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629 \u0645\u0646 \u0627\u0644\u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0623\u0648\u0644\u0627\u064B\u060C \u062B\u0645 \u0627\u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641",
+          code: "PASSWORD_CHANGE_REQUIRED"
+        });
+        return;
+      }
       targetUserId = u.id;
       targetUsername = u.username;
       try {
@@ -77072,37 +78177,53 @@ router25.put(
 );
 var warehouses_default = router25;
 
-// src/routes/index.ts
+// src/routes/vaults.ts
+var import_express26 = __toESM(require_express2(), 1);
 var router26 = (0, import_express26.Router)();
-router26.use(health_default);
-router26.use(auth_default);
-router26.use(dashboard_default);
-router26.use(products_default);
-router26.use(customers_default);
-router26.use(suppliers_default);
-router26.use(invoices_default);
-router26.use(purchases_default);
-router26.use(finance_default);
-router26.use(users_default);
-router26.use(register_default);
-router26.use(salaries_default);
-router26.use(audit_default);
-router26.use(settings_default);
-router26.use(backup_default);
-router26.use(requisitions_default);
-router26.use(hardware_default);
-router26.use(stocktaking_default);
-router26.use(pos_default);
-router26.use(insights_default);
-router26.use(packagings_default);
-router26.use(scraps_default);
-router26.use(landed_costs_default);
-router26.use(mobile_default);
-router26.use(warehouses_default);
-var routes_default = router26;
+router26.get("/vaults", requireAuth, requirePermission("finance", "can_manage_vaults", "salaries", "purchases"), async (req, res) => {
+  try {
+    const vaultsRes = await sqliteClient.execute("SELECT * FROM vaults ORDER BY id ASC");
+    res.json(vaultsRes.rows);
+  } catch (err) {
+    req.log.error({ err }, "List vaults error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+var vaults_default = router26;
+
+// src/routes/index.ts
+var router27 = (0, import_express27.Router)();
+router27.use(health_default);
+router27.use(auth_default);
+router27.use(dashboard_default);
+router27.use(products_default);
+router27.use(customers_default);
+router27.use(suppliers_default);
+router27.use(invoices_default);
+router27.use(purchases_default);
+router27.use(finance_default);
+router27.use(users_default);
+router27.use(register_default);
+router27.use(salaries_default);
+router27.use(audit_default);
+router27.use(settings_default);
+router27.use(backup_default);
+router27.use(requisitions_default);
+router27.use(hardware_default);
+router27.use(stocktaking_default);
+router27.use(pos_default);
+router27.use(insights_default);
+router27.use(packagings_default);
+router27.use(scraps_default);
+router27.use(landed_costs_default);
+router27.use(mobile_default);
+router27.use(warehouses_default);
+router27.use(vaults_default);
+var routes_default = router27;
 
 // src/app.ts
-var app = (0, import_express27.default)();
+var app = (0, import_express28.default)();
+app.set("query parser", (qs) => Object.fromEntries(new URLSearchParams(qs)));
 app.use(
   (0, import_pino_http.default)({
     logger,
@@ -77142,8 +78263,8 @@ app.use(
     credentials: true
   })
 );
-app.use(import_express27.default.json({ limit: "10mb" }));
-app.use(import_express27.default.urlencoded({ extended: true, limit: "10mb" }));
+app.use(import_express28.default.json({ limit: "10mb" }));
+app.use(import_express28.default.urlencoded({ extended: true, limit: "10mb" }));
 app.use("/api", routes_default);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "\u0627\u0644\u0645\u0633\u0627\u0631 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", code: "NOT_FOUND" });
@@ -77155,6 +78276,12 @@ app.use((err, req, res, _next) => {
   }
   if (err?.type === "entity.too.large") {
     res.status(413).json({ error: "\u062D\u062C\u0645 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0631\u0633\u0644\u0629 \u0643\u0628\u064A\u0631 \u062C\u062F\u0627\u064B", code: "PAYLOAD_TOO_LARGE" });
+    return;
+  }
+  const ce = clientError(err);
+  if (ce && !res.headersSent) {
+    (req.log ?? logger).warn({ err }, "Request rejected: invalid input");
+    res.status(ce.status).json(ce.body);
     return;
   }
   (req.log ?? logger).error({ err }, "Unhandled request error");
