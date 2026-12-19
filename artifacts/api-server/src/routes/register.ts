@@ -686,7 +686,14 @@ router.get("/register/active-session", requireAuth, async (req, res) => {
 });
 
 /** Open a new POS shift session (Opening Float Modal) */
-router.post("/register/sessions/open", requireAuth, async (req, res) => {
+// Shift routes move drawer cash, so they need the cashier (sales) or till (register) permission;
+// a storekeeper signed in on the shop PC must not open, drain or close the drawer.
+router.post("/register/sessions/open", requireAuth, requirePermission("sales", "register"), async (req, res) => {
+  const floatRaw = Number(req.body?.openingFloatLyd || 0);
+  if (!Number.isFinite(floatRaw)) {
+    res.status(400).json({ error: "العهدة الافتتاحية غير صالحة" });
+    return;
+  }
   try {
     const cashierUserId = req.user?.userId || 1;
     const cashierName = req.user?.username || "admin";
@@ -711,9 +718,15 @@ router.post("/register/sessions/open", requireAuth, async (req, res) => {
       return;
     }
 
-    const openingFloatLyd = Math.max(0, Number(req.body.openingFloatLyd || 0));
+    const openingFloatLyd = Math.max(0, floatRaw);
     let vaultId = req.body.vaultId ? Number(req.body.vaultId) : 0;
-    if (!vaultId) {
+    if (vaultId) {
+      const [vault] = await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, vaultId));
+      if (!vault) {
+        res.status(404).json({ error: "الخزينة المختارة غير موجودة" });
+        return;
+      }
+    } else {
       // Find cash till vault or default vault
       const tills = await db
         .select()
@@ -776,7 +789,7 @@ router.post("/register/sessions/open", requireAuth, async (req, res) => {
 });
 
 /** Record Cash In or Cash Out during an active session */
-router.post("/register/sessions/:id/cash-move", requireAuth, async (req, res) => {
+router.post("/register/sessions/:id/cash-move", requireAuth, requirePermission("sales", "register"), async (req, res) => {
   const sessionId = parseInt(req.params.id as string);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "معرف الوردية غير صالح" });
@@ -788,7 +801,7 @@ router.post("/register/sessions/:id/cash-move", requireAuth, async (req, res) =>
     return;
   }
   const amt = Number(amountLyd);
-  if (isNaN(amt) || amt <= 0) {
+  if (!Number.isFinite(amt) || amt <= 0) {
     res.status(400).json({ error: "المبلغ يجب أن يكون أكبر من صفر" });
     return;
   }
@@ -870,14 +883,14 @@ router.post("/register/sessions/:id/cash-move", requireAuth, async (req, res) =>
 });
 
 /** Close an active POS session with Denominations and Variance Calculation */
-router.post("/register/sessions/:id/close", requireAuth, async (req, res) => {
+router.post("/register/sessions/:id/close", requireAuth, requirePermission("sales", "register"), async (req, res) => {
   const sessionId = parseInt(req.params.id as string);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "معرف الوردية غير صالح" });
     return;
   }
   const countedCashLyd = Number(req.body.countedCashLyd);
-  if (isNaN(countedCashLyd) || countedCashLyd < 0) {
+  if (!Number.isFinite(countedCashLyd) || countedCashLyd < 0) {
     res.status(400).json({ error: "المبلغ المحسوب غير صحيح" });
     return;
   }

@@ -18,8 +18,9 @@ import {
   CreateRegisterClosureBody,
 } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
 import { settlementsByInvoice } from "../lib/settlements.js";
-import { getCurrentRate, round2 } from "../lib/pricing.js";
+import { getCurrentRate, round2, MAX_AMOUNT } from "../lib/pricing.js";
 
 const router = Router();
 
@@ -95,6 +96,11 @@ router.post("/finance/expenses", requireAuth, requirePermission("finance", "regi
       return;
     }
     const amt = Number(req.body.amountLyd ?? req.body.amount ?? req.body.amount_lyd ?? req.body.cost ?? 0);
+    // An expense is money leaving a vault: a negative, zero or non-numeric amount would corrupt the balance
+    if (!Number.isFinite(amt) || amt <= 0 || amt > MAX_AMOUNT) {
+      res.status(400).json({ error: "قيمة المصروف غير صحيحة", code: "INVALID_AMOUNT" });
+      return;
+    }
     const cat = String(req.body.category || req.body.categoryName || "عام");
     const currentRate = (req.body.exchangeRate && Number(req.body.exchangeRate) > 0)
       ? Number(req.body.exchangeRate)
@@ -104,6 +110,15 @@ router.post("/finance/expenses", requireAuth, requirePermission("finance", "regi
       : (currentRate > 0 ? round2(amt / currentRate) : 0);
 
     let chosenVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (chosenVaultId) {
+      const vRes = Number.isInteger(chosenVaultId)
+        ? await sqliteClient.execute({ sql: "SELECT id FROM vaults WHERE id = ?", args: [chosenVaultId] })
+        : { rows: [] };
+      if (!vRes.rows.length) {
+        res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+        return;
+      }
+    }
     if (!chosenVaultId) {
       const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
       chosenVaultId = defRes.rows.length ? Number((defRes.rows[0] as any).id) : 1;
@@ -146,6 +161,8 @@ router.post("/finance/expenses", requireAuth, requirePermission("finance", "regi
       .status(201)
       .json(formatExpense(expense));
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create expense error");
     res.status(500).json({ error: "Server error" });
   }
@@ -176,12 +193,24 @@ router.delete(
         return;
       }
 
+      // A scrap's loss expense belongs to its write-off record (the stock stays written off), so it
+      // is not deleted on its own. Older scraps may point at an unrelated expense (they linked the
+      // previous expense row); that link is cleared so the expense can still be deleted.
+      const linkedScrap = await sqliteClient.execute({ sql: "SELECT id FROM stock_scraps WHERE expense_id = ?", args: [id] });
+      if (linkedScrap.rows.length > 0 && exp.category === "خسائر وتوالف") {
+        res.status(409).json({ error: "لا يمكن حذف خسارة الإتلاف مباشرة، فهي مرتبطة بسجل إتلاف المخزون", code: "EXPENSE_LINKED_TO_SCRAP" });
+        return;
+      }
+
       const expAmt = Number(exp.amount_lyd || 0);
-      const expVaultId = exp.vault_id ? Number(exp.vault_id) : 1;
+      // Only an expense that was paid from a vault gives money back; one without a vault
+      // (scrap losses, older records) never took any out
+      const expVaultId = exp.vault_id ? Number(exp.vault_id) : null;
       const rate = Number(exp.exchange_rate || 7.0);
       const expAmtUsd = rate > 0 ? round2(expAmt / rate) : 0;
 
       const batchStmts: { sql: string; args: any[] }[] = [
+        { sql: "UPDATE stock_scraps SET expense_id = NULL WHERE expense_id = ?", args: [id] },
         { sql: "DELETE FROM expenses WHERE id = ?", args: [id] },
       ];
 
@@ -205,11 +234,13 @@ router.delete(
         action: "expense_deleted",
         entityType: "expense",
         entityId: id,
-        description: `حذف مصروف: "${exp?.description ?? `#${id}`}" — ${expAmt.toLocaleString("ar-LY")} د.ل (تم استرداد المبلغ للخزينة)`,
+        description: `حذف مصروف: "${exp?.description ?? `#${id}`}" — ${expAmt.toLocaleString("ar-LY")} د.ل${expVaultId ? " (تم استرداد المبلغ للخزينة)" : ""}`,
         metadata: { amountLyd: expAmt, category: exp?.category, vaultId: expVaultId },
       });
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Delete expense error");
       res.status(500).json({ error: "Server error" });
     }
@@ -241,7 +272,11 @@ router.post("/finance/transactions", requireAuth, requirePermission("finance", "
     const type = rawType.includes("OUT") || rawType.includes("EXPENSE") || rawType.includes("WITHDRAW") ? "OUT" : "IN";
     const currency = String(req.body.currency || "LYD").toUpperCase() === "USD" ? "USD" : "LYD";
     const amount = Number(req.body.amount ?? req.body.amountLyd ?? req.body.amountUsd ?? 0);
-    const description = req.body.description ?? null;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
+      res.status(400).json({ error: "قيمة الحركة غير صحيحة", code: "INVALID_AMOUNT" });
+      return;
+    }
+    const description = req.body.description == null ? null : String(req.body.description);
     const [setting] = await db
       .select()
       .from(companySettingsTable)
@@ -266,6 +301,8 @@ router.post("/finance/transactions", requireAuth, requirePermission("finance", "
       .returning();
     res.status(201).json({ ...tx, createdAt: safeIsoString(tx.createdAt) });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create transaction error");
     res.status(500).json({ error: "Server error" });
   }
@@ -1511,6 +1548,10 @@ router.get(
   async (req, res) => {
     try {
       const customerId = Number(req.params.customerId);
+      if (!Number.isInteger(customerId)) {
+        res.status(400).json({ error: "Invalid id" });
+        return;
+      }
       const invoices = await query(
         `
       SELECT i.id, i.total_lyd, i.paid_lyd,
@@ -1574,6 +1615,8 @@ router.get(
       processed.reverse();
       res.json({ invoices: processed });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Customer invoices error");
       res.status(500).json({ error: "Server error" });
     }
@@ -1937,6 +1980,10 @@ router.post("/finance/vaults", requireAuth, requirePermission("finance", "can_ma
     const type = String(req.body.type || "MAIN_VAULT");
     const currency = String(req.body.currency || "LYD");
     const initialBalance = Number(req.body.balance || 0);
+    if (!Number.isFinite(initialBalance) || Math.abs(initialBalance) > MAX_AMOUNT) {
+      res.status(400).json({ error: "الرصيد الافتتاحي غير صحيح", code: "INVALID_AMOUNT" });
+      return;
+    }
     const notes = String(req.body.notes || "");
 
     const insertRes = await sqliteClient.execute({
@@ -1956,6 +2003,8 @@ router.post("/finance/vaults", requireAuth, requirePermission("finance", "can_ma
 
     res.status(201).json(created);
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create vault error");
     res.status(500).json({ error: "Server error" });
   }
@@ -1967,18 +2016,44 @@ router.post("/finance/vaults/transfer", requireAuth, requirePermission("finance"
     const toId = Number(req.body.toVaultId);
     const amount = Number(req.body.amount || 0);
     const notes = String(req.body.notes || "").trim();
-    const currency = String(req.body.currency || "LYD");
+    const currency = String(req.body.currency || "LYD").toUpperCase();
 
     if (!fromId || !toId || fromId === toId) {
       res.status(400).json({ error: "يرجى اختيار خزينتين مختلفتين للتحويل" });
       return;
     }
-    if (isNaN(amount) || amount <= 0) {
+    if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
       res.status(400).json({ error: "مبلغ التحويل يجب أن يكون أكبر من صفر" });
       return;
     }
+    // Both vaults must exist: updating a missing id does nothing, so money would appear or vanish
+    const vaultRows = Number.isInteger(fromId) && Number.isInteger(toId)
+      ? ((await sqliteClient.execute({ sql: "SELECT id, currency FROM vaults WHERE id IN (?, ?)", args: [fromId, toId] })).rows as any[])
+      : [];
+    const fromVault = vaultRows.find((v) => Number(v.id) === fromId);
+    const toVault = vaultRows.find((v) => Number(v.id) === toId);
+    if (!fromVault || !toVault) {
+      res.status(404).json({ error: "الخزينة غير موجودة", code: "VAULT_NOT_FOUND" });
+      return;
+    }
 
-    const currentRate = await getCurrentRate();
+    const bodyRate = Number(req.body.exchangeRate);
+    const currentRate = Number.isFinite(bodyRate) && bodyRate > 0 ? bodyRate : await getCurrentRate();
+    // `amount` is in `currency`; each vault moves by that amount in its own currency (dollar rate for LYD <-> USD)
+    const inVaultCurrency = (vaultCurrency: unknown) => {
+      const vc = String(vaultCurrency || "LYD").toUpperCase();
+      if (vc === currency) return amount;
+      if (currency === "LYD" && vc === "USD") return currentRate > 0 ? round2(amount / currentRate) : NaN;
+      if (currency === "USD" && vc === "LYD") return round2(amount * currentRate);
+      return NaN;
+    };
+    const fromAmount = inVaultCurrency(fromVault.currency);
+    const toAmount = inVaultCurrency(toVault.currency);
+    if (!(fromAmount > 0) || !(toAmount > 0)) {
+      res.status(400).json({ error: "لا يمكن التحويل بين هاتين العملتين", code: "CURRENCY_MISMATCH" });
+      return;
+    }
+
     const transferNum = `TRF-${Date.now().toString().slice(-6)}`;
     const createdBy = req.user?.username ?? "admin";
     const nowIso = new Date().toISOString();
@@ -1988,11 +2063,11 @@ router.post("/finance/vaults/transfer", requireAuth, requirePermission("finance"
       [
         {
           sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
-          args: [amount, fromId],
+          args: [fromAmount, fromId],
         },
         {
           sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
-          args: [amount, toId],
+          args: [toAmount, toId],
         },
         {
           sql: `INSERT INTO vault_transfers (transfer_number, from_vault_id, to_vault_id, amount, currency, exchange_rate, notes, created_by, created_at)
@@ -2009,11 +2084,13 @@ router.post("/finance/vaults/transfer", requireAuth, requirePermission("finance"
       action: "vault_transfer",
       entityType: "vault_transfer",
       description: `تحويل سيولة: ${amount.toLocaleString("ar-LY")} ${currency} من خزانة #${fromId} إلى خزانة #${toId} — إيصال: ${transferNum}`,
-      metadata: { fromId, toId, amount, currency, transferNum, notes },
+      metadata: { fromId, toId, amount, currency, fromAmount, toAmount, exchangeRate: currentRate, transferNum, notes },
     });
 
-    res.status(201).json({ success: true, transferNumber: transferNum });
+    res.status(201).json({ success: true, transferNumber: transferNum, fromAmount, toAmount });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Vault transfer error");
     res.status(500).json({ error: "Server error" });
   }
@@ -2102,19 +2179,33 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     const debtCashLyd = Number((debtCashRes.rows[0] as any)?.total_debt_cash || 0);
     const debtCashUsd = Number((debtCashRes.rows[0] as any)?.total_debt_cash_usd || 0);
 
-    // 3. Inflows from Transactions (IN / CASH_IN / إيرادات)
+    // 3. Inflows from Transactions (IN / إيرادات / فائض كاشير). CASH_IN / CASH_OUT rows are written
+    // next to a source document (payment, deletion refund, expense...) that is already counted from
+    // its own table, so they are left out here; the cash moves that have no other document are
+    // read from their own tables below (POS cash moves, salary advances, landed costs).
     const txInRes = await sqliteClient.execute({
       sql: `
         SELECT COALESCE(SUM(amount_lyd), 0) AS total_tx_in,
                COALESCE(SUM(amount_usd), 0) AS total_tx_in_usd
         FROM transactions
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
-          AND (type = 'IN' OR type = 'CASH_IN' OR type = 'فائض كاشير' OR type = 'INCOME')
+          AND (type = 'IN' OR type = 'فائض كاشير' OR type = 'INCOME')
       `,
       args: [startDate, endDate],
     });
-    const txInLyd = Number((txInRes.rows[0] as any)?.total_tx_in || 0);
-    const txInUsd = Number((txInRes.rows[0] as any)?.total_tx_in_usd || 0);
+    const posMovesRes = await sqliteClient.execute({
+      sql: `
+        SELECT COALESCE(SUM(CASE WHEN type = 'IN' THEN amount_lyd ELSE 0 END), 0) AS cash_in,
+               COALESCE(SUM(CASE WHEN type = 'OUT' THEN amount_lyd ELSE 0 END), 0) AS cash_out
+        FROM pos_cash_moves
+        WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+      `,
+      args: [startDate, endDate],
+    });
+    const posCashInLyd = Number((posMovesRes.rows[0] as any)?.cash_in || 0);
+    const posCashOutLyd = Number((posMovesRes.rows[0] as any)?.cash_out || 0);
+    const txInLyd = Number((txInRes.rows[0] as any)?.total_tx_in || 0) + posCashInLyd;
+    const txInUsd = Number((txInRes.rows[0] as any)?.total_tx_in_usd || 0) + (usdRate > 0 ? posCashInLyd / usdRate : 0);
 
     // Non-cash electronic collections (Bank Cards, Transfers, Checks — single + split tenders)
     const nonCashRes = await sqliteClient.execute({
@@ -2150,6 +2241,7 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
                COALESCE(SUM(case when amount_usd > 0 then amount_usd when exchange_rate > 0 then amount_lyd / exchange_rate else 0 end), 0) AS total_expenses_usd
         FROM expenses
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+          AND COALESCE(category, '') != 'خسائر وتوالف' -- scrap losses are stock written off, not cash paid
       `,
       args: [startDate, endDate],
     });
@@ -2212,29 +2304,68 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
       }
     }
 
+    // Cash handed over when the purchase was recorded is stored as its 'purchase_creation' allocation
+    // (supplier credit used and later payments have their own rows). Older purchases without any
+    // allocation rows keep the reconstruction above.
+    const creationCash = new Map<number, number>();
+    if (purchasesInRange.length > 0) {
+      const allocRows = (await sqliteClient.execute({
+        sql: `SELECT purchase_id, COALESCE(SUM(CASE WHEN allocated_by = 'purchase_creation' THEN amount_lyd ELSE 0 END), 0) AS cash
+              FROM purchase_payment_allocations
+              WHERE purchase_id IN (${purchasesInRange.map(() => "?").join(",")})
+              GROUP BY purchase_id`,
+        args: purchasesInRange.map((p) => Number(p.id)),
+      })).rows as any[];
+      for (const r of allocRows) creationCash.set(Number(r.purchase_id), Number(r.cash || 0));
+    }
+
     let initialPurchasesPaidLyd = 0;
     let initialPurchasesPaidUsd = 0;
     for (const p of purchasesInRange) {
       const allocated = suppAllocMap.get(Number(p.id)) ?? 0;
-      const initialPaid = Math.max(0, Number(p.paid_lyd || 0) - allocated);
+      const initialPaid = creationCash.has(Number(p.id))
+        ? creationCash.get(Number(p.id))!
+        : Math.max(0, Number(p.paid_lyd || 0) - allocated);
       const rate = Number(p.exchange_rate) || usdRate || 7.0;
       initialPurchasesPaidLyd += initialPaid;
       initialPurchasesPaidUsd += rate > 0 ? initialPaid / rate : 0;
     }
 
-    // 7. Outflows from Transactions (OUT / CASH_OUT / عجز)
+    // 7. Outflows from Transactions (OUT / عجز) plus cash that left a vault with no other document:
+    // POS cash withdrawals, salary advances paid from a vault and landed costs paid from a vault
     const txOutRes = await sqliteClient.execute({
       sql: `
         SELECT COALESCE(SUM(amount_lyd), 0) AS total_tx_out,
                COALESCE(SUM(amount_usd), 0) AS total_tx_out_usd
         FROM transactions
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
-          AND (type = 'OUT' OR type = 'CASH_OUT' OR type = 'عجز كاشير' OR type = 'EXPENSE')
+          AND (type = 'OUT' OR type = 'عجز كاشير' OR type = 'EXPENSE')
       `,
       args: [startDate, endDate],
     });
-    const txOutLyd = Number((txOutRes.rows[0] as any)?.total_tx_out || 0);
-    const txOutUsd = Number((txOutRes.rows[0] as any)?.total_tx_out_usd || 0);
+    const advancesRes = await sqliteClient.execute({
+      sql: `
+        SELECT COALESCE(SUM(amount_lyd), 0) AS total
+        FROM salary_advances
+        WHERE type = 'advance' AND vault_id IS NOT NULL
+          AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+      `,
+      args: [startDate, endDate],
+    });
+    const landedRes = await sqliteClient.execute({
+      sql: `
+        SELECT COALESCE(SUM(amount_lyd), 0) AS total
+        FROM purchase_landed_costs
+        WHERE vault_id IS NOT NULL
+          AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+      `,
+      args: [startDate, endDate],
+    });
+    const salaryAdvancesLyd = Number((advancesRes.rows[0] as any)?.total || 0);
+    const landedCostsPaidLyd = Number((landedRes.rows[0] as any)?.total || 0);
+    const otherCashOutLyd = posCashOutLyd + salaryAdvancesLyd + landedCostsPaidLyd;
+    const txOutLyd = Number((txOutRes.rows[0] as any)?.total_tx_out || 0) + otherCashOutLyd;
+    const txOutUsd = Number((txOutRes.rows[0] as any)?.total_tx_out_usd || 0) + (usdRate > 0 ? otherCashOutLyd / usdRate : 0);
 
     // Total Operating Outflows (Zero double-counting of supplier payments)
     const purchasesPaidLyd = round2(initialPurchasesPaidLyd);
@@ -2265,6 +2396,7 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
         debtCashUsd: round2(debtCashUsd),
         txInLyd: round2(txInLyd),
         txInUsd: round2(txInUsd),
+        posCashInLyd: round2(posCashInLyd),
         totalInflowLyd,
         totalInflowsLyd: totalInflowLyd,
         totalInflowUsd,
@@ -2281,6 +2413,9 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
         suppPayUsd: round2(suppPayUsd),
         txOutLyd: round2(txOutLyd),
         txOutUsd: round2(txOutUsd),
+        posCashOutLyd: round2(posCashOutLyd),
+        salaryAdvancesLyd: round2(salaryAdvancesLyd),
+        landedCostsPaidLyd: round2(landedCostsPaidLyd),
         totalOutflowLyd,
         totalOutflowsLyd: totalOutflowLyd,
         totalOutflowUsd,
@@ -2291,6 +2426,8 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
       electronicCollections: nonCashRes.rows,
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Cash flow error");
     res.status(500).json({ error: "Server error" });
   }
@@ -2415,6 +2552,10 @@ router.post("/finance/budget", requireAuth, requirePermission("finance", "can_ma
       res.status(400).json({ error: "الشهر وبند الميزانية مطلوبان" });
       return;
     }
+    if (!Number.isFinite(budgetLyd) || budgetLyd < 0 || budgetLyd > MAX_AMOUNT) {
+      res.status(400).json({ error: "قيمة الميزانية غير صحيحة", code: "INVALID_AMOUNT" });
+      return;
+    }
 
     const [existing] = await db
       .select()
@@ -2448,6 +2589,8 @@ router.post("/finance/budget", requireAuth, requirePermission("finance", "can_ma
 
     res.json({ success: true, id: savedId, month, category, budgetLyd, notes });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Save budget error");
     res.status(500).json({ error: "Server error" });
   }
@@ -2493,8 +2636,13 @@ router.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           sql: "SELECT id, created_at, amount_lyd, payment_method, description FROM supplier_payments WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
           args: [partnerId],
         }),
+        // One row per purchase that has allocation rows: the cash handed over at purchase time. A purchase
+        // paid only from supplier credit has rows but no cash; only purchases older than the allocation
+        // ledger (no rows at all) fall back to the old guess below.
         sqliteClient.execute({
-          sql: "SELECT purchase_id, amount_lyd FROM purchase_payment_allocations WHERE supplier_id = ? AND payment_id IS NULL AND allocated_by = 'purchase_creation'",
+          sql: `SELECT purchase_id,
+                       COALESCE(SUM(CASE WHEN payment_id IS NULL AND allocated_by = 'purchase_creation' THEN amount_lyd ELSE 0 END), 0) AS amount_lyd
+                FROM purchase_payment_allocations WHERE supplier_id = ? GROUP BY purchase_id`,
           args: [partnerId],
         }),
       ]);

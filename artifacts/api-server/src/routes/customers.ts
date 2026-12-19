@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
 import { settlementsByInvoice } from "../lib/settlements.js";
 import { getCurrentRate } from "../lib/pricing.js";
 import { db, sqliteClient } from "@workspace/db";
@@ -520,7 +521,8 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
     return;
   }
   const parsed = AddCustomerPaymentBody.safeParse(req.body);
-  if (!parsed.success) {
+  // A payment is money received: zero or negative amounts would only distort the customer's debt
+  if (!parsed.success || !(parsed.data.amountLyd > 0)) {
     res.status(400).json({ error: "Invalid input" });
     return;
   }
@@ -532,6 +534,16 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
     if (!customer) {
       res.status(404).json({ error: "العميل غير موجود" });
       return;
+    }
+    if (req.body.vaultId) {
+      const vid = Number(req.body.vaultId);
+      const vRes = Number.isInteger(vid)
+        ? await sqliteClient.execute({ sql: "SELECT id FROM vaults WHERE id = ?", args: [vid] })
+        : { rows: [] };
+      if (!vRes.rows.length) {
+        res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+        return;
+      }
     }
     const currentRate = (req.body.exchangeRate && Number(req.body.exchangeRate) > 0)
       ? Number(req.body.exchangeRate)
@@ -546,13 +558,16 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
       chosenVaultId = defRes.rows.length ? Number((defRes.rows[0] as any).id) : 1;
     }
 
-    // Query unpaid invoices for persistent FIFO allocation
+    // Query unpaid invoices for persistent FIFO allocation: what is still open after the sale's own
+    // payment and after earlier debt payments already allocated to each invoice
     const unpaidInvoices = (
       await sqliteClient.execute({
-        sql: `SELECT id, total_lyd, paid_lyd, exchange_rate
-              FROM invoices
-              WHERE customer_id = ? AND type != 'Proforma' AND (total_lyd - paid_lyd) > 0.005
-              ORDER BY created_at ASC, id ASC`,
+        sql: `SELECT i.id, i.exchange_rate,
+                     i.total_lyd - i.paid_lyd - COALESCE((SELECT SUM(a.amount_lyd) FROM invoice_payment_allocations a
+                                                          WHERE a.invoice_id = i.id AND a.payment_id IS NOT NULL), 0) AS open_lyd
+              FROM invoices i
+              WHERE i.customer_id = ? AND i.type != 'Proforma'
+              ORDER BY i.created_at ASC, i.id ASC`,
         args: [id],
       })
     ).rows as any[];
@@ -596,7 +611,7 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
     let remainingPayment = Number(parsed.data.amountLyd);
     for (const inv of unpaidInvoices) {
       if (remainingPayment <= 0.005) break;
-      const unpaid = Number(inv.total_lyd) - Number(inv.paid_lyd);
+      const unpaid = Number(inv.open_lyd);
       if (unpaid <= 0.005) continue;
       const toApply = Math.min(remainingPayment, unpaid);
       const invRate = Number(inv.exchange_rate || currentRate || 7.0);
@@ -646,6 +661,8 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
       ...receipt,
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Add customer payment error");
     res.status(500).json({ error: "Server error" });
   }

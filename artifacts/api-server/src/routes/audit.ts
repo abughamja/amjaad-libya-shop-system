@@ -2,18 +2,26 @@ import { Router } from "express";
 import { db, auditLogsTable } from "@workspace/db";
 import { eq, like, and, desc, gte, lt, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
+import { clientError } from "../lib/clientErrors.js";
 
 const router = Router();
 
 router.get("/audit-logs", requireAuth, requirePermission("reports"), async (req, res) => {
   try {
-    const limit = Math.min(parseInt(req.query.limit as string) || 100, 500);
-    const offset = parseInt(req.query.offset as string) || 0;
-    const action = req.query.action as string | undefined;
-    const entityType = req.query.entity_type as string | undefined;
-    const from = req.query.from as string | undefined;
-    const to = req.query.to as string | undefined;
-    const search = req.query.search as string | undefined;
+    // Query values arrive as a string, or as an array when repeated; only a single string is used
+    const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+    const limit = Math.max(1, Math.min(parseInt(text(req.query.limit) ?? "") || 100, 500));
+    const offset = Math.max(0, parseInt(text(req.query.offset) ?? "") || 0);
+    const action = text(req.query.action);
+    const entityType = text(req.query.entity_type);
+    const from = text(req.query.from);
+    const to = text(req.query.to);
+    const search = text(req.query.search);
+    const isDay = (v: string | undefined) => v === undefined || v === "" || !Number.isNaN(new Date(v).getTime());
+    if (!isDay(from) || !isDay(to) || (req.query.from !== undefined && from === undefined) || (req.query.to !== undefined && to === undefined)) {
+      res.status(400).json({ error: "التاريخ غير صالح", code: "INVALID_DATE" });
+      return;
+    }
 
     const conditions = [];
 
@@ -66,6 +74,8 @@ router.get("/audit-logs", requireAuth, requirePermission("reports"), async (req,
       })),
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "List audit logs error");
     res.status(500).json({ error: "Server error" });
   }

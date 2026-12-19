@@ -140,6 +140,12 @@ export async function requireAuth(
       });
       return;
     }
+    // A token issued while the account still had its default password dies once that password is
+    // changed: whoever also knew the default password must not keep a 7-day session.
+    if (payload.mustChangePassword && !user.mustChangePassword) {
+      res.status(401).json({ error: "تم تغيير كلمة المرور، يرجى تسجيل الدخول مجدداً" });
+      return;
+    }
 
     req.user = {
       userId: user.id,

@@ -315,6 +315,15 @@ router.post("/mobile/pair/redeem", async (req, res) => {
         return;
       }
       clearFailedLogins(ipKey);
+      // A phone token lasts a year and survives a later password change, so never hand one out
+      // for an account that is still on its default password
+      if (u.mustChangePassword) {
+        res.status(403).json({
+          error: "غيّر كلمة المرور الافتراضية من الكمبيوتر أولاً، ثم اربط الهاتف",
+          code: "PASSWORD_CHANGE_REQUIRED",
+        });
+        return;
+      }
       targetUserId = u.id;
       targetUsername = u.username;
       try {

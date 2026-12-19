@@ -4,6 +4,8 @@ import { productPackagingsTable, productsTable } from "@workspace/db";
 import { eq, desc, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
+import { MAX_AMOUNT } from "../lib/pricing.js";
 
 const router = Router();
 
@@ -127,6 +129,8 @@ router.post(
 
       res.status(201).json(created);
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Create packaging error");
       res.status(500).json({ error: "Server error" });
     }
@@ -162,14 +166,42 @@ router.put(
         salePriceLyd,
         salePriceUsd,
         isDefaultSale,
-      } = req.body;
+      } = req.body ?? {};
 
       const updateData: Partial<typeof productPackagingsTable.$inferInsert> = {};
-      if (packageName !== undefined) updateData.packageName = String(packageName).trim();
-      if (barcode !== undefined) updateData.barcode = String(barcode).trim();
+      if (packageName !== undefined) {
+        if (typeof packageName !== "string" || !packageName.trim()) {
+          res.status(400).json({ error: "اسم العبوة مطلوب (مثال: كرتونة 24 قطعة)" });
+          return;
+        }
+        updateData.packageName = packageName.trim();
+      }
+      if (barcode !== undefined) {
+        const code = typeof barcode === "string" || typeof barcode === "number" ? String(barcode).trim() : "";
+        if (!code) {
+          res.status(400).json({ error: "باركود العبوة مطلوب" });
+          return;
+        }
+        // Rule 18: a barcode is unique across products and packagings
+        if (code !== existing.barcode) {
+          const [otherPkg] = await db
+            .select({ id: productPackagingsTable.id })
+            .from(productPackagingsTable)
+            .where(eq(productPackagingsTable.barcode, code));
+          const [otherProd] = await db
+            .select({ id: productsTable.id })
+            .from(productsTable)
+            .where(eq(productsTable.barcode, code));
+          if ((otherPkg && otherPkg.id !== id) || otherProd) {
+            res.status(409).json({ error: "هذا الباركود مستخدم بالفعل لمنتج أو عبوة أخرى", code: "DUPLICATE" });
+            return;
+          }
+        }
+        updateData.barcode = code;
+      }
       if (containedUnits !== undefined) {
         const u = Number(containedUnits);
-        if (!Number.isFinite(u) || u <= 0) {
+        if (!Number.isFinite(u) || u <= 0 || u > MAX_AMOUNT) {
           res.status(400).json({ error: "عدد الوحدات غير صالح" });
           return;
         }
@@ -177,14 +209,25 @@ router.put(
       }
       if (salePriceLyd !== undefined) {
         const p = Number(salePriceLyd);
-        if (!Number.isFinite(p) || p < 0) {
+        if (!Number.isFinite(p) || p < 0 || p > MAX_AMOUNT) {
           res.status(400).json({ error: "سعر بيع العبوة غير صالح" });
           return;
         }
         updateData.salePriceLyd = p;
       }
-      if (salePriceUsd !== undefined) updateData.salePriceUsd = Number(salePriceUsd);
+      if (salePriceUsd !== undefined) {
+        const p = Number(salePriceUsd || 0);
+        if (!Number.isFinite(p) || p < 0 || p > MAX_AMOUNT) {
+          res.status(400).json({ error: "سعر بيع العبوة بالدولار غير صالح" });
+          return;
+        }
+        updateData.salePriceUsd = p;
+      }
       if (isDefaultSale !== undefined) updateData.isDefaultSale = isDefaultSale ? 1 : 0;
+      if (Object.keys(updateData).length === 0) {
+        res.status(400).json({ error: "لا توجد بيانات للتعديل", code: "NOTHING_TO_UPDATE" });
+        return;
+      }
 
       const [updated] = await db
         .update(productPackagingsTable)
@@ -194,6 +237,8 @@ router.put(
 
       res.json(updated);
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Update packaging error");
       res.status(500).json({ error: "Server error" });
     }
@@ -222,6 +267,8 @@ router.delete(
       }
       res.json({ success: true, message: "تم حذف العبوة بنجاح" });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Delete packaging error");
       res.status(500).json({ error: "Server error" });
     }

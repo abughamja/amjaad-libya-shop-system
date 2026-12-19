@@ -3,8 +3,13 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { clientError } from "./lib/clientErrors";
 
 const app: Express = express();
+
+// One string per query key (the last one wins). The default parser turns `?date=a&date=b` into an
+// array, which routes then pass straight to SQL and crash on. No client sends repeated keys.
+app.set("query parser", (qs: string) => Object.fromEntries(new URLSearchParams(qs)));
 
 app.use(
   pinoHttp({
@@ -65,6 +70,12 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   }
   if (err?.type === "entity.too.large") {
     res.status(413).json({ error: "حجم البيانات المرسلة كبير جداً", code: "PAYLOAD_TOO_LARGE" });
+    return;
+  }
+  const ce = clientError(err);
+  if (ce && !res.headersSent) {
+    (req.log ?? logger).warn({ err }, "Request rejected: invalid input");
+    res.status(ce.status).json(ce.body);
     return;
   }
   (req.log ?? logger).error({ err }, "Unhandled request error");

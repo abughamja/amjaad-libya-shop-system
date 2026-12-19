@@ -14,6 +14,7 @@ import { eq, sql, desc } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { CreateSupplierBody, AddSupplierPaymentBody } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
 
 const router = Router();
 
@@ -287,7 +288,8 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
     return;
   }
   const parsed = AddSupplierPaymentBody.safeParse(req.body);
-  if (!parsed.success) {
+  // A payment is money handed to the supplier: zero or negative amounts are not payments
+  if (!parsed.success || !(parsed.data.amountLyd > 0) || parsed.data.amountUsd < 0) {
     res.status(400).json({ error: "Invalid input" });
     return;
   }
@@ -302,6 +304,15 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
     }
 
     let chosenVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (chosenVaultId !== null) {
+      const [vault] = Number.isInteger(chosenVaultId)
+        ? await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, chosenVaultId))
+        : [];
+      if (!vault) {
+        res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+        return;
+      }
+    }
     if (!chosenVaultId) {
       const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
       chosenVaultId = defRes.rows.length ? Number((defRes.rows[0] as any).id) : 1;
@@ -419,6 +430,8 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
       .status(201)
       .json({ ...payment, createdAt: safeIsoString(payment.createdAt) });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Add supplier payment error");
     res.status(500).json({ error: "Server error" });
   }
@@ -447,9 +460,30 @@ router.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermissi
     const amtUsd = Number(payment.amount_usd || 0);
 
     const allocRes = await sqliteClient.execute({
-      sql: "SELECT * FROM purchase_payment_allocations WHERE payment_id = ?",
+      sql: `SELECT a.*, p.paid_lyd AS purchase_paid_lyd
+            FROM purchase_payment_allocations a
+            LEFT JOIN purchases p ON p.id = a.purchase_id
+            WHERE a.payment_id = ?`,
       args: [paymentId],
     });
+
+    // The whole payment is taken back: from each purchase it settled, as much as is still paid on it
+    // (a return may since have moved part of it to credit), and everything else from the supplier's
+    // credit. Credit that was already spent on later purchases cannot be taken back: refuse rather
+    // than refund cash the supplier no longer holds for us (the vault would gain money from nowhere).
+    const fromPaid = (allocRes.rows as any[]).map((a) =>
+      Math.max(0, Math.min(Number(a.amount_lyd || 0), Number(a.purchase_paid_lyd ?? 0))));
+    const fromCredit = Math.round((amtLyd - fromPaid.reduce((s, x) => s + x, 0)) * 100) / 100;
+    if (fromCredit > 0.005) {
+      const supRes = await sqliteClient.execute({ sql: "SELECT credit_lyd FROM suppliers WHERE id = ?", args: [id] });
+      if (Number((supRes.rows[0] as any)?.credit_lyd ?? 0) + 0.005 < fromCredit) {
+        res.status(409).json({
+          error: "جزء من هذه الدفعة أصبح رصيداً دائناً واستُخدم في مشتريات لاحقة، لا يمكن إلغاؤها",
+          code: "PAYMENT_CREDIT_SPENT",
+        });
+        return;
+      }
+    }
 
     const batchStmts: { sql: string; args: any[] }[] = [];
     if (amtLyd > 0 && vaultId) {
@@ -464,24 +498,22 @@ router.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermissi
       });
     }
 
-    let allocatedTotal = 0;
-    for (const alloc of allocRes.rows as any[]) {
-      const allocAmt = Number(alloc.amount_lyd || 0);
-      allocatedTotal += allocAmt;
+    (allocRes.rows as any[]).forEach((alloc, i) => {
+      const takeBack = fromPaid[i];
+      if (takeBack <= 0) return;
       batchStmts.push({
         sql: `UPDATE purchases
               SET paid_lyd = MAX(0, paid_lyd - ?),
                   paid_usd = MAX(0, (paid_lyd - ?) / COALESCE(NULLIF(exchange_rate, 0), 7.0))
               WHERE id = ?`,
-        args: [allocAmt, allocAmt, alloc.purchase_id],
+        args: [takeBack, takeBack, alloc.purchase_id],
       });
-    }
+    });
 
-    const excessCredit = amtLyd - allocatedTotal;
-    if (excessCredit > 0.005) {
+    if (fromCredit > 0.005) {
       batchStmts.push({
         sql: "UPDATE suppliers SET credit_lyd = MAX(0, credit_lyd - ?) WHERE id = ?",
-        args: [excessCredit, id],
+        args: [fromCredit, id],
       });
     }
 
@@ -508,6 +540,8 @@ router.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermissi
 
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Cancel supplier payment error");
     res.status(500).json({ error: "Server error" });
   }

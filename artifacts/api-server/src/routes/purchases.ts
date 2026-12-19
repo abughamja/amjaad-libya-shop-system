@@ -8,13 +8,17 @@ import {
   purchaseReturnItemsTable,
   productsTable,
   suppliersTable,
+  supplierPaymentsTable,
   companySettingsTable,
   vaultsTable,
   transactionsTable,
   purchasePaymentAllocationsTable,
+  purchaseLandedCostsTable,
+  purchaseLandedCostLinesTable,
   warehousesTable,
 } from "@workspace/db";
-import { eq, desc, sql, inArray } from "drizzle-orm";
+import { eq, asc, desc, sql, inArray } from "drizzle-orm";
+import { clientError } from "../lib/clientErrors.js";
 import {
   resolveWarehouse,
   applyWarehouseStockDelta,
@@ -88,6 +92,10 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       res.status(400).json({ error: "لا يمكن إنشاء فاتورة مشتريات بدون أصناف" });
       return;
     }
+    if (!rawItems.every((i: any) => i && typeof i === "object")) {
+      res.status(400).json({ error: "بيانات الأصناف غير صالحة" });
+      return;
+    }
 
     const supplierId = req.body.supplierId ?? req.body.supplier_id;
     const paidLyd = req.body.paidLyd ?? req.body.paid_lyd;
@@ -124,7 +132,11 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
 
     // Validate every line before writing anything, so a bad line can't leave a half-saved purchase
     for (const item of processedItems) {
-      if (!Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitCostLyd) || item.unitCostLyd < 0) {
+      if (
+        !Number.isInteger(item.productId) || item.productId <= 0 ||
+        !Number.isFinite(item.quantity) || item.quantity <= 0 ||
+        !Number.isFinite(item.unitCostLyd) || item.unitCostLyd < 0
+      ) {
         res.status(400).json({ error: "كمية أو تكلفة غير صالحة في أحد الأصناف" });
         return;
       }
@@ -138,8 +150,19 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       }
     }
 
+    // No supplier means the general supplier; a supplier id that does not exist is an error, so the
+    // purchase and its debt never land on someone else
+    const supplierGiven = supplierId !== undefined && supplierId !== null && supplierId !== "" && Number(supplierId) !== 0;
     let finalSupplierId = Number(supplierId || 1);
+    if (supplierGiven && (!Number.isInteger(finalSupplierId) || finalSupplierId <= 0)) {
+      res.status(400).json({ error: "معرف المورد غير صالح" });
+      return;
+    }
     const [sup] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, finalSupplierId));
+    if (!sup && supplierGiven) {
+      res.status(404).json({ error: "المورد غير موجود", code: "SUPPLIER_NOT_FOUND" });
+      return;
+    }
     if (!sup) {
       const [firstSup] = await db.select().from(suppliersTable).limit(1);
       if (firstSup) {
@@ -154,7 +177,26 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
     }
 
     let finalPaidLyd = paidLyd !== undefined ? Number(paidLyd) : (paidUsd !== undefined ? Number(paidUsd) * usdRate : 0);
+    if (!Number.isFinite(finalPaidLyd) || finalPaidLyd < 0) {
+      res.status(400).json({ error: "المبلغ المدفوع غير صالح" });
+      return;
+    }
     let finalPaidUsd = paidUsd !== undefined ? Number(paidUsd) : (usdRate > 0 ? finalPaidLyd / usdRate : 0);
+    if (!Number.isFinite(finalPaidUsd)) finalPaidUsd = usdRate > 0 ? finalPaidLyd / usdRate : 0;
+    const taxLyd = Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0);
+    if (!Number.isFinite(taxLyd) || taxLyd < 0) {
+      res.status(400).json({ error: "قيمة الضريبة غير صالحة" });
+      return;
+    }
+
+    // Cash handed over above this purchase's total is a payment on the supplier's account (rule 8):
+    // it settles their oldest unpaid purchases first and the rest becomes credit with them
+    const cashPaidLyd = finalPaidLyd;
+    const overpaidLyd = Math.max(0, Math.round((cashPaidLyd - calculatedTotalLyd) * 100) / 100);
+    if (overpaidLyd > 0) {
+      finalPaidLyd = calculatedTotalLyd;
+      finalPaidUsd = usdRate > 0 ? calculatedTotalLyd / usdRate : 0;
+    }
 
     // Credit we hold with this supplier (earlier overpayments / returns) pays this purchase first
     const [supplierRow] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, finalSupplierId));
@@ -167,11 +209,69 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       finalPaidUsd += usdRate > 0 ? creditUsedLyd / usdRate : 0;
     }
 
-    const actualCashPaidLyd = Math.max(0, finalPaidLyd - creditUsedLyd);
+    const actualCashPaidLyd = cashPaidLyd;
     let chosenVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
+    if (chosenVaultId !== null) {
+      const [vault] = Number.isInteger(chosenVaultId)
+        ? await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, chosenVaultId))
+        : [];
+      if (!vault) {
+        res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+        return;
+      }
+    }
     if (actualCashPaidLyd > 0 && !chosenVaultId) {
       const defVault = await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.isDefault, 1)).limit(1);
       chosenVaultId = defVault.length ? defVault[0].id : 1;
+    }
+
+    // The overpaid cash is recorded as a supplier payment (its own document, so statements, cash flow and
+    // cancelling it all work as usual): it settles this supplier's oldest unpaid purchases, then becomes credit
+    const overpayOps: any[] = [];
+    if (overpaidLyd > 0) {
+      const older = await db
+        .select({ id: purchasesTable.id, totalLyd: purchasesTable.totalLyd, paidLyd: purchasesTable.paidLyd, exchangeRate: purchasesTable.exchangeRate })
+        .from(purchasesTable)
+        .where(eq(purchasesTable.supplierId, finalSupplierId))
+        .orderBy(purchasesTable.createdAt);
+      overpayOps.push(
+        db.insert(supplierPaymentsTable).values({
+          supplierId: finalSupplierId,
+          amountLyd: overpaidLyd,
+          amountUsd: usdRate > 0 ? overpaidLyd / usdRate : 0,
+          paymentMethod: "Cash",
+          description: sql`'زيادة مدفوعة مع فاتورة الشراء #' || (SELECT MAX(id) FROM purchases)` as unknown as string,
+          vaultId: chosenVaultId,
+        }),
+      );
+      let left = overpaidLyd;
+      for (const p of older) {
+        if (left <= 0.005) break;
+        const unpaid = Number(p.totalLyd) - Number(p.paidLyd);
+        if (unpaid <= 0.005) continue;
+        const toApply = Math.round(Math.min(left, unpaid) * 100) / 100;
+        const rate = Number(p.exchangeRate) || 7.0;
+        overpayOps.push(
+          db
+            .update(purchasesTable)
+            .set({ paidLyd: sql`${purchasesTable.paidLyd} + ${toApply}`, paidUsd: sql`(${purchasesTable.paidLyd} + ${toApply}) / ${rate}` })
+            .where(eq(purchasesTable.id, p.id)),
+          db.insert(purchasePaymentAllocationsTable).values({
+            paymentId: sql`(SELECT MAX(id) FROM supplier_payments)` as unknown as number,
+            purchaseId: p.id,
+            supplierId: finalSupplierId,
+            amountLyd: toApply,
+            amountUsd: toApply / rate,
+            allocatedBy: "fifo",
+          }),
+        );
+        left = Math.round((left - toApply) * 100) / 100;
+      }
+      if (left > 0.005) {
+        overpayOps.push(
+          db.update(suppliersTable).set({ creditLyd: sql`${suppliersTable.creditLyd} + ${left}` }).where(eq(suppliersTable.id, finalSupplierId)),
+        );
+      }
     }
 
     const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
@@ -196,7 +296,7 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
           paidUsd: finalPaidUsd,
           paidLyd: finalPaidLyd,
           exchangeRate: usdRate,
-          taxLyd: Number(req.body.taxLyd ?? req.body.tax_lyd ?? 0),
+          taxLyd,
           vaultId: chosenVaultId,
           warehouseId: targetWarehouseId,
         })
@@ -261,18 +361,19 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
             }),
           ]
         : []),
-      ...(actualCashPaidLyd > 0
+      ...(actualCashPaidLyd - overpaidLyd > 0.005
         ? [
             db.insert(purchasePaymentAllocationsTable).values({
               paymentId: null,
               purchaseId: newPurchaseId as unknown as number,
               supplierId: finalSupplierId,
-              amountLyd: actualCashPaidLyd,
-              amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
+              amountLyd: actualCashPaidLyd - overpaidLyd,
+              amountUsd: usdRate > 0 ? (actualCashPaidLyd - overpaidLyd) / usdRate : 0,
               allocatedBy: "purchase_creation",
             }),
           ]
         : []),
+      ...overpayOps,
       ...(creditUsedLyd > 0
         ? [
             db.insert(purchasePaymentAllocationsTable).values({
@@ -335,6 +436,8 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       warehouseName: targetWarehouseName,
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create purchase error");
     res.status(500).json({ error: "Server error" });
   }
@@ -446,6 +549,45 @@ router.delete("/purchases/:id", requireAuth, requirePermission("purchases", "can
     const returnIds = (
       await db.select({ id: purchaseReturnsTable.id }).from(purchaseReturnsTable).where(eq(purchaseReturnsTable.purchaseId, id))
     ).map((r) => r.id);
+
+    // Freight/customs already spread into product costs cannot be undone by deleting the purchase
+    const [landed] = await db
+      .select({ id: purchaseLandedCostsTable.id })
+      .from(purchaseLandedCostsTable)
+      .where(eq(purchaseLandedCostsTable.purchaseId, id))
+      .limit(1);
+    if (landed) {
+      res.status(409).json({ error: "لا يمكن حذف فاتورة شراء وُزّعت عليها تكاليف شحن أو جمارك", code: "PURCHASE_HAS_LANDED_COSTS" });
+      return;
+    }
+
+    // Deleting a purchase undoes the purchase and its returns (their rows go with it), but not the
+    // supplier payments settled on it, which stay as their own documents (rules 8 & 17):
+    //   - the cash handed over with the purchase comes back to the vault in full;
+    //   - supplier credit then moves by (paid now - that cash): later payments and credit used on it
+    //     go back to the supplier as credit, and credit its returns refunded out of that cash is taken
+    //     back (that refund is part of what the vault gets back).
+    // Purchases older than the allocation ledger (no rows at all) keep the old behaviour: everything
+    // paid was cash at purchase.
+    const allocs = await db.select().from(purchasePaymentAllocationsTable).where(eq(purchasePaymentAllocationsTable.purchaseId, id));
+    const paidNow = Number(purchase.paidLyd) || 0;
+    const cashAtCreation = allocs.length === 0
+      ? paidNow
+      : allocs.filter((a) => a.allocatedBy === "purchase_creation").reduce((s, a) => s + Number(a.amountLyd || 0), 0);
+    const cashBack = Math.round(cashAtCreation * 100) / 100;
+    const creditDelta = Math.round((paidNow - cashAtCreation) * 100) / 100;
+    if (creditDelta < 0) {
+      const [sup] = await db.select({ creditLyd: suppliersTable.creditLyd }).from(suppliersTable).where(eq(suppliersTable.id, purchase.supplierId));
+      if (Number(sup?.creditLyd ?? 0) + creditDelta < -0.005) {
+        // The credit this purchase's returns created was already spent on later purchases
+        res.status(409).json({
+          error: "رصيد المورد الناتج عن مرتجعات هذه الفاتورة استُخدم في مشتريات لاحقة، لا يمكن حذفها",
+          code: "PURCHASE_CREDIT_SPENT",
+        });
+        return;
+      }
+    }
+
     const targetWarehouseId = Number(purchase.warehouseId || 1);
     await db.batch([
       // Goods already returned to the supplier are not in stock any more
@@ -465,21 +607,29 @@ router.delete("/purchases/:id", requireAuth, requirePermission("purchases", "can
       ...(returnIds.length
         ? [db.delete(purchaseReturnItemsTable).where(inArray(purchaseReturnItemsTable.returnId, returnIds))]
         : []),
-      ...(Number(purchase.paidLyd) > 0
+      ...(cashBack > 0
         ? [
             db
               .update(vaultsTable)
-              .set({ balance: sql`${vaultsTable.balance} + ${Number(purchase.paidLyd)}` })
+              .set({ balance: sql`${vaultsTable.balance} + ${cashBack}` })
               .where(eq(vaultsTable.id, purchase.vaultId || 1)),
             db.insert(transactionsTable).values({
               type: "CASH_IN",
-              amount: Number(purchase.paidLyd),
+              amount: cashBack,
               currency: "LYD",
-              amountLyd: Number(purchase.paidLyd),
-              amountUsd: Number(purchase.exchangeRate) > 0 ? Number(purchase.paidLyd) / Number(purchase.exchangeRate) : 0,
+              amountLyd: cashBack,
+              amountUsd: Number(purchase.exchangeRate) > 0 ? cashBack / Number(purchase.exchangeRate) : 0,
               exchangeRate: Number(purchase.exchangeRate) || 7.0,
               description: `استرداد نقدي لحذف فاتورة شراء #${id}`,
             }),
+          ]
+        : []),
+      ...(Math.abs(creditDelta) > 0.005
+        ? [
+            db
+              .update(suppliersTable)
+              .set({ creditLyd: sql`MAX(0, ${suppliersTable.creditLyd} + ${creditDelta})` })
+              .where(eq(suppliersTable.id, purchase.supplierId)),
           ]
         : []),
       db.delete(purchasePaymentAllocationsTable).where(eq(purchasePaymentAllocationsTable.purchaseId, id)),
@@ -505,6 +655,8 @@ router.delete("/purchases/:id", requireAuth, requirePermission("purchases", "can
 
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Delete purchase error");
     res.status(500).json({ error: "Server error" });
   }
@@ -559,7 +711,20 @@ router.post("/purchases/:id/returns", requireAuth, requirePermission("purchases"
     }
 
     const rate = Number(purchase.exchangeRate) > 0 ? Number(purchase.exchangeRate) : 7.0;
-    const costLyd = (i: typeof purchaseItemsTable.$inferSelect) => Number(i.unitCostLyd || i.unitCost || 0);
+    // Goods go back to the supplier at the supplier's price. Landed costs (freight/customs paid to
+    // others) raise purchase_items.unit_cost_lyd for valuation; the earliest landed-cost line of an
+    // item still holds the price before any freight was added.
+    const landedLines = await db
+      .select({ purchaseItemId: purchaseLandedCostLinesTable.purchaseItemId, previousUnitCostLyd: purchaseLandedCostLinesTable.previousUnitCostLyd })
+      .from(purchaseLandedCostLinesTable)
+      .where(inArray(purchaseLandedCostLinesTable.purchaseItemId, items.length ? items.map((i) => i.id) : [0]))
+      .orderBy(asc(purchaseLandedCostLinesTable.id));
+    const supplierUnitCost = new Map<number, number>();
+    for (const l of landedLines) {
+      if (!supplierUnitCost.has(l.purchaseItemId)) supplierUnitCost.set(l.purchaseItemId, Number(l.previousUnitCostLyd || 0));
+    }
+    const costLyd = (i: typeof purchaseItemsTable.$inferSelect) =>
+      supplierUnitCost.get(i.id) ?? Number(i.unitCostLyd || i.unitCost || 0);
     const costUsd = (i: typeof purchaseItemsTable.$inferSelect) => Number(i.unitCostUsd || costLyd(i) / rate);
     const valueLyd = Math.round(lines.reduce((s, l) => s + l.qty * costLyd(l.item), 0) * 100) / 100;
     const valueUsd = lines.reduce((s, l) => s + l.qty * costUsd(l.item), 0);
@@ -635,6 +800,8 @@ router.post("/purchases/:id/returns", requireAuth, requirePermission("purchases"
     });
     res.json({ success: true, valueLyd, creditLyd, newTotalLyd: newTotal });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Purchase return error");
     res.status(500).json({ error: "Server error" });
   }

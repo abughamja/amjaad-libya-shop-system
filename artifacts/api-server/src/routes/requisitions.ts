@@ -7,6 +7,7 @@ import {
   suppliersTable,
   purchasesTable,
   purchaseItemsTable,
+  purchasePaymentAllocationsTable,
   companySettingsTable,
 } from "@workspace/db";
 import { eq, desc, lte, sql, inArray } from "drizzle-orm";
@@ -14,8 +15,31 @@ import { resolveWarehouse, applyWarehouseStockDelta } from "../lib/warehouseStoc
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { safeIsoString } from "./customers.js";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
 
 const router = Router();
+
+const isText = (v: unknown) => v === undefined || v === null || typeof v === "string";
+
+/** Optional id from a body: undefined when absent/empty, null when invalid, else the integer. */
+function optionalId(raw: unknown): number | undefined | null {
+  if (raw === undefined || raw === null || raw === "" || raw === 0 || raw === "0") return undefined;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** 404 message when a referenced supplier/product id does not exist, else null. */
+async function missingReference(supplierId?: number, productId?: number): Promise<string | null> {
+  if (supplierId) {
+    const [s] = await db.select({ id: suppliersTable.id }).from(suppliersTable).where(eq(suppliersTable.id, supplierId));
+    if (!s) return "المورد غير موجود";
+  }
+  if (productId) {
+    const [p] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.id, productId));
+    if (!p) return "المنتج غير موجود";
+  }
+  return null;
+}
 
 router.get("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
   try {
@@ -132,22 +156,34 @@ router.post("/requisitions", requireAuth, requirePermission("requisitions"), asy
     notes?: string;
     supplierId?: number;
   };
-  if (!title?.trim()) {
+  if (typeof title !== "string" || !title.trim() || !isText(notes)) {
     res.status(400).json({ error: "العنوان مطلوب" });
     return;
   }
+  const supId = optionalId(supplierId);
+  if (supId === null) {
+    res.status(400).json({ error: "معرف المورد غير صالح" });
+    return;
+  }
   try {
+    const missing = await missingReference(supId);
+    if (missing) {
+      res.status(404).json({ error: missing });
+      return;
+    }
     const [req_] = await db
       .insert(requisitionsTable)
       .values({
         title: title.trim(),
         notes: notes?.trim() ?? "",
         status: "pending",
-        supplierId: supplierId ? Number(supplierId) : null,
+        supplierId: supId ?? null,
       })
       .returning();
     res.status(201).json({ ...req_, createdAt: safeIsoString(req_.createdAt) });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create requisition error");
     res.status(500).json({ error: "Server error" });
   }
@@ -185,13 +221,29 @@ router.put("/requisitions/:id", requireAuth, requirePermission("requisitions"), 
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { title, notes, status, supplierId } = req.body;
+  const { title, notes, status, supplierId } = req.body ?? {};
   try {
     const updateData: Partial<typeof requisitionsTable.$inferInsert> = {};
     if (title !== undefined) updateData.title = String(title).trim();
     if (notes !== undefined) updateData.notes = String(notes).trim();
     if (status !== undefined) updateData.status = String(status);
-    if (supplierId !== undefined) updateData.supplierId = supplierId ? Number(supplierId) : null;
+    if (supplierId !== undefined) {
+      const supId = optionalId(supplierId);
+      if (supId === null) {
+        res.status(400).json({ error: "معرف المورد غير صالح" });
+        return;
+      }
+      const missing = await missingReference(supId);
+      if (missing) {
+        res.status(404).json({ error: missing });
+        return;
+      }
+      updateData.supplierId = supId ?? null;
+    }
+    if (Object.keys(updateData).length === 0) {
+      res.status(400).json({ error: "لا توجد بيانات للتعديل", code: "NOTHING_TO_UPDATE" });
+      return;
+    }
 
     const [updated] = await db
       .update(requisitionsTable)
@@ -204,6 +256,8 @@ router.put("/requisitions/:id", requireAuth, requirePermission("requisitions"), 
     }
     res.json({ ...updated, createdAt: safeIsoString(updated.createdAt) });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Update requisition error");
     res.status(500).json({ error: "Server error" });
   }
@@ -256,8 +310,20 @@ router.post(
         : [];
       const productMap = new Map(productRows.map((p) => [p.id, p]));
 
-      // Determine supplier
-      let finalSupplierId = req.body.supplierId ? Number(req.body.supplierId) : requisition.supplierId;
+      // Determine supplier (an explicit supplier that does not exist is an error, never another supplier)
+      const bodySupplierId = optionalId(req.body?.supplierId);
+      if (bodySupplierId === null) {
+        res.status(400).json({ error: "معرف المورد غير صالح" });
+        return;
+      }
+      if (bodySupplierId) {
+        const missing = await missingReference(bodySupplierId);
+        if (missing) {
+          res.status(404).json({ error: missing, code: "SUPPLIER_NOT_FOUND" });
+          return;
+        }
+      }
+      let finalSupplierId = bodySupplierId ?? requisition.supplierId;
       if (!finalSupplierId) {
         // Fallback: pick first item's supplier or first supplier in DB
         const itemWithSup = reqItems.find((i) => i.supplierId != null);
@@ -320,6 +386,10 @@ router.post(
         }
 
         const qty = Number(item.quantity || 1);
+        if (!Number.isFinite(qty) || qty <= 0) {
+          res.status(400).json({ error: `كمية الصنف "${item.name}" في الطلب غير صالحة` });
+          return;
+        }
         const costLyd = Number(item.estimatedCostLyd || p.costLyd || 0);
         const costUsd = usdRate > 0 ? costLyd / usdRate : 0;
         totalPurchaseLyd += qty * costLyd;
@@ -334,6 +404,9 @@ router.post(
 
       const totalPurchaseUsd = usdRate > 0 ? totalPurchaseLyd / usdRate : 0;
       const newPurchaseId = sql`(SELECT MAX(id) FROM purchases)`;
+      // Credit held with the supplier pays this purchase first, like any purchase (rule 8)
+      const [supplierRow] = await db.select().from(suppliersTable).where(eq(suppliersTable.id, finalSupplierId as number));
+      const creditUsedLyd = Math.round(Math.max(0, Math.min(Number(supplierRow?.creditLyd ?? 0), totalPurchaseLyd)) * 100) / 100;
       const whResolved = await resolveWarehouse(req.body?.warehouseId, { requireActive: true });
       if ("error" in whResolved) {
         res.status(whResolved.status).json({ error: whResolved.error });
@@ -351,8 +424,8 @@ router.post(
             supplierId: finalSupplierId,
             totalLyd: totalPurchaseLyd,
             totalUsd: totalPurchaseUsd,
-            paidLyd: 0,
-            paidUsd: 0,
+            paidLyd: creditUsedLyd,
+            paidUsd: usdRate > 0 ? creditUsedLyd / usdRate : 0,
             exchangeRate: usdRate,
             taxLyd: 0,
             warehouseId: targetWarehouseId,
@@ -395,6 +468,24 @@ router.post(
             purchaseId: newPurchaseId as any,
           })
           .where(eq(requisitionsTable.id, id)),
+
+        // 5. Consume supplier credit (same records as POST /purchases)
+        ...(creditUsedLyd > 0
+          ? [
+              db
+                .update(suppliersTable)
+                .set({ creditLyd: sql`MAX(0, ${suppliersTable.creditLyd} - ${creditUsedLyd})` })
+                .where(eq(suppliersTable.id, finalSupplierId as number)),
+              db.insert(purchasePaymentAllocationsTable).values({
+                paymentId: null,
+                purchaseId: newPurchaseId as any,
+                supplierId: finalSupplierId as number,
+                amountLyd: creditUsedLyd,
+                amountUsd: usdRate > 0 ? creditUsedLyd / usdRate : 0,
+                allocatedBy: "supplier_credit",
+              }),
+            ]
+          : []),
       ] as any);
 
       const createdPurchase = (insertedPurchase as (typeof purchasesTable.$inferSelect)[])[0];
@@ -415,6 +506,8 @@ router.post(
         message: `تم تحويل الطلب #${id} إلى فاتورة مشتريات #${createdPurchase.id} بنجاح`,
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Convert requisition to purchase error");
       res.status(500).json({ error: "Server error" });
     }
@@ -445,27 +538,42 @@ router.post("/requisitions/:id/items", requireAuth, requirePermission("requisiti
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body;
-  if (!name?.trim()) {
+  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body ?? {};
+  if (typeof name !== "string" || !name.trim() || !isText(notes) || !isText(unit)) {
     res.status(400).json({ error: "اسم الصنف مطلوب" });
     return;
   }
+  const qty = quantity === undefined || quantity === null || quantity === "" ? 1 : Number(quantity);
+  const cost = Number(estimatedCostLyd || 0);
+  const prodId = optionalId(productId);
+  const supId = optionalId(supplierId);
+  if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0 || prodId === null || supId === null) {
+    res.status(400).json({ error: "الكمية أو التكلفة أو المعرفات غير صالحة" });
+    return;
+  }
   try {
+    const missing = await missingReference(supId, prodId);
+    if (missing) {
+      res.status(404).json({ error: missing });
+      return;
+    }
     const [item] = await db
       .insert(requisitionItemsTable)
       .values({
         requisitionId,
         name: name.trim(),
-        quantity: quantity ?? 1,
+        quantity: qty,
         unit: unit ?? "قطعة",
         notes: notes?.trim() ?? "",
-        productId: productId ? Number(productId) : null,
-        supplierId: supplierId ? Number(supplierId) : null,
-        estimatedCostLyd: Number(estimatedCostLyd || 0),
+        productId: prodId ?? null,
+        supplierId: supId ?? null,
+        estimatedCostLyd: cost,
       })
       .returning();
     res.status(201).json(item);
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Add requisition item error");
     res.status(500).json({ error: "Server error" });
   }
@@ -477,19 +585,43 @@ router.put("/requisitions/items/:id", requireAuth, requirePermission("requisitio
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body;
+  const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body ?? {};
+  const qty = quantity !== undefined ? Number(quantity) : undefined;
+  const cost = estimatedCostLyd !== undefined ? Number(estimatedCostLyd) : undefined;
+  const prodId = productId !== undefined ? optionalId(productId) : undefined;
+  const supId = supplierId !== undefined ? optionalId(supplierId) : undefined;
+  if (
+    (name !== undefined && (typeof name !== "string" || !name.trim())) ||
+    !isText(notes) || !isText(unit) ||
+    (qty !== undefined && (!Number.isFinite(qty) || qty <= 0)) ||
+    (cost !== undefined && (!Number.isFinite(cost) || cost < 0)) ||
+    prodId === null || supId === null
+  ) {
+    res.status(400).json({ error: "بيانات الصنف غير صالحة" });
+    return;
+  }
+  const set = {
+    ...(name !== undefined ? { name: name.trim() } : {}),
+    ...(qty !== undefined ? { quantity: qty } : {}),
+    ...(unit !== undefined ? { unit: String(unit ?? "قطعة") } : {}),
+    ...(notes !== undefined ? { notes: notes?.trim() ?? "" } : {}),
+    ...(productId !== undefined ? { productId: prodId ?? null } : {}),
+    ...(supplierId !== undefined ? { supplierId: supId ?? null } : {}),
+    ...(cost !== undefined ? { estimatedCostLyd: cost } : {}),
+  };
+  if (Object.keys(set).length === 0) {
+    res.status(400).json({ error: "لا توجد بيانات للتعديل", code: "NOTHING_TO_UPDATE" });
+    return;
+  }
   try {
+    const missing = await missingReference(supId ?? undefined, prodId ?? undefined);
+    if (missing) {
+      res.status(404).json({ error: missing });
+      return;
+    }
     const [updated] = await db
       .update(requisitionItemsTable)
-      .set({
-        ...(name !== undefined ? { name: name.trim() } : {}),
-        ...(quantity !== undefined ? { quantity } : {}),
-        ...(unit !== undefined ? { unit } : {}),
-        ...(notes !== undefined ? { notes: notes.trim() } : {}),
-        ...(productId !== undefined ? { productId: productId ? Number(productId) : null } : {}),
-        ...(supplierId !== undefined ? { supplierId: supplierId ? Number(supplierId) : null } : {}),
-        ...(estimatedCostLyd !== undefined ? { estimatedCostLyd: Number(estimatedCostLyd) } : {}),
-      })
+      .set(set)
       .where(eq(requisitionItemsTable.id, id))
       .returning();
     if (!updated) {
@@ -498,6 +630,8 @@ router.put("/requisitions/items/:id", requireAuth, requirePermission("requisitio
     }
     res.json(updated);
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Update requisition item error");
     res.status(500).json({ error: "Server error" });
   }

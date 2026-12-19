@@ -12,6 +12,7 @@ import {
 import { eq, desc, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
 
 const router = Router();
 
@@ -111,6 +112,15 @@ router.post(
         String(allocationMethod).toLowerCase() === "by_quantity" ? "by_quantity" : "by_value";
       const cleanNotes = String(notes || "").trim();
       const targetVaultId = vaultId ? Number(vaultId) : null;
+      if (targetVaultId !== null) {
+        const [vault] = Number.isInteger(targetVaultId)
+          ? await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, targetVaultId))
+          : [];
+        if (!vault) {
+          res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+          return;
+        }
+      }
 
       // 1. Calculate weights and penny-rounding allocation
       let totalWeight = 0;
@@ -203,18 +213,18 @@ router.post(
             .where(eq(purchaseItemsTable.id, alloc.purchaseItemId)),
         );
 
-        // Update Product AVCO (Moving Weighted Average Cost)
+        // Update Product AVCO (Moving Weighted Average Cost). The purchased units are already in
+        // products.stock, so the freight is added to the value on hand without counting them twice;
+        // units of this purchase that were already sold carry no freight into stock.
         const prod = productMap.get(alloc.productId);
         if (prod) {
-          const qOld = Math.max(0, Number(prod.stock || 0));
+          const qOnHand = Math.max(0, Number(prod.stock || 0));
           const cOld = Number(prod.costLyd || 0);
-          const qNew = alloc.qty;
-          const cNew = alloc.adjustedUnitCostLyd;
-
-          let newAvcoCost = cNew;
-          if (qOld + qNew > 0) {
-            newAvcoCost = round2((qOld * cOld + qNew * cNew) / (qOld + qNew));
-          }
+          const unitsHere = Math.min(qOnHand, alloc.qty);
+          const newAvcoCost = qOnHand > 0
+            ? round2((qOnHand * cOld + (alloc.allocatedLyd / alloc.qty) * unitsHere) / qOnHand)
+            : alloc.adjustedUnitCostLyd;
+          prod.costLyd = newAvcoCost; // a second line of the same product builds on this cost
 
           batchOps.push(
             db
@@ -263,6 +273,8 @@ router.post(
         allocations,
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Allocate landed costs error");
       res.status(500).json({ error: "Server error" });
     }

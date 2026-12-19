@@ -14,6 +14,7 @@ import {
 } from "../lib/warehouseStock.js";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
 
 const router = Router();
 
@@ -180,8 +181,19 @@ router.post(
       const newExpenseId = sql`(SELECT MAX(id) FROM expenses)`;
 
       // Atomic execution via db.batch (Rule 1, Rule 2, Rule 3)
-      const [insertedScrap] = await db.batch([
-        // 1. Insert scrap record
+      const batchResults = await db.batch([
+        // 1. Record loss expense in accounting P&L (non-cash inventory loss). It goes first so the
+        //    scrap below links to this expense through (SELECT MAX(id) FROM expenses).
+        db.insert(expensesTable).values({
+          createdAt: new Date().toISOString(),
+          description: `خسائر إتلاف مخزون (${targetWarehouseName}): ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
+          amountLyd: totalLossLyd,
+          amountUsd: 0,
+          exchangeRate: 1,
+          category: "خسائر وتوالف",
+        }),
+
+        // 2. Insert scrap record
         db
           .insert(stockScrapsTable)
           .values({
@@ -198,7 +210,7 @@ router.post(
           })
           .returning(),
 
-        // 2 & 3. Relative warehouse stock deduction + total stock sync + movement log
+        // 3 & 4. Relative warehouse stock deduction + total stock sync + movement log
         ...applyWarehouseStockDelta({
           warehouseId: targetWarehouseId,
           productId: pId,
@@ -209,19 +221,9 @@ router.post(
           createdBy: approvedBy,
           note: `إهلاك وهالك مخزني (${targetWarehouseName}): ${cleanReason}${cleanNotes ? ` - ${cleanNotes}` : ""}`,
         }),
-
-        // 4. Record loss expense in accounting P&L (non-cash inventory loss)
-        db.insert(expensesTable).values({
-          createdAt: new Date().toISOString(),
-          description: `خسائر إتلاف مخزون (${targetWarehouseName}): ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
-          amountLyd: totalLossLyd,
-          amountUsd: 0,
-          exchangeRate: 1,
-          category: "خسائر وتوالف",
-        }),
       ] as any);
 
-      const scrapRecord = (insertedScrap as (typeof stockScrapsTable.$inferSelect)[])[0];
+      const scrapRecord = (batchResults[1] as (typeof stockScrapsTable.$inferSelect)[])[0];
 
       void logAudit({
         userId: req.user?.userId,
@@ -235,6 +237,8 @@ router.post(
 
       res.status(201).json({ ...scrapRecord, warehouseName: targetWarehouseName });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Create stock scrap error");
       res.status(500).json({ error: "Server error" });
     }

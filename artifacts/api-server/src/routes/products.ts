@@ -27,8 +27,13 @@ import { eq, or, and, desc, asc, like, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { CreateProductBody, ListProductsQueryParams } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
+import { MAX_AMOUNT } from "../lib/pricing.js";
 
 const router = Router();
+
+/** Prices, costs and quantities on a product card: from 0 up to MAX_AMOUNT. */
+const inRange = (n: number | null | undefined) => n === null || n === undefined || (Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT);
 
 function generateBarcode(): string {
   const prefix = "200";
@@ -176,6 +181,12 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
     const preferredSupplierId = req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null;
     const maxStock = req.body.maxStock !== undefined ? toFiniteNumber(req.body.maxStock, minStock * 3) : null;
     const reorderMultiple = req.body.reorderMultiple !== undefined ? toFiniteNumber(req.body.reorderMultiple, 1) : 1;
+    // Opening stock cannot be negative (warehouse stock never goes below 0, so products.stock and
+    // the warehouses would disagree), and no price or quantity may be absurd
+    if (![costLyd, costUsd, sellPriceLyd, sellPriceUsd, minSellPriceLyd, minSellPriceUsd, stock, minStock, maxStock, reorderMultiple].every(inRange)) {
+      res.status(400).json({ error: "قيمة السعر أو الكمية غير صالحة (لا يُقبل رصيد سالب)", code: "INVALID_INPUT" });
+      return;
+    }
 
     const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: true });
     if ("error" in whResolved) {
@@ -222,6 +233,8 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
     const { byProduct } = await getAllWarehouseStocksForProducts([product.id]);
     res.status(201).json(formatProduct(product, byProduct.get(product.id) ?? []));
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create product error");
     res.status(500).json({ error: "Server error" });
   }
@@ -319,6 +332,19 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
       ? toFiniteNumber(req.body.reorderMultiple, 1)
       : (existing as any).reorderMultiple;
 
+    // Only values being changed are checked, so a product with older out-of-range data can still be edited
+    const changedOutOfRange = ([
+      [costLyd, existing.costLyd], [costUsd, existing.costUsd],
+      [sellPriceLyd, existing.sellPriceLyd], [sellPriceUsd, existing.sellPriceUsd],
+      [minSellPriceLyd, existing.minSellPriceLyd], [minSellPriceUsd, existing.minSellPriceUsd],
+      [stock, existing.stock], [minStock, existing.minStock],
+      [maxStock, (existing as any).maxStock], [reorderMultiple, (existing as any).reorderMultiple],
+    ] as [number | null, unknown][]).some(([n, old]) => n !== old && !inRange(n));
+    if (changedOutOfRange) {
+      res.status(400).json({ error: "قيمة السعر أو الكمية غير صالحة (لا يُقبل رصيد سالب)", code: "INVALID_INPUT" });
+      return;
+    }
+
     const stockChange = stock - Number(existing.stock);
     const hasStockEdit = Math.abs(stockChange) > 1e-9;
     let targetWarehouseId = 1;
@@ -374,6 +400,8 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
     const { byProduct } = await getAllWarehouseStocksForProducts([id]);
     res.json(formatProduct(product, byProduct.get(id) ?? []));
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Update product error");
     res.status(500).json({ error: "Server error" });
   }
@@ -434,6 +462,8 @@ router.delete("/products/:id", requireAuth, requirePermission("inventory", "can_
 
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Delete product error");
     res.status(500).json({ error: "Server error" });
   }
@@ -562,6 +592,14 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
       return;
     }
     const totalPieces = packagesCount * piecesPerPackage;
+    if (!inRange(totalPieces)) {
+      res.status(400).json({ error: "عدد القطع غير صالح", code: "INVALID_QUANTITY" });
+      return;
+    }
+    if (![req.body.childName, req.body.childUnit, req.body.childBarcode].every((v) => v === undefined || v === null || typeof v === "string")) {
+      res.status(400).json({ error: "بيانات صنف التجزئة غير صالحة", code: "INVALID_INPUT" });
+      return;
+    }
 
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const usdRate = Number(settings?.usd_exchange_rate) || 7.0;
@@ -682,8 +720,10 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
       piecesAdded: totalPieces,
     });
   } catch (err: any) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Unpack product error");
-    res.status(500).json({ error: err?.message || "Server error during unpack" });
+    res.status(500).json({ error: "Server error during unpack" });
   }
 });
 
@@ -698,15 +738,18 @@ router.get("/categories", requireAuth, async (req, res) => {
 });
 
 router.post("/categories", requireAuth, requirePermission("inventory"), async (req, res) => {
-  const { name } = req.body;
-  if (!name) {
+  const { name } = req.body ?? {};
+  if (typeof name !== "string" || !name.trim()) {
     res.status(400).json({ error: "Name required" });
     return;
   }
   try {
-    const [cat] = await db.insert(categoriesTable).values({ name }).returning();
+    const [cat] = await db.insert(categoriesTable).values({ name: name.trim() }).returning();
     res.status(201).json(cat);
   } catch (err) {
+    // A name that already exists comes back as 409 DUPLICATE
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create category error");
     res.status(500).json({ error: "Server error" });
   }
@@ -722,6 +765,8 @@ router.delete("/categories/:id", requireAuth, requirePermission("inventory"), as
     await db.delete(categoriesTable).where(eq(categoriesTable.id, id));
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Delete category error");
     res.status(500).json({ error: "Server error" });
   }

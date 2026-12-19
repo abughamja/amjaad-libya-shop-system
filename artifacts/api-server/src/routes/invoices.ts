@@ -28,6 +28,7 @@ import {
 } from "../lib/pricing.js";
 import { CreateInvoiceBody } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
 import { settlementsByInvoice } from "../lib/settlements.js";
 import {
   resolveWarehouse,
@@ -44,6 +45,17 @@ const ReturnItemsBody = z.object({
 });
 
 import { safeIsoString, reconcileCustomerInvoices } from "./customers.js";
+
+// Rule 13: only these units are sold and returned in fractions (the POS uses the same list).
+// Everything else must move whole base units (a 12-piece carton may still be split into whole pieces).
+const FRACTIONAL_UNITS = new Set(["متر", "كيلو جرام"]);
+const wholeUnitsOk = (unit: string | null | undefined, baseUnits: number) =>
+  FRACTIONAL_UNITS.has(String(unit ?? "").trim()) || Math.abs(baseUnits - Math.round(baseUnits)) < 1e-9;
+
+const isCashMethod = (m?: string | null) => {
+  const u = String(m || "").toUpperCase();
+  return u === "CASH" || u.includes("CASH") || u === "نقدي";
+};
 
 const router = Router();
 
@@ -183,6 +195,18 @@ async function checkSaleLines(
     discountMode?: "lyd" | "pct";
   },
 ): Promise<{ lines: CheckedLine[] } | { error: string; code?: string }> {
+  // Validate every line before touching the database: a NaN id or quantity is a 400, not a 500
+  for (const line of lines) {
+    if (!Number.isInteger(line.productId) || line.productId <= 0) {
+      return { error: "معرف المنتج غير صالح في أحد الأصناف" };
+    }
+    if (!Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.unitPriceLyd) || line.unitPriceLyd < 0) {
+      return { error: "كمية أو سعر غير صالح في أحد الأصناف" };
+    }
+    if (line.packagingId !== undefined && (!Number.isInteger(line.packagingId) || line.packagingId <= 0)) {
+      return { error: "معرف العبوة غير صالح", code: "INVALID_PACKAGING" };
+    }
+  }
   const ids = [...new Set(lines.map((l) => l.productId))];
   const pkgIds = [...new Set(lines.map((l) => l.packagingId).filter((id): id is number => Boolean(id && id > 0)))];
   const products = ids.length
@@ -199,25 +223,34 @@ async function checkSaleLines(
     ? (await getAllWarehouseStocksForProducts(ids)).byProduct
     : new Map();
 
+  // Base units a line takes off stock come from the packaging's own definition, never from a number
+  // the client sends (rule 11). Stored quote lines keep the factor frozen on the quote if the packaging is gone.
+  const factorOf = (l: SaleLine): number | null => {
+    if (!l.packagingId) return 1;
+    const pkg = pkgById.get(l.packagingId);
+    if (pkg) return pkg.productId === l.productId ? Number(pkg.containedUnits || 1) : null;
+    return l.containedUnits && l.containedUnits > 0 ? l.containedUnits : null;
+  };
+
   // Stock is checked against the total base units of a product across all lines
   const qtyByProduct = new Map<number, number>();
   for (const l of lines) {
-    const pkg = l.packagingId ? pkgById.get(l.packagingId) : undefined;
-    const factor = l.containedUnits && l.containedUnits > 0 ? l.containedUnits : Number(pkg?.containedUnits || 1);
+    const factor = factorOf(l);
+    if (factor === null) return { error: "العبوة المحددة غير موجودة لهذا الصنف", code: "INVALID_PACKAGING" };
     qtyByProduct.set(l.productId, (qtyByProduct.get(l.productId) ?? 0) + l.quantity * factor);
   }
 
   type Enriched = CheckedLine & { minSell: number };
   const enriched: Enriched[] = [];
   for (const line of lines) {
-    if (!Number.isFinite(line.quantity) || line.quantity <= 0 || !Number.isFinite(line.unitPriceLyd) || line.unitPriceLyd < 0) {
-      return { error: "كمية أو سعر غير صالح في أحد الأصناف" };
-    }
     const product = byId.get(line.productId);
     if (!product) return { error: `المنتج رقم ${line.productId} غير موجود في المخزون` };
 
     const pkg = line.packagingId ? pkgById.get(line.packagingId) : undefined;
-    const factor = line.containedUnits && line.containedUnits > 0 ? line.containedUnits : Number(pkg?.containedUnits || 1);
+    const factor = factorOf(line) ?? 1;
+    if (!wholeUnitsOk(product.unit, line.quantity * factor)) {
+      return { error: `الكمية من "${product.name}" يجب أن تكون عدداً صحيحاً من الوحدات (${product.unit})`, code: "INVALID_QUANTITY" };
+    }
     const unitList = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
     const lineList = line.packagingId
       ? (pkg && Number(pkg.salePriceLyd) > 0 ? Number(pkg.salePriceLyd) : round2(unitList * factor))
@@ -374,13 +407,17 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       res.status(400).json({ error: "لا يمكن إنشاء فاتورة بدون أصناف" });
       return;
     }
+    if (!rawItems.every((item: any) => item && typeof item === "object")) {
+      res.status(400).json({ error: "بيانات الأصناف غير صالحة" });
+      return;
+    }
 
     const lines: SaleLine[] = rawItems.map((item: any) => ({
       productId: Number(item.productId ?? item.product_id ?? item.id),
       quantity: Number(item.quantity ?? item.qty ?? item.count ?? 1),
       unitPriceLyd: Number(item.unitPriceLyd ?? item.unit_price_lyd ?? item.unitPrice ?? item.unit_price ?? item.price ?? 0),
       packagingId: item.packagingId ? Number(item.packagingId) : (item.packaging_id ? Number(item.packaging_id) : undefined),
-      containedUnits: item.containedUnits ? Number(item.containedUnits) : (item.contained_units ? Number(item.contained_units) : 1),
+      // containedUnits is still accepted but ignored: the packaging itself says how many base units it holds
     }));
     const paidLyd = Number(req.body.paidLyd ?? req.body.paid_lyd ?? req.body.paid ?? 0);
     const paymentMethod = String(req.body.paymentMethod ?? req.body.payment_method ?? req.body.payment ?? "CASH");
@@ -417,10 +454,21 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
     }
     const checked = checkedResult.lines;
 
-    let finalCustomerId = Number(req.body.customerId ?? req.body.customer_id ?? 0);
-    const [cust] = finalCustomerId
+    // No customer means the walk-in customer; a customer id that does not exist is an error, not a walk-in sale
+    const rawCustomerId = req.body.customerId ?? req.body.customer_id;
+    const customerGiven = rawCustomerId !== undefined && rawCustomerId !== null && rawCustomerId !== "" && Number(rawCustomerId) !== 0;
+    let finalCustomerId = Number(rawCustomerId ?? 0);
+    if (customerGiven && (!Number.isInteger(finalCustomerId) || finalCustomerId <= 0)) {
+      res.status(400).json({ error: "معرف العميل غير صالح" });
+      return;
+    }
+    const [cust] = customerGiven
       ? await db.select().from(customersTable).where(eq(customersTable.id, finalCustomerId))
       : [];
+    if (customerGiven && !cust) {
+      res.status(404).json({ error: "العميل غير موجود", code: "CUSTOMER_NOT_FOUND" });
+      return;
+    }
     if (!cust) {
       const [general] = await db.select().from(customersTable).where(eq(customersTable.isGeneral, 1)).limit(1);
       if (!general) {
@@ -433,6 +481,20 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
     // Resolve active POS session and vault
     let activeSessionId: number | null = req.body.sessionId ? Number(req.body.sessionId) : null;
     let activeVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
+    const knownVaultIds = new Set((await db.select({ id: vaultsTable.id }).from(vaultsTable)).map((v) => v.id));
+    if (activeSessionId !== null) {
+      const [givenSession] = Number.isInteger(activeSessionId)
+        ? await db.select({ id: posSessionsTable.id }).from(posSessionsTable).where(eq(posSessionsTable.id, activeSessionId))
+        : [];
+      if (!givenSession) {
+        res.status(400).json({ error: "وردية نقطة البيع غير موجودة", code: "INVALID_SESSION" });
+        return;
+      }
+    }
+    if (activeVaultId !== null && !knownVaultIds.has(activeVaultId)) {
+      res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+      return;
+    }
 
     if (!activeSessionId && !isProforma) {
       let session = null;
@@ -478,6 +540,26 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
           vaultId: p.vaultId ? Number(p.vaultId) : (activeVaultId || 1),
         }))
         .filter((p: any) => p.amountLyd > 0);
+      if (paymentLines.some((p) => !knownVaultIds.has(p.vaultId))) {
+        res.status(400).json({ error: "الخزينة المحددة في إحدى طرق الدفع غير موجودة", code: "INVALID_VAULT" });
+        return;
+      }
+      // Tendered above the amount due is change handed back, not takings: book only what is due
+      // (cash lines give the change first, so the drawer and invoice_payments match the sale)
+      let excess = round2(paymentLines.reduce((s, p) => s + p.amountLyd, 0) - totalLyd);
+      if (excess > 0.005) {
+        const giveBackOrder = [
+          ...paymentLines.filter((p) => isCashMethod(p.paymentMethod)).reverse(),
+          ...paymentLines.filter((p) => !isCashMethod(p.paymentMethod)).reverse(),
+        ];
+        for (const p of giveBackOrder) {
+          if (excess <= 0.005) break;
+          const cut = Math.min(p.amountLyd, excess);
+          p.amountLyd = round2(p.amountLyd - cut);
+          excess = round2(excess - cut);
+        }
+        paymentLines = paymentLines.filter((p) => p.amountLyd > 0.005);
+      }
     }
 
     const effectivePaid = paymentLines.length > 0
@@ -513,7 +595,11 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
     const invoiceStatus = cappedPaid >= totalLyd ? "PAID" : cappedPaid > 0 ? "PARTIAL" : "UNPAID";
     const discountLyd = round2(discountOf(checked));
     const inputTaxLyd = req.body.taxLyd ?? req.body.tax_lyd;
-    const taxLyd = inputTaxLyd != null ? Number(inputTaxLyd) : 0;
+    const taxLyd = inputTaxLyd != null && inputTaxLyd !== "" ? Number(inputTaxLyd) : 0;
+    if (!Number.isFinite(taxLyd) || taxLyd < 0) {
+      res.status(400).json({ error: "قيمة الضريبة غير صالحة" });
+      return;
+    }
     const dueDate = req.body.dueDate ?? req.body.due_date ?? null;
     const newInvoiceId = sql`(SELECT MAX(id) FROM invoices)`;
 
@@ -670,6 +756,8 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       warehouseName: targetWarehouseName,
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create invoice error");
     res.status(500).json({ error: "Server error" });
   }
@@ -746,6 +834,36 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
     }
 
     const discountLyd = round2(discountOf(checked));
+
+    // The converted quote is a sale: its payment goes into a drawer exactly like a new sale's (rules 1 & 17).
+    // Same drawer resolution as POST /invoices: the cashier's open shift, then any open shift, then vault #1.
+    let convSessionId: number | null = null;
+    let convVaultId: number | null = req.body?.vaultId ? Number(req.body.vaultId) : null;
+    const [ownSession] = req.user?.userId
+      ? await db
+          .select()
+          .from(posSessionsTable)
+          .where(and(eq(posSessionsTable.status, "opened"), eq(posSessionsTable.cashierUserId, req.user.userId)))
+          .orderBy(desc(posSessionsTable.id))
+          .limit(1)
+      : [];
+    const [anySession] = ownSession
+      ? [ownSession]
+      : await db.select().from(posSessionsTable).where(eq(posSessionsTable.status, "opened")).orderBy(desc(posSessionsTable.id)).limit(1);
+    if (anySession) {
+      convSessionId = anySession.id;
+      if (!convVaultId) convVaultId = anySession.vaultId;
+    }
+    const payVaultId = convVaultId ?? 1;
+    const [payVault] = Number.isInteger(payVaultId)
+      ? await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.id, payVaultId))
+      : [];
+    if (!payVault) {
+      res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+      return;
+    }
+    const payMethod = paymentMethod.toUpperCase();
+
     await db.batch([
       db
         .update(invoicesTable)
@@ -765,6 +883,8 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
           discountLyd,
           dueDate: req.body?.dueDate ? String(req.body.dueDate) : quote.dueDate,
           warehouseId: targetWarehouseId,
+          sessionId: convSessionId,
+          vaultId: payVaultId,
         })
         .where(eq(invoicesTable.id, id)),
       // Replace the quote lines with lines frozen at today's sale
@@ -784,6 +904,34 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
           note: l.packagingId ? `تحويل عرض سعر بعبوة (معامل ${factor})` : "",
         });
       }),
+      ...(cappedPaid > 0
+        ? [
+            db.insert(invoicePaymentsTable).values({
+              invoiceId: id,
+              paymentMethod: payMethod,
+              amountLyd: cappedPaid,
+              vaultId: payVaultId,
+              referenceNumber: null,
+              createdAt: new Date().toISOString(),
+            }),
+            ...(isCashMethod(payMethod)
+              ? [
+                  db
+                    .update(vaultsTable)
+                    .set({ balance: sql`${vaultsTable.balance} + ${cappedPaid}` })
+                    .where(eq(vaultsTable.id, payVaultId)),
+                ]
+              : []),
+            db.insert(invoicePaymentAllocationsTable).values({
+              paymentId: null,
+              invoiceId: id,
+              customerId: quote.customerId,
+              amountLyd: cappedPaid,
+              amountUsd: usdRate > 0 ? cappedPaid / usdRate : 0,
+              allocatedBy: "sale",
+            }),
+          ]
+        : []),
     ] as any);
     await reconcileCustomerInvoices(quote.customerId);
 
@@ -798,6 +946,8 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
     });
     res.json({ success: true, id, totalLyd, paidLyd: cappedPaid, warehouseId: targetWarehouseId });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Convert quote error");
     res.status(500).json({ error: "Server error" });
   }
@@ -973,34 +1123,24 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
       .from(invoicePaymentsTable)
       .where(eq(invoicePaymentsTable.invoiceId, id));
 
-    // Only reverse actual CASH amounts deposited into vaults (never subtract Card/Transfer invoices from cash vault)
-    const isCashMethod = (m?: string | null) => {
-      const u = String(m || "").toUpperCase();
-      return u === "CASH" || u.includes("CASH") || u === "نقدي";
-    };
-    const cashReversalsByVault = new Map<number, number>();
-    let totalCashRemaining = 0;
-    if (inv.type !== "Proforma" && Number(inv.paidLyd) > 0) {
+    // Undo the invoice's whole effect on the drawers (rule 17): take back the cash each CASH payment
+    // put in (card/transfer never entered a vault) and give back what its returns refunded, because
+    // returns always pay refunds out of the drawer. Cash-only invoices net out to -paid_lyd as before.
+    const vaultDeltas = new Map<number, number>();
+    const addVaultDelta = (vid: number, amt: number) => vaultDeltas.set(vid, round2((vaultDeltas.get(vid) ?? 0) + amt));
+    if (inv.type !== "Proforma") {
+      const refunded = Number(inv.refundedLyd || 0);
       if (splitPayments.length > 0) {
-        let budget = Number(inv.paidLyd);
         for (const sp of splitPayments) {
-          if (budget <= 0.005) break;
-          if (!isCashMethod(sp.paymentMethod)) continue;
-          const revAmt = round2(Math.min(Number(sp.amountLyd || 0), budget));
-          if (revAmt > 0) {
-            const vid = Number(sp.vaultId || inv.vaultId || 1);
-            cashReversalsByVault.set(vid, round2((cashReversalsByVault.get(vid) ?? 0) + revAmt));
-            totalCashRemaining = round2(totalCashRemaining + revAmt);
-            budget = round2(budget - revAmt);
-          }
+          if (isCashMethod(sp.paymentMethod)) addVaultDelta(Number(sp.vaultId || inv.vaultId || 1), -Number(sp.amountLyd || 0));
         }
       } else if (isCashMethod(inv.paymentMethod)) {
-        const revAmt = round2(Number(inv.paidLyd));
-        const vid = Number(inv.vaultId || 1);
-        cashReversalsByVault.set(vid, revAmt);
-        totalCashRemaining = revAmt;
+        addVaultDelta(Number(inv.vaultId || 1), -(Number(inv.paidLyd || 0) + refunded));
       }
+      if (refunded > 0.005) addVaultDelta(Number(inv.vaultId || 1), refunded);
     }
+    // Positive: cash leaves the vaults (CASH_OUT); negative: refunded cash comes back (CASH_IN)
+    const totalCashRemaining = round2(-[...vaultDeltas.values()].reduce((s, d) => s + d, 0));
 
     // Put back what is still out with the customer, then remove the invoice and its returns in one batch
     const targetWarehouseId = Number(inv.warehouseId || 1);
@@ -1026,20 +1166,22 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
       ...(returnIds.length
         ? [db.delete(invoiceReturnItemsTable).where(inArray(invoiceReturnItemsTable.returnId, returnIds))]
         : []),
-      ...(totalCashRemaining > 0
+      ...[...vaultDeltas.entries()]
+        .filter(([, amt]) => Math.abs(amt) > 0.005)
+        .map(([vid, amt]) =>
+          db
+            .update(vaultsTable)
+            .set({ balance: sql`${vaultsTable.balance} + ${amt}` })
+            .where(eq(vaultsTable.id, vid)),
+        ),
+      ...(Math.abs(totalCashRemaining) > 0.005
         ? [
-            ...[...cashReversalsByVault.entries()].map(([vid, amt]) =>
-              db
-                .update(vaultsTable)
-                .set({ balance: sql`${vaultsTable.balance} - ${amt}` })
-                .where(eq(vaultsTable.id, vid)),
-            ),
             db.insert(transactionsTable).values({
-              type: "CASH_OUT",
-              amount: totalCashRemaining,
+              type: totalCashRemaining > 0 ? "CASH_OUT" : "CASH_IN",
+              amount: Math.abs(totalCashRemaining),
               currency: "LYD",
-              amountLyd: totalCashRemaining,
-              amountUsd: Number(inv.exchangeRate) > 0 ? totalCashRemaining / Number(inv.exchangeRate) : 0,
+              amountLyd: Math.abs(totalCashRemaining),
+              amountUsd: Number(inv.exchangeRate) > 0 ? Math.abs(totalCashRemaining) / Number(inv.exchangeRate) : 0,
               exchangeRate: Number(inv.exchangeRate) || 7.0,
               description: `إلغاء واسترداد مبيعات فاتورة محذوفة #${id}`,
             }),
@@ -1065,6 +1207,8 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
     });
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Delete invoice error");
     res.status(500).json({ error: "Server error" });
   }
@@ -1118,8 +1262,31 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
       return;
     }
 
+    // Rule 13: piece goods come back in whole base units (part of a carton is fine: 0.5 x 12 = 6 pieces).
+    // Closing out what is left on a line is always allowed.
+    const unitRows = await db
+      .select({ id: productsTable.id, name: productsTable.name, unit: productsTable.unit })
+      .from(productsTable)
+      .where(inArray(productsTable.id, [...new Set(lines.map((l) => l.item.productId))]));
+    const unitById = new Map(unitRows.map((p) => [p.id, p]));
+    for (const l of lines) {
+      const factor = l.item.containedUnits && Number(l.item.containedUnits) > 0 ? Number(l.item.containedUnits) : 1;
+      const closesLine = Math.abs(l.qty - (l.item.quantity - l.item.returnedQuantity)) < 1e-9;
+      const p = unitById.get(l.item.productId);
+      if (!closesLine && !wholeUnitsOk(p?.unit, l.qty * factor)) {
+        res.status(400).json({ error: `الكمية المرتجعة من "${p?.name ?? "الصنف"}" يجب أن تكون عدداً صحيحاً من الوحدات`, code: "INVALID_QUANTITY" });
+        return;
+      }
+    }
+
     const rate = Number(invoice.exchangeRate) > 0 ? Number(invoice.exchangeRate) : 7.0;
-    const valueLyd = round2(lines.reduce((s, l) => s + l.qty * l.item.unitPriceLyd, 0));
+    // Pro-rata discounts leave 6-decimal unit prices: a return never takes more than is left on the
+    // invoice, and the return that empties every line takes exactly what is left (no cent stays behind)
+    const returningNow = new Map(lines.map((l) => [l.item.id, l.qty]));
+    const emptiesInvoice = invItems.every((it) => it.quantity - it.returnedQuantity - (returningNow.get(it.id) ?? 0) <= 1e-9);
+    const netLeft = round2(Math.max(0, Number(invoice.totalLyd)));
+    const linesValueLyd = round2(lines.reduce((s, l) => s + l.qty * l.item.unitPriceLyd, 0));
+    const valueLyd = emptiesInvoice ? netLeft : Math.min(linesValueLyd, netLeft);
     const valueUsd = lines.reduce((s, l) => s + l.qty * (Number(l.item.unitPriceUsd) || l.item.unitPriceLyd / rate), 0);
     const costLyd = lines.reduce((s, l) => s + l.qty * l.item.unitCostLyd, 0);
     const costUsd = lines.reduce((s, l) => s + l.qty * (Number(l.item.unitCostUsd) || l.item.unitCostLyd / rate), 0);
@@ -1218,6 +1385,8 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
 
     res.json({ success: true, refundedLyd: cashRefundLyd, returnedValueLyd: valueLyd });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Return invoice items error");
     res.status(500).json({ error: "Server error" });
   }

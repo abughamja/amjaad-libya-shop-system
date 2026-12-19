@@ -5,9 +5,26 @@ import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { requireAuth, requirePermission, type AuthPayload } from "../middlewares/auth.js";
 import { CreateUserBody, UpdateUserBody } from "@workspace/api-zod";
-import { isKnownDefaultPassword } from "../lib/passwordPolicy.js";
+import { isKnownDefaultPassword, MIN_PASSWORD_LENGTH } from "../lib/passwordPolicy.js";
+import { clientError } from "../lib/clientErrors.js";
 
 const router = Router();
+
+// The same minimum length as change-password. A known default password is still allowed here on
+// purpose: it marks the account must-change, which forces a new password at first login.
+function shortPasswordError(password: string | undefined): string | null {
+  return password !== undefined && password.length < MIN_PASSWORD_LENGTH
+    ? `كلمة المرور يجب أن تكون ${MIN_PASSWORD_LENGTH} أحرف على الأقل`
+    : null;
+}
+
+function saveUserError(err: unknown) {
+  const ce = clientError(err);
+  if (ce?.body.code === "DUPLICATE") {
+    return { status: 409, body: { error: "اسم المستخدم مستخدم مسبقاً، اختر اسماً آخر", code: "DUPLICATE" } };
+  }
+  return ce;
+}
 
 /**
  * Non-admin user managers may only manage non-admin accounts and may only
@@ -66,6 +83,11 @@ router.post("/users", requireAuth, requirePermission("users"), async (req, res) 
     res.status(403).json({ error: createErr });
     return;
   }
+  const createPwErr = shortPasswordError(parsed.data.password);
+  if (createPwErr) {
+    res.status(400).json({ error: createPwErr, code: "WEAK_PASSWORD" });
+    return;
+  }
   try {
     const passwordHash = await bcrypt.hash(parsed.data.password, 10);
     const [user] = await db
@@ -81,6 +103,11 @@ router.post("/users", requireAuth, requirePermission("users"), async (req, res) 
       .returning();
     res.status(201).json(serialize(user));
   } catch (err) {
+    const ce = saveUserError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Create user error");
     res.status(500).json({ error: "Server error" });
   }
@@ -136,6 +163,11 @@ router.put("/users/:id", requireAuth, requirePermission("users"), async (req, re
       updates.maxDiscountPct = maxDiscount;
     }
     if (parsed.data.password) {
+      const updatePwErr = shortPasswordError(parsed.data.password);
+      if (updatePwErr) {
+        res.status(400).json({ error: updatePwErr, code: "WEAK_PASSWORD" });
+        return;
+      }
       updates.passwordHash = await bcrypt.hash(parsed.data.password, 10);
       updates.mustChangePassword = isKnownDefaultPassword(parsed.data.password) ? 1 : 0;
     }
@@ -150,6 +182,11 @@ router.put("/users/:id", requireAuth, requirePermission("users"), async (req, re
     }
     res.json(serialize(user));
   } catch (err) {
+    const ce = saveUserError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
     req.log.error({ err }, "Update user error");
     res.status(500).json({ error: "Server error" });
   }

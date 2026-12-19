@@ -2,8 +2,27 @@ import { Router } from "express";
 import { sqliteClient } from "@workspace/db";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
+import { clientError } from "../lib/clientErrors.js";
+import { MAX_AMOUNT } from "../lib/pricing.js";
 
 const router = Router();
+
+/** Optional text field: absent/null is fine, anything else must be a string. */
+const isOptionalText = (v: unknown) => v === undefined || v === null || typeof v === "string";
+/** Payroll month "YYYY-MM" with a real month number. */
+const isMonth = (v: unknown): v is string => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+/** A money amount typed into the payroll screens: a finite number from 0 up to MAX_AMOUNT. */
+const isAmount = (n: number) => Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
+const nextMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+};
+/**
+ * When advances and deductions are larger than what the month pays, the part not covered is
+ * carried into the next month as a pending deduction. Its note ends with the payslip number it
+ * came from ("<prefix><paymentId>)"), which is how deleting that payslip finds and removes it.
+ */
+const carryNotePrefix = (month: string) => `رصيد مرحّل غير مغطى من راتب شهر ${month} (قسيمة #`;
 
 const query = async (sqlText: string, params: any[] = []) => {
   const cleaned = sqlText
@@ -82,11 +101,15 @@ router.post(
         linkedUserId,
         notes,
       } = req.body;
-      if (!name?.trim()) {
+      if (typeof name !== "string" || !name.trim()) {
         res.status(400).json({ error: "الاسم مطلوب" });
         return;
       }
-      if (!monthlySalaryLyd || Number(monthlySalaryLyd) < 0) {
+      if (![position, phone, notes, hireDate].every(isOptionalText)) {
+        res.status(400).json({ error: "بيانات الموظف غير صالحة", code: "INVALID_INPUT" });
+        return;
+      }
+      if (!monthlySalaryLyd || !isAmount(Number(monthlySalaryLyd))) {
         res.status(400).json({ error: "الراتب غير صالح" });
         return;
       }
@@ -109,6 +132,8 @@ router.post(
 
       res.status(201).json({ id: result.rows[0].id, success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Create employee error");
       res.status(500).json({ error: "Server error" });
     }
@@ -133,15 +158,27 @@ router.put(
         linkedUserId,
         notes,
       } = req.body;
-      if (!name?.trim()) {
+      if (typeof name !== "string" || !name.trim()) {
         res.status(400).json({ error: "الاسم مطلوب" });
+        return;
+      }
+      if (![position, phone, notes, hireDate].every(isOptionalText)) {
+        res.status(400).json({ error: "بيانات الموظف غير صالحة", code: "INVALID_INPUT" });
+        return;
+      }
+      // A salary left out keeps the current one; one that is sent must be a real amount
+      const salary = monthlySalaryLyd === undefined || monthlySalaryLyd === null || monthlySalaryLyd === ""
+        ? null
+        : Number(monthlySalaryLyd);
+      if (salary !== null && !isAmount(salary)) {
+        res.status(400).json({ error: "الراتب غير صالح" });
         return;
       }
 
       await query(
         `
       UPDATE employees SET
-        name = $1, position = $2, phone = $3, monthly_salary_lyd = $4,
+        name = $1, position = $2, phone = $3, monthly_salary_lyd = COALESCE($4, monthly_salary_lyd),
         hire_date = $5, is_active = $6, linked_user_id = $7, notes = $8
       WHERE id = $9
     `,
@@ -149,7 +186,7 @@ router.put(
           name.trim(),
           (position ?? "موظف").trim(),
           phone?.trim() || null,
-          Number(monthlySalaryLyd),
+          salary,
           hireDate || new Date().toISOString().slice(0, 10),
           isActive !== false,
           linkedUserId || null,
@@ -159,6 +196,8 @@ router.put(
       );
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Update employee error");
       res.status(500).json({ error: "Server error" });
     }
@@ -173,6 +212,27 @@ router.delete(
   async (req, res) => {
     try {
       const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: "معرف الموظف غير صالح" });
+        return;
+      }
+      // Payments and advances moved vault cash. Deleting the employee would cascade them away (and
+      // their expenses) without putting that cash back, so the vaults and the cash flow would no
+      // longer agree. An employee with money history is deactivated instead of deleted.
+      const history = await query(
+        `SELECT
+           (SELECT COUNT(*) FROM salary_payments WHERE employee_id = $1) AS payments,
+           (SELECT COUNT(*) FROM salary_advances WHERE employee_id = $1 AND status <> 'cancelled') AS advances`,
+        [id],
+      );
+      const h = history.rows[0] as any;
+      if (Number(h?.payments || 0) > 0 || Number(h?.advances || 0) > 0) {
+        res.status(409).json({
+          error: "لا يمكن حذف موظف له رواتب أو سلف مسجلة. أوقف تفعيله من «تعديل» بدلاً من الحذف",
+          code: "EMPLOYEE_HAS_HISTORY",
+        });
+        return;
+      }
       // Payments cascade-delete; linked expenses need manual cleanup
       const payments = await query(
         "SELECT linked_expense_id FROM salary_payments WHERE employee_id = $1 AND linked_expense_id IS NOT NULL",
@@ -188,6 +248,8 @@ router.delete(
       await query("DELETE FROM employees WHERE id = $1", [id]);
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Delete employee error");
       res.status(500).json({ error: "Server error" });
     }
@@ -239,6 +301,8 @@ router.get(
         })),
       );
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "List payments error");
       res.status(500).json({ error: "Server error" });
     }
@@ -258,13 +322,24 @@ router.post(
         res.status(400).json({ error: "الموظف مطلوب" });
         return;
       }
-      if (!amountLyd || Number(amountLyd) <= 0) {
+      if (!amountLyd || !(Number(amountLyd) > 0) || !isAmount(Number(amountLyd))) {
         res.status(400).json({ error: "المبلغ غير صالح" });
         return;
       }
-      if (!paymentMonth || !/^\d{4}-\d{2}$/.test(paymentMonth)) {
+      if (!isMonth(paymentMonth)) {
         res.status(400).json({ error: "الشهر غير صالح (YYYY-MM)" });
         return;
+      }
+      if (!isOptionalText(notes) || !isOptionalText(paymentDate)) {
+        res.status(400).json({ error: "بيانات الدفعة غير صالحة", code: "INVALID_INPUT" });
+        return;
+      }
+      if (req.body.vaultId) {
+        const vRes = await query("SELECT id FROM vaults WHERE id = $1", [Number(req.body.vaultId)]);
+        if (!vRes.rows.length) {
+          res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+          return;
+        }
       }
 
       // Fetch employee name for expense description
@@ -353,6 +428,8 @@ router.post(
         .status(201)
         .json({ id: payId, linkedExpenseId: expenseId, success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Record payment error");
       res.status(500).json({ error: "Server error" });
     }
@@ -368,7 +445,7 @@ router.delete(
     try {
       const id = Number(req.params.id);
       const p = await query(
-        "SELECT id, amount_lyd, net_paid_lyd, vault_id, linked_expense_id FROM salary_payments WHERE id = $1",
+        "SELECT id, employee_id, payment_month, amount_lyd, net_paid_lyd, vault_id, linked_expense_id FROM salary_payments WHERE id = $1",
         [id],
       );
       if (!p.rows.length) {
@@ -380,7 +457,26 @@ router.delete(
       const vaultId = payment.vault_id ? Number(payment.vault_id) : null;
       const expId = payment.linked_expense_id;
 
+      // The uncovered balance this payslip carried into the next month goes away with it, unless
+      // the next month's payroll has already deducted it (that payslip must be deleted first)
+      const carryNote = `${carryNotePrefix(String(payment.payment_month))}${id})`;
+      const carryRes = await query(
+        "SELECT id, status, settled_in_payment_id FROM salary_advances WHERE employee_id = $1 AND type = 'deduction' AND notes = $2",
+        [payment.employee_id, carryNote],
+      );
+      const carriedSettled = (carryRes.rows as any[]).find((r) => r.status === "settled");
+      if (carriedSettled) {
+        res.status(409).json({
+          error: `الرصيد المرحّل من هذا الراتب تم خصمه في قسيمة لاحقة (#${carriedSettled.settled_in_payment_id})، يرجى إلغاء تلك القسيمة أولاً`,
+          code: "CARRY_ALREADY_SETTLED",
+        });
+        return;
+      }
+
       const batchStmts: { sql: string; args: any[] }[] = [];
+      for (const r of carryRes.rows as any[]) {
+        batchStmts.push({ sql: "DELETE FROM salary_advances WHERE id = ?", args: [r.id] });
+      }
       // (a) Refund net paid amount to vault balance
       if (vaultId && refundLyd > 0) {
         batchStmts.push({
@@ -414,6 +510,8 @@ router.delete(
       await sqliteClient.batch(batchStmts, "write");
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Delete payment error");
       res.status(500).json({ error: "Server error" });
     }
@@ -519,6 +617,8 @@ router.get(
         })),
       );
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "List advances error");
       res.status(500).json({ error: "Server error" });
     }
@@ -538,8 +638,16 @@ router.post(
         return;
       }
       const amount = Number(amountLyd);
-      if (!amount || amount <= 0) {
+      if (!amount || amount <= 0 || !isAmount(amount)) {
         res.status(400).json({ error: "المبلغ غير صالح" });
+        return;
+      }
+      if (payrollMonth !== undefined && payrollMonth !== null && payrollMonth !== "" && !isMonth(payrollMonth)) {
+        res.status(400).json({ error: "الشهر غير صالح (YYYY-MM)" });
+        return;
+      }
+      if (!isOptionalText(notes) || !isOptionalText(date)) {
+        res.status(400).json({ error: "بيانات السلفة غير صالحة", code: "INVALID_INPUT" });
         return;
       }
       const pType = type === "deduction" || type === "bonus" ? type : "advance";
@@ -565,6 +673,11 @@ router.post(
       if (pType === "advance") {
         chosenVaultId = vaultId ? Number(vaultId) : 1;
         const vaultRes = await query("SELECT id, name, balance FROM vaults WHERE id = $1", [chosenVaultId]);
+        if (!vaultRes.rows.length && vaultId) {
+          // A vault that was chosen must exist; the cash would otherwise come out of another one
+          res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+          return;
+        }
         if (!vaultRes.rows.length) {
           const anyVault = await query("SELECT id, name FROM vaults LIMIT 1");
           chosenVaultId = anyVault.rows.length ? (anyVault.rows[0] as any).id : null;
@@ -629,6 +742,8 @@ router.post(
 
       res.status(201).json({ success: true, id: advanceId });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Record advance error");
       res.status(500).json({ error: "Server error" });
     }
@@ -684,6 +799,8 @@ router.delete(
       }
       res.json({ success: true });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Delete advance error");
       res.status(500).json({ error: "Server error" });
     }
@@ -797,6 +914,8 @@ router.get(
         rows,
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Get payroll sheet error");
       res.status(500).json({ error: "Server error" });
     }
@@ -822,6 +941,26 @@ router.post(
 
       if (!employeeId) {
         res.status(400).json({ error: "الموظف مطلوب" });
+        return;
+      }
+      if (paymentMonth !== undefined && paymentMonth !== null && paymentMonth !== "" && !isMonth(paymentMonth)) {
+        res.status(400).json({ error: "الشهر غير صالح (YYYY-MM)" });
+        return;
+      }
+      if (!isOptionalText(notes) || !isOptionalText(paymentDate)) {
+        res.status(400).json({ error: "بيانات الراتب غير صالحة", code: "INVALID_INPUT" });
+        return;
+      }
+      // Extra bonus/deduction typed at pay time and the selected rules only ever add to their side:
+      // a negative "deduction" would quietly raise the net pay
+      const inputRules = Array.isArray(req.body.rules) ? req.body.rules : [];
+      const ruleAmount = (r: any) => Number(r?.amountLyd || r?.amount || 0);
+      if (
+        !isAmount(Number(customBonus || 0)) ||
+        !isAmount(Number(customDeduction || 0)) ||
+        inputRules.some((r: any) => !r || typeof r !== "object" || !isAmount(ruleAmount(r)))
+      ) {
+        res.status(400).json({ error: "قيمة المكافأة أو الخصم غير صالحة", code: "INVALID_AMOUNT" });
         return;
       }
       const month = paymentMonth || new Date().toISOString().slice(0, 7);
@@ -865,21 +1004,34 @@ router.post(
       }
 
       // Add dynamic rules (allowances and deductions)
-      const inputRules = Array.isArray(req.body.rules) ? req.body.rules : [];
       let rulesAllowances = 0;
       let rulesDeductions = 0;
       for (const r of inputRules) {
-        const amt = Number(r.amountLyd || r.amount || 0);
+        const amt = ruleAmount(r);
         if (r.categoryCode === "ALW") rulesAllowances += amt;
         else if (r.categoryCode === "DED") rulesDeductions += amt;
       }
       bonusesSum += rulesAllowances;
       deductionsSum += rulesDeductions;
 
-      const netToPay = Math.max(0, basicSalary + bonusesSum - advancesSum - deductionsSum);
+      // What the month pays covers deductions first, then advances. Whatever is left uncovered is
+      // still owed by the employee and is carried into next month as a pending deduction.
+      const round2 = (n: number) => Math.round(n * 100) / 100;
+      const grossPay = basicSalary + bonusesSum;
+      const deductionsCovered = round2(Math.min(deductionsSum, Math.max(0, grossPay)));
+      const advancesCovered = round2(Math.min(advancesSum, Math.max(0, grossPay - deductionsCovered)));
+      const carriedForward = round2(advancesSum + deductionsSum - advancesCovered - deductionsCovered);
+      const netToPay = Math.max(0, round2(grossPay - advancesCovered - deductionsCovered));
 
       // Verify vault
       const chosenVaultId = vaultId ? Number(vaultId) : 1;
+      if (vaultId) {
+        const vRes = await query("SELECT id FROM vaults WHERE id = $1", [chosenVaultId]);
+        if (!vRes.rows.length) {
+          res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+          return;
+        }
+      }
 
       const settingRes = await query("SELECT usd_exchange_rate FROM company_settings WHERE id = 1");
       const usdRate = Number((settingRes.rows[0] as any)?.usd_exchange_rate) || 7.0;
@@ -912,8 +1064,8 @@ router.post(
           Number(employeeId),
           netToPay,
           basicSalary,
-          advancesSum,
-          deductionsSum,
+          advancesCovered,
+          deductionsCovered,
           bonusesSum,
           netToPay,
           chosenVaultId,
@@ -928,11 +1080,11 @@ router.post(
               VALUES ((SELECT MAX(id) FROM salary_payments), 'المرتب الأساسي', 'BASIC', ?)`,
         args: [basicSalary],
       });
-      if (advancesSum > 0) {
+      if (advancesCovered > 0) {
         batchStmts.push({
           sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
                 VALUES ((SELECT MAX(id) FROM salary_payments), 'سلفيات مستردة', 'DED', ?)`,
-          args: [advancesSum],
+          args: [advancesCovered],
         });
       }
       if (Number(customBonus || 0) > 0) {
@@ -961,11 +1113,32 @@ router.post(
       }
 
       batchStmts.push({
-        sql: `UPDATE salary_advances 
-              SET status = 'settled', settled_in_payment_id = (SELECT MAX(id) FROM salary_payments) 
+        sql: `UPDATE salary_advances
+              SET status = 'settled', settled_in_payment_id = (SELECT MAX(id) FROM salary_payments)
               WHERE employee_id = ? AND payroll_month = ? AND status = 'pending'`,
         args: [Number(employeeId), month],
       });
+
+      // The uncovered balance moves to next month (inserted after the settle above, so it stays pending)
+      if (carriedForward > 0.005) {
+        batchStmts.push({
+          sql: `INSERT INTO payslip_lines (payment_id, rule_name, category_code, amount_lyd)
+                VALUES ((SELECT MAX(id) FROM salary_payments), 'رصيد مرحّل للشهر التالي', 'CARRY', ?)`,
+          args: [carriedForward],
+        });
+        batchStmts.push({
+          sql: `INSERT INTO salary_advances (employee_id, type, amount_lyd, date, payroll_month, vault_id, status, notes, created_by)
+                VALUES (?, 'deduction', ?, ?, ?, NULL, 'pending', ? || (SELECT MAX(id) FROM salary_payments) || ')', ?)`,
+          args: [
+            Number(employeeId),
+            carriedForward,
+            pDate,
+            nextMonth(month),
+            carryNotePrefix(month),
+            req.user?.username || "admin",
+          ],
+        });
+      }
 
       await sqliteClient.batch(batchStmts, "write");
       const payRes = await query("SELECT MAX(id) as id FROM salary_payments");
@@ -977,18 +1150,22 @@ router.post(
         action: "salary_paid",
         entityType: "salary_payment",
         entityId: paymentId,
-        description: `صرف صافي راتب الموظف "${emp.name}" لشهر ${monthLabel} بمبلغ ${netToPay} د.ل (الأساسي: ${basicSalary} د.ل، خصم سلف: ${advancesSum} د.ل)`,
+        description: `صرف صافي راتب الموظف "${emp.name}" لشهر ${monthLabel} بمبلغ ${netToPay} د.ل (الأساسي: ${basicSalary} د.ل، خصم سلف: ${advancesCovered} د.ل${carriedForward > 0.005 ? `، مرحّل للشهر التالي: ${carriedForward} د.ل` : ""})`,
       });
 
       res.status(201).json({
         success: true,
         paymentId,
         netPaidLyd: netToPay,
-        advancesDeducted: advancesSum,
-        deductions: deductionsSum,
+        advancesDeducted: advancesCovered,
+        deductions: deductionsCovered,
         bonuses: bonusesSum,
+        carriedForwardLyd: carriedForward > 0.005 ? carriedForward : 0,
+        carriedToMonth: carriedForward > 0.005 ? nextMonth(month) : null,
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Pay salary error");
       res.status(500).json({ error: "Server error" });
     }
@@ -1064,6 +1241,8 @@ router.get(
         payments,
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Employee statement error");
       res.status(500).json({ error: "Server error" });
     }
@@ -1127,6 +1306,8 @@ router.get(
         })),
       });
     } catch (err) {
+      const ce = clientError(err);
+      if (ce) { res.status(ce.status).json(ce.body); return; }
       req.log.error({ err }, "Get payslip error");
       res.status(500).json({ error: "Server error" });
     }
@@ -1156,8 +1337,12 @@ router.get("/salaries/rules", requireAuth, async (req, res) => {
 router.post("/salaries/rules", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
   try {
     const { categoryCode, name, defaultAmountLyd, isPercentage, percentageRate } = req.body;
-    if (!name?.trim()) {
+    if (typeof name !== "string" || !name.trim()) {
       res.status(400).json({ error: "اسم البند مطلوب" });
+      return;
+    }
+    if (!isAmount(Number(defaultAmountLyd || 0)) || !isAmount(Number(percentageRate || 0))) {
+      res.status(400).json({ error: "قيمة البند غير صالحة", code: "INVALID_AMOUNT" });
       return;
     }
     const cat = categoryCode === "DED" ? "DED" : "ALW";
@@ -1176,6 +1361,8 @@ router.post("/salaries/rules", requireAuth, requirePermission("salaries", "can_m
       isActive: Boolean(r.is_active),
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create salary rule error");
     res.status(500).json({ error: "Server error" });
   }
@@ -1185,6 +1372,14 @@ router.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "ca
   try {
     const id = Number(req.params.id);
     const { name, categoryCode, defaultAmountLyd, isPercentage, percentageRate, isActive } = req.body;
+    if (
+      !isOptionalText(name) ||
+      (defaultAmountLyd !== undefined && !isAmount(Number(defaultAmountLyd))) ||
+      (percentageRate !== undefined && !isAmount(Number(percentageRate)))
+    ) {
+      res.status(400).json({ error: "بيانات البند غير صالحة", code: "INVALID_INPUT" });
+      return;
+    }
     const resRow = await query(`
       UPDATE salary_rules
       SET name = COALESCE($1, name),
@@ -1218,6 +1413,8 @@ router.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "ca
       isActive: Boolean(r.is_active),
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Update salary rule error");
     res.status(500).json({ error: "Server error" });
   }
@@ -1229,6 +1426,8 @@ router.delete("/salaries/rules/:id", requireAuth, requirePermission("salaries", 
     await query("DELETE FROM salary_rules WHERE id = $1", [id]);
     res.json({ success: true });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Delete salary rule error");
     res.status(500).json({ error: "Server error" });
   }

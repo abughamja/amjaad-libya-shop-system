@@ -3,7 +3,8 @@ import { db, sqliteClient, companySettingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { localDate, localHour, today, dateParam, daysAgo } from "../lib/sqlDates.js";
-import { round2, getCurrentRate } from "../lib/pricing.js";
+import { round2, getCurrentRate, MAX_AMOUNT } from "../lib/pricing.js";
+import { clientError } from "../lib/clientErrors.js";
 import { logAudit } from "../audit.js";
 import { safeIsoString } from "./customers.js";
 import {
@@ -329,8 +330,8 @@ router.get("/reports/reorder", requireAuth, requirePermission("inventory", "purc
 router.post("/reports/reorder/requisition", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
   const clean = items
-    .map((i: any) => ({ productId: Number(i.productId), quantity: Number(i.quantity) }))
-    .filter((i: any) => i.productId > 0 && i.quantity > 0);
+    .map((i: any) => ({ productId: Number(i?.productId), quantity: Number(i?.quantity) }))
+    .filter((i: any) => Number.isInteger(i.productId) && i.productId > 0 && Number.isFinite(i.quantity) && i.quantity > 0 && i.quantity <= MAX_AMOUNT);
   if (clean.length === 0) {
     res.status(400).json({ error: "اختر صنفاً واحداً على الأقل" });
     return;
@@ -366,6 +367,8 @@ router.post("/reports/reorder/requisition", requireAuth, requirePermission("requ
     });
     res.status(201).json({ id: num(created?.id), title });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Reorder requisition error");
     res.status(500).json({ error: "Server error" });
   }
@@ -774,6 +777,11 @@ router.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"),
     // Calculate equivalent preceding period length
     const startMs = new Date(startDate + "T00:00:00").getTime();
     const endMs = new Date(endDate + "T23:59:59").getTime();
+    // dateParam only checks the YYYY-MM-DD shape; a day like 2026-13-45 is not a date
+    if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+      res.status(400).json({ error: "التاريخ غير صالح", code: "INVALID_DATE" });
+      return;
+    }
     const durationMs = Math.max(endMs - startMs, 86400000);
     const priorEndMs = startMs - 1000;
     const priorStartMs = priorEndMs - durationMs;
@@ -921,6 +929,8 @@ router.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"),
       growth,
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "P&L report error");
     res.status(500).json({ error: "Server error" });
   }

@@ -8,6 +8,22 @@ import { emitLiveEvent } from "../lib/liveBus.js";
 
 const router = Router();
 
+// LYD per USD. Anything above this is a typo or an attack, and would reprice every product.
+export const MAX_USD_RATE = 1000;
+
+// Every signed-in user and paired phone reads /settings. The named-tunnel token would let anyone
+// take over the shop's tunnel hostname, so it never leaves the server (the companion card shows
+// `hasTunnelToken` from the mobile network status instead).
+function publicSettings(row: Record<string, any>) {
+  const { mobile_tunnel_token: _token, ...rest } = row;
+  return {
+    ...rest,
+    logo_width: Number(row.logo_width ?? 100),
+    logo_position: row.logo_position || "center",
+    usd_exchange_rate: Number(row.usd_exchange_rate || 7.0),
+  };
+}
+
 router.get("/settings", requireAuth, async (req, res) => {
   try {
     const [setting] = await db
@@ -33,12 +49,7 @@ router.get("/settings", requireAuth, async (req, res) => {
       });
       return;
     }
-    res.json({
-      ...setting,
-      logo_width: Number((setting as any).logo_width ?? 100),
-      logo_position: (setting as any).logo_position || "center",
-      usd_exchange_rate: Number((setting as any).usd_exchange_rate || 7.0),
-    });
+    res.json(publicSettings(setting));
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "فشل تحميل إعدادات الشركة" });
@@ -72,7 +83,24 @@ router.put("/settings", requireAuth, requirePermission("settings"), async (req, 
       owner_phone,
       backup_dir,
       backup_keep_days,
-    } = req.body;
+    } = req.body ?? {};
+
+    // Text that isn't a number would reach SQLite as NaN and fail the whole save with a 500
+    const numbers = { tax_rate, logo_width, auto_cash_drawer, auto_cut_paper, print_copies, customer_display_enabled, backup_keep_days };
+    for (const [field, value] of Object.entries(numbers)) {
+      if (value != null && value !== "" && !Number.isFinite(Number(value))) {
+        res.status(400).json({ error: `قيمة غير صالحة في الحقل ${field}`, code: "INVALID_INPUT" });
+        return;
+      }
+    }
+    if (tax_rate != null && (Number(tax_rate) < 0 || Number(tax_rate) > 100)) {
+      res.status(400).json({ error: "نسبة الضريبة يجب أن تكون بين 0 و 100", code: "INVALID_INPUT" });
+      return;
+    }
+    if (Number(usd_exchange_rate) > MAX_USD_RATE) {
+      res.status(400).json({ error: `سعر الصرف غير صالح (الحد الأقصى ${MAX_USD_RATE} د.ل)`, code: "INVALID_INPUT" });
+      return;
+    }
 
     const [existing] = await db
       .select()
@@ -166,12 +194,7 @@ router.put("/settings", requireAuth, requirePermission("settings"), async (req, 
       return;
     }
     
-    res.json({
-      ...updated,
-      logo_width: Number((updated as any).logo_width ?? 100),
-      logo_position: (updated as any).logo_position || "center",
-      usd_exchange_rate: Number((updated as any).usd_exchange_rate || 7.0),
-    });
+    res.json(publicSettings(updated));
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "فشل حفظ إعدادات الشركة" });
@@ -208,7 +231,7 @@ router.post("/settings/exchange-rate", requireAuth, requirePermission("settings"
   try {
     const rawRate = req.body.rate ?? req.body.usd_exchange_rate;
     const rate = Number(rawRate);
-    if (!rate || rate <= 0 || isNaN(rate)) {
+    if (!Number.isFinite(rate) || rate <= 0 || rate > MAX_USD_RATE) {
       res.status(400).json({ error: "سعر الصرف غير صالح" });
       return;
     }

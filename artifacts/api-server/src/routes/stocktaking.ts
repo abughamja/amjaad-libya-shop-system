@@ -15,8 +15,21 @@ import {
   getWarehouseStockMap,
 } from "../lib/warehouseStock.js";
 import { safeIsoString } from "./customers.js";
+import { clientError } from "../lib/clientErrors.js";
+import { MAX_AMOUNT } from "../lib/pricing.js";
 
 const router = Router();
+
+/** Optional text field: absent/null is fine, anything else must be a string. */
+const isOptionalText = (v: unknown) => v === undefined || v === null || typeof v === "string";
+/** A counted quantity: a finite number from 0 up to MAX_AMOUNT. */
+const isCount = (n: number) => Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
+
+// The count entered is the truth at the moment it is entered: each count (PUT item, scan, bulk
+// fill) stores the warehouse stock of that moment as the item's system stock, and applying the
+// session moves stock by (counted - system stock at count time), relatively. Sales or receipts
+// between the start of the session and the count, or between the count and applying it, are then
+// neither lost nor counted twice.
 
 // Helper to recalculate and update session summary stats
 async function recalculateSessionStats(sessionId: number) {
@@ -118,8 +131,12 @@ router.post("/stocktaking", requireAuth, requirePermission("inventory", "stockta
     warehouseId?: number;
   };
 
-  if (!title?.trim()) {
+  if (typeof title !== "string" || !title.trim()) {
     res.status(400).json({ error: "عنوان جلسة الجرد مطلوب" });
+    return;
+  }
+  if (typeof type !== "string" || typeof category !== "string" || !isOptionalText(notes)) {
+    res.status(400).json({ error: "بيانات جلسة الجرد غير صالحة", code: "INVALID_INPUT" });
     return;
   }
 
@@ -163,7 +180,7 @@ router.post("/stocktaking", requireAuth, requirePermission("inventory", "stockta
         category: category || "all",
         warehouseId: targetWarehouseId,
         status: "in_progress",
-        notes: notes.trim(),
+        notes: (notes ?? "").trim(),
         createdBy: username,
         totalItemsCount: products.length,
         countedItemsCount: 0,
@@ -229,6 +246,8 @@ router.post("/stocktaking", requireAuth, requirePermission("inventory", "stockta
       completedAt: null,
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create stocktaking session error");
     res.status(500).json({ error: "Server error" });
   }
@@ -290,11 +309,19 @@ router.put("/stocktaking/:id", requireAuth, requirePermission("inventory"), asyn
     return;
   }
 
-  const { title, notes, type } = req.body as {
+  const { title, notes, type } = (req.body ?? {}) as {
     title?: string;
     notes?: string;
     type?: string;
   };
+  if (![title, notes, type].every((v) => v === undefined || typeof v === "string") || (title !== undefined && !title.trim())) {
+    res.status(400).json({ error: "بيانات جلسة الجرد غير صالحة", code: "INVALID_INPUT" });
+    return;
+  }
+  if (title === undefined && notes === undefined && type === undefined) {
+    res.status(400).json({ error: "لا توجد بيانات للتعديل", code: "NOTHING_TO_UPDATE" });
+    return;
+  }
 
   try {
     const [existing] = await db
@@ -332,6 +359,8 @@ router.put("/stocktaking/:id", requireAuth, requirePermission("inventory"), asyn
       completedAt: updated.completedAt ? safeIsoString(updated.completedAt) : null,
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Update stocktaking session error");
     res.status(500).json({ error: "Server error" });
   }
@@ -347,15 +376,24 @@ router.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("inv
     return;
   }
 
-  const { countedStock, notes, isCounted } = req.body as {
+  const { countedStock, notes, isCounted } = (req.body ?? {}) as {
     countedStock?: number | null;
     notes?: string;
     isCounted?: number;
   };
+  // A count is a quantity on the shelf: never negative, never text or Infinity
+  if (countedStock !== undefined && countedStock !== null && !isCount(Number(countedStock))) {
+    res.status(400).json({ error: "الكمية المعدودة غير صالحة", code: "INVALID_QUANTITY" });
+    return;
+  }
+  if (!isOptionalText(notes)) {
+    res.status(400).json({ error: "الملاحظات غير صالحة", code: "INVALID_INPUT" });
+    return;
+  }
 
   try {
     const [session] = await db
-      .select({ status: stocktakingSessionsTable.status })
+      .select({ status: stocktakingSessionsTable.status, warehouseId: stocktakingSessionsTable.warehouseId })
       .from(stocktakingSessionsTable)
       .where(eq(stocktakingSessionsTable.id, sessionId));
 
@@ -385,20 +423,21 @@ router.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("inv
 
     let actualCountedStock = countedStock;
     let actualIsCounted = isCounted;
+    let systemStock = item.systemStock;
 
     if (actualCountedStock !== undefined && actualCountedStock !== null) {
       actualCountedStock = Number(actualCountedStock);
       actualIsCounted = 1;
+      // New count: compare it with the warehouse stock of this moment (see note at the top)
+      const whNow = await getWarehouseStockMap(Number(session.warehouseId || 1), [item.productId]);
+      systemStock = Number(whNow.get(item.productId) ?? 0);
     } else if (actualCountedStock === null) {
       actualIsCounted = 0;
     }
 
-    const effectiveStock = actualCountedStock !== null && actualCountedStock !== undefined
-      ? actualCountedStock
-      : item.systemStock;
-
-    const difference = actualIsCounted === 1
-      ? (actualCountedStock ?? 0) - item.systemStock
+    // A notes-only update keeps the item's count and its difference
+    const difference = (actualIsCounted ?? item.isCounted) === 1
+      ? (actualCountedStock ?? item.countedStock ?? 0) - systemStock
       : 0;
 
     const varianceCostLyd = difference * item.costLyd;
@@ -407,12 +446,13 @@ router.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("inv
     const [updatedItem] = await db
       .update(stocktakingItemsTable)
       .set({
+        systemStock,
         countedStock: actualCountedStock !== undefined ? actualCountedStock : item.countedStock,
         isCounted: actualIsCounted !== undefined ? actualIsCounted : item.isCounted,
         difference,
         varianceCostLyd,
         varianceCostUsd,
-        ...(notes !== undefined ? { notes: notes.trim() } : {}),
+        ...(typeof notes === "string" ? { notes: notes.trim() } : {}),
         updatedAt: sql`CURRENT_TIMESTAMP`,
       })
       .where(eq(stocktakingItemsTable.id, itemId))
@@ -433,6 +473,8 @@ router.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("inv
       },
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Update stocktaking item error");
     res.status(500).json({ error: "Server error" });
   }
@@ -446,20 +488,28 @@ router.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory")
     return;
   }
 
-  const { barcode, quantity = 1 } = req.body as {
-    barcode?: string;
+  const { barcode, quantity = 1 } = (req.body ?? {}) as {
+    barcode?: string | number;
     quantity?: number;
   };
 
-  const rawBarcode = barcode?.trim();
+  // A scanner may hand over the code as a number; anything else is not a barcode
+  const rawBarcode = typeof barcode === "string" ? barcode.trim()
+    : typeof barcode === "number" && Number.isFinite(barcode) ? String(barcode)
+    : "";
   if (!rawBarcode) {
     res.status(400).json({ error: "الباركود مطلوب" });
+    return;
+  }
+  const scanQty = Number(quantity || 1);
+  if (!isCount(scanQty) || scanQty === 0) {
+    res.status(400).json({ error: "الكمية غير صالحة", code: "INVALID_QUANTITY" });
     return;
   }
 
   try {
     const [session] = await db
-      .select({ status: stocktakingSessionsTable.status })
+      .select({ status: stocktakingSessionsTable.status, warehouseId: stocktakingSessionsTable.warehouseId })
       .from(stocktakingSessionsTable)
       .where(eq(stocktakingSessionsTable.id, sessionId));
 
@@ -492,14 +542,18 @@ router.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory")
     }
 
     const currentCount = item.isCounted === 1 && item.countedStock !== null ? item.countedStock : 0;
-    const newCountedStock = currentCount + Number(quantity || 1);
-    const difference = newCountedStock - item.systemStock;
+    const newCountedStock = currentCount + scanQty;
+    // Compare the count with the warehouse stock of this moment (see note at the top)
+    const whNow = await getWarehouseStockMap(Number(session.warehouseId || 1), [item.productId]);
+    const systemStock = Number(whNow.get(item.productId) ?? 0);
+    const difference = newCountedStock - systemStock;
     const varianceCostLyd = difference * item.costLyd;
     const varianceCostUsd = difference * item.costUsd;
 
     const [updatedItem] = await db
       .update(stocktakingItemsTable)
       .set({
+        systemStock,
         countedStock: newCountedStock,
         isCounted: 1,
         difference,
@@ -526,6 +580,8 @@ router.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory")
       },
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Scan barcode stocktaking error");
     res.status(500).json({ error: "Server error" });
   }
@@ -545,7 +601,7 @@ router.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("inve
 
   try {
     const [session] = await db
-      .select({ status: stocktakingSessionsTable.status })
+      .select({ status: stocktakingSessionsTable.status, warehouseId: stocktakingSessionsTable.warehouseId })
       .from(stocktakingSessionsTable)
       .where(eq(stocktakingSessionsTable.id, sessionId));
 
@@ -563,15 +619,24 @@ router.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("inve
       .from(stocktakingItemsTable)
       .where(eq(stocktakingItemsTable.sessionId, sessionId));
 
+    // Items counted by this action are compared with the warehouse stock of this moment
+    const uncounted = items.filter((it) => it.isCounted === 0 || it.countedStock === null);
+    const whNow = action === "set_uncounted_zero" || action === "set_uncounted_system"
+      ? await getWarehouseStockMap(Number(session.warehouseId || 1), uncounted.map((it) => it.productId))
+      : new Map<number, number>();
+    const stockNowOf = (productId: number) => Number(whNow.get(productId) ?? 0);
+
     const updateOps: any[] = [];
     if (action === "set_uncounted_zero") {
       for (const it of items) {
         if (it.isCounted === 0 || it.countedStock === null) {
-          const diff = -it.systemStock;
+          const sys = stockNowOf(it.productId);
+          const diff = -sys;
           updateOps.push(
             db
               .update(stocktakingItemsTable)
               .set({
+                systemStock: sys,
                 countedStock: 0,
                 isCounted: 1,
                 difference: diff,
@@ -586,11 +651,13 @@ router.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("inve
     } else if (action === "set_uncounted_system") {
       for (const it of items) {
         if (it.isCounted === 0 || it.countedStock === null) {
+          const sys = stockNowOf(it.productId);
           updateOps.push(
             db
               .update(stocktakingItemsTable)
               .set({
-                countedStock: it.systemStock,
+                systemStock: sys,
+                countedStock: sys,
                 isCounted: 1,
                 difference: 0,
                 varianceCostLyd: 0,
@@ -647,6 +714,8 @@ router.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("inve
       })),
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Bulk update stocktaking error");
     res.status(500).json({ error: "Server error" });
   }
@@ -770,6 +839,8 @@ router.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventory"
       },
     });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Apply stocktaking reconciliation error");
     res.status(500).json({ error: "Server error" });
   }
@@ -811,6 +882,8 @@ router.delete("/stocktaking/:id", requireAuth, requirePermission("inventory"), a
 
     res.json({ success: true, message: "تم حذف جلسة الجرد بنجاح" });
   } catch (err) {
+    const ce = clientError(err);
+    if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Delete stocktaking session error");
     res.status(500).json({ error: "Server error" });
   }

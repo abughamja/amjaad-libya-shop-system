@@ -24,6 +24,7 @@ import scrapsRouter from "./scraps.js";
 import landedCostsRouter from "./landed_costs.js";
 import mobileRouter from "./mobile.js";
 import warehousesRouter from "./warehouses.js";
+import vaultsRouter from "./vaults.js";
 
 const router: IRouter = Router();
 
@@ -52,5 +53,6 @@ router.use(scrapsRouter);
 router.use(landedCostsRouter);
 router.use(mobileRouter);
 router.use(warehousesRouter);
+router.use(vaultsRouter);
 
 export default router;

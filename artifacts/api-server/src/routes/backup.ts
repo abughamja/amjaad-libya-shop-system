@@ -203,6 +203,13 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       query("SELECT * FROM mobile_print_jobs ORDER BY id"),
     ]);
 
+    // Staff with the backups permission get everything except the accounts (password hashes) and
+    // the tunnel token. Restoring such a file keeps the accounts already on the computer, because
+    // import only replaces users when the file has some.
+    const isAdmin = req.user?.role === "admin";
+    const companySettings = settings.rows[0] ? { ...(settings.rows[0] as Record<string, unknown>) } : null;
+    if (companySettings && !isAdmin) delete companySettings.mobile_tunnel_token;
+
     const backup = {
       version: "1.0",
       exportedAt: new Date().toISOString(),
@@ -222,9 +229,9 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
         salaryPayments: salaryPayments.rows,
         customerPayments: customerPayments.rows,
         supplierPayments: supplierPayments.rows,
-        companySettings: settings.rows[0] ?? null,
+        companySettings,
         auditLogs: auditLogs.rows,
-        users: users.rows,
+        users: isAdmin ? users.rows : [],
         requisitions: requisitions.rows,
         requisitionItems: requisitionItems.rows,
         invoiceReturns: invoiceReturns.rows,
@@ -329,9 +336,16 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
   ];
 
   try {
-    const rawData = req.body.data || req.body;
-    if (!rawData || typeof rawData !== "object") {
-      res.status(400).json({ error: "ملف النسخة الاحتياطية غير صالح" });
+    const rawData = req.body?.data || req.body;
+    // Every table is emptied before the file's rows go in, so a file that isn't a backup at all
+    // (missing the core lists) would wipe the shop and still report success. Refuse it up front.
+    if (
+      !rawData ||
+      typeof rawData !== "object" ||
+      Array.isArray(rawData) ||
+      !["products", "customers", "invoices"].every((key) => Array.isArray(rawData[key]))
+    ) {
+      res.status(400).json({ error: "الملف ليس نسخة احتياطية صالحة من النظام", code: "INVALID_BACKUP" });
       return;
     }
 

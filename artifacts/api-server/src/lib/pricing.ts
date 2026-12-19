@@ -14,6 +14,13 @@ import type { AuthPayload } from "../middlewares/auth.js";
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * Upper bound for a single amount, price or quantity typed into the system (one billion).
+ * Nothing a shop records comes close; values above it are typing or client errors that
+ * would otherwise be stored and poison every total built on them.
+ */
+export const MAX_AMOUNT = 1e9;
+
 export async function getCurrentRate(): Promise<number> {
   const [settings] = await db
     .select({ rate: companySettingsTable.usd_exchange_rate })
