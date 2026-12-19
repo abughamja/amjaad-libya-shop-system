@@ -1,0 +1,1772 @@
+/**
+ * UI smoke test for the Amjaad Sales System frontend (real browser, no npm dependencies).
+ *
+ * Why it exists: TypeScript and the 21-step backend test (`pnpm run test:system`) both passed
+ * while pressing «صرف الصافي» crashed the whole salaries screen («حدث خطأ غير متوقع في هذه
+ * الشاشة») — PaySalaryDialog called useMutation after `if (!item) return null` (fixed in
+ * 4b944f5). Nothing had ever opened that dialog in a real browser. This test does, for every
+ * screen.
+ *
+ * What it does:
+ *   1. Picks free ports, creates its own temp folder and boots the prebuilt API
+ *      (artifacts/api-server/dist/index.mjs) on a brand-new SQLite file inside it. It refuses to
+ *      continue unless the API reports exactly that database path.
+ *   2. Seeds realistic Arabic demo data through the API (products, customers with debt,
+ *      suppliers, purchases, sales, a return, a parked sale, payroll with paid and unpaid
+ *      employees, advances, scrap, requisitions, a stocktake, an external warehouse, ...).
+ *   3. Starts the Vite dev server for artifacts/sales-system on 127.0.0.1 (proxy -> test API).
+ *   4. Launches headless Chrome (falls back to Edge) over the DevTools Protocol, logs in through
+ *      the real login form, and proves its failure sensors work (a canary console.error,
+ *      uncaught exception, alert() and HTTP 503 must all be caught) before trusting silence.
+ *   5. Visits every route declared in src/App.tsx, clicks every tab and every visible button,
+ *      row action (first and last row), clickable row, select and menu trigger (deduplicated
+ *      per screen state), and closes whatever opened with Escape. Inside an open dialog it only
+ *      switches tabs and opens selects/menus: it never presses a button inside a dialog, so
+ *      nothing is ever confirmed or submitted.
+ *   6. Logs in again as the seeded cashier: permitted routes must open, the others must bounce
+ *      back to the POS, and the cashier's screens are crawled the same way.
+ *   7. Exits 1 on: the error-boundary screen, an uncaught exception, console.error (minus the
+ *      short allowlist below), any /api response >= 500, a native alert/confirm/prompt, an
+ *      unexpected logout, wrong role routing, any request aimed at the real shop server port,
+ *      the LAN/tunnel being switched on, or a must-exercise control (e.g. «صرف الصافي») that
+ *      was never opened.
+ *   8. Stops every process it started (by PID) and deletes its temp folder, even on failure.
+ *
+ * Safety: the shop's real data is never touched. src/main.tsx hard-codes
+ * http://127.0.0.1:38491 (the installed desktop app's API port). Before any page script runs,
+ * the test rewrites those calls to its own API, and it also blocks ports 38491/38492 at the
+ * network layer. Printing, scale, LAN/tunnel and backup-import endpoints get a stub answer,
+ * DELETE requests are neutralised, downloads are denied and external pop-ups (WhatsApp) are
+ * blocked.
+ *
+ * Usage:   node scripts/ui-smoke-test.mjs [options]          (about 5 minutes)
+ *   --routes=sales,salaries   only crawl these routes            (env UI_SMOKE_ROUTES)
+ *   --artifacts=<dir>         keep failure screenshots, report.json and server logs in <dir>
+ *   --screenshots             with --artifacts: also save a picture of every dialog opened
+ *   --no-cashier              skip the cashier-role pass
+ *   --headed                  show the browser window
+ *   --browser=<exe>           Chrome / Edge executable to use      (env UI_SMOKE_BROWSER)
+ *   --frontend=<dir>          frontend folder to serve (default artifacts/sales-system)
+ *   --max-minutes=<n>         overall time budget (default 30)
+ *   --verbose                 log every click
+ */
+
+import fs from "node:fs";
+import os from "node:os";
+import net from "node:net";
+import path from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const API_ENTRY = path.join(ROOT, "artifacts/api-server/dist/index.mjs");
+
+// ───────────────────────────── options ─────────────────────────────
+const argv = process.argv.slice(2);
+const hasFlag = (name) => argv.includes(`--${name}`);
+const optValue = (name, envName) => {
+  const a = argv.find((x) => x.startsWith(`--${name}=`));
+  return a ? a.slice(name.length + 3) : process.env[envName] || "";
+};
+const OPTS = {
+  routes: optValue("routes", "UI_SMOKE_ROUTES")
+    .split(",")
+    .map((s) => s.trim().replace(/^#?\/?/, ""))
+    .filter(Boolean),
+  artifacts: optValue("artifacts", "UI_SMOKE_ARTIFACTS") ? path.resolve(optValue("artifacts", "UI_SMOKE_ARTIFACTS")) : "",
+  headed: hasFlag("headed") || process.env.UI_SMOKE_HEADED === "1",
+  browser: optValue("browser", "UI_SMOKE_BROWSER"),
+  frontend: path.resolve(optValue("frontend", "UI_SMOKE_FRONTEND") || path.join(ROOT, "artifacts/sales-system")),
+  verbose: hasFlag("verbose") || process.env.UI_SMOKE_VERBOSE === "1",
+  screenshots: hasFlag("screenshots") || process.env.UI_SMOKE_SCREENSHOTS === "1",
+  cashier: !hasFlag("no-cashier") && process.env.UI_SMOKE_NO_CASHIER !== "1",
+  maxMinutes: Number(optValue("max-minutes", "UI_SMOKE_MAX_MINUTES") || 30),
+};
+
+// ───────────────────────────── test policy ─────────────────────────────
+/** Ports of the installed desktop app (real shop data). Nothing may ever reach them. */
+const REAL_SHOP_PORTS = [38491, 38492];
+/** Throwaway accounts for the temp database only. */
+const ADMIN_PASSWORD = "UiSmoke#Test2026";
+const CASHIER = { username: "cashier1", password: "Cashier#Test2026", permissions: ["sales", "inventory", "customers"] };
+const VIEW_W = 1600;
+const VIEW_H = 1000;
+const ROUTE_MAX_CLICKS = 260;
+const ROUTE_MAX_MS = 5 * 60_000;
+const MAX_STATE_DEPTH = 3;
+const MAX_STATES_PER_ROUTE = 40;
+
+/**
+ * Controls the crawler never clicks (matched on visible text + aria-label + title). Everything
+ * else is fair game: the database is a throwaway file, and opening a dialog then pressing
+ * Escape never confirms anything because buttons inside dialogs are never pressed.
+ */
+const DENYLIST = [
+  [/تسجيل الخروج|^خروج$|log ?out|sign ?out/i, "ends the session (logout)"],
+  [/^(تأكيد|اعتماد|إصدار|حفظ|ترحيل|تنفيذ|نعم)/, "commits data (confirm / approve / issue / save) instead of opening something"],
+  [/إرسال|واتساب|whatsapp|تذكير|مراسلة/i, "sends a message on the owner's behalf (WhatsApp)"],
+  [/استيراد|استعادة|restore|import/i, "restores / imports a backup over the data"],
+  [/إعادة تعيين|تصفير|ضبط المصنع|مسح (كافة|جميع|كل)|reset/i, "resets data"],
+  [/^إلغاء\s+\S/, "voids / cancels a record (a bare «إلغاء» is still allowed)"],
+  [/تعطيل|إيقاف/, "disables an account or a service"],
+  [/wi-?fi|الاتصال الخارجي|tunnel|cloudflare/i, "exposes the shop server on the LAN / internet"],
+  [/فتح الدرج|cash ?drawer|kick/i, "kicks the physical cash drawer"],
+];
+
+/** API calls with effects outside the throwaway DB: answered with a stub, never sent. */
+const STUBBED_ENDPOINTS = [
+  [/^\/api\/hardware\/(print-raw|print-test|scale\/read|scale-weight)/, "would print / open a serial port on this PC"],
+  [/^\/api\/mobile\/(network-config|tunnel\/)/, "would open the server to the LAN / start a Cloudflare tunnel"],
+  [/^\/api\/backup\/import/, "would overwrite the database from a backup"],
+];
+
+/**
+ * console.error messages that do not fail the run. Keep this short and justify every entry:
+ * a hook-order bug shows up as "Rendered more/fewer hooks" or "change in the order of Hooks",
+ * which must never be allowlisted.
+ */
+const CONSOLE_ERROR_ALLOWLIST = [];
+
+/** Controls that must have been opened by the end of the run (guards against silent coverage loss). */
+const MUST_EXERCISE = [
+  { route: "salaries", label: /صرف الصافي/, why: "regression for 4b944f5 (PaySalaryDialog hook-order crash)" },
+  { route: "salaries", label: /صرف سلفة/, why: "advance dialog" },
+  { route: "sales", label: /دفع مجزأ/, why: "split-payment dialog" },
+  { route: "sales", label: /إغلاق الوردية/, why: "close-shift dialog (opened, never confirmed)" },
+  { route: "inventory", label: /منتج جديد/, why: "new-product dialog" },
+  { route: "customers", label: /عميل جديد/, why: "new-customer dialog" },
+  { route: "purchases", label: /فاتورة مشتريات جديدة/, why: "new-purchase dialog" },
+  { route: "users", label: /إضافة موظف جديد/, why: "new-user dialog" },
+  { route: "sales", role: "cashier", label: /افتتاح الوردية/, why: "open-shift dialog (only offered while no shift is open)" },
+];
+
+// ───────────────────────────── small utilities ─────────────────────────────
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const T0 = Date.now();
+const elapsed = () => `${((Date.now() - T0) / 1000).toFixed(1)}s`;
+const log = (...a) => console.log(...a);
+const vlog = (...a) => OPTS.verbose && console.log(...a);
+
+async function getFreePort(avoid = []) {
+  for (let i = 0; i < 20; i++) {
+    const port = await new Promise((resolve, reject) => {
+      const srv = net.createServer();
+      srv.unref();
+      srv.on("error", reject);
+      srv.listen(0, "127.0.0.1", () => {
+        const a = srv.address();
+        srv.close(() => resolve(typeof a === "object" && a ? a.port : 0));
+      });
+    });
+    if (port && !REAL_SHOP_PORTS.includes(port) && !avoid.includes(port)) return port;
+  }
+  throw new Error("could not find a free port");
+}
+
+/** An error that stops waitFor() immediately instead of being retried until the timeout. */
+const fatal = (message) => Object.assign(new Error(message), { fatal: true });
+
+async function waitFor(fn, timeoutMs, what) {
+  const end = Date.now() + timeoutMs;
+  let last;
+  while (Date.now() < end) {
+    try {
+      last = await fn();
+      if (last) return last;
+    } catch (e) {
+      if (e.fatal) throw e;
+      last = e;
+    }
+    await sleep(150);
+  }
+  throw new Error(`timed out after ${Math.round(timeoutMs / 1000)}s waiting for ${what}${last instanceof Error ? ` (${last.message})` : ""}`);
+}
+
+function denyReason(label) {
+  const hit = DENYLIST.find(([re]) => re.test(label));
+  return hit ? hit[1] : null;
+}
+
+function samePath(a, b) {
+  const n = (p) => path.resolve(p).replace(/[\\/]+$/, "");
+  return process.platform === "win32" ? n(a).toLowerCase() === n(b).toLowerCase() : n(a) === n(b);
+}
+function isInside(child, parent) {
+  const c = path.resolve(child);
+  const p = path.resolve(parent) + path.sep;
+  return process.platform === "win32" ? c.toLowerCase().startsWith(p.toLowerCase()) : c.startsWith(p);
+}
+
+// ───────────────────────────── process management ─────────────────────────────
+let TMP = "";
+let apiChild = null;
+let viteChild = null;
+let browserChild = null;
+let cdp = null;
+let cleaned = false;
+let stopping = false; // true once cleanup starts: exits after that are expected
+let serverDown = ""; // set when the API or Vite dies mid-run; every loop stops on it
+
+/** A server that dies mid-run makes every later screen look "quiet": fail loudly instead. */
+function watchServer(child, name) {
+  child.on("exit", (code, signal) => {
+    if (stopping) return;
+    serverDown = `${name} exited unexpectedly (code ${code}${signal ? `, signal ${signal}` : ""}); see ${name}.log`;
+    fail("server-died", serverDown);
+  });
+}
+
+function startProcess(name, cmd, args, options, logFile) {
+  const child = spawn(cmd, args, { ...options, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const out = fs.createWriteStream(logFile);
+  child.stdout.on("data", (d) => out.write(d));
+  child.stderr.on("data", (d) => out.write(d));
+  child.on("exit", (code, signal) => {
+    out.write(`\n[ui-smoke] ${name} exited code=${code} signal=${signal}\n`);
+    out.end();
+  });
+  child.on("error", (e) => out.write(`\n[ui-smoke] ${name} spawn error: ${e.message}\n`));
+  return child;
+}
+
+/** Stop a child we spawned (and its own children), by PID only. */
+async function stopProcess(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((r) => child.once("exit", r));
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+  } else {
+    try {
+      child.kill("SIGTERM");
+    } catch {}
+  }
+  await Promise.race([exited, sleep(5000)]);
+  if (child.exitCode === null && child.signalCode === null) {
+    try {
+      child.kill("SIGKILL");
+    } catch {}
+    await Promise.race([exited, sleep(2000)]);
+  }
+}
+
+async function cleanup() {
+  if (cleaned) return;
+  cleaned = true;
+  stopping = true;
+  try {
+    if (cdp && !cdp.closed) await cdp.send("Browser.close", {}, undefined, 3000).catch(() => {});
+  } catch {}
+  try {
+    cdp?.close();
+  } catch {}
+  await stopProcess(browserChild);
+  await stopProcess(viteChild);
+  await stopProcess(apiChild);
+  if (TMP && fs.existsSync(TMP)) {
+    if (OPTS.artifacts) {
+      for (const f of ["api.log", "vite.log", "browser.log"]) {
+        try {
+          fs.copyFileSync(path.join(TMP, f), path.join(OPTS.artifacts, f));
+        } catch {}
+      }
+    }
+    for (let i = 0; i < 20 && fs.existsSync(TMP); i++) {
+      try {
+        fs.rmSync(TMP, { recursive: true, force: true });
+      } catch {
+        await sleep(300);
+      }
+    }
+    if (fs.existsSync(TMP)) log(`⚠ could not delete temp folder ${TMP}`);
+  }
+}
+
+function lastResortCleanupSync() {
+  for (const c of [browserChild, viteChild, apiChild]) {
+    if (c && c.exitCode === null && c.signalCode === null) {
+      if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(c.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+      else {
+        try {
+          c.kill("SIGKILL");
+        } catch {}
+      }
+    }
+  }
+  if (TMP) {
+    try {
+      fs.rmSync(TMP, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+for (const sig of ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"]) {
+  process.on(sig, () => {
+    log(`\n${sig} received — stopping processes and deleting temp files...`);
+    cleanup().finally(() => process.exit(130));
+  });
+}
+process.on("exit", () => {
+  if (!cleaned) lastResortCleanupSync();
+});
+
+// ───────────────────────────── DevTools Protocol client ─────────────────────────────
+class Cdp {
+  constructor(url) {
+    this.url = url;
+    this.nextId = 0;
+    this.pending = new Map();
+    this.handlers = new Map();
+    this.closed = false;
+  }
+  async open() {
+    this.ws = new WebSocket(this.url);
+    await new Promise((resolve, reject) => {
+      this.ws.onopen = resolve;
+      this.ws.onerror = () => reject(new Error(`cannot connect to ${this.url}`));
+    });
+    this.ws.onmessage = (m) => {
+      const msg = JSON.parse(typeof m.data === "string" ? m.data : Buffer.from(m.data).toString());
+      if (msg.id) {
+        const p = this.pending.get(msg.id);
+        if (p) {
+          this.pending.delete(msg.id);
+          if (msg.error) p.reject(new Error(`${p.method}: ${msg.error.message}`));
+          else p.resolve(msg.result);
+        }
+        return;
+      }
+      for (const fn of this.handlers.get(msg.method) || []) {
+        try {
+          fn(msg.params || {}, msg.sessionId);
+        } catch (e) {
+          log(`[ui-smoke] handler for ${msg.method} failed: ${e.message}`);
+        }
+      }
+    };
+    this.ws.onclose = () => {
+      this.closed = true;
+      for (const p of this.pending.values()) p.reject(new Error("DevTools connection closed"));
+      this.pending.clear();
+    };
+  }
+  send(method, params = {}, sessionId, timeoutMs = 30000) {
+    if (this.closed) return Promise.reject(new Error("DevTools connection closed"));
+    const id = ++this.nextId;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this.pending.delete(id)) reject(new Error(`DevTools timeout: ${method}`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        method,
+        resolve: (v) => (clearTimeout(timer), resolve(v)),
+        reject: (e) => (clearTimeout(timer), reject(e)),
+      });
+      this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+  }
+  on(method, fn) {
+    if (!this.handlers.has(method)) this.handlers.set(method, []);
+    this.handlers.get(method).push(fn);
+  }
+  close() {
+    try {
+      this.ws.close();
+    } catch {}
+  }
+}
+
+// ───────────────────────────── code injected into every document ─────────────────────────────
+// Runs before the app's own scripts (Page.addScriptToEvaluateOnNewDocument). Must not reference
+// anything from this file's scope.
+function pageInit() {
+  if (window.__smokeLib) return;
+  const report = (o) => {
+    try {
+      if (typeof window.__uiSmokeReport === "function") window.__uiSmokeReport(JSON.stringify(o));
+    } catch (e) {}
+  };
+
+  // 1) src/main.tsx sends every API call to http://127.0.0.1:38491 (the installed app with the
+  //    shop's real data). Rewrite to same-origin so the Vite proxy forwards to the test API.
+  const PROD = /^(?:https?:)?\/\/(?:127\.0\.0\.1|localhost|\[::1\]):(?:38491|38492)(?=[/?#]|$)/i;
+  const rewrite = (u) => (typeof u === "string" && PROD.test(u) ? u.replace(PROD, "") || "/" : u);
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    try {
+      if (typeof input === "string") input = rewrite(input);
+      else if (input instanceof URL) input = rewrite(input.href);
+      else if (input && typeof input.url === "string" && PROD.test(input.url)) input = new Request(rewrite(input.url), input);
+    } catch (e) {}
+    return nativeFetch(input, init);
+  };
+  const nativeXhrOpen = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+    return nativeXhrOpen.call(this, method, rewrite(String(url)), ...rest);
+  };
+  if (window.EventSource) {
+    const NativeES = window.EventSource;
+    const ES = function (url, cfg) {
+      return new NativeES(rewrite(String(url)), cfg);
+    };
+    ES.prototype = NativeES.prototype;
+    window.EventSource = ES;
+  }
+
+  // 2) Native dialogs are forbidden in this codebase (they steal focus in Electron).
+  for (const k of ["alert", "confirm", "prompt"]) {
+    window[k] = function (msg) {
+      report({ type: "native-dialog", kind: k, message: String(msg ?? "") });
+      return k === "confirm" ? false : k === "prompt" ? null : undefined;
+    };
+  }
+
+  // 3) Never reach a printer or an external site (WhatsApp links, etc.).
+  window.print = function () {
+    report({ type: "print" });
+  };
+  const nativeOpen = window.open.bind(window);
+  window.open = function (url, target, features) {
+    const u = url == null ? "" : String(url);
+    const local = !u || u === "about:blank" || (u.startsWith("/") && !u.startsWith("//")) || u.startsWith("#") || u.startsWith("blob:") || u.startsWith(location.origin + "/");
+    if (!local) {
+      report({ type: "external-open", url: u.slice(0, 200) });
+      return null;
+    }
+    report({ type: "popup", url: u.slice(0, 120) });
+    const w = nativeOpen(u, target, features);
+    try {
+      if (w) w.print = () => report({ type: "print" });
+    } catch (e) {}
+    return w;
+  };
+
+  // 4) DOM activity clock, so the runner can wait for the screen to settle.
+  window.__smokeLastMutation = performance.now();
+  new MutationObserver(() => {
+    window.__smokeLastMutation = performance.now();
+  }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+
+  // 5) Helpers the runner calls through Runtime.evaluate.
+  const CAND = 'button, [role=button], [role=tab], [role=combobox], [aria-haspopup]:not([aria-haspopup=false])';
+  const lib = {
+    norm(s) {
+      return String(s || "")
+        .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+        .replace(/[0-9\u0660-\u0669\u06f0-\u06f9]+(?:[.,٫][0-9\u0660-\u0669\u06f0-\u06f9]+)*/g, "#")
+        .replace(/\s+/g, " ")
+        .trim();
+    },
+    vis(e) {
+      if (!e || !e.isConnected) return false;
+      const r = e.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return false;
+      const s = getComputedStyle(e);
+      return s.visibility !== "hidden" && s.display !== "none";
+    },
+    disabled(e) {
+      return e.disabled === true || e.getAttribute("aria-disabled") === "true" || !!e.closest("fieldset[disabled]");
+    },
+    label(e) {
+      const parts = [e.innerText, e.getAttribute("aria-label"), e.getAttribute("title")].filter(Boolean).map((x) => lib.norm(x));
+      return [...new Set(parts)].join(" ").slice(0, 90);
+    },
+    icon(e) {
+      const svg = e.querySelector('svg[class*="lucide-"]');
+      if (!svg) return "";
+      return [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide") || "";
+    },
+    context(e, groupable = true) {
+      const row = e.closest("tbody tr, [role=row]");
+      if (row && !row.closest("thead")) {
+        const table = row.closest("table, [role=table], [role=grid]");
+        const ths = table ? [...table.querySelectorAll("th, [role=columnheader]")].slice(0, 3).map((t) => lib.norm(t.innerText).slice(0, 20)).join("/") : "";
+        return { ctx: "row:" + ths, row: true };
+      }
+      const p = e.parentElement;
+      // Many identical siblings (product tiles, date presets) count as one control. Tabs, selects
+      // and menus are never collapsed: every tab of a 16-tab list must be opened.
+      if (p && groupable) {
+        const same = [...p.children].filter((s) => s.tagName === e.tagName && s.className === e.className);
+        if (same.length >= 6) return { ctx: "grid:" + String(p.className || p.tagName).slice(0, 60), grid: true };
+      }
+      return { ctx: "" };
+    },
+    topDialog() {
+      const ds = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter((d) => lib.vis(d) && d.getAttribute("data-state") !== "closed");
+      return ds.length ? ds[ds.length - 1] : null;
+    },
+    layers() {
+      const out = [];
+      for (const d of document.querySelectorAll("[role=dialog], [role=alertdialog]")) {
+        if (!lib.vis(d) || d.getAttribute("data-state") === "closed") continue;
+        const t = d.querySelector("h2, h3, [role=heading]");
+        const inPopper = !!d.closest("[data-radix-popper-content-wrapper]");
+        out.push({ kind: inPopper ? "popover" : d.getAttribute("role"), title: lib.norm(t ? t.innerText : d.getAttribute("aria-label") || "").slice(0, 80) });
+      }
+      for (const w of document.querySelectorAll("[data-radix-popper-content-wrapper]")) {
+        if (!lib.vis(w) || w.querySelector("[role=tooltip]") || w.querySelector("[role=dialog]")) continue;
+        const kind = w.querySelector("[role=listbox]") ? "listbox" : w.querySelector("[role=menu]") ? "menu" : "popover";
+        out.push({ kind, title: lib.norm(w.innerText).slice(0, 60) });
+      }
+      for (const d of document.querySelectorAll("[data-vaul-drawer]")) if (lib.vis(d)) out.push({ kind: "drawer", title: lib.norm(d.innerText).slice(0, 60) });
+      return out;
+    },
+    crash() {
+      const t = document.body ? document.body.innerText : "";
+      if (!t.includes("حدث خطأ غير متوقع في هذه الشاشة")) return null;
+      const p = document.querySelector("p[dir=ltr]");
+      return ((p && p.innerText) || "error boundary shown").slice(0, 400);
+    },
+    /** Vite's dev error overlay (raised by @replit/vite-plugin-runtime-error-modal on any uncaught
+     *  error) covers the page; the error itself is already recorded, so remove the overlay. */
+    dismissOverlays() {
+      const o = [...document.querySelectorAll("vite-error-overlay")];
+      o.forEach((e) => e.remove());
+      return o.length;
+    },
+    ready() {
+      if (lib.crash()) return "crash";
+      if (location.hash.startsWith("#/login")) return document.querySelector("input[type=password]") ? "login" : "";
+      return document.querySelector("main") ? "main" : "";
+    },
+    stateKey() {
+      const main = document.querySelector("main");
+      if (!main) return location.hash + " | (no main)";
+      const tabs = [...main.querySelectorAll("[role=tab][aria-selected=true]")].filter(lib.vis).map((t) => lib.norm(t.innerText).slice(0, 30));
+      const heads = [...main.querySelectorAll("h1, h2, h3")].filter(lib.vis).map((h) => lib.norm(h.innerText).slice(0, 30)).slice(0, 6);
+      const ths = [...main.querySelectorAll("table")].filter(lib.vis).map((t) => {
+        const th = t.querySelector("th");
+        return th ? lib.norm(th.innerText).slice(0, 20) : "";
+      }).slice(0, 4);
+      return [location.hash, tabs.join(","), heads.join(","), ths.join(",")].join(" | ");
+    },
+    /** mode "page": controls inside <main>; mode "dialog": only tabs / selects / menu triggers of the top dialog. */
+    scan(mode) {
+      const scope = mode === "dialog" ? lib.topDialog() : document.querySelector("main");
+      const els = [];
+      const out = [];
+      if (!scope) {
+        window.__smokeCands = els;
+        return out;
+      }
+      const seen = new Set();
+      const add = (e, item) => {
+        if (seen.has(e)) return;
+        seen.add(e);
+        els.push(e);
+        out.push({ i: els.length - 1, ...item });
+      };
+      for (const e of scope.querySelectorAll(CAND)) {
+        if (!lib.vis(e) || lib.disabled(e) || e.matches("a[href]")) continue;
+        const role = e.getAttribute("role");
+        const pop = e.getAttribute("aria-haspopup");
+        const kind = role === "tab" ? "tab" : role === "combobox" || pop === "listbox" ? "select" : pop ? "menu" : "button";
+        if (mode === "dialog") {
+          if (kind === "button") continue;
+          if (e.closest("[role=dialog], [role=alertdialog]") !== scope) continue;
+        }
+        const c = lib.context(e, kind === "button");
+        const lab = lib.label(e);
+        const ic = lib.icon(e);
+        const list = kind === "tab" ? e.closest("[role=tablist]") : null;
+        const firstTab = list ? list.querySelector("[role=tab]") : null;
+        add(e, {
+          kind,
+          label: lab || ic || "(unlabelled " + e.tagName.toLowerCase() + ")",
+          sig: kind + "|" + c.ctx + "|" + (c.grid ? "" : lab + (ic ? "#" + ic : "")),
+          selected: e.getAttribute("aria-selected") === "true" || e.getAttribute("data-state") === "active",
+          // Controls inside a tab panel depend on the screen state; the rest (page header,
+          // toolbars) are the same in every tab and only need opening once per route.
+          inPanel: !!e.closest("[role=tabpanel]"),
+          tablist: firstTab ? lib.norm(firstTab.innerText).slice(0, 30) : "",
+          group: !!(c.row || c.grid),
+        });
+      }
+      if (mode !== "dialog") {
+        // Clickable table rows (e.g. a customer row opens its statement).
+        for (const e of scope.querySelectorAll("tbody tr, [role=row]")) {
+          if (seen.has(e) || !lib.vis(e) || e.closest("thead") || getComputedStyle(e).cursor !== "pointer") continue;
+          const c = lib.context(e.firstElementChild || e);
+          add(e, { kind: "row", label: "row: " + lib.norm(e.innerText).slice(0, 50), sig: "row|" + c.ctx, inPanel: !!e.closest("[role=tabpanel]"), group: true });
+        }
+        // Clickable cards / tiles without a button role.
+        for (const e of scope.querySelectorAll('[class*="cursor-pointer"]')) {
+          if (seen.has(e) || !lib.vis(e) || e.matches("label, a, input, select, textarea, tr")) continue;
+          if (e.parentElement && e.parentElement.closest('[class*="cursor-pointer"]')) continue;
+          if (e.closest(CAND + ", a, label, tr, [role=row]")) continue;
+          if (e.querySelector(CAND + ", a, input, select, textarea, label")) continue;
+          const c = lib.context(e);
+          const lab = lib.label(e).slice(0, 60);
+          add(e, { kind: "card", label: lab || "(clickable " + e.tagName.toLowerCase() + ")", sig: "card|" + c.ctx + "|" + (c.grid ? "" : lab.slice(0, 40)), inPanel: !!e.closest("[role=tabpanel]"), group: !!(c.row || c.grid) });
+        }
+      }
+      // Repeated row actions / tiles: open the first and the last instance (different data,
+      // e.g. the walk-in customer vs a customer with debt), skip the ones in between.
+      const bySig = new Map();
+      out.forEach((it, idx) => {
+        if (!it.group) return;
+        if (!bySig.has(it.sig)) bySig.set(it.sig, []);
+        bySig.get(it.sig).push(idx);
+      });
+      const drop = new Set();
+      for (const [sig, idxs] of bySig) {
+        idxs.forEach((idx, j) => {
+          if (j === 0) out[idx].sig = sig + "@first";
+          else if (j === idxs.length - 1) out[idx].sig = sig + "@last";
+          else drop.add(idx);
+        });
+      }
+      window.__smokeCands = els;
+      return out.filter((_, idx) => !drop.has(idx));
+    },
+    point(i) {
+      const e = (window.__smokeCands || [])[i];
+      if (!e || !e.isConnected || !lib.vis(e)) return { error: "gone" };
+      e.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+      let pts;
+      if (e.matches("tr, [role=row]")) {
+        pts = [...e.children]
+          .filter((c) => lib.vis(c) && !c.querySelector("button, a, input, select, textarea, [role=button], [role=combobox], [role=checkbox], [role=switch]"))
+          .map((c) => {
+            const b = c.getBoundingClientRect();
+            return [b.left + b.width / 2, b.top + b.height / 2];
+          });
+      } else {
+        const r = e.getBoundingClientRect();
+        pts = [
+          [r.left + r.width / 2, r.top + r.height / 2],
+          [r.left + Math.min(8, r.width / 3), r.top + r.height / 2],
+          [r.right - Math.min(8, r.width / 3), r.top + r.height / 2],
+        ];
+      }
+      for (const [x, y] of pts) {
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && (hit === e || e.contains(hit))) return { x, y };
+      }
+      return { error: "covered" };
+    },
+    closePoint() {
+      const ds = [...document.querySelectorAll("[role=dialog], [role=alertdialog]")].filter((d) => lib.vis(d) && d.getAttribute("data-state") !== "closed");
+      const top = ds[ds.length - 1];
+      if (!top) return { error: "none" };
+      const btns = [...top.querySelectorAll("button")].filter(lib.vis);
+      const pick =
+        btns.find((b) => /^(close|إغلاق|إلغاء|رجوع|تراجع|×|✕)$/i.test(lib.norm(b.innerText || b.getAttribute("aria-label") || ""))) ||
+        btns.find((b) => !lib.norm(b.innerText) && b.querySelector(".lucide-x"));
+      if (!pick) return { error: "no close button" };
+      const r = pick.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    },
+  };
+  window.__smokeLib = lib;
+}
+
+// ───────────────────────────── shared run state ─────────────────────────────
+const failures = [];
+const warnings = [];
+const routeStats = [];
+let currentRoute = "(start-up)";
+let currentAction = "start-up";
+let R = null; // stats of the route being crawled
+let UI = "";
+let API_BASE = "";
+let ADMIN_TOKEN = "";
+let pageSession = null;
+let pageTargetId = null;
+let shotCount = 0;
+const inflight = new Map();
+let lastMainNavigation = 0;
+
+let selfCheck = false; // true while the sensors are being proven at start-up
+function fail(type, message, extra = {}) {
+  const f = { type, message: String(message).slice(0, 1500), route: currentRoute, action: currentAction, at: elapsed(), ...extra };
+  failures.push(f);
+  R?.failures.push(f);
+  if (!selfCheck) log(`  ✗ ${type}: ${f.message.split("\n")[0].slice(0, 220)}\n      while: ${currentAction}`);
+  return f;
+}
+function warn(type, message) {
+  warnings.push({ type, message: String(message).slice(0, 400), route: currentRoute, action: currentAction });
+  vlog(`  ! ${type}: ${String(message).slice(0, 200)}`);
+}
+function setAction(a) {
+  currentAction = a;
+  vlog(`  · ${a}`);
+}
+
+const page = {
+  send: (method, params = {}, timeoutMs) => cdp.send(method, params, pageSession, timeoutMs),
+  async eval(expression, timeoutMs = 15000) {
+    const r = await page.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, timeoutMs);
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  },
+  async lib(fn, ...args) {
+    return page.eval(`window.__smokeLib ? window.__smokeLib.${fn}(${args.map((a) => JSON.stringify(a)).join(",")}) : null`);
+  },
+};
+
+async function snap(tag) {
+  if (!OPTS.artifacts) return null;
+  try {
+    const r = await page.send("Page.captureScreenshot", { format: "png" }, 15000);
+    const file = path.join(OPTS.artifacts, "shots", `${String(++shotCount).padStart(3, "0")}-${tag.replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 60)}.png`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, Buffer.from(r.data, "base64"));
+    return file;
+  } catch {
+    return null;
+  }
+}
+
+function apiPathOf(url) {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+}
+function isRealShopUrl(url) {
+  try {
+    const u = new URL(url);
+    return /^(127\.0\.0\.1|localhost|\[::1\])$/i.test(u.hostname) && REAL_SHOP_PORTS.includes(Number(u.port));
+  } catch {
+    return false;
+  }
+}
+
+function formatConsoleArgs(args = []) {
+  const vals = args.map((a) => (a.type === "string" ? a.value : a.description ?? (a.value !== undefined ? JSON.stringify(a.value) : a.unserializableValue ?? a.type)));
+  if (typeof vals[0] === "string" && /%[sdoOif]/.test(vals[0])) {
+    let i = 1;
+    const head = vals[0].replace(/%[sdoOif]/g, () => (i < vals.length ? String(vals[i++]) : ""));
+    return [head, ...vals.slice(i)].join(" ");
+  }
+  return vals.join(" ");
+}
+
+// ───────────────────────────── browser wiring ─────────────────────────────
+function findBrowser() {
+  const local = process.env.LOCALAPPDATA || "";
+  const candidates = [
+    OPTS.browser,
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    local && path.join(local, "Google/Chrome/Application/chrome.exe"),
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p)) || null;
+}
+
+async function launchBrowser() {
+  const exe = findBrowser();
+  if (!exe) throw new Error("No Chrome or Edge found (pass --browser=<path to chrome.exe>)");
+  const profile = path.join(TMP, "browser-profile");
+  fs.mkdirSync(profile, { recursive: true });
+  const args = [
+    ...(OPTS.headed ? [] : ["--headless=new"]),
+    "--remote-debugging-port=0", // the browser picks a free port and writes it to DevToolsActivePort
+    `--user-data-dir=${profile}`,
+    `--window-size=${VIEW_W},${VIEW_H}`,
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-extensions",
+    "--disable-background-networking",
+    "--disable-component-update",
+    "--disable-sync",
+    "--disable-default-apps",
+    "--disable-breakpad",
+    "--disable-features=Translate,MediaRouter,OptimizationHints,AutofillServerCommunication",
+    "--metrics-recording-only",
+    "--no-pings",
+    "--mute-audio",
+    "--password-store=basic",
+    "--lang=ar",
+    "about:blank",
+  ];
+  browserChild = startProcess("browser", exe, args, {}, path.join(TMP, "browser.log"));
+  const portFile = path.join(profile, "DevToolsActivePort");
+  const wsUrl = await waitFor(
+    () => {
+      if (browserChild.exitCode !== null) throw fatal(`the browser exited with code ${browserChild.exitCode} (see browser.log)`);
+      if (!fs.existsSync(portFile)) return null;
+      const [port, p] = fs.readFileSync(portFile, "utf8").split(/\r?\n/);
+      return port && p ? `ws://127.0.0.1:${port}${p}` : null;
+    },
+    30000,
+    "the browser's DevTools endpoint",
+  );
+  cdp = new Cdp(wsUrl);
+  await cdp.open();
+  log(`  browser: ${path.basename(exe)} (pid ${browserChild.pid})${OPTS.headed ? " [headed]" : ""}`);
+
+  await cdp.send("Browser.setDownloadBehavior", { behavior: "deny" }).catch(() => {});
+  await cdp.send("Target.setDiscoverTargets", { discover: true });
+  cdp.on("Target.targetCreated", ({ targetInfo }) => {
+    // Pop-up windows (print previews, statements) are closed a few seconds after they open.
+    if (targetInfo.type === "page" && targetInfo.openerId && pageTargetId && targetInfo.targetId !== pageTargetId) {
+      setTimeout(() => cdp.send("Target.closeTarget", { targetId: targetInfo.targetId }).catch(() => {}), 4000);
+    }
+  });
+
+  const { targetInfos } = await cdp.send("Target.getTargets");
+  let target = targetInfos.find((t) => t.type === "page");
+  if (!target) target = { targetId: (await cdp.send("Target.createTarget", { url: "about:blank" })).targetId };
+  pageTargetId = target.targetId;
+  pageSession = (await cdp.send("Target.attachToTarget", { targetId: pageTargetId, flatten: true })).sessionId;
+
+  wirePageEvents();
+  await page.send("Runtime.addBinding", { name: "__uiSmokeReport" });
+  await page.send("Page.enable");
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `(${pageInit.toString()})();` });
+  await page.send("Runtime.enable");
+  await page.send("Network.enable");
+  await page.send("Log.enable");
+  await page.send("Page.setInterceptFileChooserDialog", { enabled: true }).catch(() => {});
+  await page.send("Emulation.setDeviceMetricsOverride", { width: VIEW_W, height: VIEW_H, deviceScaleFactor: 1, mobile: false });
+  await page.send("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
+  const uiPort = new URL(UI).port;
+  await page.send("Fetch.enable", {
+    patterns: [
+      ...REAL_SHOP_PORTS.flatMap((p) => [`*://127.0.0.1:${p}/*`, `*://localhost:${p}/*`, `*://[::1]:${p}/*`]),
+      { urlPattern: "https://*" },
+      { urlPattern: "wss://*" },
+      { urlPattern: `http://127.0.0.1:${uiPort}/api/*` },
+    ].map((p) => (typeof p === "string" ? { urlPattern: p } : p)),
+  });
+}
+
+function wirePageEvents() {
+  const mine = (sid) => sid === pageSession;
+
+  cdp.on("Fetch.requestPaused", async ({ requestId, request }, sid) => {
+    if (!mine(sid)) return;
+    const url = request.url;
+    const method = request.method;
+    try {
+      if (isRealShopUrl(url)) {
+        fail("real-shop-request", `${method} ${url} was aimed at the installed app's port (blocked before leaving the browser)`);
+        await cdp.send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" }, sid);
+        return;
+      }
+      if (/^(https|wss):/i.test(url)) {
+        warn("external-request-blocked", `${method} ${url}`);
+        await cdp.send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" }, sid);
+        return;
+      }
+      const p = apiPathOf(url);
+      if (p === "/api/__ui_smoke_canary__") {
+        await cdp.send("Fetch.fulfillRequest", { requestId, responseCode: 503, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: Buffer.from('{"error":"canary"}').toString("base64") }, sid);
+        return;
+      }
+      const stub = STUBBED_ENDPOINTS.find(([re]) => re.test(p));
+      if (stub || method === "DELETE") {
+        warn(stub ? "side-effect-stubbed" : "delete-neutralised", `${method} ${p}${stub ? ` (${stub[1]})` : ""}`);
+        await cdp.send(
+          "Fetch.fulfillRequest",
+          {
+            requestId,
+            responseCode: 200,
+            responseHeaders: [{ name: "Content-Type", value: "application/json" }],
+            body: Buffer.from(JSON.stringify({ success: true, ok: true, stubbedByUiSmokeTest: true })).toString("base64"),
+          },
+          sid,
+        );
+        return;
+      }
+      await cdp.send("Fetch.continueRequest", { requestId }, sid);
+    } catch {
+      // the request was cancelled meanwhile
+    }
+  });
+
+  cdp.on("Network.requestWillBeSent", ({ requestId, request }, sid) => {
+    if (!mine(sid)) return;
+    const p = apiPathOf(request.url);
+    if (p.startsWith("/api/") && !p.startsWith("/api/mobile/stream")) inflight.set(requestId, { url: request.url, method: request.method, t: Date.now() });
+  });
+  const serverErrors = new Map();
+  cdp.on("Network.responseReceived", ({ requestId, response }, sid) => {
+    if (!mine(sid)) return;
+    const p = apiPathOf(response.url);
+    if (!p.startsWith("/api/")) return;
+    const method = inflight.get(requestId)?.method || "";
+    if (response.status >= 500) serverErrors.set(requestId, fail("api-5xx", `${method} ${p} -> HTTP ${response.status}`));
+    else if (response.status >= 400) warn(`api-${response.status}`, `${method} ${p}`);
+  });
+  cdp.on("Network.loadingFinished", ({ requestId }, sid) => {
+    if (!mine(sid)) return;
+    inflight.delete(requestId);
+    const f = serverErrors.get(requestId);
+    if (f) {
+      serverErrors.delete(requestId);
+      page
+        .send("Network.getResponseBody", { requestId }, 5000)
+        .then((b) => (f.message += ` — ${(b.base64Encoded ? Buffer.from(b.body, "base64").toString() : b.body).slice(0, 300)}`))
+        .catch(() => {});
+    }
+  });
+  let unreachable = 0;
+  cdp.on("Network.loadingFailed", ({ requestId, errorText, canceled, blockedReason }, sid) => {
+    if (!mine(sid)) return;
+    const info = inflight.get(requestId);
+    inflight.delete(requestId);
+    if (!info || canceled || blockedReason || /ERR_ABORTED/.test(errorText || "")) return;
+    const msg = `${info.method} ${apiPathOf(info.url)}: ${errorText}`;
+    // A healthy run never has refused / reset API connections: the API or Vite is gone.
+    if (/ERR_CONNECTION_(REFUSED|RESET|CLOSED)|ERR_EMPTY_RESPONSE/.test(errorText || "") && unreachable++ < 3) fail("api-unreachable", msg);
+    else warn("api-network-failure", msg);
+  });
+
+  cdp.on("Runtime.consoleAPICalled", ({ type, args }, sid) => {
+    if (!mine(sid) || (type !== "error" && type !== "assert")) return;
+    const text = formatConsoleArgs(args);
+    const allowed = CONSOLE_ERROR_ALLOWLIST.find(([re]) => re.test(text));
+    if (allowed) warn("console.error (allowlisted)", text);
+    else fail("console.error", text);
+  });
+  cdp.on("Runtime.exceptionThrown", ({ exceptionDetails: d }, sid) => {
+    if (!mine(sid)) return;
+    fail("uncaught-exception", `${d.exception?.description || d.text}${d.url ? `\n    at ${d.url}:${d.lineNumber + 1}` : ""}`);
+  });
+  cdp.on("Log.entryAdded", ({ entry }, sid) => {
+    if (!mine(sid) || entry.level !== "error" || entry.source === "network") return;
+    warn(`browser-log-${entry.source}`, entry.text);
+  });
+  cdp.on("Runtime.bindingCalled", ({ name, payload }, sid) => {
+    if (!mine(sid) || name !== "__uiSmokeReport") return;
+    let o;
+    try {
+      o = JSON.parse(payload);
+    } catch {
+      return;
+    }
+    if (o.type === "native-dialog") fail("native-dialog", `window.${o.kind}(${JSON.stringify(o.message).slice(0, 160)}) — forbidden in this codebase; use <ConfirmDialog>/<Dialog>`);
+    else if (o.type === "external-open") warn("external-window-blocked", o.url);
+    else if (o.type === "print") warn("print-called", "window.print() (stubbed, nothing printed)");
+    else if (o.type === "popup") warn("popup-opened", o.url || "about:blank");
+  });
+  cdp.on("Page.javascriptDialogOpening", ({ type, message }, sid) => {
+    if (!mine(sid)) return;
+    fail("native-dialog", `${type}("${message}") — forbidden in this codebase`);
+    cdp.send("Page.handleJavaScriptDialog", { accept: false }, sid).catch(() => {});
+  });
+  cdp.on("Page.fileChooserOpened", (_p, sid) => mine(sid) && warn("file-chooser", "file picker opened (ignored)"));
+  cdp.on("Page.frameNavigated", ({ frame }, sid) => {
+    if (!mine(sid) || frame.parentId) return;
+    lastMainNavigation = Date.now();
+    inflight.clear();
+  });
+  cdp.on("Target.targetCrashed", ({ targetId }) => targetId === pageTargetId && fail("renderer-crash", "the page's renderer process crashed"));
+}
+
+// ───────────────────────────── input & waiting ─────────────────────────────
+async function mouseClick(x, y) {
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", buttons: 0, clickCount: 1 });
+}
+async function pressEscape() {
+  for (const type of ["keyDown", "keyUp"]) {
+    await page.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  }
+}
+/** Wait until no /api request is in flight and the DOM has been quiet for `quiet` ms. */
+async function settle({ min = 120, quiet = 220, max = 4000 } = {}) {
+  const start = Date.now();
+  await sleep(min);
+  while (Date.now() - start < max) {
+    let idle = 0;
+    try {
+      idle = await page.eval("performance.now() - (window.__smokeLastMutation || 0)", 5000);
+    } catch {
+      idle = 0;
+    }
+    const busy = [...inflight.values()].some((r) => Date.now() - r.t < 10000);
+    if (!busy && idle >= quiet) return;
+    await sleep(60);
+  }
+}
+async function waitReady(timeoutMs = 60000) {
+  return waitFor(() => page.lib("ready"), timeoutMs, "the app to render");
+}
+async function clickSelector(selector) {
+  const pt = await page.eval(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({block:'center'}); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  if (!pt) throw new Error(`element not found: ${selector}`);
+  await mouseClick(pt.x, pt.y);
+}
+
+// ───────────────────────────── API + seed ─────────────────────────────
+async function startApi(apiPort, dbPath) {
+  apiChild = startProcess(
+    "api",
+    process.execPath,
+    [API_ENTRY],
+    {
+      cwd: ROOT,
+      env: { ...process.env, PORT: String(apiPort), DATABASE_URL: `file:${dbPath}`, JWT_SECRET: "", ADMIN_INITIAL_PASSWORD: "" },
+    },
+    path.join(TMP, "api.log"),
+  );
+  watchServer(apiChild, "api");
+  let stdout = "";
+  apiChild.stdout.on("data", (d) => (stdout += d.toString()));
+  // Safety gate: the API must report exactly our temp DB before we send it anything.
+  const reported = await waitFor(
+    () => {
+      if (apiChild.exitCode !== null) throw fatal(`API exited early with code ${apiChild.exitCode} (see api.log)`);
+      const m = stdout.match(/USING DB PATH:\s*(.+)/);
+      return m ? m[1].trim() : null;
+    },
+    30000,
+    "the API to report its database path",
+  );
+  if (!samePath(reported, dbPath)) {
+    await stopProcess(apiChild);
+    throw new Error(`SAFETY STOP: the API opened ${reported} instead of the temp database ${dbPath}`);
+  }
+  await waitFor(
+    async () => {
+      if (apiChild.exitCode !== null) throw fatal(`API exited early with code ${apiChild.exitCode} (see api.log)`);
+      const r = await fetch(`http://127.0.0.1:${apiPort}/api/healthz`).catch(() => null);
+      return r?.ok;
+    },
+    30000,
+    "GET /api/healthz",
+  );
+}
+
+async function seed(base) {
+  let token = "";
+  const notes = [];
+  const api = async (p, { method = "GET", body, auth = true, required = false } = {}) => {
+    const res = await fetch(`${base}/api${p}`, {
+      method,
+      headers: { "Content-Type": "application/json", ...(auth && token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const text = await res.text();
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = text;
+    }
+    if (!res.ok) {
+      const msg = `${method} ${p} -> ${res.status} ${typeof data === "string" ? data.slice(0, 120) : JSON.stringify(data).slice(0, 160)}`;
+      if (required) throw new Error(`seed step failed: ${msg}`);
+      notes.push(msg);
+    }
+    return { ok: res.ok, status: res.status, data };
+  };
+
+  token = (await api("/auth/login", { method: "POST", auth: false, required: true, body: { username: "admin", password: "admin123" } })).data.token;
+  token = (await api("/auth/change-password", { method: "POST", required: true, body: { currentPassword: "admin123", newPassword: ADMIN_PASSWORD } })).data.token;
+  if (!token) throw new Error("seed: change-password returned no token");
+
+  await api("/settings", { method: "PUT", body: { name: "محل الأمل للمواد الغذائية", address: "طرابلس - شارع الجمهورية", phone: "0910000000", footerNote: "شكراً لزيارتكم" } });
+
+  const catalog = [
+    ["سكر 1 كيلو", "مواد غذائية", "قطعة", 4.5, 6.5, 60],
+    ["زيت ذرة 1.8 لتر", "مواد غذائية", "قطعة", 11, 14, 36],
+    ["أرز 5 كيلو", "مواد غذائية", "قطعة", 19, 26, 25],
+    ["معكرونة 500 غرام", "مواد غذائية", "قطعة", 2.1, 3, 90],
+    ["شاي 100 غرام", "مشروبات", "قطعة", 3.2, 4.5, 4],
+    ["عصير برتقال 1 لتر", "مشروبات", "قطعة", 3.8, 5.5, 48],
+    ["مياه معدنية 1.5 لتر", "مشروبات", "قطعة", 0.9, 1.5, 120],
+    ["صابون غسيل 3 كيلو", "منظفات", "قطعة", 14, 19, 18],
+    ["شامبو 400 مل", "عناية شخصية", "قطعة", 7, 10.5, 3],
+    ["قماش قطني", "أقمشة", "متر", 8, 12, 80],
+    ["جبنة مثلثات", "ألبان", "قطعة", 5, 7.5, 40],
+    ["تمر مجدول", "مواد غذائية", "كيلو جرام", 20, 28, 15],
+  ];
+  const pid = [];
+  for (const [name, category, unit, cost, price, stock] of catalog) {
+    const bc = await api("/products/generate-barcode", { required: true });
+    const r = await api("/products", {
+      method: "POST",
+      required: true,
+      body: {
+        name, category, unit, barcode: bc.data.barcode,
+        costLyd: cost, costUsd: +(cost / 7).toFixed(2), costCurrency: "LYD",
+        sellPriceLyd: price, sellPriceUsd: +(price / 7).toFixed(2),
+        minSellPriceLyd: +(price * 0.9).toFixed(2), minStock: 5, stock,
+      },
+    });
+    pid.push(r.data?.id);
+  }
+
+  const cid = [];
+  for (const [name, phone, address, creditLimitLyd] of [
+    ["محل النور للمواد الغذائية", "0911111111", "طرابلس - جنزور", 3000],
+    ["مقهى الواحة", "0922222222", "طرابلس - سوق الجمعة", 1500],
+    ["ورشة السلام", "0944444444", "طرابلس - تاجوراء", 800],
+  ]) {
+    cid.push((await api("/customers", { method: "POST", required: true, body: { name, phone, address, creditLimitLyd } })).data?.id);
+  }
+  const sid = [];
+  for (const [name, contact] of [["شركة الأمان للتوزيع", "0921112233"], ["مخازن الفرسان", "0933334455"]]) {
+    sid.push((await api("/suppliers", { method: "POST", required: true, body: { name, contact } })).data?.id);
+  }
+
+  await api("/purchases", { method: "POST", body: { supplierId: sid[0], paidLyd: 500, paidUsd: 0, items: [
+    { productId: pid[0], quantity: 40, unitCost: 4.5, costCurrency: "LYD" },
+    { productId: pid[1], quantity: 24, unitCost: 11, costCurrency: "LYD" },
+  ] } });
+  await api("/purchases", { method: "POST", body: { supplierId: sid[1], paidLyd: 0, paidUsd: 0, items: [{ productId: pid[2], quantity: 20, unitCost: 19, costCurrency: "LYD" }] } });
+  await api(`/suppliers/${sid[0]}/payments`, { method: "POST", body: { amountLyd: 150, amountUsd: 150 / 7, paymentMethod: "Cash", description: "دفعة على الحساب" } });
+
+  const sess = await api("/register/sessions/open", { method: "POST", body: { openingFloatLyd: 300 } });
+  const sessionId = sess.data?.session?.id;
+  if (sessionId) {
+    await api(`/register/sessions/${sessionId}/cash-move`, { method: "POST", body: { type: "IN", amountLyd: 100, reason: "تغذية فكة إضافية" } });
+    await api(`/register/sessions/${sessionId}/cash-move`, { method: "POST", body: { type: "OUT", amountLyd: 25, reason: "ضيافة ونثريات" } });
+  }
+
+  const sale = (customerId, paidLyd, method, items, extra = {}) =>
+    api("/invoices", { method: "POST", body: { customerId, paidLyd, exchangeRate: 7, paymentMethod: method, type: "Standard", items, ...extra } });
+  const walkIn = 1;
+  await sale(walkIn, 29, "CASH", [{ productId: pid[0], quantity: 2, unitPriceLyd: 6.5 }, { productId: pid[3], quantity: 4, unitPriceLyd: 3 }, { productId: pid[6], quantity: 2, unitPriceLyd: 1.5 }]);
+  await sale(walkIn, 47, "CASH", [{ productId: pid[2], quantity: 1, unitPriceLyd: 26 }, { productId: pid[1], quantity: 1, unitPriceLyd: 14 }, { productId: pid[5], quantity: 1, unitPriceLyd: 5.5 }]);
+  await sale(walkIn, 10.5, "BANK_CARD", [{ productId: pid[8], quantity: 1, unitPriceLyd: 10.5 }]);
+  const credit1 = await sale(cid[0], 100, "CASH", [{ productId: pid[2], quantity: 6, unitPriceLyd: 26 }, { productId: pid[1], quantity: 4, unitPriceLyd: 14 }, { productId: pid[0], quantity: 10, unitPriceLyd: 6.5 }]);
+  await sale(cid[1], 0, "CASH", [{ productId: pid[5], quantity: 12, unitPriceLyd: 5.5 }, { productId: pid[10], quantity: 8, unitPriceLyd: 7.5 }]);
+  await sale(cid[2], 20, "CASH", [{ productId: pid[7], quantity: 3, unitPriceLyd: 19 }]);
+  await sale(walkIn, 0, "CASH", [{ productId: pid[9], quantity: 2.5, unitPriceLyd: 12 }], { type: "Proforma" });
+  await sale(walkIn, 56, "CASH", [{ productId: pid[11], quantity: 2, unitPriceLyd: 28 }]);
+
+  const detail = await api(`/invoices/${credit1.data?.id}`);
+  if (detail.data?.items?.length) {
+    await api(`/invoices/${credit1.data.id}/returns`, { method: "POST", body: { items: [{ itemId: detail.data.items[0].id, returnQty: 1 }] } });
+  }
+  await api(`/customers/${cid[0]}/payments`, { method: "POST", body: { amountLyd: 150, paymentMethod: "CASH", description: "دفعة من الحساب" } });
+  await api("/parked-sales", { method: "POST", body: { label: "طلب معلق للتجربة", customerId: cid[1], cart: [{ productId: pid[3], quantity: 3, unitPriceLyd: 3 }, { productId: pid[6], quantity: 6, unitPriceLyd: 1.5 }] } });
+
+  for (const [description, amountLyd, category] of [["إيجار المحل", 1200, "إيجار"], ["فاتورة الكهرباء", 180, "مرافق"], ["مواصلات ونقل بضاعة", 95, "نقل"]]) {
+    await api("/finance/expenses", { method: "POST", body: { description, amountLyd, category } });
+  }
+  await api("/finance/vaults/transfer", { method: "POST", body: { fromVaultId: 1, toVaultId: 2, amount: 100, currency: "LYD", notes: "تغذية درج الكاشير" } });
+
+  // Payroll: one unpaid employee with an advance + bonus (shows «صرف الصافي»), one already paid
+  // (payslip / payment history), one unpaid with nothing extra.
+  const month = new Date().toISOString().slice(0, 7);
+  const emp1 = await api("/salaries/employees", { method: "POST", required: true, body: { name: "علي المهدي", position: "أمين مخزن", monthlySalaryLyd: 1800 } });
+  await api("/salaries/advances", { method: "POST", body: { employeeId: emp1.data?.id, type: "advance", amountLyd: 200, payrollMonth: month, vaultId: 1, notes: "سلفة منتصف الشهر" } });
+  await api("/salaries/advances", { method: "POST", body: { employeeId: emp1.data?.id, type: "bonus", amountLyd: 100, payrollMonth: month, notes: "مكافأة جرد" } });
+  const emp2 = await api("/salaries/employees", { method: "POST", required: true, body: { name: "سالم الورفلي", position: "كاشير", monthlySalaryLyd: 1500 } });
+  await api("/salaries/pay", { method: "POST", body: { employeeId: emp2.data?.id, paymentMonth: month, vaultId: 1, notes: "راتب الشهر" } });
+  await api("/salaries/employees", { method: "POST", required: true, body: { name: "خالد بن علي", position: "بائع", monthlySalaryLyd: 1300 } });
+
+  await api("/scraps", { method: "POST", body: { productId: pid[5], quantity: 2, reason: "BREAKAGE", notes: "كسر أثناء التفريغ" } });
+  await api("/requisitions/auto-replenish", { method: "POST" });
+  await api("/stocktaking", { method: "POST", body: { title: "جرد نهاية الأسبوع", warehouseId: 1, type: "periodic", category: "all", notes: "" } });
+  const wh = await api("/warehouses", { method: "POST", body: { name: "مخزن المنزل", type: "external", notes: "تخزين خارج المحل" } });
+  const whId = wh.data?.id ?? wh.data?.warehouse?.id;
+  if (whId) await api("/warehouses/transfers", { method: "POST", body: { fromWarehouseId: 1, toWarehouseId: whId, items: [{ productId: pid[3], quantity: 10 }], notes: "نقل فائض" } });
+  await api("/users", { method: "POST", required: OPTS.cashier, body: { username: CASHIER.username, password: CASHIER.password, role: "sales", permissions: CASHIER.permissions, maxDiscountPct: 5 } });
+
+  // The payroll sheet must offer «صرف الصافي» — otherwise the regression check below is meaningless.
+  const sheet = await api(`/salaries/payroll-sheet?month=${month}`, { required: true });
+  const rows = sheet.data?.rows || [];
+  if (!rows.some((r) => !r.isPaid && r.basicSalary > 0)) throw new Error("seed: the payroll sheet has no unpaid employee with a salary, so «صرف الصافي» would not be offered");
+  if (!rows.some((r) => r.isPaid)) notes.push("payroll sheet has no paid employee (payslip paths not covered)");
+  return { notes, token };
+}
+
+// ───────────────────────────── navigation & state ─────────────────────────────
+async function recover(reason) {
+  vlog(`    ↻ reload (${reason})`);
+  await page.send("Page.reload", {}).catch(() => {});
+  await sleep(300);
+  const st = await waitReady(60000).catch(() => "");
+  if (st === "login") await login({ checkLanding: false });
+}
+
+async function gotoRoute(route) {
+  let state = await page.lib("ready").catch(() => "");
+  if (state === "crash") await recover("error boundary still showing");
+  const target = `#/${route}`;
+  if ((await page.eval("location.hash")) === target) {
+    await page.eval(`location.hash = '#/__ui_smoke_reset__'`);
+    await sleep(120);
+  }
+  await page.eval(`location.hash = ${JSON.stringify(target)}`);
+  state = await waitReady(30000);
+  if (state === "login") {
+    fail("logged-out", `opening ${target} showed the login screen`);
+    await login({ checkLanding: false });
+    await page.eval(`location.hash = ${JSON.stringify(target)}`);
+    await waitReady(30000);
+  }
+  await settle({ min: 250, quiet: 350, max: 8000 });
+  await page.lib("dismissOverlays");
+  return page.lib("stateKey");
+}
+
+async function reachState(route, steps) {
+  let key = await gotoRoute(route);
+  for (const step of steps) {
+    const cands = (await page.lib("scan", "page")) || [];
+    const c = cands.find((x) => x.sig === step.sig);
+    if (!c) return null;
+    const pt = await page.lib("point", c.i);
+    if (!pt || pt.error) return null;
+    await mouseClick(pt.x, pt.y);
+    await settle();
+    if (await page.lib("crash")) return null;
+    if ((await page.lib("layers")).length) await closeLayers(0);
+    key = await page.lib("stateKey");
+  }
+  return key;
+}
+
+async function closeLayers(base = 0) {
+  for (let i = 0; i < 6; i++) {
+    if (((await page.lib("layers")) || []).length <= base) return true;
+    await pressEscape();
+    await settle({ min: 120, quiet: 150, max: 1500 });
+  }
+  for (let i = 0; i < 3; i++) {
+    if (((await page.lib("layers")) || []).length <= base) break;
+    const pt = await page.lib("closePoint");
+    if (!pt || pt.error) break;
+    warn("escape-ignored", `${currentAction}: Escape did not close the dialog; used its close button`);
+    await mouseClick(pt.x, pt.y);
+    await settle({ min: 150, quiet: 150, max: 1500 });
+  }
+  return ((await page.lib("layers")) || []).length <= base;
+}
+
+// ───────────────────────────── login ─────────────────────────────
+let currentUser = { username: "admin", password: ADMIN_PASSWORD };
+
+async function login({ navigate = false, checkLanding = true } = {}) {
+  const previous = currentAction;
+  setAction(`login as ${currentUser.username} through the real form`);
+  if (navigate) await page.send("Page.navigate", { url: `${UI}/#/login` });
+  else if (!(await page.eval("location.hash")).startsWith("#/login")) await page.eval("location.hash = '#/login'");
+  // Vite may reload the page once after optimising dependencies on first visit: wait until the
+  // form exists and no navigation happened for 2 s.
+  await waitFor(
+    async () => {
+      if (viteChild && viteChild.exitCode !== null) throw fatal(`the Vite dev server exited with code ${viteChild.exitCode} (see vite.log)`);
+      // A compile error in the frontend shows Vite's overlay instead of the app: report it now.
+      const overlay = await page
+        .eval("(() => { const o = document.querySelector('vite-error-overlay'); return o ? ((o.shadowRoot && o.shadowRoot.textContent) || o.textContent || 'Vite error overlay').replace(/\\s+/g, ' ').slice(0, 500) : ''; })()")
+        .catch(() => "");
+      if (overlay) throw fatal(`the frontend failed to build in Vite: ${overlay}`);
+      return (await page.eval("!!document.querySelector('form input[type=password]') && !!document.querySelector('form button[type=submit]')").catch(() => false)) && Date.now() - lastMainNavigation > 2000;
+    },
+    180000,
+    "the login form",
+  );
+  for (const [selector, text] of [["form input:not([type=password])", currentUser.username], ["form input[type=password]", currentUser.password]]) {
+    await clickSelector(selector);
+    await page.eval(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.select && e.select(); })()`);
+    await page.send("Input.insertText", { text });
+  }
+  await clickSelector("form button[type=submit]");
+  await waitFor(() => page.eval("!!localStorage.getItem('token') && !!document.querySelector('main')"), 30000, "the app to open after login");
+  await sleep(300);
+  const landed = await page.eval("location.hash");
+  if (checkLanding && landed !== "#/sales") fail("login", `${currentUser.username} landed on ${landed} after login, expected #/sales (getFirstPermittedRoute)`);
+  if (await page.eval("!!document.querySelector('[role=dialog]')")) {
+    const t = await page.eval("document.querySelector('[role=dialog]').innerText.slice(0,120)");
+    fail("login", `a dialog is open right after login: ${t}`);
+  }
+  setAction(previous);
+}
+
+/**
+ * Prove the failure sensors work before trusting a quiet run: trigger one console.error, one
+ * uncaught exception, one native alert and one HTTP 503 from inside the page, check that each
+ * was caught, then discard them.
+ */
+async function sensorSelfCheck() {
+  const before = failures.length;
+  selfCheck = true;
+  try {
+    await page.eval(`(() => {
+      console.error('[ui-smoke canary] console.error');
+      setTimeout(() => { throw new Error('[ui-smoke canary] uncaught'); }, 0);
+      window.alert('[ui-smoke canary] alert');
+      fetch('/api/__ui_smoke_canary__').catch(() => {});
+      return true;
+    })()`);
+    await waitFor(() => failures.length - before >= 4, 5000, "the sensor self-check events").catch(() => {});
+    await sleep(800); // let Vite's error overlay for the canary exception arrive, then remove it
+    await page.lib("dismissOverlays");
+  } finally {
+    selfCheck = false;
+  }
+  const got = failures.splice(before);
+  const seen = (type) => got.some((f) => f.type === type);
+  const missing = ["console.error", "uncaught-exception", "native-dialog", "api-5xx"].filter((t) => !seen(t));
+  if (missing.length) throw new Error(`sensor self-check failed — not detected: ${missing.join(", ")}. The run would report false passes.`);
+  log("  sensors proven: console.error, uncaught exception, native alert and HTTP 5xx are all detected");
+}
+
+// ───────────────────────────── the crawler ─────────────────────────────
+async function exploreInsideLayer(trigger) {
+  const done = new Set();
+  for (let n = 0; n < 30; n++) {
+    const items = (await page.lib("scan", "dialog")) || [];
+    for (const it of items) if (it.kind === "tab" && it.selected) done.add(it.sig);
+    const it = items.find((x) => !done.has(x.sig) && !denyReason(x.label));
+    if (!it) return;
+    done.add(it.sig);
+    setAction(`${trigger} › «${it.label}»`);
+    const before = ((await page.lib("layers")) || []).length;
+    const pt = await page.lib("point", it.i);
+    if (!pt || pt.error) continue;
+    await mouseClick(pt.x, pt.y);
+    await settle();
+    R.innerClicks++;
+    if (it.kind === "tab") R.dialogTabs++;
+    const crash = await page.lib("crash");
+    if (crash) {
+      fail("error-boundary", `«حدث خطأ غير متوقع في هذه الشاشة» — ${crash}`, { screenshot: await snap(`crash-${R.route}`) });
+      return "crash";
+    }
+    const after = (await page.lib("layers")) || [];
+    if (after.length > before) {
+      const inner = { trigger: `${trigger} › ${it.label}`, kind: after[after.length - 1].kind };
+      if (OPTS.screenshots) inner.screenshot = await snap(`${R.route}-${inner.kind}-${it.label.slice(0, 30)}`);
+      R.popovers.push(inner);
+      await pressEscape();
+      await settle({ min: 120, quiet: 150, max: 1500 });
+    }
+    if (((await page.lib("layers")) || []).length < before) return; // the dialog itself closed
+  }
+}
+
+async function clickAndObserve(st, c) {
+  const beforeHash = await page.eval("location.hash");
+  const base = ((await page.lib("layers")) || []).length;
+  const trigger = `#/${R.route}${st.label !== "initial" ? ` [${st.label}]` : ""} → «${c.label}»`;
+  setAction(trigger);
+  const failCount = failures.length;
+  const pt = await page.lib("point", c.i);
+  if (!pt || pt.error) {
+    if (pt?.error === "covered") R.covered.push(c.label);
+    return { kind: pt?.error || "gone" };
+  }
+  R.clicks++;
+  await mouseClick(pt.x, pt.y);
+  await settle();
+  if (await page.lib("dismissOverlays")) warn("vite-error-overlay", `${trigger}: Vite showed its runtime-error overlay (the error is listed under failures)`);
+  if (c.kind === "tab") R.tabs.add(c.label);
+  R.attempted.push(c.label);
+
+  const crash = await page.lib("crash");
+  if (crash) {
+    fail("error-boundary", `«حدث خطأ غير متوقع في هذه الشاشة» — ${crash}`, { screenshot: await snap(`crash-${R.route}`) });
+    await recover("error boundary");
+    return { kind: "crash" };
+  }
+  const hash = await page.eval("location.hash");
+  if (hash.startsWith("#/login")) {
+    fail("logged-out", `«${c.label}» ended the session`);
+    await login({ checkLanding: false });
+    return { kind: "navigate" };
+  }
+  if (hash !== beforeHash) {
+    R.navigations.push(`«${c.label}» → ${hash}`);
+    return { kind: "navigate" };
+  }
+  const layers = (await page.lib("layers")) || [];
+  if (layers.length > base) {
+    const top = layers[layers.length - 1];
+    const rec = { trigger: c.label, state: st.label, kind: top.kind, title: top.title };
+    if (top.kind === "dialog" || top.kind === "alertdialog" || top.kind === "drawer") R.dialogs.push(rec);
+    else R.popovers.push(rec);
+    vlog(`    ↳ ${top.kind}: ${top.title}`);
+    if (OPTS.screenshots) rec.screenshot = await snap(`${R.role ? R.role + "-" : ""}${R.route}-${top.kind}-${(top.title || c.label).slice(0, 40)}`);
+    if (top.kind !== "listbox" && top.kind !== "menu") {
+      const r = await exploreInsideLayer(trigger);
+      if (r === "crash") {
+        await recover("error boundary inside dialog");
+        return { kind: "crash" };
+      }
+    }
+    setAction(`${trigger} (closing)`);
+    if (!(await closeLayers(base))) {
+      warn("dialog-stuck", `${trigger}: ${top.kind} «${top.title}» could not be closed with Escape or its close button`);
+      await recover("stuck dialog");
+    }
+    const crash2 = await page.lib("crash");
+    if (crash2) {
+      fail("error-boundary", `after closing: «حدث خطأ غير متوقع في هذه الشاشة» — ${crash2}`, { screenshot: await snap(`crash-${R.route}`) });
+      await recover("error boundary");
+      return { kind: "crash" };
+    }
+    if (failures.length > failCount) failures[failures.length - 1].screenshot ??= await snap(`fail-${R.route}`);
+    return { kind: top.kind };
+  }
+  if (failures.length > failCount) failures[failures.length - 1].screenshot ??= await snap(`fail-${R.route}`);
+  const key = await page.lib("stateKey");
+  if (key !== st.key) return { kind: "state", key };
+  R.noEffect.push(c.label);
+  return { kind: "none" };
+}
+
+async function crawlRoute(route, deadline, role = "") {
+  R = {
+    route, role, states: [], tabs: new Set(), dialogs: [], popovers: [], navigations: [], noEffect: [], skipped: [],
+    covered: [], attempted: [], failures: [], clicks: 0, innerClicks: 0, dialogTabs: 0, ms: 0, budgetHit: false,
+  };
+  routeStats.push(R);
+  currentRoute = `#/${route}${role ? ` (${role})` : ""}`;
+  const t0 = Date.now();
+  setAction(`open #/${route}`);
+  const explored = new Set();
+  const seenKeys = new Set();
+  const stack = [{ steps: [], label: "initial", key: null }];
+  await gotoRoute(route);
+  if (await page.lib("crash")) {
+    fail("error-boundary", `opening #/${route} crashed: ${await page.lib("crash")}`, { screenshot: await snap(`crash-${route}`) });
+    await recover("error boundary on open");
+    R.ms = Date.now() - t0;
+    return;
+  }
+
+  while (stack.length) {
+    if (serverDown) break;
+    if (R.clicks >= ROUTE_MAX_CLICKS || Date.now() - t0 > ROUTE_MAX_MS || Date.now() > deadline) {
+      R.budgetHit = true;
+      warn("budget", `#/${route}: stopped after ${R.clicks} clicks / ${Math.round((Date.now() - t0) / 1000)}s`);
+      break;
+    }
+    const st = stack[stack.length - 1];
+    let key = await page.lib("stateKey");
+    if (st.key === null) {
+      st.key = key;
+      if (seenKeys.has(key) || seenKeys.size >= MAX_STATES_PER_ROUTE) {
+        stack.pop();
+        continue;
+      }
+      seenKeys.add(key);
+      R.states.push(st.label);
+    } else if (key !== st.key) {
+      setAction(`#/${route}: returning to [${st.label}]`);
+      key = await reachState(route, st.steps);
+      if (key !== st.key && st.steps.length === 0 && key) {
+        // A page-level action changed the screen's data (e.g. generated new lists): the root
+        // state now looks different. Keep exploring it under its new key.
+        st.key = key;
+        seenKeys.add(key);
+      } else if (key !== st.key) {
+        warn("state-unreachable", `#/${route}: could not return to [${st.label}]`);
+        stack.pop();
+        continue;
+      }
+    }
+    const cands = (await page.lib("scan", "page")) || [];
+    let next = null;
+    for (const c of cands) {
+      const k = c.inPanel ? `${st.key}::${c.sig}` : `route::${c.sig}`;
+      if (explored.has(k)) continue;
+      explored.add(k);
+      if (c.kind === "tab" && c.selected) {
+        R.tabs.add(c.label);
+        continue;
+      }
+      const deny = denyReason(c.label);
+      if (deny) {
+        if (!R.skipped.some((s) => s.label === c.label)) R.skipped.push({ label: c.label, reason: deny });
+        continue;
+      }
+      next = c;
+      break;
+    }
+    if (!next) {
+      stack.pop();
+      continue;
+    }
+    const out = await clickAndObserve(st, next);
+    if (out.kind === "state" && !seenKeys.has(out.key)) {
+      // Switching to a sibling tab replaces the previous tab of the same tab list in the path.
+      const base = next.kind === "tab" ? st.steps.filter((s) => !(s.tablist && s.tablist === next.tablist)) : st.steps;
+      const steps = [...base, { sig: next.sig, label: next.label, tablist: next.kind === "tab" ? next.tablist : "" }];
+      if (steps.length <= MAX_STATE_DEPTH) stack.push({ steps, label: steps.map((s) => s.label).join(" › "), key: null });
+    }
+  }
+  // Leave the route clean.
+  await closeLayers(0).catch(() => {});
+  R.ms = Date.now() - t0;
+  log(
+    `  ${(`#/${route}` + (role ? ` (${role})` : "")).padEnd(24)} states ${String(R.states.length).padStart(2)}  tabs ${String(R.tabs.size).padStart(2)}  dialogs ${String(R.dialogs.length).padStart(3)}  popovers ${String(R.popovers.length).padStart(3)}  clicks ${String(R.clicks + R.innerClicks).padStart(3)}  failures ${R.failures.length}  (${(R.ms / 1000).toFixed(1)}s)`,
+  );
+}
+
+/** Permission(s) each route requires, read from the <ProtectedRoute permission=...> props in App.tsx. */
+function routePermissionsFromApp() {
+  const src = fs.readFileSync(path.join(OPTS.frontend, "src/App.tsx"), "utf8");
+  const map = {};
+  for (const chunk of src.split("<Route").slice(1)) {
+    const p = chunk.match(/^\s+path="\/([\w-]+)"/);
+    if (!p) continue;
+    const perm = chunk.match(/permission=(?:"([\w-]+)"|\{\[([^\]]*)\]\})/);
+    map[p[1]] = perm ? (perm[1] ? [perm[1]] : perm[2].split(",").map((s) => s.trim().replace(/["']/g, ""))) : [];
+  }
+  return map;
+}
+
+/** Log in as the seeded cashier: permitted screens must open, the rest must bounce back to the POS. */
+async function cashierPass(all, selected, deadline) {
+  const perms = routePermissionsFromApp();
+  const allowed = (r) => (perms[r] || []).some((p) => CASHIER.permissions.includes(p));
+  log(`\n  cashier pass — ${CASHIER.username} (${CASHIER.permissions.join(", ")})`);
+  R = null;
+  currentRoute = "(cashier)";
+  // The admin pass covered the open shift (cash move / close-shift dialogs). Close that shift
+  // through the API (throwaway DB, never via the UI) so the cashier gets «افتتاح الوردية».
+  const auth = { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" };
+  const active = await fetch(`${API_BASE}/api/register/active-session`, { headers: auth }).then((r) => r.json()).catch(() => null);
+  if (active?.session?.id) {
+    const r = await fetch(`${API_BASE}/api/register/sessions/${active.session.id}/close`, {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ countedCashLyd: Number(active.liveMetrics?.expectedCashLyd ?? 0), notes: "ui-smoke: closed through the API before the cashier pass" }),
+    }).catch(() => null);
+    if (!r?.ok) warn("setup", `could not close the seeded shift through the API (HTTP ${r?.status})`);
+  }
+  currentUser = { username: CASHIER.username, password: CASHIER.password };
+  // Switch user without pressing «تسجيل الخروج»: drop the token and reload on the login screen.
+  await page.eval("localStorage.removeItem('token'); location.hash = '#/login'");
+  await page.send("Page.reload", {});
+  await login();
+  let checked = 0;
+  for (const route of all) {
+    if (serverDown) return;
+    currentRoute = `#/${route} (cashier)`;
+    setAction(`cashier opens #/${route}`);
+    await page.eval(`location.hash = ${JSON.stringify(`#/${route}`)}`);
+    await waitReady(20000).catch(() => "");
+    await settle({ min: 400, quiet: 300, max: 6000 });
+    const crash = await page.lib("crash");
+    if (crash) {
+      fail("error-boundary", `cashier opening #/${route}: ${crash}`, { screenshot: await snap(`crash-cashier-${route}`) });
+      await recover("error boundary");
+      continue;
+    }
+    const hash = await page.eval("location.hash");
+    if (hash.startsWith("#/login")) {
+      fail("logged-out", `cashier was logged out when opening #/${route}`);
+      await login({ checkLanding: false });
+    } else if (allowed(route) && hash !== `#/${route}`) fail("role-routing", `cashier was sent from permitted #/${route} to ${hash}`);
+    else if (!allowed(route) && hash === `#/${route}`) fail("role-routing", `cashier can open #/${route} without the ${JSON.stringify(perms[route])} permission`);
+    checked++;
+  }
+  log(`  role-aware routing checked on ${checked} routes (${all.filter(allowed).length} permitted for the cashier)`);
+  for (const route of selected.filter(allowed)) {
+    if (Date.now() > deadline || serverDown) break;
+    try {
+      await crawlRoute(route, deadline, "cashier");
+    } catch (e) {
+      fail("crawler", `crawling #/${route} as cashier aborted: ${e.message}`);
+      await recover("crawler error").catch(() => {});
+    }
+  }
+}
+
+function routesFromApp() {
+  const appFile = path.join(OPTS.frontend, "src/App.tsx");
+  const src = fs.readFileSync(appFile, "utf8");
+  const found = [...src.matchAll(/<Route\s+path="\/([\w-]+)"/g)].map((m) => m[1]).filter((r) => r !== "login");
+  // Put the POS first (admin lands there) and keep App.tsx order for the rest.
+  return [...new Set(found)].sort((a, b) => (a === "sales" ? -1 : b === "sales" ? 1 : 0));
+}
+
+// ───────────────────────────── report ─────────────────────────────
+function printSummary() {
+  log("\n════════════════════════ UI smoke test summary ════════════════════════");
+  log("route                        states  tabs  dialogs  popovers  clicks  skipped  failures   time");
+  let tot = { states: 0, tabs: 0, dialogs: 0, popovers: 0, clicks: 0, skipped: 0, failures: 0 };
+  for (const r of routeStats) {
+    const row = { states: r.states.length, tabs: r.tabs.size, dialogs: r.dialogs.length, popovers: r.popovers.length, clicks: r.clicks + r.innerClicks, skipped: r.skipped.length, failures: r.failures.length };
+    for (const k of Object.keys(tot)) tot[k] += row[k];
+    log(
+      `${(`#/${r.route}` + (r.role ? ` (${r.role})` : "")).padEnd(28)} ${String(row.states).padStart(6)} ${String(row.tabs).padStart(5)} ${String(row.dialogs).padStart(8)} ${String(row.popovers).padStart(9)} ${String(row.clicks).padStart(7)} ${String(row.skipped).padStart(8)} ${String(row.failures).padStart(9)} ${(r.ms / 1000).toFixed(1).padStart(6)}s${r.budgetHit ? "  (budget hit)" : ""}`,
+    );
+  }
+  log(`${"TOTAL".padEnd(28)} ${String(tot.states).padStart(6)} ${String(tot.tabs).padStart(5)} ${String(tot.dialogs).padStart(8)} ${String(tot.popovers).padStart(9)} ${String(tot.clicks).padStart(7)} ${String(tot.skipped).padStart(8)} ${String(tot.failures).padStart(9)}`);
+
+  if (OPTS.verbose) {
+    for (const r of routeStats) {
+      log(`\n#/${r.route}${r.role ? ` (${r.role})` : ""}  tabs: ${[...r.tabs].join(" | ") || "-"}`);
+      for (const d of r.dialogs) log(`   dialog  «${d.trigger}» → ${d.title || "(untitled)"}${d.state !== "initial" ? `   [${d.state}]` : ""}`);
+      for (const p of r.popovers) log(`   ${p.kind.padEnd(7)} «${p.trigger}»`);
+      if (r.skipped.length) log(`   skipped: ${r.skipped.map((s) => `«${s.label}»`).join(", ")}`);
+      if (r.navigations.length) log(`   navigations: ${r.navigations.join(", ")}`);
+    }
+  }
+
+  const byType = {};
+  for (const w of warnings) byType[w.type] = (byType[w.type] || 0) + 1;
+  if (warnings.length) {
+    log("\nWarnings (do not fail the run):");
+    for (const [t, n] of Object.entries(byType).sort((a, b) => b[1] - a[1])) {
+      const ex = warnings.find((w) => w.type === t);
+      log(`  ${t} ×${n}   e.g. ${ex.message.slice(0, 120)}  [${ex.action.slice(0, 90)}]`);
+    }
+  }
+
+  if (failures.length) {
+    log(`\nFAILURES (${failures.length}):`);
+    failures.forEach((f, i) => {
+      log(`  ${i + 1}. [${f.type}] ${f.route}`);
+      log(`     while: ${f.action}`);
+      log(`     ${f.message.replace(/\n/g, "\n     ").slice(0, 900)}`);
+      if (f.screenshot) log(`     screenshot: ${f.screenshot}`);
+    });
+  }
+}
+
+// ───────────────────────────── main ─────────────────────────────
+async function main() {
+  log("=================================================");
+  log(" Amjaad Sales System — UI smoke test (real browser)");
+  log("=================================================");
+  if (!fs.existsSync(API_ENTRY)) throw new Error(`${API_ENTRY} is missing — build the API first (pnpm --filter @workspace/api-server run build)`);
+  const viteBin = path.join(OPTS.frontend, "node_modules/vite/bin/vite.js");
+  if (!fs.existsSync(viteBin)) throw new Error(`${viteBin} is missing — run pnpm install`);
+  if (OPTS.artifacts) fs.mkdirSync(OPTS.artifacts, { recursive: true });
+
+  TMP = fs.mkdtempSync(path.join(os.tmpdir(), "amjaad-ui-smoke-"));
+  const dbPath = path.join(TMP, "db", "ui-smoke.sqlite");
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  // Belt and braces: the database must live in our own temp folder, never the shop's.
+  const forbidden = [path.join(ROOT, "local_database.sqlite"), process.env.APPDATA ? path.join(process.env.APPDATA, "Amjaad Sales System") : ""].filter(Boolean);
+  if (!isInside(dbPath, TMP) || forbidden.some((f) => samePath(f, dbPath) || isInside(dbPath, f))) throw new Error(`SAFETY STOP: refusing database path ${dbPath}`);
+
+  const apiPort = await getFreePort();
+  const uiPort = await getFreePort([apiPort]);
+  UI = `http://127.0.0.1:${uiPort}`;
+  log(`temp folder: ${TMP}`);
+  log(`ports: api ${apiPort}, ui ${uiPort}, browser debugging port chosen by the browser`);
+
+  // Vite boots while the API starts and the data is seeded.
+  viteChild = startProcess(
+    "vite",
+    process.execPath,
+    [viteBin, "--config", "vite.config.ts", "--host", "127.0.0.1", "--port", String(uiPort), "--strictPort"],
+    { cwd: OPTS.frontend, env: { ...process.env, PORT: String(uiPort), BACKEND_PORT: String(apiPort), BASE_PATH: "/" } },
+    path.join(TMP, "vite.log"),
+  );
+  watchServer(viteChild, "vite");
+  log("\n[1/4] starting the API on a fresh temp database...");
+  await startApi(apiPort, dbPath);
+  log(`  api pid ${apiChild.pid}, database ${dbPath}`);
+  log("[2/4] seeding demo data through the API...");
+  API_BASE = `http://127.0.0.1:${apiPort}`;
+  const { notes: seedNotes, token: adminToken } = await seed(API_BASE);
+  ADMIN_TOKEN = adminToken;
+  if (seedNotes.length) log(`  ${seedNotes.length} optional seed call(s) failed:\n    ${seedNotes.join("\n    ")}`);
+  log("[3/4] waiting for the Vite dev server...");
+  await waitFor(
+    async () => {
+      if (viteChild.exitCode !== null) throw fatal(`Vite exited with code ${viteChild.exitCode} (see vite.log)`);
+      const r = await fetch(`${UI}/`).catch(() => null);
+      return r?.ok;
+    },
+    120000,
+    `Vite on ${UI}`,
+  );
+  log(`  vite pid ${viteChild.pid}, ${UI}`);
+
+  log("[4/4] crawling the UI in the browser...");
+  await launchBrowser();
+  await login({ navigate: true });
+  log(`  logged in as admin (${elapsed()})`);
+  await sensorSelfCheck();
+
+  const all = routesFromApp();
+  const routes = OPTS.routes.length ? OPTS.routes : all;
+  const unknown = routes.filter((r) => !all.includes(r));
+  if (unknown.length) throw new Error(`unknown route(s): ${unknown.join(", ")} (known: ${all.join(", ")})`);
+  log(`  routes (${routes.length}): ${routes.join(", ")}\n`);
+  const deadline = Date.now() + OPTS.maxMinutes * 60_000;
+  for (const route of routes) {
+    if (serverDown) break; // already reported as server-died
+
+    if (Date.now() > deadline) {
+      fail("time-budget", `stopped before #/${route}: the run exceeded ${OPTS.maxMinutes} minutes`);
+      break;
+    }
+    try {
+      await crawlRoute(route, deadline);
+    } catch (e) {
+      fail("crawler", `crawling #/${route} aborted: ${e.message}`);
+      await recover("crawler error").catch(() => {});
+    }
+  }
+  if (OPTS.cashier && Date.now() < deadline && !serverDown) {
+    try {
+      await cashierPass(all, routes, deadline);
+    } catch (e) {
+      fail("crawler", `cashier pass aborted: ${e.message}`);
+    }
+  }
+  currentRoute = "(end)";
+  currentAction = "final checks";
+  R = null;
+
+  for (const m of serverDown ? [] : MUST_EXERCISE) {
+    const r = routeStats.find((x) => x.route === m.route && (x.role || "") === (m.role || ""));
+    if (!r) continue;
+    const opened = r.dialogs.some((d) => m.label.test(d.trigger)) || r.popovers.some((d) => m.label.test(d.trigger));
+    const crashed = r.failures.some((f) => m.label.test(f.action));
+    if (!opened && !crashed) fail("must-exercise", `#/${m.route}${m.role ? ` (${m.role})` : ""}: no control matching ${m.label} was opened (${m.why}). Seed data or crawler coverage regressed.`);
+  }
+  // Nothing may have opened the test server to the network (asked directly, as admin).
+  const netStatus = await fetch(`http://127.0.0.1:${apiPort}/api/mobile/network-status`, { headers: { Authorization: `Bearer ${adminToken}` } })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+  if (!netStatus) {
+    if (!serverDown) fail("network-check", "could not read /api/mobile/network-status at the end of the run");
+  }
+  else if (netStatus.lanEnabled || netStatus.lanActive || netStatus.tunnelEnabled || (netStatus.tunnelStatus && netStatus.tunnelStatus !== "stopped")) {
+    fail("network-exposure", `LAN listener or tunnel was switched on during the run: ${JSON.stringify(netStatus).slice(0, 200)}`);
+  }
+
+  printSummary();
+  if (OPTS.artifacts) {
+    const report = {
+      when: new Date().toISOString(),
+      durationSec: Math.round((Date.now() - T0) / 1000),
+      result: failures.length ? "FAIL" : "PASS",
+      failures,
+      warnings,
+      routes: routeStats.map((r) => ({ ...r, tabs: [...r.tabs] })),
+      allowlist: CONSOLE_ERROR_ALLOWLIST.map(([re, why]) => ({ pattern: String(re), why })),
+      denylist: DENYLIST.map(([re, why]) => ({ pattern: String(re), why })),
+    };
+    fs.writeFileSync(path.join(OPTS.artifacts, "report.json"), JSON.stringify(report, null, 2));
+    log(`\nreport: ${path.join(OPTS.artifacts, "report.json")}`);
+  }
+}
+
+let exitCode = 0;
+try {
+  await main();
+  exitCode = failures.length ? 1 : 0;
+} catch (e) {
+  log(`\n❌ UI smoke test could not complete: ${e.stack || e.message}`);
+  if (TMP && fs.existsSync(path.join(TMP, "api.log"))) {
+    const tail = fs.readFileSync(path.join(TMP, "api.log"), "utf8").split("\n").slice(-25).join("\n");
+    log(`--- last lines of api.log ---\n${tail}`);
+  }
+  if (failures.length) printSummary();
+  exitCode = 1;
+} finally {
+  await cleanup();
+}
+log(`\n${exitCode === 0 ? "✅ UI SMOKE TEST PASSED" : "❌ UI SMOKE TEST FAILED"} (${elapsed()})`);
+process.exit(exitCode);

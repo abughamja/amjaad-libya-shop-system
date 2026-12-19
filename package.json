@@ -10,7 +10,10 @@
     "reset": "dotenv -- pnpm --filter scripts run reset",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
+    "lint": "pnpm --filter @workspace/sales-system run lint",
     "test:system": "node ./scripts/full-system-test.mjs",
+    "test:api": "node ./scripts/api-robustness-test.mjs",
+    "test:ui": "node ./scripts/ui-smoke-test.mjs",
     "build:installer": "node ./desktop-app/build-installer.mjs",
     "dev:desktop": "dotenv -- pnpm --filter @workspace/desktop-app run start",
     "build:desktop": "pnpm --filter @workspace/desktop-app run build"

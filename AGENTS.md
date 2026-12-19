@@ -87,13 +87,19 @@ Guide for coding agents and developers. Read this before changing code. `README.
 - **Permissions**: new routes use `requireAuth` plus `requirePermission(<page permission>)`. Admins pass everything. Backup restore is `requireAdmin`.
 - **Dates**: stored as UTC ISO text; group by the shop's day with `localDate(col)` / `localHour(col)`. Older SQL in `finance.ts` and `salaries.ts` translates `$1..$N` positional placeholders dynamically in `query()`.
 - **UI dialogs**: NEVER use `window.alert`, `window.confirm`, or `window.prompt` (unsupported or focus-locking in Electron). Always use Radix `<Dialog>` or `<ConfirmDialog>`.
+- **React hooks**: call every hook before any early `return` (e.g. `if (!item) return null;` goes after the last `useMutation`/`useQuery`/`useState`). A hook after an early return crashed the Salaries screen in v1.1.0; `pnpm.cmd run lint` (`react-hooks/rules-of-hooks` in `artifacts/sales-system/eslint.config.js`) fails on it.
 - **Windows CLI**: invoke `pnpm.cmd` and `npx.cmd` on Windows PowerShell.
 
 ## Verify before you finish
 ```bash
 pnpm.cmd run typecheck
+pnpm.cmd run lint
 pnpm.cmd run test:system
+pnpm.cmd run test:api   # ~12 s: every route (401/403/bad input never 500), money scenarios, seeded op sequence + invariants, concurrency
+pnpm.cmd run test:ui    # ~6 min: real headless Chrome opens every route, tab and dialog (owner + cashier); fails on crash screen, console.error, 5xx
 ```
+- `pnpm.cmd run build:installer` runs the same checks itself (typecheck and lint before building, then `test:system`, `test:api` and `test:ui` against the fresh API bundle) and stops on the first failure. `--skip-checks` bypasses them; never use it for a release.
+- `test:api` (`scripts/api-robustness-test.mjs`) takes `--seed=N --ops=N` for other random sequences; a new money rule gets a scenario there. `test:ui` (`scripts/ui-smoke-test.mjs`) takes `--routes=a,b` and `--artifacts=<dir>` for screenshots. Neither touches hardware, the LAN/tunnel, or the installed app's port 38491.
 - `pnpm.cmd run test:system` automatically boots `artifacts/api-server/dist/index.mjs` on an ephemeral free localhost port against an isolated 0-byte SQLite file in `os.tmpdir()` and deterministically deletes all temp files on exit.
 - **Never test against the shop's real `local_database.sqlite`.** `scripts/src/reset.ts` enforces a `CONFIRM_RESET=YES` safety guard when targeting the root database.
 - Ship to the desktop app with the rebuild + `node desktop-app/copy-artifacts.js` + `node desktop-app/sync-dist.js` steps in `README.md` (`copy-artifacts.js` and `build-offline-pack.mjs` strictly exclude `*.sqlite*`, `backups/`, `backend-debug.log`, and `.env`).

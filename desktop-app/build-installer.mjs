@@ -1,7 +1,8 @@
 // Builds the Windows installer: installer-out/Amjaad-Sales-System-Setup-<version>.exe
 //
-//   node desktop-app/build-installer.mjs            (rebuilds UI + API first)
-//   node desktop-app/build-installer.mjs --no-build (uses the current bundled/ folder)
+//   node desktop-app/build-installer.mjs               (checks, rebuilds UI + API, tests, packages)
+//   node desktop-app/build-installer.mjs --no-build    (uses the current bundled/ folder)
+//   node desktop-app/build-installer.mjs --skip-checks (no typecheck, lint or tests; not for releases)
 //
 // Only what the app needs at runtime is shipped: main/preload, the UI and API bundles,
 // @libsql/client with its native SQLite module, and the Visual C++ runtime DLLs that
@@ -32,11 +33,28 @@ function rm(p) {
   fs.rmSync(p, { recursive: true, force: true, maxRetries: 5 });
 }
 
+// 0. Release gate, part 1: types and the hooks lint (v1.1.0 shipped a Salaries screen crash that
+//    only the lint would have caught). --skip-checks bypasses the whole gate.
+const checks = !process.argv.includes("--skip-checks");
+if (checks) {
+  run("pnpm.cmd", ["run", "typecheck"], { cwd: root });
+  run("pnpm.cmd", ["run", "lint"], { cwd: root });
+}
+
 // 1. Fresh UI + API bundles
 if (!process.argv.includes("--no-build")) {
   run("pnpm.cmd", ["--filter", "@workspace/api-server", "run", "build"], { cwd: root });
   run("pnpm.cmd", ["--filter", "@workspace/sales-system", "run", "build"], { cwd: root });
   run(process.execPath, [path.join(here, "copy-artifacts.js")], { cwd: root });
+}
+
+// Release gate, part 2: the end-to-end tests run against the API bundle that is about to ship:
+// the 21-step system test, the API robustness/money-invariant test, and the UI smoke test that
+// opens every screen, tab and dialog in a real browser (about 6 minutes; needs Chrome or Edge).
+if (checks) {
+  run("pnpm.cmd", ["run", "test:system"], { cwd: root });
+  run("pnpm.cmd", ["run", "test:api"], { cwd: root });
+  run("pnpm.cmd", ["run", "test:ui"], { cwd: root });
 }
 
 // 2. Stage the app folder
