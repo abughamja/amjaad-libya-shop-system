@@ -828,6 +828,10 @@ async function partSweep() {
     permAgg.flush();
     rec("warn", "auth:403", `${authOnly.length} routes check only requireAuth (any logged-in user or paired phone may call them; AGENTS.md: routes use requireAuth plus requirePermission)`, authOnly.join(", "));
 
+    // ── A3b: view-only sections and hidden costs are enforced by the server, not only by the screens ──
+    console.log("  A3b: view-only access and hidden costs...");
+    await accessLevelProbes(A, FIX, routes);
+
     // ── A4: strict validation probes (money inputs that must be rejected) ──
     console.log("  A4: strict validation probes...");
     await strictProbes(A, FIX);
@@ -852,6 +856,101 @@ async function partSweep() {
     if (unhandled > 0) rec("warn", "sweep", `server log has ${unhandled} "Unhandled request error" entries (500s from thrown errors)`, "see failures above");
     await A.stop();
   }
+}
+
+// ───────────────────────────── A3b: view-only access and hidden costs ─────────────────────────────
+async function accessLevelProbes(A, FIX, routes) {
+  const token = FIX.adminToken;
+  const G = "access";
+  const ID_BY_PREFIX = [
+    [/^\/(products|packagings\/by)/, FIX.productId], [/^\/purchases/, FIX.purchaseId], [/^\/invoices/, FIX.invoiceId],
+    [/^\/customers|customer-invoices/, FIX.customerId], [/^\/suppliers/, FIX.supplierId], [/^\/stocktaking/, FIX.stocktakeId],
+    [/^\/requisitions/, FIX.requisitionId], [/^\/salaries/, FIX.employeeId], [/^\/register/, FIX.sessionId],
+  ];
+  const idFor = (p) => ID_BY_PREFIX.find(([re]) => re.test(p))?.[1] ?? 1;
+
+  // View-only everywhere it exists: every guarded read opens, every guarded write is refused
+  const VIEWABLE = ["inventory", "requisitions", "purchases", "suppliers", "customers", "finance", "salaries", "register"];
+  const viewer = await createUser(A, token, "access_viewer", VIEWABLE.map((p) => `${p}_view`));
+  const viewAgg = new Agg(G);
+  for (const r of routes) {
+    if (!r.auth || (r.perms.length === 0 && !r.admin) || SLOW_READ_ROUTES.has(routeKey(r))) continue;
+    for (const m of methodsFor(r)) {
+      const res = await A.req(m, `/api${materialize(r.path, () => idFor(r.path))}`, { token: viewer.token, body: m === "GET" ? undefined : {} });
+      if (m === "GET" && !r.admin && r.perms.some((p) => VIEWABLE.includes(p))) {
+        viewAgg.add("view-only user can open every screen of the section", res.status !== 403 && !isCrash(res), `${m} ${r.path} -> ${brief(res)}`);
+      } else {
+        viewAgg.add("view-only user -> 403 on every guarded write and every other section", res.status === 403, `${m} ${r.path} -> ${brief(res)}`);
+      }
+    }
+  }
+  viewAgg.flush();
+
+  // Without can_view_costs no response carries a cost or profit, on any readable route.
+  // SECRET is a cost that nothing else in the fixtures can produce.
+  const SECRET = 713.37;
+  const secretId = Number((await createProduct(A, token, { name: "صنف بتكلفة سرية", unit: "قطعة", costLyd: SECRET, costUsd: 101.91, sellPriceLyd: 990, stock: 4, minStock: 9 })).id);
+  await must(A.req("POST", "/api/invoices", { token, body: { customerId: FIX.customerId, paidLyd: 990, paymentMethod: "CASH", items: [{ productId: secretId, quantity: 1, unitPriceLyd: 990 }] } }), "sell the secret-cost product");
+  await must(A.req("POST", "/api/scraps", { token, body: { productId: secretId, quantity: 1, reason: "DAMAGED" } }), "scrap the secret-cost product");
+  await must(A.req("POST", "/api/stocktaking", { token, body: { title: "جرد التكلفة السرية", warehouseId: 1 } }), "count the secret-cost product");
+  const noCosts = await createUser(A, token, "access_no_costs", [
+    "sales", "inventory", "requisitions", "customers", "finance", "salaries", "register", "reports", "dashboard", "settings", "users",
+  ]);
+  const COST_NAMES = /cost(?!Currency)|profit|margin|cogs|working_?capital|total_?loss|netVariance/i;
+  const costKeys = (v, at = "") => {
+    if (Array.isArray(v)) return v.slice(0, 50).flatMap((x) => costKeys(x, `${at}[]`));
+    if (!v || typeof v !== "object") return [];
+    return Object.entries(v).flatMap(([k, x]) => (COST_NAMES.test(k) && (typeof x === "number" || x === null) ? [`${at}.${k}`] : costKeys(x, `${at}.${k}`)));
+  };
+  // Damaged stock is booked as an expense of quantity x cost. That is a real entry in the accounts, so
+  // the finance figures that list or total expenses do contain it.
+  const BOOKS_DAMAGE_EXPENSE = /^\/(register\/preview|finance\/(expenses|daily-report|monthly-report|yearly-report|budget|summary|cash-flow|daily-summaries))$/;
+  const costAgg = new Agg(G);
+  const adminSaw = [];
+  for (const r of routes) {
+    if (r.method !== "GET" || !r.auth || STREAM_ROUTES.has(routeKey(r)) || SLOW_READ_ROUTES.has(routeKey(r))) continue;
+    const url = `/api${materialize(r.path, () => (r.path.startsWith("/products") ? secretId : idFor(r.path)))}`;
+    const res = await A.req("GET", url, { token: noCosts.token });
+    const keys = [...new Set(costKeys(res.json))];
+    costAgg.add("no cost or profit field reaches a user without cost access", keys.length === 0 && !isCrash(res), `${r.path} -> ${keys.slice(0, 6).join(", ") || brief(res)}`);
+    if (!BOOKS_DAMAGE_EXPENSE.test(r.path)) {
+      costAgg.add("the hidden cost appears nowhere, not even inside text", !(res.text ?? "").includes(String(SECRET)), r.path);
+    }
+    const asAdmin = await A.req("GET", url, { token });
+    if ((asAdmin.text ?? "").includes(String(SECRET))) adminSaw.push(r.path);
+  }
+  costAgg.flush();
+  check(adminSaw.length >= 3, G, `the manager still sees that cost (on ${adminSaw.length} routes), so the check above is not passing on empty data`, adminSaw.join(", "));
+  const summary = await A.req("GET", "/api/reports/daily-summary", { token: noCosts.token });
+  check(summary.status === 200 && !String(summary.json?.message).includes("الربح"), G, "the ready-to-send daily summary leaves the profit line out", brief(summary));
+  for (const url of ["/api/backup", "/api/reports/pnl", "/api/purchases"]) {
+    const res = await A.req("GET", url, { token: noCosts.token });
+    check(res.status === 403 && res.json?.code === "COSTS_HIDDEN", G, `${url} is refused without cost access`, brief(res));
+  }
+
+  // Saving a product from a form that never showed the cost must not wipe it
+  const costOf = async () => Number((await must(A.req("GET", `/api/products/${secretId}`, { token }), "read product")).costLyd);
+  await must(A.req("PUT", `/api/products/${secretId}`, { token: noCosts.token, body: { sellPriceLyd: 995, costLyd: 0, costUsd: 0, costCurrency: "LYD" } }), "edit product without cost access");
+  const kept = await costOf();
+  check(kept === SECRET, G, "editing a product without cost access keeps its cost", `cost is now ${kept}`);
+  await must(A.req("PUT", `/api/products/${secretId}`, { token, body: { costLyd: 720 } }), "edit cost as manager");
+  const changed = await costOf();
+  check(changed === 720, G, "the manager can still change the cost", `cost is now ${changed}`);
+
+  // Granting: a section includes its view-only form, and nobody grants what they do not hold
+  const grant = (username, permissions) => A.req("POST", "/api/users", { token: noCosts.token, body: { username, password: USER_PASSWORD, role: "sales", permissions } });
+  const okGrant = await grant("access_granted", ["inventory_view", "customers_view"]);
+  check(okGrant.status === 201, G, "whoever holds a section may grant its view-only form", brief(okGrant));
+  for (const extra of ["can_view_costs", "purchases_view", "can_delete_invoice"]) {
+    const res = await grant(`access_${extra}`, [extra]);
+    check(res.status === 403, G, `${extra} cannot be granted by someone who lacks it`, brief(res));
+  }
+
+  // A phone signed in with an employee's own account follows that account
+  const phone = await must(A.req("POST", "/api/mobile/pair/redeem", { body: { username: "access_viewer", password: USER_PASSWORD, deviceName: "viewer-phone" } }), "pair phone by password");
+  const phoneRead = await A.req("GET", "/api/mobile/catalog-lookup", { token: phone.token });
+  const phoneWrite = await A.req("POST", "/api/customers", { token: phone.token, body: { name: "يجب أن يرفض" } });
+  check(phoneRead.status === 200 && phoneWrite.status === 403, G, "a phone signed in as a view-only employee can look but not change", `read ${brief(phoneRead)} / write ${brief(phoneWrite)}`);
 }
 
 // ───────────────────────────── A4: strict validation probes ─────────────────────────────

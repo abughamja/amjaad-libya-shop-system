@@ -64,7 +64,7 @@ import {
   Warehouse as WarehouseIcon,
 } from "lucide-react";
 import { openWhatsApp, posInvoiceMessage } from "@/lib/whatsapp";
-import { useAuth, useHasPermission, useIsAdmin } from "@/lib/auth";
+import { EditOnly, useAuth, useCanChangeRate, useHasPermission, useIsAdmin } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { PaidVia, SettlementList } from "@/components/paid-via";
 import { Badge } from "@/components/ui/badge";
@@ -617,6 +617,7 @@ export default function Sales() {
   const deleteMutation = useDeleteInvoice();
   const isAdmin = useIsAdmin();
   const { user } = useAuth();
+  const canChangeRate = useCanChangeRate();
   const canGiveDiscount = useHasPermission(["can_give_discount", "can_change_price"]);
   const { data: meProfile } = useQuery<{ maxDiscountPct?: number }>({
     queryKey: ["auth-me-discount"],
@@ -2343,8 +2344,9 @@ export default function Sales() {
               setNewUsdRate(String((companySettings as any)?.usd_exchange_rate || usdRate || 7.0));
               setIsUsdRateOpen(true);
             }}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-700/70 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 transition-colors font-semibold text-xs cursor-pointer group"
-            title="انقر لتعديل سعر صرف الدولار وتحديث أسعار المنتجات"
+            disabled={!canChangeRate}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-300/80 dark:border-amber-700/70 bg-amber-500/10 enabled:hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 transition-colors font-semibold text-xs enabled:cursor-pointer group"
+            title={canChangeRate ? "انقر لتعديل سعر صرف الدولار وتحديث أسعار المنتجات" : "سعر صرف الدولار الحالي"}
           >
             <Coins className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
             <span className="hidden lg:inline">سعر الصرف:</span>
@@ -3346,15 +3348,17 @@ export default function Sales() {
                                 <FileCheck2 className="h-3.5 w-3.5" />
                               </Button>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-500/10"
-                              title="حذف"
-                              onClick={() => handleDelete(inv.id)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            <EditOnly section="can_delete_invoice">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-500/10"
+                                title="حذف"
+                                onClick={() => handleDelete(inv.id)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </EditOnly>
                           </div>
                         </TableCell>
                       </TableRow>

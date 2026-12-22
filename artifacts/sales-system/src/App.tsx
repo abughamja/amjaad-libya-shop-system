@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { useToast } from "@/hooks/use-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider, useAuth, useIsAdmin, useHasPermission } from "@/lib/auth";
+import { AuthProvider, useAuth, useCanOpen, useIsAdmin } from "@/lib/auth";
 import { ForcePasswordChangeDialog } from "@/components/force-password-change-dialog";
 import { AppErrorBoundary } from "@/components/error-boundary";
 import { ThemeProvider } from "@/lib/theme";
@@ -63,7 +63,7 @@ function getFirstPermittedRoute(user: any, isAdmin: boolean): string {
   if (isAdmin || user.role === "admin") return "/sales";
   const perms = new Set<string>(user.permissions || []);
   for (const item of PERMITTED_ROUTE_ORDER) {
-    if (perms.has(item.permission)) return item.path;
+    if (perms.has(item.permission) || perms.has(`${item.permission}_view`)) return item.path;
   }
   return "/login";
 }
@@ -76,7 +76,7 @@ function ProtectedRoute({
 }: any) {
   const { isAuthenticated, user } = useAuth();
   const isAdmin = useIsAdmin();
-  const hasPermission = useHasPermission(permission);
+  const hasPermission = useCanOpen(permission);
   const [location, setLocation] = useLocation();
 
   const allowed = isAuthenticated && (isAdmin || (!adminOnly && hasPermission));

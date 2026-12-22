@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { useAuth, useIsAdmin } from "@/lib/auth";
+import { matchJob } from "@/lib/permissions";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { AmjaadBrandMark } from "@/components/amjaad-logo";
@@ -403,14 +404,17 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ? user.permissions
     : (typeof user?.permissions === "string" ? JSON.parse(user.permissions || "[]") : []);
 
+  const jobName = matchJob(user?.role ?? "", userPerms)?.name ?? "موظف";
+
+  const canOpen = (p: string) => userPerms.includes(p) || userPerms.includes(`${p}_view`);
   const hasPerm = (href: string) => {
     if (isAdmin) return true;
     const required = hrefToPermission[href];
     if (!required) return true;
     if (Array.isArray(required)) {
-      return required.some((p) => userPerms.includes(p));
+      return required.some(canOpen);
     }
-    return userPerms.includes(required);
+    return canOpen(required);
   };
 
   const navigation = adminNav
@@ -613,7 +617,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                         : "bg-amber-500/10 text-amber-700 dark:text-amber-400",
                     )}
                   >
-                    {isAdmin ? "مدير" : "كاشير"}
+                    {jobName}
                   </span>
                 </div>
               )}
@@ -678,7 +682,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                     : "bg-amber-500/10 text-amber-600",
                 )}
               >
-                {isAdmin ? "مدير" : "موظف مبيعات"}
+                {jobName}
               </span>
             </div>
           )}

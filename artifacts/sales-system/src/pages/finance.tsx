@@ -52,7 +52,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
-import { useIsAdmin } from "@/lib/auth";
+import { EditOnly, useCanChangeRate, useCanSeeCosts } from "@/lib/auth";
 
 async function apiFetch<T = unknown>(
   path: string,
@@ -107,7 +107,8 @@ const methodColor = (m: string) =>
 
 export default function Finance() {
   const [, setLocation] = useLocation();
-  const isAdmin = useIsAdmin();
+  const canSeeCosts = useCanSeeCosts();
+  const canChangeRate = useCanChangeRate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -232,6 +233,7 @@ export default function Finance() {
   } = useQuery<any>({
     queryKey: ["daily-report", queryDate],
     queryFn: () => apiFetch(`/api/finance/daily-report?date=${queryDate}`),
+    enabled: canSeeCosts,
   });
 
   const allSoldOperations = React.useMemo(() => {
@@ -534,7 +536,8 @@ export default function Finance() {
               setNewUsdRate(String((companySettings as any)?.usd_exchange_rate || usdRate || 7.0));
               setIsUsdRateOpen(true);
             }}
-            className="flex items-center gap-2 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 rounded-xl px-3.5 py-1.5 shadow-xs transition-all cursor-pointer group active:scale-95"
+            disabled={!canChangeRate}
+            className="flex items-center gap-2 bg-amber-500/10 enabled:hover:bg-amber-500/15 border border-amber-500/30 rounded-xl px-3.5 py-1.5 shadow-xs transition-all enabled:cursor-pointer group enabled:active:scale-95"
             title="انقر لتعديل سعر صرف الدولار وتحديث مؤشرات رأس المال والأسعار"
           >
             <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
@@ -542,40 +545,38 @@ export default function Finance() {
             <span className="tabular-nums font-extrabold text-amber-800 dark:text-amber-300 text-sm bg-background/80 px-2 py-0.5 rounded-lg border border-amber-500/25">
               1 $ = {usdRate} د.ل
             </span>
-            <span className="text-xs text-amber-700 dark:text-amber-300 font-bold">
-              تعديل
-            </span>
+            {canChangeRate && (
+              <span className="text-xs text-amber-700 dark:text-amber-300 font-bold">
+                تعديل
+              </span>
+            )}
           </button>
         </div>
       </div>
 
-      <Tabs defaultValue={isAdmin ? "pnl" : "expenses"} className="space-y-6">
+      <Tabs defaultValue={canSeeCosts ? "pnl" : "expenses"} className="space-y-6">
         <TabsList className="w-full h-auto mb-6 bg-muted/50 border border-border flex overflow-x-auto justify-start p-1 rounded-2xl gap-1">
-          {isAdmin && (
+          {canSeeCosts && (
             <TabsTrigger value="pnl" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <FileText className="h-4 w-4" />
               <span>قائمة الدخل والأرباح (P&L)</span>
             </TabsTrigger>
           )}
-          {isAdmin && (
-            <TabsTrigger value="budget" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
-              <Calculator className="h-4 w-4" />
-              <span>الميزانية التقديرية (Budget)</span>
-            </TabsTrigger>
-          )}
-          {isAdmin && (
-            <TabsTrigger value="vaults" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
-              <Landmark className="h-4 w-4" />
-              <span>الخزائن والحسابات المصرفية</span>
-            </TabsTrigger>
-          )}
-          {isAdmin && (
+          <TabsTrigger value="budget" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
+            <Calculator className="h-4 w-4" />
+            <span>الميزانية التقديرية (Budget)</span>
+          </TabsTrigger>
+          <TabsTrigger value="vaults" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
+            <Landmark className="h-4 w-4" />
+            <span>الخزائن والحسابات المصرفية</span>
+          </TabsTrigger>
+          {canSeeCosts && (
             <TabsTrigger value="closure" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <Lock className="h-4 w-4" />
               <span>قفل الخزينة والورديات</span>
             </TabsTrigger>
           )}
-          {isAdmin && (
+          {canSeeCosts && (
             <TabsTrigger value="summary" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
               <TrendingUp className="h-4 w-4" />
               <span>ملخص الخزينة ورأس المال</span>
@@ -585,31 +586,25 @@ export default function Finance() {
             <ArrowUpRight className="h-4 w-4 text-rose-500" />
             <span>المصروفات</span>
           </TabsTrigger>
-          {isAdmin && (
-            <TabsTrigger value="transactions" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
-              <ArrowDownLeft className="h-4 w-4 text-emerald-500" />
-              <span>حركة الخزينة (دخول / خروج)</span>
-            </TabsTrigger>
-          )}
+          <TabsTrigger value="transactions" className="gap-1.5 px-4 py-2 rounded-xl font-bold text-xs">
+            <ArrowDownLeft className="h-4 w-4 text-emerald-500" />
+            <span>حركة الخزينة (دخول / خروج)</span>
+          </TabsTrigger>
         </TabsList>
 
-        {isAdmin && (
+        {canSeeCosts && (
           <TabsContent value="pnl" className="mt-0">
             <PnlStatementTab />
           </TabsContent>
         )}
 
-        {isAdmin && (
-          <TabsContent value="budget" className="mt-0">
-            <BudgetVsActualTab />
-          </TabsContent>
-        )}
+        <TabsContent value="budget" className="mt-0">
+          <BudgetVsActualTab />
+        </TabsContent>
 
-        {isAdmin && (
-          <TabsContent value="vaults" className="mt-0">
-            <VaultsAndCashFlowTab />
-          </TabsContent>
-        )}
+        <TabsContent value="vaults" className="mt-0">
+          <VaultsAndCashFlowTab />
+        </TabsContent>
 
         {/* ── قفل الخزينة والتقرير اليومي ── */}
         <TabsContent value="closure" className="space-y-6 mt-0">
@@ -663,15 +658,17 @@ export default function Finance() {
                 <Printer className="h-4 w-4" />
                 طباعة التقرير
               </Button>
-              <Button
-                size="sm"
-                className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                onClick={saveRegisterClosure}
-                disabled={!dailyReport}
-              >
-                <Lock className="h-4 w-4" />
-                حفظ قفل الخزينة
-              </Button>
+              <EditOnly section="finance">
+                <Button
+                  size="sm"
+                  className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  onClick={saveRegisterClosure}
+                  disabled={!dailyReport}
+                >
+                  <Lock className="h-4 w-4" />
+                  حفظ قفل الخزينة
+                </Button>
+              </EditOnly>
             </div>
           </div>
 
@@ -1455,12 +1452,14 @@ export default function Finance() {
             </div>
 
             <Dialog open={isExpenseOpen} onOpenChange={setIsExpenseOpen}>
-              <DialogTrigger asChild>
-                <Button className="gap-2 font-bold">
-                  <Plus className="h-4 w-4" />
-                  مصروف جديد
-                </Button>
-              </DialogTrigger>
+              <EditOnly section="finance">
+                <DialogTrigger asChild>
+                  <Button className="gap-2 font-bold">
+                    <Plus className="h-4 w-4" />
+                    مصروف جديد
+                  </Button>
+                </DialogTrigger>
+              </EditOnly>
               <DialogContent className="max-w-md" dir="rtl">
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2">
@@ -1639,12 +1638,14 @@ export default function Finance() {
             </div>
 
             <Dialog open={isTransactionOpen} onOpenChange={setIsTransactionOpen}>
-              <DialogTrigger asChild>
-                <Button className="gap-2 font-bold">
-                  <Plus className="h-4 w-4" />
-                  حركة جديدة
-                </Button>
-              </DialogTrigger>
+              <EditOnly section="finance">
+                <DialogTrigger asChild>
+                  <Button className="gap-2 font-bold">
+                    <Plus className="h-4 w-4" />
+                    حركة جديدة
+                  </Button>
+                </DialogTrigger>
+              </EditOnly>
               <DialogContent className="max-w-md" dir="rtl">
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2">

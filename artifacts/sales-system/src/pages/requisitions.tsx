@@ -54,6 +54,7 @@ import {
   Warehouse,
   WAREHOUSES_QUERY_KEY,
 } from "@/lib/warehouses";
+import { EditOnly } from "@/lib/auth";
 
 type Requisition = {
   id: number;
@@ -552,23 +553,27 @@ export default function Requisitions() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={handleAutoReplenish}
-            disabled={isAutoReplenishing}
-            className="gap-2 border-primary/50 text-primary hover:bg-primary/5 font-bold"
-          >
-            {isAutoReplenishing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4 text-amber-500" />
-            )}
-            توليد إعادة تموين تلقائي للنواقص
-          </Button>
-          <Button onClick={() => setIsCreateOpen(true)} className="gap-2 font-bold">
-            <Plus className="h-4 w-4" />
-            قائمة جديدة
-          </Button>
+          <EditOnly section="requisitions">
+            <Button
+              variant="outline"
+              onClick={handleAutoReplenish}
+              disabled={isAutoReplenishing}
+              className="gap-2 border-primary/50 text-primary hover:bg-primary/5 font-bold"
+            >
+              {isAutoReplenishing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4 text-amber-500" />
+              )}
+              توليد إعادة تموين تلقائي للنواقص
+            </Button>
+          </EditOnly>
+          <EditOnly section="requisitions">
+            <Button onClick={() => setIsCreateOpen(true)} className="gap-2 font-bold">
+              <Plus className="h-4 w-4" />
+              قائمة جديدة
+            </Button>
+          </EditOnly>
         </div>
       </div>
 
@@ -657,16 +662,18 @@ export default function Requisitions() {
                           تحويل سريع
                         </Button>
                       ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs gap-1 cursor-pointer"
-                          disabled={isAutoReplenishing}
-                          onClick={handleAutoReplenish}
-                        >
-                          <Sparkles className="h-3 w-3 text-amber-500" />
-                          تموين مورد
-                        </Button>
+                        <EditOnly section="requisitions">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs gap-1 cursor-pointer"
+                            disabled={isAutoReplenishing}
+                            onClick={handleAutoReplenish}
+                          >
+                            <Sparkles className="h-3 w-3 text-amber-500" />
+                            تموين مورد
+                          </Button>
+                        </EditOnly>
                       )}
                     </TableCell>
                   </TableRow>
@@ -687,14 +694,16 @@ export default function Requisitions() {
           <div className="text-center py-20 text-muted-foreground flex flex-col items-center gap-3">
             <ClipboardList className="h-14 w-14 opacity-20" />
             <p className="text-base">لا توجد قوائم مطلوبات بعد</p>
-            <Button
-              variant="outline"
-              onClick={() => setIsCreateOpen(true)}
-              className="gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              أنشئ أول قائمة
-            </Button>
+            <EditOnly section="requisitions">
+              <Button
+                variant="outline"
+                onClick={() => setIsCreateOpen(true)}
+                className="gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                أنشئ أول قائمة
+              </Button>
+            </EditOnly>
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -747,14 +756,16 @@ export default function Requisitions() {
                     <Printer className="h-3.5 w-3.5" />
                     طباعة
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                    onClick={() => setDeleteReqId(req.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+                  <EditOnly section="requisitions">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                      onClick={() => setDeleteReqId(req.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </EditOnly>
                 </div>
               </div>
             ))}
@@ -825,7 +836,7 @@ export default function Requisitions() {
                       تم التحويل لمشتريات #{openReq.purchaseId}
                     </Badge>
                   ) : (
-                    <>
+                    <EditOnly section={["purchases", "can_create_purchase"]}>
                       {activeWarehouses.length > 1 && (
                         <Select
                           value={String(convertWarehouseId)}
@@ -856,7 +867,7 @@ export default function Requisitions() {
                         )}
                         تحويل إلى فاتورة مشتريات (1-Click PO)
                       </Button>
-                    </>
+                    </EditOnly>
                   )}
                   <Button
                     size="sm"
@@ -874,49 +885,51 @@ export default function Requisitions() {
 
           <div className="flex-1 overflow-y-auto space-y-4 px-1">
             {/* Add item row */}
-            <div className="bg-muted/50 border rounded-lg p-3 space-y-2">
-              <p className="text-sm font-semibold text-muted-foreground">
-                إضافة صنف جديد
-              </p>
-              <div className="flex gap-2 flex-wrap">
-                <Input
-                  ref={nameRef}
-                  placeholder="اسم الصنف *"
-                  value={newItemName}
-                  onChange={(e) => setNewItemName(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && addItem()}
-                  className="flex-1 min-w-[150px]"
-                />
-                <NumericInput
-                  min={0}
-                  value={newItemQty}
-                  onChange={setNewItemQty}
-                  className="w-20 text-center font-mono font-bold"
-                  placeholder="الكمية"
-                />
-                <select
-                  value={newItemUnit}
-                  onChange={(e) => setNewItemUnit(e.target.value)}
-                  className="border rounded-md px-2 py-1.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-                >
-                  {UNITS.map((u) => (
-                    <option key={u} value={u}>
-                      {u}
-                    </option>
-                  ))}
-                </select>
-                <Input
-                  placeholder="ملاحظة (اختياري)"
-                  value={newItemNotes}
-                  onChange={(e) => setNewItemNotes(e.target.value)}
-                  className="flex-1 min-w-[120px]"
-                />
-                <Button onClick={addItem} className="gap-1.5 shrink-0">
-                  <Plus className="h-4 w-4" />
-                  إضافة
-                </Button>
+            <EditOnly section="requisitions">
+              <div className="bg-muted/50 border rounded-lg p-3 space-y-2">
+                <p className="text-sm font-semibold text-muted-foreground">
+                  إضافة صنف جديد
+                </p>
+                <div className="flex gap-2 flex-wrap">
+                  <Input
+                    ref={nameRef}
+                    placeholder="اسم الصنف *"
+                    value={newItemName}
+                    onChange={(e) => setNewItemName(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && addItem()}
+                    className="flex-1 min-w-[150px]"
+                  />
+                  <NumericInput
+                    min={0}
+                    value={newItemQty}
+                    onChange={setNewItemQty}
+                    className="w-20 text-center font-mono font-bold"
+                    placeholder="الكمية"
+                  />
+                  <select
+                    value={newItemUnit}
+                    onChange={(e) => setNewItemUnit(e.target.value)}
+                    className="border rounded-md px-2 py-1.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    {UNITS.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                  <Input
+                    placeholder="ملاحظة (اختياري)"
+                    value={newItemNotes}
+                    onChange={(e) => setNewItemNotes(e.target.value)}
+                    className="flex-1 min-w-[120px]"
+                  />
+                  <Button onClick={addItem} className="gap-1.5 shrink-0">
+                    <Plus className="h-4 w-4" />
+                    إضافة
+                  </Button>
+                </div>
               </div>
-            </div>
+            </EditOnly>
 
             {/* Items table */}
             {openReq &&
@@ -1043,22 +1056,26 @@ export default function Requisitions() {
                               </TableCell>
                               <TableCell>
                                 <div className="flex gap-1">
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    className="h-7 w-7"
-                                    onClick={() => setEditingItem(item)}
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                  </Button>
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    className="h-7 w-7 text-destructive hover:text-destructive"
-                                    onClick={() => deleteItem(item.id)}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
+                                  <EditOnly section="requisitions">
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      className="h-7 w-7"
+                                      onClick={() => setEditingItem(item)}
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </EditOnly>
+                                  <EditOnly section="requisitions">
+                                    <Button
+                                      size="icon"
+                                      variant="ghost"
+                                      className="h-7 w-7 text-destructive hover:text-destructive"
+                                      onClick={() => deleteItem(item.id)}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </EditOnly>
                                 </div>
                               </TableCell>
                             </>

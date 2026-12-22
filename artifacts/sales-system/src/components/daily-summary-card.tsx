@@ -33,7 +33,9 @@ export function DailySummaryCard() {
     ? [
         ["صافي المبيعات", `${fmt(data.netSalesLyd)} د.ل`, `$${fmt(data.netSalesUsd)}`],
         ["عدد الفواتير", String(data.invoiceCount)],
-        ["مجمل الربح", `${fmt(data.grossProfitLyd)} د.ل`],
+        ...(data.grossProfitLyd === undefined
+          ? [] // removed by the server for users who may not see profit
+          : [["مجمل الربح", `${fmt(data.grossProfitLyd)} د.ل`] as [string, string]]),
         ["المقبوضات", `${fmt(data.collectedLyd)} د.ل`],
         ["مبيعات آجلة جديدة", `${fmt(data.newCreditLyd)} د.ل`],
         ["المرتجعات", data.returnsLyd ? `${fmt(data.returnsLyd)} د.ل (${data.returnCount})` : "—"],

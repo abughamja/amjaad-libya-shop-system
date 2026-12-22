@@ -133,7 +133,7 @@ export default function Settings() {
       const res = await fetch("/api/backup", {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) throw new Error("فشل النسخ الاحتياطي");
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "فشل إنشاء النسخة الاحتياطية");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -145,10 +145,10 @@ export default function Settings() {
         title: "تم التنزيل",
         description: "تم تنزيل النسخة الاحتياطية بنجاح",
       });
-    } catch {
+    } catch (err: any) {
       toast({
         title: "خطأ",
-        description: "فشل إنشاء النسخة الاحتياطية",
+        description: err?.message || "فشل إنشاء النسخة الاحتياطية",
         variant: "destructive",
       });
     } finally {

@@ -66,6 +66,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { EditOnly } from "@/lib/auth";
 
 async function apiFetch<T = unknown>(
   path: string,
@@ -383,19 +384,21 @@ function CustomerDetail({
             {customer?.phone && <span>📞 {customer.phone}</span>}
             {customer?.address && <span>📍 {customer.address}</span>}
             {!customer?.isGeneral && (
-              <button
-                type="button"
-                className="hover:text-primary underline-offset-2 hover:underline"
-                onClick={handleEditCreditLimit}
-                title="تعديل حد الائتمان"
-              >
-                💳 حد الائتمان:{" "}
-                {Number(customer?.creditLimitLyd) > 0 ? fmt(customer.creditLimitLyd) : "بدون حد"}
-                {Number(customer?.creditLimitLyd) > 0 &&
-                  Number(customer?.totalDebt) > Number(customer?.creditLimitLyd) && (
-                    <span className="text-red-600 font-bold"> (متجاوز)</span>
-                  )}
-              </button>
+              <EditOnly section="customers">
+                <button
+                  type="button"
+                  className="hover:text-primary underline-offset-2 hover:underline"
+                  onClick={handleEditCreditLimit}
+                  title="تعديل حد الائتمان"
+                >
+                  💳 حد الائتمان:{" "}
+                  {Number(customer?.creditLimitLyd) > 0 ? fmt(customer.creditLimitLyd) : "بدون حد"}
+                  {Number(customer?.creditLimitLyd) > 0 &&
+                    Number(customer?.totalDebt) > Number(customer?.creditLimitLyd) && (
+                      <span className="text-red-600 font-bold"> (متجاوز)</span>
+                    )}
+                </button>
+              </EditOnly>
             )}
           </div>
         </div>
@@ -418,13 +421,15 @@ function CustomerDetail({
             واتساب
           </Button>
           {hasDebt && (
-            <Button
-              className="gap-2 bg-emerald-600 hover:bg-emerald-700"
-              onClick={() => setIsPayOpen(true)}
-            >
-              <Wallet className="h-4 w-4" />
-              استلام دفعة
-            </Button>
+            <EditOnly section="customers">
+              <Button
+                className="gap-2 bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => setIsPayOpen(true)}
+              >
+                <Wallet className="h-4 w-4" />
+                استلام دفعة
+              </Button>
+            </EditOnly>
           )}
         </div>
       </div>
@@ -1155,14 +1160,16 @@ function CustomerDetail({
                   يوجد دين متبقي على هذا العميل
                 </span>
               </div>
-              <Button
-                size="sm"
-                className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
-                onClick={() => setIsPayOpen(true)}
-              >
-                <Wallet className="h-4 w-4" />
-                استلام دفعة
-              </Button>
+              <EditOnly section="customers">
+                <Button
+                  size="sm"
+                  className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+                  onClick={() => setIsPayOpen(true)}
+                >
+                  <Wallet className="h-4 w-4" />
+                  استلام دفعة
+                </Button>
+              </EditOnly>
             </div>
           )}
           <Table>
@@ -1531,10 +1538,12 @@ export default function Customers() {
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold text-foreground">العملاء</h1>
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-          <Button className="gap-2" onClick={() => setIsAddOpen(true)}>
-            <Plus className="h-4 w-4" />
-            عميل جديد
-          </Button>
+          <EditOnly section="customers">
+            <Button className="gap-2" onClick={() => setIsAddOpen(true)}>
+              <Plus className="h-4 w-4" />
+              عميل جديد
+            </Button>
+          </EditOnly>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>إضافة عميل جديد</DialogTitle>
@@ -1711,14 +1720,16 @@ export default function Customers() {
                   </TableCell>
                   <TableCell>
                     {!customer.isGeneral && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-500/10"
-                        onClick={(e) => handleDelete(e, customer.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <EditOnly section="customers">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-500/10"
+                          onClick={(e) => handleDelete(e, customer.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </EditOnly>
                     )}
                   </TableCell>
                 </TableRow>

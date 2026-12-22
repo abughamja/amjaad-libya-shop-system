@@ -70,6 +70,7 @@ import {
   Warehouse,
   WAREHOUSES_QUERY_KEY,
 } from "@/lib/warehouses";
+import { EditOnly } from "@/lib/auth";
 
 export { QUICK_TRANSFER_STORAGE_KEY };
 
@@ -753,24 +754,28 @@ export default function WarehousesPage() {
             <RefreshCw className="h-4 w-4" />
             تحديث
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 h-9 rounded-xl"
-            onClick={openAddWarehouse}
-          >
-            <Plus className="h-4 w-4" />
-            إضافة مخزن خارجي
-          </Button>
-          <Button
-            size="sm"
-            disabled={activeWarehouses.length < 2}
-            className="gap-1.5 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs"
-            onClick={() => openTransferModal()}
-          >
-            <ArrowLeftRight className="h-4 w-4" />
-            تحويل مخزني جديد
-          </Button>
+          <EditOnly section="inventory">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 h-9 rounded-xl"
+              onClick={openAddWarehouse}
+            >
+              <Plus className="h-4 w-4" />
+              إضافة مخزن خارجي
+            </Button>
+          </EditOnly>
+          <EditOnly section="inventory">
+            <Button
+              size="sm"
+              disabled={activeWarehouses.length < 2}
+              className="gap-1.5 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs"
+              onClick={() => openTransferModal()}
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+              تحويل مخزني جديد
+            </Button>
+          </EditOnly>
         </div>
       </div>
 
@@ -814,15 +819,17 @@ export default function WarehousesPage() {
                         {w.name}
                       </CardTitle>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-                      title="تعديل بيانات المخزن"
-                      onClick={() => openEditWarehouse(w)}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
+                    <EditOnly section="inventory">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+                        title="تعديل بيانات المخزن"
+                        onClick={() => openEditWarehouse(w)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    </EditOnly>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <div className="grid grid-cols-2 gap-2.5 bg-muted/40 rounded-xl p-2.5 border border-border/60">
@@ -1066,31 +1073,33 @@ export default function WarehousesPage() {
                                   {formatQty(stockVal)}
                                 </span>
 
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setRackTarget({
-                                      warehouse: w,
-                                      item,
-                                      locationRack: cell.locationRack || "",
-                                      minStock: Number(cell.minStock ?? item.minStock ?? 5),
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground hover:text-primary px-1.5 py-0.5 rounded hover:bg-muted transition-colors cursor-pointer"
-                                  title="تعديل كود الرف وحد التنبيه"
-                                >
-                                  <Pencil className="h-2.5 w-2.5" />
-                                  {cell.locationRack ? (
-                                    <>
-                                      <span>رف:</span>
-                                      <span dir="ltr" className="font-mono font-bold">
-                                        {cell.locationRack}
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <span>تحديد الرف</span>
-                                  )}
-                                </button>
+                                <EditOnly section="inventory">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRackTarget({
+                                        warehouse: w,
+                                        item,
+                                        locationRack: cell.locationRack || "",
+                                        minStock: Number(cell.minStock ?? item.minStock ?? 5),
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-[10px] font-mono text-muted-foreground hover:text-primary px-1.5 py-0.5 rounded hover:bg-muted transition-colors cursor-pointer"
+                                    title="تعديل كود الرف وحد التنبيه"
+                                  >
+                                    <Pencil className="h-2.5 w-2.5" />
+                                    {cell.locationRack ? (
+                                      <>
+                                        <span>رف:</span>
+                                        <span dir="ltr" className="font-mono font-bold">
+                                          {cell.locationRack}
+                                        </span>
+                                      </>
+                                    ) : (
+                                      <span>تحديد الرف</span>
+                                    )}
+                                  </button>
+                                </EditOnly>
                               </div>
                             </TableCell>
                           );
@@ -1115,29 +1124,33 @@ export default function WarehousesPage() {
 
                         <TableCell className="text-center">
                           {needsShopTransfer ? (
-                            <Button
-                              size="sm"
-                              className="h-8 text-xs font-bold gap-1 bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer"
-                              onClick={() =>
-                                openTransferModal({
-                                  toWarehouseId: shopWarehouse?.id ?? 1,
-                                  item,
-                                })
-                              }
-                            >
-                              <ArrowLeftRight className="h-3.5 w-3.5" />
-                              تحويل للمحل
-                            </Button>
+                            <EditOnly section="inventory">
+                              <Button
+                                size="sm"
+                                className="h-8 text-xs font-bold gap-1 bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer"
+                                onClick={() =>
+                                  openTransferModal({
+                                    toWarehouseId: shopWarehouse?.id ?? 1,
+                                    item,
+                                  })
+                                }
+                              >
+                                <ArrowLeftRight className="h-3.5 w-3.5" />
+                                تحويل للمحل
+                              </Button>
+                            </EditOnly>
                           ) : item.totalStock > 0 && activeWarehouses.length >= 2 ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 text-xs gap-1 cursor-pointer"
-                              onClick={() => openTransferModal({ item })}
-                            >
-                              <ArrowLeftRight className="h-3.5 w-3.5" />
-                              تحويل
-                            </Button>
+                            <EditOnly section="inventory">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 text-xs gap-1 cursor-pointer"
+                                onClick={() => openTransferModal({ item })}
+                              >
+                                <ArrowLeftRight className="h-3.5 w-3.5" />
+                                تحويل
+                              </Button>
+                            </EditOnly>
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
@@ -1162,15 +1175,17 @@ export default function WarehousesPage() {
                 جميع حركات نقل البضائع بين المحل والمخازن الخارجية مع إمكانية طباعة سند التسليم
               </p>
             </div>
-            <Button
-              size="sm"
-              disabled={activeWarehouses.length < 2}
-              onClick={() => openTransferModal()}
-              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-            >
-              <Plus className="h-4 w-4" />
-              إنشاء تحويل فوري جديد
-            </Button>
+            <EditOnly section="inventory">
+              <Button
+                size="sm"
+                disabled={activeWarehouses.length < 2}
+                onClick={() => openTransferModal()}
+                className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+              >
+                <Plus className="h-4 w-4" />
+                إنشاء تحويل فوري جديد
+              </Button>
+            </EditOnly>
           </div>
 
           {loadingTransfers ? (
@@ -1182,14 +1197,16 @@ export default function WarehousesPage() {
               description="ابدأ بإنشاء تحويل فوري لنقل الأصناف من المخزن الخارجي إلى المحل أو العكس."
               action={
                 activeWarehouses.length >= 2 ? (
-                  <Button
-                    size="sm"
-                    onClick={() => openTransferModal()}
-                    className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                  >
-                    <ArrowLeftRight className="h-4 w-4" />
-                    تحويل مخزني جديد
-                  </Button>
+                  <EditOnly section="inventory">
+                    <Button
+                      size="sm"
+                      onClick={() => openTransferModal()}
+                      className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                    >
+                      <ArrowLeftRight className="h-4 w-4" />
+                      تحويل مخزني جديد
+                    </Button>
+                  </EditOnly>
                 ) : undefined
               }
             />

@@ -24,7 +24,7 @@ import {
 } from "../lib/warehouseStock.js";
 import { safeIsoString } from "./customers.js";
 import { eq, or, and, desc, asc, like, sql } from "drizzle-orm";
-import { requireAuth, requirePermission } from "../middlewares/auth.js";
+import { canSeeCosts, requireAuth, requirePermission } from "../middlewares/auth.js";
 import { CreateProductBody, ListProductsQueryParams } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
@@ -312,8 +312,10 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
         return;
       }
     }
-    const costLyd = toFiniteNumber(req.body.costLyd ?? req.body.cost_price, existing.costLyd);
-    const costUsd = toFiniteNumber(req.body.costUsd ?? req.body.cost_usd, existing.costUsd);
+    // Whoever cannot see the cost cannot change it either: their form has no real cost to send back
+    const costBody = canSeeCosts(req.user) ? req.body : {};
+    const costLyd = toFiniteNumber(costBody.costLyd ?? costBody.cost_price, existing.costLyd);
+    const costUsd = toFiniteNumber(costBody.costUsd ?? costBody.cost_usd, existing.costUsd);
     const sellPriceLyd = toFiniteNumber(req.body.sellPriceLyd ?? req.body.sell_price, existing.sellPriceLyd);
     const sellPriceUsd = toFiniteNumber(req.body.sellPriceUsd ?? req.body.sell_price_usd, existing.sellPriceUsd);
     const minSellPriceLyd = toFiniteNumber(req.body.minSellPriceLyd ?? req.body.min_sell_price, existing.minSellPriceLyd);
@@ -321,7 +323,7 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
     const stock = toFiniteNumber(req.body.stock ?? req.body.quantity, existing.stock);
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, existing.minStock);
     const unit = String(req.body.unit ?? existing.unit ?? "قطعة");
-    const costCurrency = String(req.body.costCurrency ?? existing.costCurrency ?? "LYD");
+    const costCurrency = String(costBody.costCurrency ?? existing.costCurrency ?? "LYD");
     const preferredSupplierId = req.body.preferredSupplierId !== undefined
       ? (req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null)
       : (existing as any).preferredSupplierId;
@@ -613,8 +615,9 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
 
     const piecePriceLyd = Math.max(0, toFiniteNumber(req.body.piecePriceLyd, defaultPieceSellLyd));
     const piecePriceUsd = Math.max(0, toFiniteNumber(req.body.piecePriceUsd, usdRate > 0 ? piecePriceLyd / usdRate : 0));
-    const pieceCostLyd = Math.max(0, toFiniteNumber(req.body.pieceCostLyd, defaultPieceCostLyd));
-    const pieceCostUsd = Math.max(0, toFiniteNumber(req.body.pieceCostUsd, usdRate > 0 ? pieceCostLyd / usdRate : 0));
+    const costBody = canSeeCosts(req.user) ? req.body : {};
+    const pieceCostLyd = Math.max(0, toFiniteNumber(costBody.pieceCostLyd, defaultPieceCostLyd));
+    const pieceCostUsd = Math.max(0, toFiniteNumber(costBody.pieceCostUsd, usdRate > 0 ? pieceCostLyd / usdRate : 0));
 
     // Find child linked product or create it
     let [child] = await db

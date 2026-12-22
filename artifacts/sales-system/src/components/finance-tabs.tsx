@@ -59,6 +59,7 @@ import { useToast } from "@/hooks/use-toast";
 import { exportToExcel } from "@/lib/export";
 import { DateRangePresetBar } from "@/components/date-range-preset-bar";
 import { TableSkeleton, KpiGridSkeleton, EmptyState } from "@/components/ui-states";
+import { EditOnly } from "@/lib/auth";
 
 async function apiFetch<T = unknown>(path: string, options?: RequestInit): Promise<T> {
   const token = localStorage.getItem("token");
@@ -664,21 +665,25 @@ export function VaultsAndCashFlowTab() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => setIsAddVaultOpen(true)}
-            >
-              <Plus className="h-4 w-4" /> إضافة حساب / خزينة
-            </Button>
-            <Button
-              size="sm"
-              className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
-              onClick={() => setIsTransferOpen(true)}
-            >
-              <ArrowRightLeft className="h-4 w-4" /> تحويل بين الخزائن
-            </Button>
+            <EditOnly section="finance">
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                onClick={() => setIsAddVaultOpen(true)}
+              >
+                <Plus className="h-4 w-4" /> إضافة حساب / خزينة
+              </Button>
+            </EditOnly>
+            <EditOnly section="finance">
+              <Button
+                size="sm"
+                className="gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+                onClick={() => setIsTransferOpen(true)}
+              >
+                <ArrowRightLeft className="h-4 w-4" /> تحويل بين الخزائن
+              </Button>
+            </EditOnly>
           </div>
         </div>
 
@@ -1418,14 +1423,16 @@ export function ShiftClosureCalculator({
           </Button>
         </div>
 
-        <Button
-          onClick={handleSaveClosure}
-          disabled={saving || !dailyReport}
-          className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-        >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-          اعتماد وحفظ قفل الخزينة والوردية
-        </Button>
+        <EditOnly section="finance">
+          <Button
+            onClick={handleSaveClosure}
+            disabled={saving || !dailyReport}
+            className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+            اعتماد وحفظ قفل الخزينة والوردية
+          </Button>
+        </EditOnly>
       </div>
     </div>
   );
@@ -1514,13 +1521,15 @@ export function BudgetVsActualTab() {
             />
           </div>
 
-          <Button
-            size="sm"
-            onClick={() => openEditModal("", 0, "")}
-            className="gap-1.5 bg-primary text-primary-foreground font-medium"
-          >
-            <Plus className="h-4 w-4" /> إضافة ميزانية بند
-          </Button>
+          <EditOnly section="finance">
+            <Button
+              size="sm"
+              onClick={() => openEditModal("", 0, "")}
+              className="gap-1.5 bg-primary text-primary-foreground font-medium"
+            >
+              <Plus className="h-4 w-4" /> إضافة ميزانية بند
+            </Button>
+          </EditOnly>
 
           {data?.categories && data.categories.length > 0 && (
             <Button
@@ -1736,14 +1745,16 @@ export function BudgetVsActualTab() {
                         {cat.notes || "—"}
                       </TableCell>
                       <TableCell className="text-center">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 px-2 text-xs text-primary hover:text-primary hover:bg-primary/10"
-                          onClick={() => openEditModal(cat.category, cat.budgetLyd, cat.notes)}
-                        >
-                          تعديل
-                        </Button>
+                        <EditOnly section="finance">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 px-2 text-xs text-primary hover:text-primary hover:bg-primary/10"
+                            onClick={() => openEditModal(cat.category, cat.budgetLyd, cat.notes)}
+                          >
+                            تعديل
+                          </Button>
+                        </EditOnly>
                       </TableCell>
                     </TableRow>
                   );

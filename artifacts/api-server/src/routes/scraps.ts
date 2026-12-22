@@ -231,7 +231,7 @@ router.post(
         action: "stock_scrap",
         entityType: "product",
         entityId: pId,
-        description: `إتلاف ${scrapQty} ${product.unit} من "${product.name}" في "${targetWarehouseName}" بقيمة خسارة ${totalLossLyd} د.ل (رقم السجل: ${scrapNumber})`,
+        description: `إتلاف ${scrapQty} ${product.unit} من "${product.name}" في "${targetWarehouseName}" (رقم السجل: ${scrapNumber})`,
         metadata: { warehouseId: targetWarehouseId, scrapNumber, quantity: scrapQty, totalLossLyd },
       });
 

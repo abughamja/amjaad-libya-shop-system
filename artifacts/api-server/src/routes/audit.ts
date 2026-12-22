@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db, auditLogsTable } from "@workspace/db";
 import { eq, like, and, desc, gte, lt, sql } from "drizzle-orm";
-import { requireAuth, requirePermission } from "../middlewares/auth.js";
+import { canSeeCosts, requireAuth, requirePermission } from "../middlewares/auth.js";
 import { clientError } from "../lib/clientErrors.js";
 
 const router = Router();
@@ -70,7 +70,8 @@ router.get("/audit-logs", requireAuth, requirePermission("reports"), async (req,
         entityType: r.entityType,
         entityId: r.entityId,
         description: r.description,
-        metadata: r.metadata ?? null,
+        // Stored as JSON text, so hideCosts cannot see the amounts inside it
+        metadata: canSeeCosts(req.user) ? r.metadata ?? null : null,
       })),
     });
   } catch (err) {

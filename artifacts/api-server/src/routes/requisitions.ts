@@ -12,7 +12,7 @@ import {
 } from "@workspace/db";
 import { eq, desc, lte, sql, inArray } from "drizzle-orm";
 import { resolveWarehouse, applyWarehouseStockDelta } from "../lib/warehouseStock.js";
-import { requireAuth, requirePermission } from "../middlewares/auth.js";
+import { canSeeCosts, requireAuth, requirePermission } from "../middlewares/auth.js";
 import { safeIsoString } from "./customers.js";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
@@ -587,7 +587,8 @@ router.put("/requisitions/items/:id", requireAuth, requirePermission("requisitio
   }
   const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body ?? {};
   const qty = quantity !== undefined ? Number(quantity) : undefined;
-  const cost = estimatedCostLyd !== undefined ? Number(estimatedCostLyd) : undefined;
+  // An editor who cannot see costs has no real estimate to send back, so the stored one is kept
+  const cost = estimatedCostLyd !== undefined && canSeeCosts(req.user) ? Number(estimatedCostLyd) : undefined;
   const prodId = productId !== undefined ? optionalId(productId) : undefined;
   const supId = supplierId !== undefined ? optionalId(supplierId) : undefined;
   if (

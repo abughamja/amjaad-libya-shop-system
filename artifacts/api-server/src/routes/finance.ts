@@ -11,7 +11,7 @@ import {
   budgetsTable,
 } from "@workspace/db";
 import { eq, sql, desc, ne, and } from "drizzle-orm";
-import { requireAuth, requirePermission } from "../middlewares/auth.js";
+import { requireAuth, requireCostAccess, requirePermission } from "../middlewares/auth.js";
 import {
   CreateExpenseBody,
   CreateTransactionBody,
@@ -1084,6 +1084,7 @@ router.get(
   "/finance/profit-report",
   requireAuth,
   requirePermission("finance", "reports"),
+  requireCostAccess,
   async (req, res) => {
     try {
       const from =

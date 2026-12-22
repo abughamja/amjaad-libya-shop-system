@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import { sqliteClient, migrateDatabase, localDbPath } from "@workspace/db";
 import { runBackup, getBackupStatus } from "../lib/backups.js";
-import { requireAuth, requireAdmin, requirePermission } from "../middlewares/auth.js";
+import { requireAuth, requireAdmin, requireCostAccess, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
 
 const router = Router();
@@ -93,7 +93,8 @@ async function insertRows(tableName: string, rows?: any[]) {
   }
 }
 
-router.get("/backup", requireAuth, requirePermission("settings", "can_manage_backups"), async (req, res) => {
+// The export holds every cost and profit figure, so it needs cost access as well
+router.get("/backup", requireAuth, requirePermission("settings", "can_manage_backups"), requireCostAccess, async (req, res) => {
   try {
     const [
       customers,

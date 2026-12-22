@@ -18,6 +18,8 @@ Guide for coding agents and developers. Read this before changing code. `README.
 | Self-bootstrapping startup migrations (all 54 tables) | `lib/db/src/index.ts` → `MIGRATIONS` array + `migrateDatabase()` |
 | Drizzle SQLite tables (52 domain tables; `app_secrets` and `offline_sync_queue` exist only in `MIGRATIONS`) | `lib/db/src/sqlite-schema/*.ts` |
 | Auth, JWT secret (`app_secrets`), permissions | `artifacts/api-server/src/middlewares/auth.ts` (`requireAuth`, `requirePermission`, `requireAdmin`) |
+| Users screen: jobs, section levels, sensitive switches → permission ids | `artifacts/sales-system/src/lib/permissions.ts`, `components/access-editor.tsx`, `pages/users.tsx` |
+| Hiding cost and profit from responses | `artifacts/api-server/src/lib/costVisibility.ts` (`hideCosts`), `canSeeCosts` / `requireCostAccess` in `middlewares/auth.ts` |
 | Pricing, rate, discounts, credit limit | `artifacts/api-server/src/lib/pricing.ts` |
 | Sales, quotes→sale, returns, delete | `artifacts/api-server/src/routes/invoices.ts` |
 | POS Sessions, drawer moves, split payments, float reconciliation | `artifacts/api-server/src/routes/register.ts`, `lib/db/src/sqlite-schema/pos_sessions.ts`, `artifacts/sales-system/src/components/pos-session-dialogs.tsx`, `components/pos-split-payment-dialog.tsx` |
@@ -85,6 +87,10 @@ Guide for coding agents and developers. Read this before changing code. `README.
 ## Conventions
 - **Schema change** = add idempotent `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE` SQL to `MIGRATIONS` in `lib/db/src/index.ts` **and** update `lib/db/src/sqlite-schema/*.ts`. Run `npx.cmd tsc --build` at root so the API sees updated types, and add any new domain table to `ALLOWED_TABLES` + export/import in `routes/backup.ts` and `scripts/src/reset.ts`.
 - **Permissions**: new routes use `requireAuth` plus `requirePermission(<page permission>)`. Admins pass everything. Backup restore is `requireAdmin`.
+  - `<section>_view` is the read-only form of a section. `requirePermission` accepts it for GET only, so a write must never be a GET route. In the UI, screens open with `useCanOpen`, and add/edit/delete buttons sit inside `<EditOnly section="...">`.
+  - Costs and profits need `can_view_costs` (opening purchases includes it). `requireAuth` strips them from every response by key name, so a new cost field must match `COST_KEY` in `lib/costVisibility.ts`; reports that are only about profit use `requireCostAccess`; amounts inside text need their own check. A write that accepts a cost ignores it when `!canSeeCosts(req.user)`, because that user's form never had the real value.
+  - A new permission id must be checked by the server and added to `SECTIONS` or `SWITCHES` in `lib/permissions.ts`; never add a checkbox that nothing enforces.
+  - A phone signed in with an employee's own account follows that account's permissions; a phone paired from the manager's QR code keeps the fixed set chosen at pairing.
 - **Dates**: stored as UTC ISO text; group by the shop's day with `localDate(col)` / `localHour(col)`. Older SQL in `finance.ts` and `salaries.ts` translates `$1..$N` positional placeholders dynamically in `query()`.
 - **UI dialogs**: NEVER use `window.alert`, `window.confirm`, or `window.prompt` (unsupported or focus-locking in Electron). Always use Radix `<Dialog>` or `<ConfirmDialog>`.
 - **React hooks**: call every hook before any early `return` (e.g. `if (!item) return null;` goes after the last `useMutation`/`useQuery`/`useState`). A hook after an early return crashed the Salaries screen in v1.1.0; `pnpm.cmd run lint` (`react-hooks/rules-of-hooks` in `artifacts/sales-system/eslint.config.js`) fails on it.

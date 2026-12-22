@@ -98,6 +98,7 @@ import {
   buildBarcodeRawPayload,
   uint8ArrayToBase64,
 } from "@/lib/barcode-svg";
+import { EditOnly, useCanSeeCosts } from "@/lib/auth";
 
 function escapeHtml(s: string) {
   return (s || "")
@@ -304,6 +305,7 @@ function CategoriesDialog({
 }
 
 export default function Inventory() {
+  const canSeeCosts = useCanSeeCosts();
   const [, setLocation] = useLocation();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -503,7 +505,7 @@ export default function Inventory() {
       category: p.category,
       unit: (p as any).unit || "قطعة",
       barcode: p.barcode ?? "",
-      costLyd: Number(p.costLyd),
+      costLyd: Number(p.costLyd || 0),
       costUsd: Number((p as any).costUsd || 0),
       sellPriceLyd: Number(p.sellPriceLyd),
       sellPriceUsd: Number((p as any).sellPriceUsd || 0),
@@ -1014,23 +1016,27 @@ export default function Inventory() {
               <Boxes className="h-4 w-4 text-primary" />
               جرد المخزون
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2 shrink-0 h-9 rounded-xl"
-              onClick={() => setIsCatOpen(true)}
-            >
-              <Tag className="h-4 w-4" />
-              التصنيفات
-            </Button>
-            <Button
-              size="sm"
-              className="gap-2 shrink-0 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs"
-              onClick={() => setIsAddOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              منتج جديد
-            </Button>
+            <EditOnly section="inventory">
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2 shrink-0 h-9 rounded-xl"
+                onClick={() => setIsCatOpen(true)}
+              >
+                <Tag className="h-4 w-4" />
+                التصنيفات
+              </Button>
+            </EditOnly>
+            <EditOnly section="inventory">
+              <Button
+                size="sm"
+                className="gap-2 shrink-0 h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs"
+                onClick={() => setIsAddOpen(true)}
+              >
+                <Plus className="h-4 w-4" />
+                منتج جديد
+              </Button>
+            </EditOnly>
           </div>
         </div>
 
@@ -1072,7 +1078,7 @@ export default function Inventory() {
                 <TableHead className="text-right font-bold text-xs text-muted-foreground">اسم المنتج</TableHead>
                 <TableHead className="text-right font-bold text-xs text-muted-foreground">التصنيف</TableHead>
                 <TableHead className="text-right font-bold text-xs text-muted-foreground">الوحدة</TableHead>
-                <TableHead className="text-right font-bold text-xs text-muted-foreground">التكلفة</TableHead>
+                {canSeeCosts && <TableHead className="text-right font-bold text-xs text-muted-foreground">التكلفة</TableHead>}
                 <TableHead className="text-right font-bold text-xs text-muted-foreground">سعر البيع</TableHead>
                 <TableHead className="text-right font-bold text-xs text-muted-foreground">الحد الأدنى</TableHead>
                 <TableHead className="text-right font-bold text-xs text-muted-foreground">حالة المخزون</TableHead>
@@ -1134,17 +1140,19 @@ export default function Inventory() {
                           {(product as any).unit ?? "قطعة"}
                         </span>
                       </TableCell>
-                      <TableCell className="tabular-nums">
-                        <div className="font-semibold text-foreground">
-                          {Number(product.costLyd).toLocaleString("en-US")}{" "}
-                          <span className="text-xs text-muted-foreground font-normal">د.ل</span>
-                        </div>
-                        {Number((product as any).costUsd || 0) > 0 && (
-                          <div className="text-xs text-muted-foreground tabular-nums">
-                            ${Number((product as any).costUsd).toFixed(2)}
+                      {canSeeCosts && (
+                        <TableCell className="tabular-nums">
+                          <div className="font-semibold text-foreground">
+                            {Number(product.costLyd).toLocaleString("en-US")}{" "}
+                            <span className="text-xs text-muted-foreground font-normal">د.ل</span>
                           </div>
-                        )}
-                      </TableCell>
+                          {Number((product as any).costUsd || 0) > 0 && (
+                            <div className="text-xs text-muted-foreground tabular-nums">
+                              ${Number((product as any).costUsd).toFixed(2)}
+                            </div>
+                          )}
+                        </TableCell>
+                      )}
                       <TableCell className="tabular-nums">
                         <div className="font-bold text-foreground">
                           {Number(product.sellPriceLyd).toLocaleString("en-US")}{" "}
@@ -1280,42 +1288,50 @@ export default function Inventory() {
                                   <Barcode className="h-4 w-4" />
                                 </Button>
                               )}
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
-                                title="أسعار الكميات"
-                                onClick={() => setTiersProduct(product)}
-                              >
-                                <Layers className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10"
-                                title="فتح علبة / تجزئة المخزون"
-                                onClick={() => setUnpackProduct(product)}
-                              >
-                                <PackageOpen className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-sky-600 hover:text-sky-700 hover:bg-sky-500/10"
-                                title="مستويات التعبئة والعبوات (Multi-Packaging)"
-                                onClick={() => setPackagingProduct(product)}
-                              >
-                                <Boxes className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10"
-                                title="تسجيل إتلاف / هالك مخزني (Stock Scrap)"
-                                onClick={() => setScrapProduct(product)}
-                              >
-                                <AlertTriangle className="h-4 w-4" />
-                              </Button>
+                              <EditOnly section="inventory">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
+                                  title="أسعار الكميات"
+                                  onClick={() => setTiersProduct(product)}
+                                >
+                                  <Layers className="h-4 w-4" />
+                                </Button>
+                              </EditOnly>
+                              <EditOnly section="inventory">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-amber-600 hover:text-amber-700 hover:bg-amber-500/10"
+                                  title="فتح علبة / تجزئة المخزون"
+                                  onClick={() => setUnpackProduct(product)}
+                                >
+                                  <PackageOpen className="h-4 w-4" />
+                                </Button>
+                              </EditOnly>
+                              <EditOnly section="inventory">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-sky-600 hover:text-sky-700 hover:bg-sky-500/10"
+                                  title="مستويات التعبئة والعبوات (Multi-Packaging)"
+                                  onClick={() => setPackagingProduct(product)}
+                                >
+                                  <Boxes className="h-4 w-4" />
+                                </Button>
+                              </EditOnly>
+                              <EditOnly section="inventory">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-rose-600 hover:text-rose-700 hover:bg-rose-500/10"
+                                  title="تسجيل إتلاف / هالك مخزني (Stock Scrap)"
+                                  onClick={() => setScrapProduct(product)}
+                                >
+                                  <AlertTriangle className="h-4 w-4" />
+                                </Button>
+                              </EditOnly>
                               <Button
                                 variant="ghost"
                                 size="icon"
@@ -1325,24 +1341,28 @@ export default function Inventory() {
                               >
                                 <History className="h-4 w-4" />
                               </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-blue-500 hover:text-blue-700 hover:bg-blue-500/10"
-                                title="تعديل"
-                                onClick={() => handleEditOpen(product)}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-500/10"
-                                title="حذف"
-                                onClick={() => setConfirmProductId(product.id)}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              <EditOnly section="inventory">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-blue-500 hover:text-blue-700 hover:bg-blue-500/10"
+                                  title="تعديل"
+                                  onClick={() => handleEditOpen(product)}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                              </EditOnly>
+                              <EditOnly section="inventory">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-500/10"
+                                  title="حذف"
+                                  onClick={() => setConfirmProductId(product.id)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </EditOnly>
                             </>
                           )}
                         </div>
@@ -1612,52 +1632,56 @@ export default function Inventory() {
                       )}
                     />
 
-                    <FormField
-                      control={form.control}
-                      name="costUsd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">التكلفة ($ دولار)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="0.00 $"
-                              value={field.value}
-                              onChange={(usd) => {
-                                field.onChange(usd);
-                                if (usdRate > 0) {
-                                  form.setValue("costLyd", Math.round(usd * usdRate * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="costLyd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">التكلفة (د.ل دينار)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="0.00 د.ل"
-                              value={field.value}
-                              onChange={(lyd) => {
-                                field.onChange(lyd);
-                                if (usdRate > 0) {
-                                  form.setValue("costUsd", Math.round((lyd / usdRate) * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    {canSeeCosts && (
+                      <>
+                        <FormField
+                          control={form.control}
+                          name="costUsd"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-xs">التكلفة ($ دولار)</FormLabel>
+                              <FormControl>
+                                <NumericInput
+                                  min={0}
+                                  placeholder="0.00 $"
+                                  value={field.value}
+                                  onChange={(usd) => {
+                                    field.onChange(usd);
+                                    if (usdRate > 0) {
+                                      form.setValue("costLyd", Math.round(usd * usdRate * 100) / 100);
+                                    }
+                                  }}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="costLyd"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-xs">التكلفة (د.ل دينار)</FormLabel>
+                              <FormControl>
+                                <NumericInput
+                                  min={0}
+                                  placeholder="0.00 د.ل"
+                                  value={field.value}
+                                  onChange={(lyd) => {
+                                    field.onChange(lyd);
+                                    if (usdRate > 0) {
+                                      form.setValue("costUsd", Math.round((lyd / usdRate) * 100) / 100);
+                                    }
+                                  }}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </>
+                    )}
 
                     <FormField
                       control={form.control}
@@ -1962,52 +1986,56 @@ export default function Inventory() {
                       )}
                     />
 
-                    <FormField
-                      control={editForm.control}
-                      name="costUsd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">التكلفة ($ دولار)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="0.00 $"
-                              value={field.value}
-                              onChange={(usd) => {
-                                field.onChange(usd);
-                                if (usdRate > 0) {
-                                  editForm.setValue("costLyd", Math.round(usd * usdRate * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={editForm.control}
-                      name="costLyd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">التكلفة (د.ل دينار)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="0.00 د.ل"
-                              value={field.value}
-                              onChange={(lyd) => {
-                                field.onChange(lyd);
-                                if (usdRate > 0) {
-                                  editForm.setValue("costUsd", Math.round((lyd / usdRate) * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    {canSeeCosts && (
+                      <>
+                        <FormField
+                          control={editForm.control}
+                          name="costUsd"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-xs">التكلفة ($ دولار)</FormLabel>
+                              <FormControl>
+                                <NumericInput
+                                  min={0}
+                                  placeholder="0.00 $"
+                                  value={field.value}
+                                  onChange={(usd) => {
+                                    field.onChange(usd);
+                                    if (usdRate > 0) {
+                                      editForm.setValue("costLyd", Math.round(usd * usdRate * 100) / 100);
+                                    }
+                                  }}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={editForm.control}
+                          name="costLyd"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel className="text-xs">التكلفة (د.ل دينار)</FormLabel>
+                              <FormControl>
+                                <NumericInput
+                                  min={0}
+                                  placeholder="0.00 د.ل"
+                                  value={field.value}
+                                  onChange={(lyd) => {
+                                    field.onChange(lyd);
+                                    if (usdRate > 0) {
+                                      editForm.setValue("costUsd", Math.round((lyd / usdRate) * 100) / 100);
+                                    }
+                                  }}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </>
+                    )}
 
                     <FormField
                       control={editForm.control}

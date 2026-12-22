@@ -42,6 +42,7 @@ import {
   getListProductsQueryKey,
   getListTransactionsQueryKey,
 } from "@workspace/api-client-react";
+import { EditOnly, useCanChangeRate } from "@/lib/auth";
 
 async function apiFetch<T = unknown>(
   path: string,
@@ -125,6 +126,7 @@ interface Closure {
 }
 
 export default function Register() {
+  const canChangeRate = useCanChangeRate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const today = new Date().toLocaleDateString("en-CA");
@@ -320,6 +322,7 @@ export default function Register() {
         <button
           type="button"
           onClick={() => {
+            if (!canChangeRate) return;
             setNewUsdRate(String((companySettings as any)?.usd_exchange_rate || usdRate || 7.0));
             setIsUsdRateOpen(true);
           }}
@@ -563,6 +566,7 @@ export default function Register() {
                   <Badge
                     variant="outline"
                     onClick={() => {
+                      if (!canChangeRate) return;
                       setNewUsdRate(String((companySettings as any)?.usd_exchange_rate || usdRate || 7.0));
                       setIsUsdRateOpen(true);
                     }}
@@ -729,6 +733,7 @@ export default function Register() {
                 <Badge
                   variant="outline"
                   onClick={() => {
+                    if (!canChangeRate) return;
                     setNewUsdRate(String((companySettings as any)?.usd_exchange_rate || usdRate || 7.0));
                     setIsUsdRateOpen(true);
                   }}
@@ -823,14 +828,16 @@ export default function Register() {
                 />
               </div>
 
-              <Button
-                onClick={handleClose}
-                disabled={submitting || !actualCash}
-                className="w-full gap-2 h-11 text-base font-bold bg-primary hover:bg-primary/90"
-              >
-                <LockKeyhole className="h-5 w-5" />
-                {submitting ? "جاري الحفظ وإغلاق الكاشير..." : "تأكيد إغلاق وقفل الخزينة"}
-              </Button>
+              <EditOnly section="register">
+                <Button
+                  onClick={handleClose}
+                  disabled={submitting || !actualCash}
+                  className="w-full gap-2 h-11 text-base font-bold bg-primary hover:bg-primary/90"
+                >
+                  <LockKeyhole className="h-5 w-5" />
+                  {submitting ? "جاري الحفظ وإغلاق الكاشير..." : "تأكيد إغلاق وقفل الخزينة"}
+                </Button>
+              </EditOnly>
             </CardContent>
           </Card>
         </>
@@ -907,15 +914,17 @@ export default function Register() {
                         {c.notes || "—"}
                       </TableCell>
                       <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteClosureId(c.id)}
-                          disabled={deleting === c.id}
-                          className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 w-8 p-0"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <EditOnly section="register">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteClosureId(c.id)}
+                            disabled={deleting === c.id}
+                            className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 w-8 p-0"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </EditOnly>
                       </TableCell>
                     </TableRow>
                   );

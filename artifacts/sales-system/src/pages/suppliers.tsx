@@ -63,6 +63,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { EditOnly } from "@/lib/auth";
 
 async function apiFetch<T = unknown>(
   path: string,
@@ -270,13 +271,15 @@ function SupplierDetail({
           واتساب
         </Button>
         {hasDebt && (
-          <Button
-            className="gap-2 bg-emerald-600 hover:bg-emerald-700"
-            onClick={() => setIsPayOpen(true)}
-          >
-            <Wallet className="h-4 w-4" />
-            سداد دين
-          </Button>
+          <EditOnly section="suppliers">
+            <Button
+              className="gap-2 bg-emerald-600 hover:bg-emerald-700"
+              onClick={() => setIsPayOpen(true)}
+            >
+              <Wallet className="h-4 w-4" />
+              سداد دين
+            </Button>
+          </EditOnly>
         )}
       </div>
 
@@ -474,14 +477,16 @@ function SupplierDetail({
                   يوجد دين متبقي على هذا المورد
                 </span>
               </div>
-              <Button
-                size="sm"
-                className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
-                onClick={() => setIsPayOpen(true)}
-              >
-                <Wallet className="h-4 w-4" />
-                سداد
-              </Button>
+              <EditOnly section="suppliers">
+                <Button
+                  size="sm"
+                  className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
+                  onClick={() => setIsPayOpen(true)}
+                >
+                  <Wallet className="h-4 w-4" />
+                  سداد
+                </Button>
+              </EditOnly>
             </div>
           )}
           <Table>
@@ -758,10 +763,12 @@ export default function Suppliers() {
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold text-foreground">الموردون</h1>
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-          <Button className="gap-2" onClick={() => setIsAddOpen(true)}>
-            <Plus className="h-4 w-4" />
-            مورد جديد
-          </Button>
+          <EditOnly section="suppliers">
+            <Button className="gap-2" onClick={() => setIsAddOpen(true)}>
+              <Plus className="h-4 w-4" />
+              مورد جديد
+            </Button>
+          </EditOnly>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>إضافة مورد جديد</DialogTitle>
@@ -889,22 +896,26 @@ export default function Suppliers() {
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-1 justify-end">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-blue-500 hover:text-blue-700 hover:bg-blue-500/10"
-                        onClick={(e) => handleEditOpen(e, supplier)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-500/10"
-                        onClick={(e) => handleDelete(e, supplier.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <EditOnly section="suppliers">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-blue-500 hover:text-blue-700 hover:bg-blue-500/10"
+                          onClick={(e) => handleEditOpen(e, supplier)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </EditOnly>
+                      <EditOnly section="suppliers">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-red-500 hover:text-red-700 hover:bg-red-500/10"
+                          onClick={(e) => handleDelete(e, supplier.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </EditOnly>
                     </div>
                   </TableCell>
                 </TableRow>

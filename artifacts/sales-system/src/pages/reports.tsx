@@ -87,6 +87,7 @@ import {
 } from "@/components/insight-tabs";
 import { PaidVia, SettlementList } from "@/components/paid-via";
 import { DateRangePresetBar } from "@/components/date-range-preset-bar";
+import { useCanChangeRate, useCanSeeCosts } from "@/lib/auth";
 import { TableSkeleton, KpiGridSkeleton, ChartSkeleton, EmptyState } from "@/components/ui-states";
 
 async function apiFetch<T = unknown>(path: string, options?: RequestInit): Promise<T> {
@@ -2029,6 +2030,9 @@ function InventoryAnalysisTab({ onEditUsdRate }: { onEditUsdRate?: () => void })
 /* ── Main Reports Page ── */
 export default function Reports() {
   const queryClient = useQueryClient();
+  const canSeeCosts = useCanSeeCosts();
+  const canChangeRate = useCanChangeRate();
+  const firstTab = canSeeCosts ? "charts" : "debts";
   const { toast } = useToast();
 
   const today = new Date().toLocaleDateString("en-CA");
@@ -2040,7 +2044,7 @@ export default function Reports() {
   const [queryFrom, setQueryFrom] = useState(thirtyDaysAgo);
   const [queryTo, setQueryTo] = useState(today);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("charts");
+  const [activeTab, setActiveTab] = useState(firstTab);
   const [chartsPrintLabel, setChartsPrintLabel] = useState(
     `الإيرادات الشهرية — ${new Date().getFullYear()}`,
   );
@@ -2079,6 +2083,7 @@ export default function Reports() {
     queryKey: ["profit-report", queryFrom, queryTo],
     queryFn: () =>
       apiFetch(`/api/finance/profit-report?from=${queryFrom}&to=${queryTo}`),
+    enabled: canSeeCosts,
   });
 
   const applyFilter = () => {
@@ -2243,15 +2248,18 @@ export default function Reports() {
             type="button"
             variant="outline"
             onClick={openUsdRateDialog}
+            disabled={!canChangeRate}
             className="tabular-nums text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/15 px-3.5 py-2 h-auto rounded-xl flex items-center gap-2 shadow-xs transition-all cursor-pointer"
             title="انقر لتعديل سعر صرف الدولار ($)"
           >
             <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             <span>سعر الصرف: 1 $ = {usdRate} د.ل</span>
-            <span className="text-xs text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1">
-              <Edit className="h-3 w-3" />
-              تعديل
-            </span>
+            {canChangeRate && (
+              <span className="text-xs text-amber-700 dark:text-amber-300 font-bold flex items-center gap-1">
+                <Edit className="h-3 w-3" />
+                تعديل
+              </span>
+            )}
           </Button>
         </div>
         <Button onClick={handlePrint} variant="outline" className="gap-2 font-bold rounded-xl">
@@ -2261,27 +2269,35 @@ export default function Reports() {
       </div>
 
       <Tabs
-        defaultValue="charts"
+        defaultValue={firstTab}
         onValueChange={setActiveTab}
         className="w-full"
       >
         <TabsList className="no-print flex flex-wrap h-auto w-full justify-start gap-1.5 bg-muted/50 border border-border p-1.5 rounded-2xl mb-6">
-          <TabsTrigger value="charts" className="gap-2 rounded-xl text-xs font-bold py-2">
-            <LineChartIcon className="h-4 w-4" />
-            الرسوم البيانية
-          </TabsTrigger>
-          <TabsTrigger value="profits" className="gap-2 rounded-xl text-xs font-bold py-2">
-            <BarChart3 className="h-4 w-4" />
-            الأرباح والإيرادات
-          </TabsTrigger>
-          <TabsTrigger value="purchases" className="gap-2 rounded-xl text-xs font-bold py-2">
-            <ShoppingBag className="h-4 w-4" />
-            المشتريات
-          </TabsTrigger>
-          <TabsTrigger value="inventory" className="gap-2 rounded-xl text-xs font-bold py-2">
-            <Package className="h-4 w-4" />
-            تحليل المخزون
-          </TabsTrigger>
+          {canSeeCosts && (
+            <TabsTrigger value="charts" className="gap-2 rounded-xl text-xs font-bold py-2">
+              <LineChartIcon className="h-4 w-4" />
+              الرسوم البيانية
+            </TabsTrigger>
+          )}
+          {canSeeCosts && (
+            <TabsTrigger value="profits" className="gap-2 rounded-xl text-xs font-bold py-2">
+              <BarChart3 className="h-4 w-4" />
+              الأرباح والإيرادات
+            </TabsTrigger>
+          )}
+          {canSeeCosts && (
+            <TabsTrigger value="purchases" className="gap-2 rounded-xl text-xs font-bold py-2">
+              <ShoppingBag className="h-4 w-4" />
+              المشتريات
+            </TabsTrigger>
+          )}
+          {canSeeCosts && (
+            <TabsTrigger value="inventory" className="gap-2 rounded-xl text-xs font-bold py-2">
+              <Package className="h-4 w-4" />
+              تحليل المخزون
+            </TabsTrigger>
+          )}
           <TabsTrigger value="debts" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Users className="h-4 w-4" />
             ديون العملاء
@@ -2294,18 +2310,24 @@ export default function Reports() {
             <Hourglass className="h-4 w-4" />
             ديون الموردين
           </TabsTrigger>
-          <TabsTrigger value="itemprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
-            <PieChartIcon className="h-4 w-4" />
-            ربحية الأصناف
-          </TabsTrigger>
-          <TabsTrigger value="customerprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
-            <Award className="h-4 w-4" />
-            ربحية العملاء
-          </TabsTrigger>
-          <TabsTrigger value="categoryprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
-            <Layers className="h-4 w-4" />
-            ربحية الأقسام
-          </TabsTrigger>
+          {canSeeCosts && (
+            <TabsTrigger value="itemprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
+              <PieChartIcon className="h-4 w-4" />
+              ربحية الأصناف
+            </TabsTrigger>
+          )}
+          {canSeeCosts && (
+            <TabsTrigger value="customerprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
+              <Award className="h-4 w-4" />
+              ربحية العملاء
+            </TabsTrigger>
+          )}
+          {canSeeCosts && (
+            <TabsTrigger value="categoryprofit" className="gap-2 rounded-xl text-xs font-bold py-2">
+              <Layers className="h-4 w-4" />
+              ربحية الأقسام
+            </TabsTrigger>
+          )}
           <TabsTrigger value="cashiers" className="gap-2 rounded-xl text-xs font-bold py-2">
             <UserCheck className="h-4 w-4" />
             الكاشير والساعات
@@ -2318,10 +2340,12 @@ export default function Reports() {
             <PackageX className="h-4 w-4" />
             المخزون الراكد
           </TabsTrigger>
-          <TabsTrigger value="inventoryvaluation" className="gap-2 rounded-xl text-xs font-bold py-2">
-            <PackageCheck className="h-4 w-4" />
-            تقييم المخزون (FIFO / AVCO)
-          </TabsTrigger>
+          {canSeeCosts && (
+            <TabsTrigger value="inventoryvaluation" className="gap-2 rounded-xl text-xs font-bold py-2">
+              <PackageCheck className="h-4 w-4" />
+              تقييم المخزون (FIFO / AVCO)
+            </TabsTrigger>
+          )}
           <TabsTrigger value="taxregister" className="gap-2 rounded-xl text-xs font-bold py-2">
             <Receipt className="h-4 w-4" />
             سجل الضرائب

@@ -48,7 +48,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { useHasPermission, useIsAdmin } from "@/lib/auth";
+import { useCanChangeRate, useCanOpen, useHasPermission, useIsAdmin } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { DailySummaryCard } from "@/components/daily-summary-card";
 import {
@@ -78,16 +78,12 @@ export default function Dashboard() {
   const [, setLocation] = useLocation();
   const isAdmin = useIsAdmin();
   const canSell = useHasPermission("sales");
-  const canInventory = useHasPermission("inventory");
-  const canCustomers = useHasPermission("customers");
-  const canPurchases = useHasPermission("purchases");
-  const canFinance = useHasPermission("finance");
-  const canRequisitions = useHasPermission("requisitions");
-  const canChangeRate = useHasPermission([
-    "settings",
-    "can_change_dollar_rate",
-    "can_change_price",
-  ]);
+  const canInventory = useCanOpen("inventory");
+  const canCustomers = useCanOpen("customers");
+  const canPurchases = useCanOpen("purchases");
+  const canFinance = useCanOpen("finance");
+  const canRequisitions = useCanOpen("requisitions");
+  const canChangeRate = useCanChangeRate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 

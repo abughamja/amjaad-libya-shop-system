@@ -3,7 +3,7 @@ import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
-import { requireAuth, requirePermission, type AuthPayload } from "../middlewares/auth.js";
+import { canSeeCosts, hasPermission, requireAuth, requirePermission, type AuthPayload } from "../middlewares/auth.js";
 import { CreateUserBody, UpdateUserBody } from "@workspace/api-zod";
 import { isKnownDefaultPassword, MIN_PASSWORD_LENGTH } from "../lib/passwordPolicy.js";
 import { clientError } from "../lib/clientErrors.js";
@@ -40,8 +40,9 @@ function escalationError(
   if (role === "admin" || target?.role === "admin") {
     return "إدارة حسابات المسؤولين متاحة للمسؤول فقط";
   }
-  const own = new Set(actor?.permissions ?? []);
-  if ((permissions ?? []).some((p) => !own.has(p))) {
+  // Holding a whole section includes granting its view-only form
+  const holds = (p: string) => hasPermission(actor, p) || (p.endsWith("_view") && hasPermission(actor, p.slice(0, -5)));
+  if ((permissions ?? []).some((p) => !holds(p) && !(p === "can_view_costs" && canSeeCosts(actor)))) {
     return "لا يمكنك منح صلاحيات لا تملكها";
   }
   return null;

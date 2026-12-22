@@ -13,6 +13,7 @@ import { exportToExcel } from "@/lib/export";
 import { DateRangePresetBar } from "@/components/date-range-preset-bar";
 import { TableSkeleton, KpiGridSkeleton, EmptyState } from "@/components/ui-states";
 import { classifyLowStockAlert, triggerQuickTransferNavigation } from "@/lib/warehouses";
+import { EditOnly, useCanSeeCosts } from "@/lib/auth";
 
 async function apiFetch<T = unknown>(path: string, options?: RequestInit): Promise<T> {
   const token = localStorage.getItem("token");
@@ -189,6 +190,7 @@ export function DebtAgeingTab() {
 /* ─────────────── Reorder suggestions ─────────────── */
 
 export function ReorderTab() {
+  const canSeeCosts = useCanSeeCosts();
   const [, setLocation] = useLocation();
   const [days, setDays] = useState(30);
   const [leadDays, setLeadDays] = useState(7);
@@ -255,7 +257,7 @@ export function ReorderTab() {
           onClick={() =>
             exportToExcel(
               "اقتراحات-إعادة-الطلب",
-              ["الصنف", "الفئة", "الحالة", "المخزون الحالي", "حد الأمان", "متوسط المبيعات اليومية", "أيام التغطية المتبقية", "الكمية المقترحة", "التكلفة التقديرية د.ل", "آخر مورد"],
+              ["الصنف", "الفئة", "الحالة", "المخزون الحالي", "حد الأمان", "متوسط المبيعات اليومية", "أيام التغطية المتبقية", "الكمية المقترحة", ...(canSeeCosts ? ["التكلفة التقديرية د.ل"] : []), "آخر مورد"],
               data.suggestions.map((s: any) => [
                 s.name,
                 s.category,
@@ -265,7 +267,7 @@ export function ReorderTab() {
                 s.avgDailySales,
                 s.daysOfCover ?? "—",
                 s.suggestedQty,
-                s.estCostLyd,
+                ...(canSeeCosts ? [s.estCostLyd] : []),
                 s.lastSupplier ?? "—",
               ])
             )
@@ -273,10 +275,12 @@ export function ReorderTab() {
         >
           <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> تصدير إكسل
         </Button>
-        <Button size="sm" className="gap-1 mr-auto" disabled={!Object.keys(selected).length || creating} onClick={() => void createRequisition()}>
-          {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardList className="h-4 w-4" />}
-          إنشاء طلب شراء ({Object.keys(selected).length})
-        </Button>
+        <EditOnly section="requisitions">
+          <Button size="sm" className="gap-1 mr-auto" disabled={!Object.keys(selected).length || creating} onClick={() => void createRequisition()}>
+            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ClipboardList className="h-4 w-4" />}
+            إنشاء طلب شراء ({Object.keys(selected).length})
+          </Button>
+        </EditOnly>
       </div>
       {isLoading ? (
         <Loading rows={6} cols={9} />
@@ -288,9 +292,11 @@ export function ReorderTab() {
         />
       ) : (
         <>
-          <div className="text-sm text-muted-foreground">
-            التكلفة التقديرية لكل الاقتراحات: <b className="font-mono">{fmt(data.totalEstCostLyd)} د.ل</b>
-          </div>
+          {canSeeCosts && (
+            <div className="text-sm text-muted-foreground">
+              التكلفة التقديرية لكل الاقتراحات: <b className="font-mono">{fmt(data.totalEstCostLyd)} د.ل</b>
+            </div>
+          )}
           <div className="border rounded-xl overflow-auto bg-card">
             <Table>
               <TableHeader>
@@ -406,7 +412,7 @@ export function ReorderTab() {
                       )}
                     </TableCell>
                     <TableCell className="font-mono">
-                      {Number(s.suggestedQty) > 0 ? `${fmt(s.estCostLyd)} د.ل` : "تحويل داخلي"}
+                      {Number(s.suggestedQty) > 0 ? (canSeeCosts ? `${fmt(s.estCostLyd)} د.ل` : "—") : "تحويل داخلي"}
                     </TableCell>
                     <TableCell className="text-xs">
                       <div className="flex flex-col items-start gap-1">
@@ -443,6 +449,7 @@ export function ReorderTab() {
 /* ─────────────── Dead stock ─────────────── */
 
 export function DeadStockTab() {
+  const canSeeCosts = useCanSeeCosts();
   const [days, setDays] = useState(60);
   const { data, isLoading } = useQuery<any>({
     queryKey: ["reports-dead-stock", days],
@@ -467,8 +474,8 @@ export function DeadStockTab() {
         <>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Stat label="عدد الأصناف الراكدة" value={String(data.items.length)} tone="amber" />
-            <Stat label="رأس مال مجمد (بالتكلفة)" value={`${fmt(data.totalCostValueLyd)} د.ل`} tone="red" />
-            <Stat label="بالدولار" value={`$${fmt(data.totalCostValueUsd)}`} />
+            {canSeeCosts && <Stat label="رأس مال مجمد (بالتكلفة)" value={`${fmt(data.totalCostValueLyd)} د.ل`} tone="red" />}
+            {canSeeCosts && <Stat label="بالدولار" value={`$${fmt(data.totalCostValueUsd)}`} />}
           </div>
           <div className="flex justify-between items-center">
             <p className="text-xs text-muted-foreground">اقتراح: تخفيض السعر، أو بيعها ضمن عرض كمية، أو إرجاعها للمورد.</p>
@@ -479,7 +486,7 @@ export function DeadStockTab() {
               onClick={() =>
                 exportToExcel(
                   "المخزون-الراكد",
-                  ["الصنف", "الفئة", "المخزون", "الوحدة", "تاريخ آخر بيع", "أيام الركود", "تاريخ آخر شراء", "القيمة بالتكلفة د.ل", "القيمة بسعر البيع د.ل"],
+                  ["الصنف", "الفئة", "المخزون", "الوحدة", "تاريخ آخر بيع", "أيام الركود", "تاريخ آخر شراء", ...(canSeeCosts ? ["القيمة بالتكلفة د.ل"] : []), "القيمة بسعر البيع د.ل"],
                   data.items.map((i: any) => [
                     i.name,
                     i.category,
@@ -488,7 +495,7 @@ export function DeadStockTab() {
                     i.lastSaleDate ?? "لم يُبع أبداً",
                     i.daysSinceSale ?? "—",
                     i.lastPurchaseDate ?? "—",
-                    i.costValueLyd,
+                    ...(canSeeCosts ? [i.costValueLyd] : []),
                     i.retailValueLyd,
                   ])
                 )
@@ -505,7 +512,7 @@ export function DeadStockTab() {
                   <TableHead>المخزون</TableHead>
                   <TableHead>آخر بيع</TableHead>
                   <TableHead>آخر شراء</TableHead>
-                  <TableHead>القيمة بالتكلفة</TableHead>
+                  {canSeeCosts && <TableHead>القيمة بالتكلفة</TableHead>}
                   <TableHead>القيمة بسعر البيع</TableHead>
                 </TableRow>
               </TableHeader>
@@ -519,7 +526,7 @@ export function DeadStockTab() {
                     <TableCell className="font-mono">{fmt(i.stock)} {i.unit}</TableCell>
                     <TableCell className="text-xs">{i.lastSaleDate ? `${i.lastSaleDate} (${i.daysSinceSale} يوم)` : "لم يُبع أبداً"}</TableCell>
                     <TableCell className="text-xs">{i.lastPurchaseDate ?? "—"}</TableCell>
-                    <TableCell className="font-mono font-bold">{fmt(i.costValueLyd)} د.ل</TableCell>
+                    {canSeeCosts && <TableCell className="font-mono font-bold">{fmt(i.costValueLyd)} د.ل</TableCell>}
                     <TableCell className="font-mono">{fmt(i.retailValueLyd)} د.ل</TableCell>
                   </TableRow>
                 ))}

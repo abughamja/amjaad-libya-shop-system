@@ -36,7 +36,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { normalizeNumerals } from "@/components/numeric-input";
 import { getListProductsQueryKey } from "@workspace/api-client-react";
-import { useIsAdmin } from "@/lib/auth";
+import { EditOnly, useCanSeeCosts, useHasPermission, useIsAdmin } from "@/lib/auth";
 import { WarehouseBadge } from "@/components/warehouse-badge";
 import {
   getWarehouseDisplayName,
@@ -257,6 +257,8 @@ function StocktakingCountInput({
 export default function StocktakingPage() {
   const { toast } = useToast();
   const isAdmin = useIsAdmin();
+  const canCount = useHasPermission("inventory");
+  const canSeeCosts = useCanSeeCosts();
   const queryClient = useQueryClient();
 
   // Active view: list | session_detail
@@ -541,9 +543,7 @@ export default function StocktakingPage() {
       "الكمية الدفترية",
       "الكمية المجرودة",
       "الفرق",
-      "سعر التكلفة (د.ل)",
-      "قيمة الفرق (د.ل)",
-      "قيمة الفرق (USD)",
+      ...(canSeeCosts ? ["سعر التكلفة (د.ل)", "قيمة الفرق (د.ل)", "قيمة الفرق (USD)"] : []),
       "الحالة",
       "ملاحظات",
     ];
@@ -557,9 +557,9 @@ export default function StocktakingPage() {
       it.systemStock,
       it.countedStock !== null ? it.countedStock : "",
       it.isCounted === 1 ? it.difference : "",
-      it.costLyd,
-      it.isCounted === 1 ? it.varianceCostLyd : "",
-      it.isCounted === 1 ? it.varianceCostUsd : "",
+      ...(canSeeCosts
+        ? [it.costLyd, it.isCounted === 1 ? it.varianceCostLyd : "", it.isCounted === 1 ? it.varianceCostUsd : ""]
+        : []),
       it.isCounted === 1 ? (it.difference === 0 ? "مطابق" : it.difference < 0 ? "عجز" : "زيادة") : "لم يُجرد",
       `"${it.notes.replace(/"/g, '""')}"`,
     ]);
@@ -720,10 +720,10 @@ export default function StocktakingPage() {
           <td style="border:1px solid #ccc;padding:6px;text-align:center;font-weight:bold;color:${diffColor};background:${diffBg};">
             ${it.difference > 0 ? `+${it.difference}` : it.difference}
           </td>
-          <td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.costLyd.toFixed(2)} د.ل</td>
+          ${canSeeCosts ? `<td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.costLyd.toFixed(2)} د.ل</td>
           <td style="border:1px solid #ccc;padding:6px;text-align:center;font-weight:bold;color:${diffColor};">
             ${it.varianceCostLyd.toFixed(2)} د.ل
-          </td>
+          </td>` : ""}
           <td style="border:1px solid #ccc;padding:6px;text-align:right;font-size:11px;">${escapeHtml(it.notes || "-")}</td>
         </tr>
       `;
@@ -774,7 +774,7 @@ export default function StocktakingPage() {
           <div class="kpi-title">إجمالي الأصناف المجرودة</div>
           <div class="kpi-val">${activeSession.countedItemsCount} / ${activeSession.totalItemsCount}</div>
         </div>
-        <div class="kpi-card" style="border-color:#fca5a5;background:#fef2f2;">
+        ${canSeeCosts ? `<div class="kpi-card" style="border-color:#fca5a5;background:#fef2f2;">
           <div class="kpi-title" style="color:#991b1b;">إجمالي قيمة العجز (نقص)</div>
           <div class="kpi-val" style="color:#dc2626;">${activeSession.totalShortageLyd.toFixed(2)} د.ل</div>
         </div>
@@ -787,7 +787,7 @@ export default function StocktakingPage() {
           <div class="kpi-val" style="color:${activeSession.netVarianceLyd < 0 ? '#dc2626' : '#16a34a'};">
             ${activeSession.netVarianceLyd.toFixed(2)} د.ل (${fmtUsd(activeSession.netVarianceUsd)})
           </div>
-        </div>
+        </div>` : ""}
       </div>
 
       <table>
@@ -800,8 +800,8 @@ export default function StocktakingPage() {
             <th style="width:70px;">الرصيد الدفتري</th>
             <th style="width:70px;">الرصيد الفعلي</th>
             <th style="width:60px;">الفرق</th>
-            <th style="width:80px;">سعر التكلفة</th>
-            <th style="width:90px;">قيمة الفرق</th>
+            ${canSeeCosts ? `<th style="width:80px;">سعر التكلفة</th>
+            <th style="width:90px;">قيمة الفرق</th>` : ""}
             <th>ملاحظات</th>
           </tr>
         </thead>
@@ -856,13 +856,15 @@ export default function StocktakingPage() {
               إدارة وتنفيذ جلسات الجرد الميداني، تتبع الفروقات الكمية والمالية، وترحيل الأرصدة الفعلية
             </p>
           </div>
-          <Button
-            onClick={() => setIsNewDialogOpen(true)}
-            className="gap-2 bg-primary hover:bg-primary/90 shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            بدء جلسة جرد جديدة
-          </Button>
+          <EditOnly section="inventory">
+            <Button
+              onClick={() => setIsNewDialogOpen(true)}
+              className="gap-2 bg-primary hover:bg-primary/90 shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              بدء جلسة جرد جديدة
+            </Button>
+          </EditOnly>
         </div>
 
         {/* Stats Row */}
@@ -927,7 +929,7 @@ export default function StocktakingPage() {
                   <TableHead className="text-right">النطاق</TableHead>
                   <TableHead className="text-right">الحالة</TableHead>
                   <TableHead className="text-center">الأصناف المجرودة</TableHead>
-                  <TableHead className="text-right">صافي الفروقات (د.ل)</TableHead>
+                  {canSeeCosts && <TableHead className="text-right">صافي الفروقات (د.ل)</TableHead>}
                   <TableHead className="text-right">التاريخ</TableHead>
                   <TableHead className="text-center">الإجراءات</TableHead>
                 </TableRow>
@@ -1017,19 +1019,21 @@ export default function StocktakingPage() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-medium">
-                          {sess.netVarianceLyd === 0 ? (
-                            <span className="text-muted-foreground">0.00 د.ل</span>
-                          ) : sess.netVarianceLyd < 0 ? (
-                            <span className="text-red-600 dark:text-red-400 font-semibold">
-                              {sess.netVarianceLyd.toFixed(2)} د.ل
-                            </span>
-                          ) : (
-                            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                              +{sess.netVarianceLyd.toFixed(2)} د.ل
-                            </span>
-                          )}
-                        </TableCell>
+                        {canSeeCosts && (
+                          <TableCell className="text-right font-medium">
+                            {sess.netVarianceLyd === 0 ? (
+                              <span className="text-muted-foreground">0.00 د.ل</span>
+                            ) : sess.netVarianceLyd < 0 ? (
+                              <span className="text-red-600 dark:text-red-400 font-semibold">
+                                {sess.netVarianceLyd.toFixed(2)} د.ل
+                              </span>
+                            ) : (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                                +{sess.netVarianceLyd.toFixed(2)} د.ل
+                              </span>
+                            )}
+                          </TableCell>
+                        )}
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                           {new Date(sess.createdAt).toLocaleDateString("ar-LY")}
                         </TableCell>
@@ -1327,9 +1331,11 @@ export default function StocktakingPage() {
             <p className="text-xl font-bold text-red-600 dark:text-red-400 mt-1">
               {activeSession.shortageItemsCount}
             </p>
-            <div className="text-[11px] text-red-600 dark:text-red-400 font-semibold mt-1">
-              {fmtLyd(activeSession.totalShortageLyd)}
-            </div>
+            {canSeeCosts && (
+              <div className="text-[11px] text-red-600 dark:text-red-400 font-semibold mt-1">
+                {fmtLyd(activeSession.totalShortageLyd)}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -1339,35 +1345,39 @@ export default function StocktakingPage() {
             <p className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1">
               {activeSession.surplusItemsCount}
             </p>
-            <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-1">
-              +{fmtLyd(activeSession.totalSurplusLyd)}
-            </div>
+            {canSeeCosts && (
+              <div className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-1">
+                +{fmtLyd(activeSession.totalSurplusLyd)}
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        <Card className="border shadow-sm col-span-2 sm:col-span-1 lg:col-span-2 bg-muted/30">
-          <CardContent className="p-4">
-            <p className="text-xs text-muted-foreground font-medium">صافي الفروقات الإجمالية</p>
-            <p
-              className={`text-xl font-bold mt-1 ${
-                activeSession.netVarianceLyd === 0
-                  ? "text-foreground"
-                  : activeSession.netVarianceLyd < 0
-                  ? "text-red-600 dark:text-red-400"
-                  : "text-emerald-600 dark:text-emerald-400"
-              }`}
-            >
-              {activeSession.netVarianceLyd.toFixed(2)} د.ل
-            </p>
-            <div className="text-[11px] text-muted-foreground mt-1">
-              بالدولار: <span className="font-semibold">{fmtUsd(activeSession.netVarianceUsd)}</span>
-            </div>
-          </CardContent>
-        </Card>
+        {canSeeCosts && (
+          <Card className="border shadow-sm col-span-2 sm:col-span-1 lg:col-span-2 bg-muted/30">
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground font-medium">صافي الفروقات الإجمالية</p>
+              <p
+                className={`text-xl font-bold mt-1 ${
+                  activeSession.netVarianceLyd === 0
+                    ? "text-foreground"
+                    : activeSession.netVarianceLyd < 0
+                    ? "text-red-600 dark:text-red-400"
+                    : "text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {activeSession.netVarianceLyd.toFixed(2)} د.ل
+              </p>
+              <div className="text-[11px] text-muted-foreground mt-1">
+                بالدولار: <span className="font-semibold">{fmtUsd(activeSession.netVarianceUsd)}</span>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Barcode Quick Scanning & Search Toolbar */}
-      {!isCompleted && (
+      {!isCompleted && canCount && (
         <Card className="border-2 border-primary/20 bg-primary/5 shadow-sm">
           <CardContent className="p-4">
             <form onSubmit={handleBarcodeSubmit} className="flex flex-col sm:flex-row items-center gap-3">
@@ -1485,8 +1495,8 @@ export default function StocktakingPage() {
                   الكمية المجرودة الفعلية
                 </TableHead>
                 <TableHead className="text-center font-bold">الفرق</TableHead>
-                <TableHead className="text-right">التكلفة (د.ل)</TableHead>
-                <TableHead className="text-right">قيمة الفرق (د.ل)</TableHead>
+                {canSeeCosts && <TableHead className="text-right">التكلفة (د.ل)</TableHead>}
+                {canSeeCosts && <TableHead className="text-right">قيمة الفرق (د.ل)</TableHead>}
                 <TableHead className="text-center">الحالة</TableHead>
               </TableRow>
             </TableHeader>
@@ -1539,7 +1549,7 @@ export default function StocktakingPage() {
 
                       {/* Counted Quantity Editor */}
                       <TableCell className="text-center bg-primary/[0.02]">
-                        {isCompleted ? (
+                        {isCompleted || !canCount ? (
                           <span className="font-bold text-base">{item.countedStock ?? "-"}</span>
                         ) : (
                           <div className="flex items-center justify-center gap-1">
@@ -1624,25 +1634,29 @@ export default function StocktakingPage() {
                         )}
                       </TableCell>
 
-                      <TableCell className="text-right text-xs">
-                        {item.costLyd.toFixed(2)}
-                      </TableCell>
+                      {canSeeCosts && (
+                        <>
+                          <TableCell className="text-right text-xs">
+                            {item.costLyd.toFixed(2)}
+                          </TableCell>
 
-                      <TableCell className="text-right font-medium">
-                        {!isCounted ? (
-                          <span className="text-muted-foreground text-xs">-</span>
-                        ) : diff === 0 ? (
-                          <span className="text-muted-foreground text-xs">0.00 د.ل</span>
-                        ) : isShortage ? (
-                          <span className="text-red-600 dark:text-red-400 font-semibold text-xs">
-                            {item.varianceCostLyd.toFixed(2)} د.ل
-                          </span>
-                        ) : (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-xs">
-                            +{item.varianceCostLyd.toFixed(2)} د.ل
-                          </span>
-                        )}
-                      </TableCell>
+                          <TableCell className="text-right font-medium">
+                            {!isCounted ? (
+                              <span className="text-muted-foreground text-xs">-</span>
+                            ) : diff === 0 ? (
+                              <span className="text-muted-foreground text-xs">0.00 د.ل</span>
+                            ) : isShortage ? (
+                              <span className="text-red-600 dark:text-red-400 font-semibold text-xs">
+                                {item.varianceCostLyd.toFixed(2)} د.ل
+                              </span>
+                            ) : (
+                              <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-xs">
+                                +{item.varianceCostLyd.toFixed(2)} د.ل
+                              </span>
+                            )}
+                          </TableCell>
+                        </>
+                      )}
 
                       {/* Status */}
                       <TableCell className="text-center">

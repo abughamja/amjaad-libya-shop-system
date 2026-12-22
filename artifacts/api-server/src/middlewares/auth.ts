@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { db, usersTable, mobileDevicesTable, sqliteClient } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { hideCosts } from "../lib/costVisibility.js";
 
 export interface AuthPayload {
   userId: number;
@@ -117,9 +118,11 @@ export async function requireAuth(
         return;
       }
       effectiveRole = device.role === "admin" ? user.role : "user";
-      effectivePermissions = device.role === "admin"
-        ? parsePermissions(user.permissions)
-        : parsePermissions(device.permissionsJson);
+      // A phone paired from a manager's QR code keeps the limited set chosen at pairing. A phone
+      // signed in with an employee's own account follows that account, including later changes.
+      effectivePermissions = device.role !== "admin" && user.role === "admin"
+        ? parsePermissions(device.permissionsJson)
+        : parsePermissions(user.permissions);
 
       const clientIp = req.ip || "";
       void db
@@ -156,6 +159,10 @@ export async function requireAuth(
       tokenId: payload.tokenId,
       deviceName: payload.deviceName,
     };
+    if (!canSeeCosts(req.user)) {
+      const sendJson = res.json.bind(res);
+      res.json = (body) => sendJson(hideCosts(body));
+    }
     next();
   } catch (err) {
     next(err);
@@ -166,6 +173,19 @@ export function hasPermission(user: AuthPayload | undefined, permission: string)
   if (!user) return false;
   if (user.role === "admin") return true;
   return user.permissions.includes(permission);
+}
+
+/**
+ * Whether the user may read data guarded by `permission`. `<permission>_view` is the read-only form
+ * of a section: it opens the section's screens and is never accepted by a route that writes.
+ */
+export function canView(user: AuthPayload | undefined, permission: string): boolean {
+  return hasPermission(user, permission) || hasPermission(user, `${permission}_view`);
+}
+
+/** Purchase prices are the costs, so whoever opens purchases sees costs as well. */
+export function canSeeCosts(user: AuthPayload | undefined): boolean {
+  return hasPermission(user, "can_view_costs") || canView(user, "purchases");
 }
 
 export function requireAdmin(
@@ -184,17 +204,27 @@ export function requireAdmin(
   next();
 }
 
-/** Allows admins, or users holding at least one of the given permissions. */
+/** Allows admins, or users holding at least one of the given permissions (view-only is enough for GET). */
 export function requirePermission(...permissions: string[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({ error: "يجب تسجيل الدخول" });
       return;
     }
-    if (permissions.some((p) => hasPermission(req.user, p))) {
+    const allows = req.method === "GET" ? canView : hasPermission;
+    if (permissions.some((p) => allows(req.user, p))) {
       next();
       return;
     }
     res.status(403).json({ error: "ليس لديك صلاحية لهذه العملية" });
   };
+}
+
+/** For reports that are only about cost or profit, and exports that contain them. Use after requirePermission. */
+export function requireCostAccess(req: Request, res: Response, next: NextFunction): void {
+  if (!canSeeCosts(req.user)) {
+    res.status(403).json({ error: "ليس لديك صلاحية الاطلاع على التكلفة والأرباح", code: "COSTS_HIDDEN" });
+    return;
+  }
+  next();
 }

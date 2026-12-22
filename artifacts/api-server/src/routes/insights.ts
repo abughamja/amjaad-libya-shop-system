@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { db, sqliteClient, companySettingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { requireAuth, requirePermission } from "../middlewares/auth.js";
+import { canSeeCosts, requireAuth, requireCostAccess, requirePermission } from "../middlewares/auth.js";
 import { localDate, localHour, today, dateParam, daysAgo } from "../lib/sqlDates.js";
 import { round2, getCurrentRate, MAX_AMOUNT } from "../lib/pricing.js";
 import { clientError } from "../lib/clientErrors.js";
@@ -423,7 +423,7 @@ router.get("/reports/dead-stock", requireAuth, requirePermission("inventory", "r
 
 /* ─────────────── Profit per item and category ─────────────── */
 
-router.get("/reports/profit-by-item", requireAuth, requirePermission("finance", "reports"), async (req, res) => {
+router.get("/reports/profit-by-item", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
   try {
     const to = dateParam(req.query.to, today());
     const from = dateParam(req.query.from, daysAgo(29));
@@ -724,7 +724,8 @@ export async function buildPeriodSummary(from: string, to: string) {
   };
 }
 
-export async function buildDailySummary(date: string) {
+/** `withProfit: false` leaves the profit line out of the ready-to-send message. */
+export async function buildDailySummary(date: string, { withProfit = true } = {}) {
   const { from: _from, to: _to, ...totals } = await buildPeriodSummary(date, date);
   const summary = { date, ...totals };
   const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -733,7 +734,7 @@ export async function buildDailySummary(date: string) {
     `🧾 عدد الفواتير: ${summary.invoiceCount}`,
     `💰 صافي المبيعات: ${fmt(summary.netSalesLyd)} د.ل ($${fmt(summary.netSalesUsd)})`,
     summary.returnsLyd > 0 ? `↩️ المرتجعات: ${fmt(summary.returnsLyd)} د.ل` : null,
-    `📈 مجمل الربح: ${fmt(summary.grossProfitLyd)} د.ل`,
+    withProfit ? `📈 مجمل الربح: ${fmt(summary.grossProfitLyd)} د.ل` : null,
     summary.discountLyd > 0 ? `🏷️ الخصومات: ${fmt(summary.discountLyd)} د.ل` : null,
     `💵 المقبوضات: ${fmt(summary.collectedLyd)} د.ل`,
     `📝 مبيعات آجلة جديدة: ${fmt(summary.newCreditLyd)} د.ل`,
@@ -751,7 +752,7 @@ export async function buildDailySummary(date: string) {
 router.get("/reports/daily-summary", requireAuth, requirePermission("dashboard", "reports", "finance"), async (req, res) => {
   try {
     const date = dateParam(req.query.date, today());
-    const summary = await buildDailySummary(date);
+    const summary = await buildDailySummary(date, { withProfit: canSeeCosts(req.user) });
     const [settings] = await db
       .select({ ownerPhone: companySettingsTable.owner_phone })
       .from(companySettingsTable)
@@ -765,7 +766,7 @@ router.get("/reports/daily-summary", requireAuth, requirePermission("dashboard",
 
 /* ─────────────── P&L Comprehensive Income Statement ─────────────── */
 
-router.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"), async (req, res) => {
+router.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const now = new Date();
@@ -938,7 +939,7 @@ router.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"),
 
 /* ─────────────── Customer Profitability ─────────────── */
 
-router.get("/reports/customer-profitability", requireAuth, requirePermission("finance", "reports", "customers"), async (req, res) => {
+router.get("/reports/customer-profitability", requireAuth, requirePermission("finance", "reports", "customers"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const startDate = dateParam(req.query.from || req.query.startDate, daysAgo(29));
@@ -1079,7 +1080,7 @@ router.get("/reports/customer-profitability", requireAuth, requirePermission("fi
 
 /* ─────────────── Category Profitability ─────────────── */
 
-router.get("/reports/category-profitability", requireAuth, requirePermission("finance", "reports", "inventory"), async (req, res) => {
+router.get("/reports/category-profitability", requireAuth, requirePermission("finance", "reports", "inventory"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const startDate = dateParam(req.query.from || req.query.startDate, daysAgo(29));
@@ -1357,7 +1358,7 @@ router.get("/reports/tax-register", requireAuth, requirePermission("finance", "r
 
 /* ─────────────── Inventory Valuation (FIFO vs AVCO) ─────────────── */
 
-router.get("/reports/inventory-valuation", requireAuth, requirePermission("inventory", "reports"), async (req, res) => {
+router.get("/reports/inventory-valuation", requireAuth, requirePermission("inventory", "reports"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const rows = await q(`

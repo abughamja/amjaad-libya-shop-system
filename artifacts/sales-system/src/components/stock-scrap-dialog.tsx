@@ -32,6 +32,7 @@ import {
   Warehouse,
   WAREHOUSES_QUERY_KEY,
 } from "@/lib/warehouses";
+import { useCanSeeCosts } from "@/lib/auth";
 
 export interface StockScrapModalProps {
   open: boolean;
@@ -65,6 +66,7 @@ export function StockScrapDialog({
   initialWarehouseId = 1,
   onScrapSuccess,
 }: StockScrapModalProps) {
+  const canSeeCosts = useCanSeeCosts();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [warehouseId, setWarehouseId] = useState<number>(initialWarehouseId || 1);
@@ -186,12 +188,14 @@ export function StockScrapDialog({
                   {currentStock} {product.unit || "قطعة"}
                 </span>
               </div>
-              <div>
-                <span className="text-muted-foreground block text-[11px]">متوسط التكلفة (AVCO):</span>
-                <span className="font-mono font-bold text-foreground tabular-nums">
-                  {unitCost.toFixed(2)} د.ل
-                </span>
-              </div>
+              {canSeeCosts && (
+                <div>
+                  <span className="text-muted-foreground block text-[11px]">متوسط التكلفة (AVCO):</span>
+                  <span className="font-mono font-bold text-foreground tabular-nums">
+                    {unitCost.toFixed(2)} د.ل
+                  </span>
+                </div>
+              )}
             </div>
 
             <div>
@@ -227,19 +231,21 @@ export function StockScrapDialog({
             </div>
 
             {/* Total Loss Impact Banner */}
-            <div className="bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl flex items-center justify-between">
-              <div>
-                <div className="font-bold text-rose-800 dark:text-rose-300">
-                  إجمالي قيمة الخسارة المحملة:
+            {canSeeCosts && (
+              <div className="bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-rose-800 dark:text-rose-300">
+                    إجمالي قيمة الخسارة المحملة:
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    {scrapQty} × {unitCost.toFixed(2)} د.ل (تسجل كخسائر مخزون)
+                  </div>
                 </div>
-                <div className="text-[10px] text-muted-foreground">
-                  {scrapQty} × {unitCost.toFixed(2)} د.ل (تسجل كخسائر مخزون)
+                <div className="font-mono font-black text-base text-rose-700 dark:text-rose-400">
+                  {totalLoss.toLocaleString("en-US", { minimumFractionDigits: 2 })} د.ل
                 </div>
               </div>
-              <div className="font-mono font-black text-base text-rose-700 dark:text-rose-400">
-                {totalLoss.toLocaleString("en-US", { minimumFractionDigits: 2 })} د.ل
-              </div>
-            </div>
+            )}
 
             <div>
               <Label className="text-xs">ملاحظات ومحضر الإتلاف:</Label>

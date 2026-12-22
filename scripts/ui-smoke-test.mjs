@@ -23,8 +23,9 @@
  *      per screen state), and closes whatever opened with Escape. Inside an open dialog it only
  *      switches tabs and opens selects/menus: it never presses a button inside a dialog, so
  *      nothing is ever confirmed or submitted.
- *   6. Logs in again as the seeded cashier: permitted routes must open, the others must bounce
- *      back to the POS, and the cashier's screens are crawled the same way.
+ *   6. Logs in again as the seeded cashier, then as a view-only account without cost access:
+ *      permitted routes must open, the others must bounce back, and their screens are crawled the
+ *      same way. For the view-only account a single 403 is a failure.
  *   7. Exits 1 on: the error-boundary screen, an uncaught exception, console.error (minus the
  *      short allowlist below), any /api response >= 500, a native alert/confirm/prompt, an
  *      unexpected logout, wrong role routing, any request aimed at the real shop server port,
@@ -43,7 +44,7 @@
  *   --routes=sales,salaries   only crawl these routes            (env UI_SMOKE_ROUTES)
  *   --artifacts=<dir>         keep failure screenshots, report.json and server logs in <dir>
  *   --screenshots             with --artifacts: also save a picture of every dialog opened
- *   --no-cashier              skip the cashier-role pass
+ *   --no-cashier              skip the cashier and view-only passes
  *   --headed                  show the browser window
  *   --browser=<exe>           Chrome / Edge executable to use      (env UI_SMOKE_BROWSER)
  *   --frontend=<dir>          frontend folder to serve (default artifacts/sales-system)
@@ -88,7 +89,18 @@ const OPTS = {
 const REAL_SHOP_PORTS = [38491, 38492];
 /** Throwaway accounts for the temp database only. */
 const ADMIN_PASSWORD = "UiSmoke#Test2026";
-const CASHIER = { username: "cashier1", password: "Cashier#Test2026", permissions: ["sales", "inventory", "customers"] };
+const CASHIER = { role: "cashier", username: "cashier1", password: "Cashier#Test2026", landing: "sales", permissions: ["sales", "inventory", "customers"] };
+/** Opens almost everything read-only and sees no costs: any request the server refuses means a screen
+ *  still offers an action or a report this account may not use. */
+const VIEWER = {
+  role: "viewer",
+  username: "viewer1",
+  password: "Viewer#Test2026",
+  landing: "dashboard",
+  permissions: ["inventory_view", "requisitions_view", "customers_view", "finance_view", "salaries_view", "register_view", "reports", "dashboard"],
+  strict: true,
+};
+const LIMITED_USERS = [CASHIER, VIEWER];
 const VIEW_W = 1600;
 const VIEW_H = 1000;
 const ROUTE_MAX_CLICKS = 260;
@@ -898,6 +910,7 @@ function wirePageEvents() {
     if (!p.startsWith("/api/")) return;
     const method = inflight.get(requestId)?.method || "";
     if (response.status >= 500) serverErrors.set(requestId, fail("api-5xx", `${method} ${p} -> HTTP ${response.status}`));
+    else if (response.status === 403 && currentUser.strict) fail("refused-request", `${method} ${p} -> HTTP 403: the screen offers something ${currentUser.username} may not do`);
     else if (response.status >= 400) warn(`api-${response.status}`, `${method} ${p}`);
   });
   cdp.on("Network.loadingFinished", ({ requestId }, sid) => {
@@ -1169,7 +1182,9 @@ async function seed(base) {
   const wh = await api("/warehouses", { method: "POST", body: { name: "مخزن المنزل", type: "external", notes: "تخزين خارج المحل" } });
   const whId = wh.data?.id ?? wh.data?.warehouse?.id;
   if (whId) await api("/warehouses/transfers", { method: "POST", body: { fromWarehouseId: 1, toWarehouseId: whId, items: [{ productId: pid[3], quantity: 10 }], notes: "نقل فائض" } });
-  await api("/users", { method: "POST", required: OPTS.cashier, body: { username: CASHIER.username, password: CASHIER.password, role: "sales", permissions: CASHIER.permissions, maxDiscountPct: 5 } });
+  for (const u of LIMITED_USERS) {
+    await api("/users", { method: "POST", required: OPTS.cashier, body: { username: u.username, password: u.password, role: "sales", permissions: u.permissions, maxDiscountPct: 5 } });
+  }
 
   // The payroll sheet must offer «صرف الصافي» — otherwise the regression check below is meaningless.
   const sheet = await api(`/salaries/payroll-sheet?month=${month}`, { required: true });
@@ -1275,7 +1290,8 @@ async function login({ navigate = false, checkLanding = true } = {}) {
   await waitFor(() => page.eval("!!localStorage.getItem('token') && !!document.querySelector('main')"), 30000, "the app to open after login");
   await sleep(300);
   const landed = await page.eval("location.hash");
-  if (checkLanding && landed !== "#/sales") fail("login", `${currentUser.username} landed on ${landed} after login, expected #/sales (getFirstPermittedRoute)`);
+  const expected = `#/${currentUser.landing ?? "sales"}`;
+  if (checkLanding && landed !== expected) fail("login", `${currentUser.username} landed on ${landed} after login, expected ${expected} (getFirstPermittedRoute)`);
   if (await page.eval("!!document.querySelector('[role=dialog]')")) {
     const t = await page.eval("document.querySelector('[role=dialog]').innerText.slice(0,120)");
     fail("login", `a dialog is open right after login: ${t}`);
@@ -1518,13 +1534,13 @@ function routePermissionsFromApp() {
   return map;
 }
 
-/** Log in as the seeded cashier: permitted screens must open, the rest must bounce back to the POS. */
-async function cashierPass(all, selected, deadline) {
+/** Log in as a limited account: permitted screens must open, the rest must bounce back. */
+async function limitedUserPass(user, all, selected, deadline) {
   const perms = routePermissionsFromApp();
-  const allowed = (r) => (perms[r] || []).some((p) => CASHIER.permissions.includes(p));
-  log(`\n  cashier pass — ${CASHIER.username} (${CASHIER.permissions.join(", ")})`);
+  const allowed = (r) => (perms[r] || []).some((p) => user.permissions.includes(p) || user.permissions.includes(`${p}_view`));
+  log(`\n  ${user.role} pass — ${user.username} (${user.permissions.join(", ")})`);
   R = null;
-  currentRoute = "(cashier)";
+  currentRoute = `(${user.role})`;
   // The admin pass covered the open shift (cash move / close-shift dialogs). Close that shift
   // through the API (throwaway DB, never via the UI) so the cashier gets «افتتاح الوردية».
   const auth = { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" };
@@ -1537,7 +1553,7 @@ async function cashierPass(all, selected, deadline) {
     }).catch(() => null);
     if (!r?.ok) warn("setup", `could not close the seeded shift through the API (HTTP ${r?.status})`);
   }
-  currentUser = { username: CASHIER.username, password: CASHIER.password };
+  currentUser = user;
   // Switch user without pressing «تسجيل الخروج»: drop the token and reload on the login screen.
   await page.eval("localStorage.removeItem('token'); location.hash = '#/login'");
   await page.send("Page.reload", {});
@@ -1545,32 +1561,32 @@ async function cashierPass(all, selected, deadline) {
   let checked = 0;
   for (const route of all) {
     if (serverDown) return;
-    currentRoute = `#/${route} (cashier)`;
-    setAction(`cashier opens #/${route}`);
+    currentRoute = `#/${route} (${user.role})`;
+    setAction(`${user.role} opens #/${route}`);
     await page.eval(`location.hash = ${JSON.stringify(`#/${route}`)}`);
     await waitReady(20000).catch(() => "");
     await settle({ min: 400, quiet: 300, max: 6000 });
     const crash = await page.lib("crash");
     if (crash) {
-      fail("error-boundary", `cashier opening #/${route}: ${crash}`, { screenshot: await snap(`crash-cashier-${route}`) });
+      fail("error-boundary", `${user.role} opening #/${route}: ${crash}`, { screenshot: await snap(`crash-${user.role}-${route}`) });
       await recover("error boundary");
       continue;
     }
     const hash = await page.eval("location.hash");
     if (hash.startsWith("#/login")) {
-      fail("logged-out", `cashier was logged out when opening #/${route}`);
+      fail("logged-out", `${user.role} was logged out when opening #/${route}`);
       await login({ checkLanding: false });
-    } else if (allowed(route) && hash !== `#/${route}`) fail("role-routing", `cashier was sent from permitted #/${route} to ${hash}`);
-    else if (!allowed(route) && hash === `#/${route}`) fail("role-routing", `cashier can open #/${route} without the ${JSON.stringify(perms[route])} permission`);
+    } else if (allowed(route) && hash !== `#/${route}`) fail("role-routing", `${user.role} was sent from permitted #/${route} to ${hash}`);
+    else if (!allowed(route) && hash === `#/${route}`) fail("role-routing", `${user.role} can open #/${route} without the ${JSON.stringify(perms[route])} permission`);
     checked++;
   }
-  log(`  role-aware routing checked on ${checked} routes (${all.filter(allowed).length} permitted for the cashier)`);
+  log(`  role-aware routing checked on ${checked} routes (${all.filter(allowed).length} permitted for the ${user.role})`);
   for (const route of selected.filter(allowed)) {
     if (Date.now() > deadline || serverDown) break;
     try {
-      await crawlRoute(route, deadline, "cashier");
+      await crawlRoute(route, deadline, user.role);
     } catch (e) {
-      fail("crawler", `crawling #/${route} as cashier aborted: ${e.message}`);
+      fail("crawler", `crawling #/${route} as ${user.role} aborted: ${e.message}`);
       await recover("crawler error").catch(() => {});
     }
   }
@@ -1707,11 +1723,12 @@ async function main() {
       await recover("crawler error").catch(() => {});
     }
   }
-  if (OPTS.cashier && Date.now() < deadline && !serverDown) {
+  for (const user of OPTS.cashier ? LIMITED_USERS : []) {
+    if (Date.now() >= deadline || serverDown) break;
     try {
-      await cashierPass(all, routes, deadline);
+      await limitedUserPass(user, all, routes, deadline);
     } catch (e) {
-      fail("crawler", `cashier pass aborted: ${e.message}`);
+      fail("crawler", `${user.role} pass aborted: ${e.message}`);
     }
   }
   currentRoute = "(end)";

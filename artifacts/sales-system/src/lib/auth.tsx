@@ -94,3 +94,24 @@ export function useHasPermission(permission?: string | string[]): boolean {
   }
   return userPerms.includes(permission);
 }
+
+/** Whether a section's screens may be opened: the permission itself or its view-only form. */
+export function useCanOpen(permission?: string | string[]): boolean {
+  const ids = permission === undefined ? [] : Array.isArray(permission) ? permission : [permission];
+  return useHasPermission(ids.length ? ids.flatMap((p) => [p, `${p}_view`]) : undefined);
+}
+
+/** Same rule as canSeeCosts on the server, which removes these figures from its responses. */
+export function useCanSeeCosts(): boolean {
+  return useHasPermission(["can_view_costs", "purchases", "purchases_view"]);
+}
+
+/** Same permissions as POST /settings/exchange-rate. */
+export function useCanChangeRate(): boolean {
+  return useHasPermission(["settings", "can_change_dollar_rate", "can_change_price"]);
+}
+
+/** Shows an action only to users who hold the section in full, not to view-only users. */
+export function EditOnly({ section, children }: { section: string | string[]; children: React.ReactNode }) {
+  return useHasPermission(section) ? <>{children}</> : null;
+}

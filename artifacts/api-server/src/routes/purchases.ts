@@ -24,14 +24,14 @@ import {
   applyWarehouseStockDelta,
   getWarehouseStockMap,
 } from "../lib/warehouseStock.js";
-import { requireAuth, requirePermission } from "../middlewares/auth.js";
+import { requireAuth, requireCostAccess, requirePermission } from "../middlewares/auth.js";
 import { CreatePurchaseBody } from "@workspace/api-zod";
 
 import { safeIsoString } from "./suppliers.js";
 
 const router = Router();
 
-router.get("/purchases", requireAuth, async (req, res) => {
+router.get("/purchases", requireAuth, requireCostAccess, async (req, res) => {
   try {
     const purchases = await db
       .select({
@@ -443,7 +443,7 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
   }
 });
 
-router.get("/purchases/:id", requireAuth, async (req, res) => {
+router.get("/purchases/:id", requireAuth, requireCostAccess, async (req, res) => {
   const id = parseInt(req.params.id as string);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });

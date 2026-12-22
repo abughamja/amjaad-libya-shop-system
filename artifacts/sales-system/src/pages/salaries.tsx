@@ -70,6 +70,7 @@ import { openWhatsApp } from "@/lib/whatsapp";
 import { PrintablePayslipDialog, type PayslipData } from "@/components/printable-payslip-dialog";
 import { SalaryRulesDialog } from "@/components/salary-rules-dialog";
 import { SlidersHorizontal } from "lucide-react";
+import { EditOnly } from "@/lib/auth";
 
 async function apiFetch<T = unknown>(path: string, opts?: RequestInit): Promise<T> {
   const token = localStorage.getItem("token");
@@ -1093,40 +1094,48 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
             />
           </div>
 
-          <Button
-            onClick={() => setAdvModal({ open: true })}
-            className="bg-amber-600 hover:bg-amber-700 text-white font-bold gap-1.5 h-9"
-          >
-            <Coins className="h-4 w-4" />
-            صرف سلفة نقدية 💸
-          </Button>
+          <EditOnly section="salaries">
+            <Button
+              onClick={() => setAdvModal({ open: true })}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-bold gap-1.5 h-9"
+            >
+              <Coins className="h-4 w-4" />
+              صرف سلفة نقدية 💸
+            </Button>
+          </EditOnly>
 
-          <Button
-            onClick={() => setDedModal(true)}
-            variant="outline"
-            className="border-red-200 text-red-600 hover:bg-red-500/10 font-bold gap-1.5 h-9"
-          >
-            <TrendingDown className="h-4 w-4" />
-            خصم / مكافأة
-          </Button>
+          <EditOnly section="salaries">
+            <Button
+              onClick={() => setDedModal(true)}
+              variant="outline"
+              className="border-red-200 text-red-600 hover:bg-red-500/10 font-bold gap-1.5 h-9"
+            >
+              <TrendingDown className="h-4 w-4" />
+              خصم / مكافأة
+            </Button>
+          </EditOnly>
 
-          <Button
-            onClick={() => setRulesModal(true)}
-            variant="outline"
-            className="border-primary/40 text-primary hover:bg-primary/10 font-bold gap-1.5 h-9"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            قواعد البدلات والاستقطاعات
-          </Button>
+          <EditOnly section="salaries">
+            <Button
+              onClick={() => setRulesModal(true)}
+              variant="outline"
+              className="border-primary/40 text-primary hover:bg-primary/10 font-bold gap-1.5 h-9"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              قواعد البدلات والاستقطاعات
+            </Button>
+          </EditOnly>
 
-          <Button
-            onClick={() => setEmpModal({ open: true, emp: null })}
-            variant="outline"
-            className="gap-1.5 h-9 font-bold"
-          >
-            <Plus className="h-4 w-4" />
-            إضافة موظف
-          </Button>
+          <EditOnly section="salaries">
+            <Button
+              onClick={() => setEmpModal({ open: true, emp: null })}
+              variant="outline"
+              className="gap-1.5 h-9 font-bold"
+            >
+              <Plus className="h-4 w-4" />
+              إضافة موظف
+            </Button>
+          </EditOnly>
         </div>
       </div>
 
@@ -1338,14 +1347,16 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
                       <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           {!row.isPaid ? (
-                            <Button
-                              size="sm"
-                              onClick={() => setPayModal({ open: true, item: row })}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-7 text-xs gap-1 px-3 shadow-xs"
-                            >
-                              <Wallet className="h-3.5 w-3.5" />
-                              صرف الصافي
-                            </Button>
+                            <EditOnly section="salaries">
+                              <Button
+                                size="sm"
+                                onClick={() => setPayModal({ open: true, item: row })}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-7 text-xs gap-1 px-3 shadow-xs"
+                              >
+                                <Wallet className="h-3.5 w-3.5" />
+                                صرف الصافي
+                              </Button>
+                            </EditOnly>
                           ) : (
                             <>
                               {row.paymentId && (
@@ -1411,23 +1422,27 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => setAdvModal({ open: true })}
-                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs gap-1.5 h-8"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  صرف سلفة نقدية
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setDedModal(true)}
-                  className="text-xs font-bold gap-1.5 h-8"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  تسجيل خصم / مكافأة
-                </Button>
+                <EditOnly section="salaries">
+                  <Button
+                    size="sm"
+                    onClick={() => setAdvModal({ open: true })}
+                    className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs gap-1.5 h-8"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    صرف سلفة نقدية
+                  </Button>
+                </EditOnly>
+                <EditOnly section="salaries">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setDedModal(true)}
+                    className="text-xs font-bold gap-1.5 h-8"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    تسجيل خصم / مكافأة
+                  </Button>
+                </EditOnly>
               </div>
             </div>
 
@@ -1491,15 +1506,17 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
                       <TableCell className="text-muted-foreground max-w-xs truncate">{adv.notes || "—"}</TableCell>
                       <TableCell className="text-center">
                         {adv.status === "pending" && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setCancelAdvId(adv.id)}
-                            className="h-7 w-7 p-0 text-red-500 hover:bg-red-50"
-                            title="إلغاء السلفة واسترجاع الرصيد"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          </Button>
+                          <EditOnly section="salaries">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setCancelAdvId(adv.id)}
+                              className="h-7 w-7 p-0 text-red-500 hover:bg-red-50"
+                              title="إلغاء السلفة واسترجاع الرصيد"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </Button>
+                          </EditOnly>
                         )}
                       </TableCell>
                     </TableRow>
@@ -1555,24 +1572,28 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
                         <FileText className="h-3.5 w-3.5 text-primary" />
                         كشف الحساب
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setEmpModal({ open: true, emp })}
-                        className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-50"
-                        title="تعديل"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setDeleteEmpTarget({ id: emp.id, name: emp.name })}
-                        className="h-8 w-8 p-0 text-red-600 hover:bg-red-50"
-                        title="حذف"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                      <EditOnly section="salaries">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEmpModal({ open: true, emp })}
+                          className="h-8 w-8 p-0 text-blue-600 hover:bg-blue-50"
+                          title="تعديل"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </EditOnly>
+                      <EditOnly section="salaries">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setDeleteEmpTarget({ id: emp.id, name: emp.name })}
+                          className="h-8 w-8 p-0 text-red-600 hover:bg-red-50"
+                          title="حذف"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </EditOnly>
                     </div>
                   </CardContent>
                 </Card>

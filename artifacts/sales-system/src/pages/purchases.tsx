@@ -60,7 +60,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
-import { useIsAdmin } from "@/lib/auth";
+import { EditOnly, useIsAdmin } from "@/lib/auth";
 import { WarehouseBadge } from "@/components/warehouse-badge";
 import {
   getProductWarehouseStock,
@@ -331,25 +331,29 @@ function PurchaseDetail({
         </div>
 
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 text-primary border-primary/40 hover:bg-primary/5 font-bold"
-            onClick={() => setIsLandedCostOpen(true)}
-          >
-            <Calculator className="h-4 w-4" />
-            شحن وجمارك (Landed Costs)
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 text-amber-700 hover:text-amber-800"
-            onClick={() => setIsReturnOpen(true)}
-            disabled={!purchase.items?.some((i: any) => returnable(i) > 0)}
-          >
-            <Undo2 className="h-4 w-4" />
-            إرجاع للمورد
-          </Button>
+          <EditOnly section="purchases">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 text-primary border-primary/40 hover:bg-primary/5 font-bold"
+              onClick={() => setIsLandedCostOpen(true)}
+            >
+              <Calculator className="h-4 w-4" />
+              شحن وجمارك (Landed Costs)
+            </Button>
+          </EditOnly>
+          <EditOnly section="purchases">
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 text-amber-700 hover:text-amber-800"
+              onClick={() => setIsReturnOpen(true)}
+              disabled={!purchase.items?.some((i: any) => returnable(i) > 0)}
+            >
+              <Undo2 className="h-4 w-4" />
+              إرجاع للمورد
+            </Button>
+          </EditOnly>
           {isAdmin && (
             <Button variant="outline" size="sm" className="gap-1.5 text-red-600 hover:text-red-700" onClick={() => setIsDeleteDialogOpen(true)}>
               <Trash2 className="h-4 w-4" />
@@ -806,10 +810,12 @@ export default function Purchases() {
             </span>
           </div>
 
-          <Button className="gap-2 font-bold" onClick={() => setIsAddOpen(true)}>
-            <Plus className="h-4 w-4" />
-            فاتورة مشتريات جديدة
-          </Button>
+          <EditOnly section="purchases">
+            <Button className="gap-2 font-bold" onClick={() => setIsAddOpen(true)}>
+              <Plus className="h-4 w-4" />
+              فاتورة مشتريات جديدة
+            </Button>
+          </EditOnly>
         </div>
       </div>
 
