@@ -89,7 +89,7 @@ const supplierSchema = z.object({
 });
 
 const paymentSchema = z.object({
-  amountLyd: z.coerce.number().min(0.01, "أدخل مبلغ السداد"),
+  amountLyd: z.coerce.number<number>().min(0.01, "أدخل مبلغ السداد"),
   paymentMethod: z.string().min(1, "اختر طريقة الدفع"),
   description: z.string().optional(),
 });
@@ -385,7 +385,7 @@ function SupplierDetail({
                   const pRate = Number(p.exchangeRate || 7.0);
                   return (
                     <React.Fragment key={p.id}>
-                      <TableRow className="hover:bg-muted/50 cursor-pointer">
+                      <TableRow className="hover:bg-muted/50">
                         <TableCell className="font-bold text-primary">
                           #{p.id}
                         </TableCell>
@@ -685,6 +685,12 @@ export default function Suppliers() {
             queryKey: getListSuppliersQueryKey(),
           });
         },
+        onError: (err: any) =>
+          toast({
+            variant: "destructive",
+            title: "خطأ",
+            description: err?.data?.error ?? "تعذر إضافة المورد",
+          }),
       },
     );
   };

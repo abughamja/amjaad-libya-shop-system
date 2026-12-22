@@ -122,9 +122,9 @@ import { NumericInput, normalizeNumerals } from "@/components/numeric-input";
 import { MultiPackagingDialog } from "@/components/multi-packaging-dialog";
 
 const invoiceSchema = z.object({
-  customerId: z.coerce.number().min(1, "اختر العميل"),
+  customerId: z.coerce.number<number>().min(1, "اختر العميل"),
   paymentMethod: z.string().min(1, "اختر طريقة الدفع"),
-  paidLyd: z.coerce.number().min(0),
+  paidLyd: z.coerce.number<number>().min(0),
   dueDate: z.string().optional(),
 });
 
@@ -146,7 +146,7 @@ type ParkedSale = {
   label: string;
   customerId: number | null;
   customerName: string | null;
-  cart: { productId: number; quantity: number; unitPriceLyd: number }[];
+  cart: ({ productId: number } & Pick<CartItem, "quantity" | "unitPriceLyd" | "packagingId" | "packageName" | "containedUnits">)[];
   totalLyd: number;
 };
 
@@ -614,6 +614,9 @@ export default function Sales() {
     },
   });
   const createMutation = useCreateInvoice();
+  // Set while this cart is being issued or parked. A ref, because a second F9 can arrive before React
+  // re-renders with isPending and would sell the same cart twice.
+  const cartBusyRef = useRef(false);
   const deleteMutation = useDeleteInvoice();
   const isAdmin = useIsAdmin();
   const { user } = useAuth();
@@ -930,7 +933,7 @@ export default function Sales() {
 
       // 4. Multi-packaging barcode check (PRIORITIZED BEFORE SUBSTRING MATCH!)
       try {
-        const res: any = await apiFetch(`/packagings/by-barcode/${encodeURIComponent(q)}`).catch(() => null);
+        const res: any = await apiFetch(`/api/packagings/by-barcode/${encodeURIComponent(q)}`).catch(() => null);
         if (res?.packaging && res?.product) {
           const enrichedProduct =
             products.find((p) => p.id === res.product.id) ?? res.product;
@@ -1161,6 +1164,8 @@ export default function Sales() {
     isProformaSubmit: boolean,
     overrideCreditLimit: boolean,
   ) => {
+    if (cartBusyRef.current) return;
+    cartBusyRef.current = true;
     createMutation.mutate(
       {
         data: {
@@ -1188,6 +1193,9 @@ export default function Sales() {
         } as any,
       },
       {
+        onSettled: () => {
+          cartBusyRef.current = false;
+        },
         onSuccess: (inv: any) => {
           toast({
             title: isProformaSubmit ? "تم إصدار عرض السعر" : "تم إصدار الفاتورة بنجاح",
@@ -1239,6 +1247,8 @@ export default function Sales() {
       toast({ variant: "destructive", title: "السلة فارغة" });
       return;
     }
+    if (cartBusyRef.current) return;
+    cartBusyRef.current = true;
     const customerId = Number(form.getValues("customerId")) || null;
     const customerName = customers?.find((c) => c.id === customerId)?.name;
     try {
@@ -1247,7 +1257,14 @@ export default function Sales() {
         body: JSON.stringify({
           label: customerName ?? `بيع معلق ${new Date().toLocaleTimeString("ar-LY", { hour: "2-digit", minute: "2-digit" })}`,
           customerId,
-          cart: cart.map((i) => ({ productId: i.product.id, quantity: i.quantity, unitPriceLyd: i.unitPriceLyd })),
+          cart: cart.map((i) => ({
+            productId: i.product.id,
+            quantity: i.quantity,
+            unitPriceLyd: i.unitPriceLyd,
+            packagingId: i.packagingId,
+            packageName: i.packageName,
+            containedUnits: i.containedUnits,
+          })),
         }),
       });
       setCart([]);
@@ -1259,6 +1276,8 @@ export default function Sales() {
       setTimeout(() => searchRef.current?.focus(), 50);
     } catch (err: any) {
       toast({ variant: "destructive", title: "خطأ", description: err?.data?.error ?? "تعذر تعليق البيع" });
+    } finally {
+      cartBusyRef.current = false;
     }
   };
 
@@ -1276,7 +1295,10 @@ export default function Sales() {
         product,
         quantity: line.quantity,
         unitPriceLyd: line.unitPriceLyd,
-        manualPrice: Math.abs(line.unitPriceLyd - list) > 0.005,
+        // A package keeps its own price; the piece price list does not apply to it
+        ...(line.packagingId
+          ? { packagingId: line.packagingId, packageName: line.packageName, containedUnits: line.containedUnits }
+          : { manualPrice: Math.abs(line.unitPriceLyd - list) > 0.005 }),
       });
     }
     setCart(restored);
@@ -1409,6 +1431,8 @@ export default function Sales() {
       const fn = shortcutsRef.current[e.key];
       if (fn) {
         e.preventDefault();
+        // With a dialog open the cashier is not looking at the cart: never sell, park or pay it from behind
+        if (["F4", "F8", "F9"].includes(e.key) && document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
         fn();
       } else if (e.key === "Escape" && document.activeElement === searchRef.current) {
         setProductSearch("");
@@ -2986,8 +3010,10 @@ export default function Sales() {
             {/* Invoice Form */}
             <div className="p-3 border-t shrink-0">
               <Form {...form}>
+                {/* Without this, Enter in the paid box submits the form natively: the page reloads and the cart is lost */}
                 <form
                   className="space-y-2"
+                  onSubmit={(e) => e.preventDefault()}
                 >
 
                   <div className="grid grid-cols-2 gap-2">

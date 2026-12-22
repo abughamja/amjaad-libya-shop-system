@@ -74,15 +74,15 @@ async function apiFetch<T = unknown>(
 
 const expenseSchema = z.object({
   description: z.string().min(1, "البيان مطلوب"),
-  amount: z.coerce.number().min(0.01, "القيمة مطلوبة"),
-  currency: z.enum(["LYD", "USD"]).default("LYD"),
+  amount: z.coerce.number<number>().min(0.01, "القيمة مطلوبة"),
+  currency: z.enum(["LYD", "USD"]),
   category: z.string().min(1, "التصنيف مطلوب"),
 });
 
 const transactionSchema = z.object({
   type: z.string().min(1, "النوع مطلوب"),
-  amount: z.coerce.number().min(0.01, "القيمة مطلوبة"),
-  currency: z.enum(["LYD", "USD"]).default("LYD"),
+  amount: z.coerce.number<number>().min(0.01, "القيمة مطلوبة"),
+  currency: z.enum(["LYD", "USD"]),
   description: z.string().optional(),
 });
 
@@ -229,6 +229,7 @@ export default function Finance() {
   const {
     data: dailyReport,
     isLoading: reportLoading,
+    isFetching: reportFetching,
     refetch: refetchReport,
   } = useQuery<any>({
     queryKey: ["daily-report", queryDate],
@@ -291,6 +292,12 @@ export default function Finance() {
           queryClient.invalidateQueries({ queryKey: ["daily-report"] });
           queryClient.invalidateQueries({ queryKey: ["register-preview"] });
         },
+        onError: (err: any) =>
+          toast({
+            variant: "destructive",
+            title: "خطأ",
+            description: err?.data?.error ?? "تعذر إضافة المصروف",
+          }),
       },
     );
   };
@@ -308,11 +315,16 @@ export default function Finance() {
           queryClient.invalidateQueries({ queryKey: ["daily-report"] });
           queryClient.invalidateQueries({ queryKey: ["register-preview"] });
         },
+        onError: (err: any) =>
+          toast({
+            variant: "destructive",
+            title: "خطأ",
+            description: err?.data?.error ?? "تعذر إضافة الحركة",
+          }),
       },
     );
   };
 
-  const handleApplyDate = () => setQueryDate(closureDate);
   const handlePrint = () => window.print();
 
   const saveRegisterClosure = async () => {
@@ -625,8 +637,8 @@ export default function Finance() {
                   className="h-9 w-full sm:w-44 text-sm font-medium"
                 />
               </div>
-              <Button onClick={handleApplyDate} className="h-9 gap-2">
-                <RefreshCw className="h-3.5 w-3.5" />
+              <Button onClick={() => void refetchReport()} className="h-9 gap-2">
+                <RefreshCw className={`h-3.5 w-3.5 ${reportFetching ? "animate-spin" : ""}`} />
                 تحديث التقرير
               </Button>
               {dailyReport && (

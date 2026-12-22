@@ -26,12 +26,16 @@
  *   6. Logs in again as the seeded cashier, then as a view-only account without cost access:
  *      permitted routes must open, the others must bounce back, and their screens are crawled the
  *      same way. For the view-only account a single 403 is a failure.
- *   7. Exits 1 on: the error-boundary screen, an uncaught exception, console.error (minus the
+ *   7. Replays bugs that crawling cannot see (REGRESSIONS): saving an empty form must say what is
+ *      missing, a refused save must show the server's reason, Enter in the paid box must not
+ *      reload the till, F9 twice must issue one invoice, a carton barcode must reach the cart, ...
+ *      These do press buttons inside dialogs, on the throwaway database.
+ *   8. Exits 1 on: the error-boundary screen, an uncaught exception, console.error (minus the
  *      short allowlist below), any /api response >= 500, a native alert/confirm/prompt, an
  *      unexpected logout, wrong role routing, any request aimed at the real shop server port,
  *      the LAN/tunnel being switched on, or a must-exercise control (e.g. «صرف الصافي») that
  *      was never opened.
- *   8. Stops every process it started (by PID) and deletes its temp folder, even on failure.
+ *   9. Stops every process it started (by PID) and deletes its temp folder, even on failure.
  *
  * Safety: the shop's real data is never touched. src/main.tsx hard-codes
  * http://127.0.0.1:38491 (the installed desktop app's API port). Before any page script runs,
@@ -44,6 +48,7 @@
  *   --routes=sales,salaries   only crawl these routes            (env UI_SMOKE_ROUTES)
  *   --artifacts=<dir>         keep failure screenshots, report.json and server logs in <dir>
  *   --screenshots             with --artifacts: also save a picture of every dialog opened
+ *   --regressions-only        skip the crawl, only replay the REGRESSIONS (about 1 minute)
  *   --no-cashier              skip the cashier and view-only passes
  *   --headed                  show the browser window
  *   --browser=<exe>           Chrome / Edge executable to use      (env UI_SMOKE_BROWSER)
@@ -81,6 +86,7 @@ const OPTS = {
   verbose: hasFlag("verbose") || process.env.UI_SMOKE_VERBOSE === "1",
   screenshots: hasFlag("screenshots") || process.env.UI_SMOKE_SCREENSHOTS === "1",
   cashier: !hasFlag("no-cashier") && process.env.UI_SMOKE_NO_CASHIER !== "1",
+  regressionsOnly: hasFlag("regressions-only"),
   maxMinutes: Number(optValue("max-minutes", "UI_SMOKE_MAX_MINUTES") || 30),
 };
 
@@ -690,6 +696,8 @@ let shotCount = 0;
 const inflight = new Map();
 let lastMainNavigation = 0;
 
+/** Set by a regression check: (method, path) => { delayMs } | { refuse: "message" } | null */
+let interceptApi = null;
 let selfCheck = false; // true while the sensors are being proven at start-up
 function fail(type, message, extra = {}) {
   const f = { type, message: String(message).slice(0, 1500), route: currentRoute, action: currentAction, at: elapsed(), ...extra };
@@ -877,6 +885,12 @@ function wirePageEvents() {
         await cdp.send("Fetch.fulfillRequest", { requestId, responseCode: 503, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: Buffer.from('{"error":"canary"}').toString("base64") }, sid);
         return;
       }
+      const forced = interceptApi?.(method, p);
+      if (forced?.refuse) {
+        await cdp.send("Fetch.fulfillRequest", { requestId, responseCode: 400, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: Buffer.from(JSON.stringify({ error: forced.refuse })).toString("base64") }, sid);
+        return;
+      }
+      if (forced?.delayMs) await sleep(forced.delayMs);
       const stub = STUBBED_ENDPOINTS.find(([re]) => re.test(p));
       if (stub || method === "DELETE") {
         warn(stub ? "side-effect-stubbed" : "delete-neutralised", `${method} ${p}${stub ? ` (${stub[1]})` : ""}`);
@@ -1521,6 +1535,223 @@ async function crawlRoute(route, deadline, role = "") {
   );
 }
 
+// ───────────────────────────── regression checks ─────────────────────────────
+const FN_KEY = (n) => ({ key: `F${n}`, code: `F${n}`, windowsVirtualKeyCode: 111 + n });
+const ENTER_KEY = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" };
+async function pressKey({ text, ...k }) {
+  await page.send("Input.dispatchKeyEvent", { type: "keyDown", ...k, ...(text ? { text } : {}) });
+  await page.send("Input.dispatchKeyEvent", { type: "keyUp", ...k });
+}
+/** Click the element a page expression returns; false when it is missing or disabled. */
+async function clickFound(expression) {
+  const pt = await page.eval(`(() => { const e = ${expression}; if (!e || e.disabled) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  if (!pt) return false;
+  await mouseClick(pt.x, pt.y);
+  await settle({ min: 300, quiet: 250, max: 5000 });
+  return true;
+}
+/** The last button (in the open dialog, if any) whose text matches. */
+const button = (re) => `[...(window.__smokeLib.topDialog() || document.querySelector('main')).querySelectorAll('button')].reverse().find((b) => ${re}.test(b.innerText.trim()) && window.__smokeLib.vis(b))`;
+const rowWith = (re) => `[...document.querySelectorAll('main tbody tr')].find((r) => ${re}.test(r.innerText))?.children[0]`;
+const PAID_BOX = "[...document.querySelectorAll('main form input')].find((e) => e.inputMode === 'decimal')";
+const shows = (text) => page.eval(`document.body.innerText.includes(${JSON.stringify(text)})`);
+const cartSize = () => page.eval("Number(([...document.querySelectorAll('main button')].map((b) => b.innerText).find((t) => t.includes('إصدار وطباعة')) || '').match(/\\((\\d+)\\)\\s*$/)?.[1] || 0)");
+async function testApi(p, body) {
+  const r = await fetch(`${API_BASE}/api${p}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${p} -> HTTP ${r.status}`);
+  return r.json();
+}
+/** Put one sugar in the cart and fill in the full payment. */
+async function startSale() {
+  if (!(await clickFound("[...document.querySelectorAll('main [class*=cursor-pointer]')].find((e) => /سكر/.test(e.innerText) && e.innerText.length < 200)"))) throw new Error("the sugar tile is missing");
+  await pressKey(FN_KEY(8));
+  await settle();
+  if ((await cartSize()) !== 1) throw new Error("the sale did not start");
+}
+
+/** Save with a required value missing: the form must say so instead of doing nothing. */
+const saysWhatIsMissing = (route, name, open, save, message) => ({
+  route,
+  name: `${name}: an empty save explains itself`,
+  run: async () => {
+    for (const step of open) if (!(await clickFound(step))) return `could not click ${step}`;
+    if (!(await clickFound(button(save)))) return `no enabled button matches ${save}`;
+    return (await shows(message)) ? null : `«${message}» was not shown`;
+  },
+});
+/** The server refuses the save: its reason must reach the user. */
+const showsRefusal = (route, name, open, fields, save) => ({
+  route,
+  name: `${name}: a refused save shows the server's reason`,
+  run: async () => {
+    const reason = "رفض تجريبي من الخادم";
+    for (const step of open) if (!(await clickFound(step))) return `could not click ${step}`;
+    for (const [i, value] of fields.entries()) {
+      await page.eval(`window.__smokeLib.topDialog().querySelectorAll('input')[${i}].focus()`);
+      await page.send("Input.insertText", { text: value });
+    }
+    interceptApi = (method) => (method === "POST" ? { refuse: reason } : null);
+    if (!(await clickFound(button(save)))) return `no enabled button matches ${save}`;
+    return (await shows(reason)) ? null : "nothing was shown";
+  },
+});
+
+/**
+ * Bugs found on 2026-12-23 that a crawl cannot see, because nothing crashes: the control just does
+ * nothing, or does too much. Each check returns null, or what went wrong.
+ */
+const REGRESSIONS = [
+  {
+    route: "sales",
+    name: "Enter in the paid box keeps the sale",
+    run: async () => {
+      await startSale();
+      const since = Date.now();
+      await page.eval(`${PAID_BOX}.focus()`);
+      await pressKey(ENTER_KEY);
+      await sleep(1200);
+      await waitReady(20000);
+      return lastMainNavigation > since ? "the page reloaded and the cart was lost" : (await cartSize()) === 1 ? null : "the cart changed";
+    },
+  },
+  {
+    route: "sales",
+    name: "F9 twice issues one invoice",
+    run: async () => {
+      await startSale();
+      const before = (await testApi("/invoices")).length;
+      interceptApi = (method, p) => (method === "POST" && p === "/api/invoices" ? { delayMs: 500 } : null);
+      await pressKey(FN_KEY(9));
+      await sleep(200);
+      await pressKey(FN_KEY(9));
+      await sleep(1500);
+      await settle();
+      const made = (await testApi("/invoices")).length - before;
+      return made === 1 ? null : `${made} invoices were issued`;
+    },
+  },
+  {
+    route: "sales",
+    name: "F9 does not sell behind an open dialog",
+    run: async () => {
+      await startSale();
+      const before = (await testApi("/invoices")).length;
+      await pressKey(FN_KEY(6));
+      await settle();
+      await pressKey(FN_KEY(9));
+      await sleep(800);
+      await settle();
+      return (await testApi("/invoices")).length === before ? null : "an invoice was issued while the parked-sales dialog was open";
+    },
+  },
+  {
+    route: "sales",
+    name: "a scanned carton sells as a carton, also after parking the sale",
+    run: async () => {
+      const barcode = "6291234567895";
+      const sugar = (await testApi("/products")).find((p) => /سكر/.test(p.name));
+      const carton = await testApi(`/products/${sugar.id}/packagings`, { packageName: "كرتون تجربة", containedUnits: 12, barcode, salePriceLyd: 72 });
+      await pressKey(FN_KEY(2));
+      await page.send("Input.insertText", { text: barcode });
+      await settle();
+      await pressKey(ENTER_KEY);
+      await settle({ min: 500, quiet: 300, max: 5000 });
+      if ((await cartSize()) !== 1 || !(await shows("كرتون تجربة"))) return "scanning the carton did not add it to the cart";
+      await pressKey(FN_KEY(4));
+      await settle({ min: 500, quiet: 300, max: 5000 });
+      const line = (await testApi("/parked-sales"))[0]?.cart[0];
+      if (line?.packagingId !== (carton.packaging ?? carton).id || line?.containedUnits !== 12) return `the parked sale lost the carton: ${JSON.stringify(line)}`;
+      await pressKey(FN_KEY(6));
+      await settle();
+      // the newest parked sale is the first one listed
+      if (!(await clickFound("[...window.__smokeLib.topDialog().querySelectorAll('button')].find((b) => /استرجاع/.test(b.innerText))"))) return "could not recall the parked sale";
+      if ((await cartSize()) !== 1 || !(await page.eval("document.querySelector('main').innerText.includes('كرتون تجربة')"))) return "the recalled sale lost the carton";
+      const stock = async () => (await testApi("/products")).find((p) => p.id === sugar.id).stock;
+      const before = await stock();
+      await pressKey(FN_KEY(8));
+      await settle();
+      await pressKey(FN_KEY(9));
+      await settle({ min: 800, quiet: 300, max: 5000 });
+      const sold = before - (await stock());
+      return sold === 12 ? null : `selling the recalled carton of 12 took ${sold} from the stock`;
+    },
+  },
+  {
+    route: "stocktaking",
+    name: "the bin on a stocktake asks before deleting",
+    run: async () => {
+      if (!(await clickFound("document.querySelector('main tbody tr [class*=lucide-trash]')?.closest('button')"))) return "no delete button in the list";
+      return (await shows("تأكيد حذف جلسة الجرد")) ? null : "nothing opened";
+    },
+  },
+  {
+    route: "finance",
+    name: "«تحديث التقرير» reloads the report",
+    run: async () => {
+      if (!(await clickFound("[...document.querySelectorAll('main [role=tab]')].find((t) => /قفل الخزينة/.test(t.innerText))"))) return "the closure tab is missing";
+      let asked = false;
+      interceptApi = (_method, p) => ((asked ||= p === "/api/finance/daily-report"), null);
+      return (await clickFound(button("/تحديث التقرير/"))) && asked ? null : "no request was sent";
+    },
+  },
+  {
+    route: "reports",
+    name: "«تطبيق» in the audit log reloads it",
+    run: async () => {
+      if (!(await clickFound("[...document.querySelectorAll('main [role=tab]')].find((t) => /سجل المراجعة/.test(t.innerText))"))) return "the audit tab is missing";
+      let asked = false;
+      interceptApi = (_method, p) => ((asked ||= p === "/api/audit-logs"), null);
+      return (await clickFound(button("/^تطبيق$/"))) && asked ? null : "no request was sent";
+    },
+  },
+  saysWhatIsMissing("customers", "new customer", [button("/عميل جديد/")], "/^حفظ/", "اسم العميل مطلوب"),
+  saysWhatIsMissing("customers", "customer payment", [rowWith("/ورشة السلام/"), button("/استلام دفعة/")], "/^(حفظ|تأكيد|تسجيل|استلام)/", "أدخل مبلغ الاستلام"),
+  saysWhatIsMissing("suppliers", "new supplier", [button("/مورد جديد/")], "/^حفظ/", "اسم المورد مطلوب"),
+  saysWhatIsMissing("suppliers", "supplier payment", [rowWith("/مخازن الفرسان/"), button("/سداد/")], "/^(حفظ|تأكيد|تسجيل|سداد)/", "أدخل مبلغ السداد"),
+  saysWhatIsMissing("inventory", "new product", [button("/منتج جديد/")], "/^حفظ/", "اسم المنتج مطلوب"),
+  saysWhatIsMissing("finance", "new expense", ["[...document.querySelectorAll('main [role=tab]')].find((t) => /المصروفات/.test(t.innerText))", button("/مصروف جديد/")], "/^حفظ/", "البيان مطلوب"),
+  saysWhatIsMissing("finance", "new cash movement", ["[...document.querySelectorAll('main [role=tab]')].find((t) => /حركة الخزينة/.test(t.innerText))", button("/حركة جديدة/")], "/^حفظ/", "القيمة مطلوبة"),
+  {
+    route: "purchases",
+    name: "a purchase without a supplier explains itself",
+    run: async () => {
+      if (!(await clickFound(button("/فاتورة مشتريات جديدة/")))) return "could not open the purchase dialog";
+      await page.eval("[...window.__smokeLib.topDialog().querySelectorAll('input')].find((i) => i.placeholder.includes('ابحث')).focus()");
+      await page.send("Input.insertText", { text: "أرز" });
+      await settle();
+      await clickFound("[...window.__smokeLib.topDialog().querySelectorAll('li')].find((l) => /أرز/.test(l.innerText))");
+      await clickFound("[...window.__smokeLib.topDialog().querySelectorAll('button')].find((b) => b.querySelector('.lucide-plus'))");
+      if (!(await clickFound(button("/^حفظ فاتورة/")))) return "the product was not added, so the save button stayed disabled";
+      return (await page.eval("window.__smokeLib.topDialog()?.querySelector('[role=alert]')?.innerText || ''")).includes("اختر المورد") ? null : "«اختر المورد» was not shown";
+    },
+  },
+  showsRefusal("customers", "new customer", [button("/عميل جديد/")], ["زبون مرفوض"], "/^حفظ/"),
+  showsRefusal("suppliers", "new supplier", [button("/مورد جديد/")], ["مورد مرفوض"], "/^حفظ/"),
+  showsRefusal("finance", "new expense", ["[...document.querySelectorAll('main [role=tab]')].find((t) => /المصروفات/.test(t.innerText))", button("/مصروف جديد/")], ["مصروف مرفوض", "5"], "/^حفظ/"),
+  showsRefusal("finance", "new cash movement", ["[...document.querySelectorAll('main [role=tab]')].find((t) => /حركة الخزينة/.test(t.innerText))", button("/حركة جديدة/")], ["5"], "/^حفظ/"),
+];
+
+async function runRegressions(routes) {
+  R = null;
+  for (const c of REGRESSIONS.filter((x) => routes.includes(x.route))) {
+    if (serverDown) return;
+    currentRoute = `#/${c.route}`;
+    setAction(`regression check: ${c.name}`);
+    let problem;
+    try {
+      await gotoRoute(c.route);
+      problem = await c.run();
+    } catch (e) {
+      problem = e.message;
+    }
+    interceptApi = null;
+    if (problem) fail("regression", `${c.name} — ${problem}`, { screenshot: await snap(`regression-${c.route}`) });
+    else log(`  ✓ ${c.name}`);
+    await page.lib("dismissOverlays");
+    await closeLayers(0).catch(() => {});
+  }
+}
+
 /** Permission(s) each route requires, read from the <ProtectedRoute permission=...> props in App.tsx. */
 function routePermissionsFromApp() {
   const src = fs.readFileSync(path.join(OPTS.frontend, "src/App.tsx"), "utf8");
@@ -1709,7 +1940,7 @@ async function main() {
   if (unknown.length) throw new Error(`unknown route(s): ${unknown.join(", ")} (known: ${all.join(", ")})`);
   log(`  routes (${routes.length}): ${routes.join(", ")}\n`);
   const deadline = Date.now() + OPTS.maxMinutes * 60_000;
-  for (const route of routes) {
+  for (const route of OPTS.regressionsOnly ? [] : routes) {
     if (serverDown) break; // already reported as server-died
 
     if (Date.now() > deadline) {
@@ -1723,7 +1954,9 @@ async function main() {
       await recover("crawler error").catch(() => {});
     }
   }
-  for (const user of OPTS.cashier ? LIMITED_USERS : []) {
+  log("\n  regression checks");
+  await runRegressions(routes);
+  for (const user of OPTS.cashier && !OPTS.regressionsOnly ? LIMITED_USERS : []) {
     if (Date.now() >= deadline || serverDown) break;
     try {
       await limitedUserPass(user, all, routes, deadline);

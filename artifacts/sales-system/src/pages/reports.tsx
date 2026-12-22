@@ -1654,7 +1654,7 @@ function AuditLogTab() {
     search: "",
   });
 
-  const { data, isLoading, refetch } = useQuery<any>({
+  const { data, isLoading, isFetching, refetch } = useQuery<any>({
     queryKey: ["audit-logs", applied],
     queryFn: () => {
       const p = new URLSearchParams({
@@ -1669,7 +1669,12 @@ function AuditLogTab() {
     staleTime: 0,
   });
 
-  const apply = () => setApplied({ from, to, action: actionFilter, search });
+  const apply = () => {
+    const next = { from, to, action: actionFilter, search };
+    // Same filters = same query key, which would not ask the server again
+    if (JSON.stringify(next) === JSON.stringify(applied)) void refetch();
+    else setApplied(next);
+  };
 
   return (
     <div className="space-y-5">
@@ -1699,7 +1704,7 @@ function AuditLogTab() {
           setTo(t);
         }}
         onRefresh={apply}
-        isRefreshing={isLoading}
+        isRefreshing={isFetching}
       >
         <div className="flex items-center gap-1.5">
           <span>نوع الإجراء:</span>

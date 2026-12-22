@@ -158,6 +158,10 @@ router.post("/parked-sales", requireAuth, requirePermission("sales"), async (req
       productId: Number(i.productId),
       quantity: Number(i.quantity),
       unitPriceLyd: Number(i.unitPriceLyd),
+      // A carton must come back as a carton, not as one piece at the carton price
+      ...(Number(i.packagingId) > 0 && Number(i.containedUnits) > 0
+        ? { packagingId: Number(i.packagingId), packageName: String(i.packageName ?? "").slice(0, 100), containedUnits: Number(i.containedUnits) }
+        : {}),
     }))
     .filter((i: any) => i.productId > 0 && i.quantity > 0 && Number.isFinite(i.unitPriceLyd));
   if (clean.length === 0) {

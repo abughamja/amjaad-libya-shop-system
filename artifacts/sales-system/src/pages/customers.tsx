@@ -90,11 +90,11 @@ const customerSchema = z.object({
   name: z.string().min(1, "اسم العميل مطلوب"),
   phone: z.string().optional(),
   address: z.string().optional(),
-  creditLimitLyd: z.coerce.number().min(0).optional(),
+  creditLimitLyd: z.coerce.number<number>().min(0).optional(),
 });
 
 const paymentSchema = z.object({
-  amountLyd: z.coerce.number().min(0.01, "أدخل مبلغ الاستلام"),
+  amountLyd: z.coerce.number<number>().min(0.01, "أدخل مبلغ الاستلام"),
   paymentMethod: z.string().min(1, "اختر طريقة الدفع"),
   description: z.string().optional(),
 });
@@ -1491,6 +1491,12 @@ export default function Customers() {
             queryKey: getListCustomersQueryKey(),
           });
         },
+        onError: (err: any) =>
+          toast({
+            variant: "destructive",
+            title: "خطأ",
+            description: err?.data?.error ?? "تعذر إضافة العميل",
+          }),
       },
     );
   };

@@ -1193,6 +1193,21 @@ export default function StocktakingPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <ConfirmDialog
+          open={deleteSessionTarget !== null}
+          onOpenChange={(open) => !open && setDeleteSessionTarget(null)}
+          title="تأكيد حذف جلسة الجرد"
+          description={`هل أنت متأكد من حذف جلسة الجرد "${deleteSessionTarget?.title}"؟ لا يمكن التراجع عن هذه العملية.`}
+          confirmText="حذف الجلسة"
+          variant="destructive"
+          onConfirm={() => {
+            if (deleteSessionTarget) {
+              deleteMutation.mutate(deleteSessionTarget.id);
+              setDeleteSessionTarget(null);
+            }
+          }}
+        />
       </div>
     );
   }
@@ -1913,21 +1928,6 @@ export default function StocktakingPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <ConfirmDialog
-        open={deleteSessionTarget !== null}
-        onOpenChange={(open) => !open && setDeleteSessionTarget(null)}
-        title="تأكيد حذف جلسة الجرد"
-        description={`هل أنت متأكد من حذف جلسة الجرد "${deleteSessionTarget?.title}"؟ لا يمكن التراجع عن هذه العملية.`}
-        confirmText="حذف الجلسة"
-        variant="destructive"
-        onConfirm={() => {
-          if (deleteSessionTarget) {
-            deleteMutation.mutate(deleteSessionTarget.id);
-            setDeleteSessionTarget(null);
-          }
-        }}
-      />
     </div>
   );
 }

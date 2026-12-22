@@ -90,9 +90,9 @@ async function apiFetch<T = unknown>(
 }
 
 const purchaseSchema = z.object({
-  supplierId: z.coerce.number().min(1, "اختر المورد"),
-  paidLyd: z.coerce.number().min(0, "المبلغ المدفوع (د.ل)"),
-  paidUsd: z.coerce.number().min(0, "المبلغ المدفوع ($)").optional(),
+  supplierId: z.coerce.number<number>().min(1, "اختر المورد"),
+  paidLyd: z.coerce.number<number>().min(0, "المبلغ المدفوع (د.ل)"),
+  paidUsd: z.coerce.number<number>().min(0, "المبلغ المدفوع ($)").optional(),
 });
 
 const fmt = (n?: number) => `${(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} د.ل`;
@@ -975,9 +975,9 @@ export default function Purchases() {
                 <label className="text-xs font-bold text-foreground block mb-1">المورد</label>
                 <Select
                   value={String(form.watch("supplierId") || "")}
-                  onValueChange={(val) => form.setValue("supplierId", Number(val))}
+                  onValueChange={(val) => form.setValue("supplierId", Number(val), { shouldValidate: true })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-invalid={!!form.formState.errors.supplierId}>
                     <SelectValue placeholder="اختر المورد..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -988,6 +988,9 @@ export default function Purchases() {
                     ))}
                   </SelectContent>
                 </Select>
+                {form.formState.errors.supplierId && (
+                  <p role="alert" className="text-xs text-destructive mt-1">{form.formState.errors.supplierId.message}</p>
+                )}
               </div>
 
               <div>
