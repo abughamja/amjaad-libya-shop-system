@@ -26,7 +26,7 @@ An Arabic (right-to-left), 100% offline point-of-sale and shop management system
 ## For shop staff
 
 ### Starting the app
-- Double-click **`Start Amjaad Sales System (Offline).bat`**, or launch `Amjaad Sales System-win32-x64\Amjaad Sales System.exe`.
+- Double-click the **Amjaad Sales System** shortcut on the desktop. To install or update, close the app and run `Amjaad-Sales-System-Setup-<version>.exe`; the data is kept.
 - First login on a new database: **`admin` / `admin123`**. The app then requires a new password before anything else works (any account still on `admin123` gets `must_change_password = 1` at startup and the API answers `403 PASSWORD_CHANGE_REQUIRED` until `POST /api/auth/change-password`).
 
 ### POS Keyboard Shortcuts
