@@ -62682,6 +62682,21 @@ var db = drizzle(sqliteClient, { schema: sqlite_schema_exports });
 // src/middlewares/auth.ts
 var import_jsonwebtoken = __toESM(require_jsonwebtoken(), 1);
 import crypto2 from "crypto";
+
+// src/lib/costVisibility.ts
+var COST_KEY = /cost|profit|margin|cogs|loss|working_?capital|netAfterExpenses|netVariance|(shortage|surplus)(Lyd|Usd)/i;
+function hideCosts(value) {
+  if (Array.isArray(value)) return value.map(hideCosts);
+  if (value === null || typeof value !== "object" || value instanceof Date) return value;
+  const out = {};
+  for (const [key, v] of Object.entries(value)) {
+    if (COST_KEY.test(key) && (v === null || typeof v !== "object") && key !== "costCurrency") continue;
+    out[key] = hideCosts(v);
+  }
+  return out;
+}
+
+// src/middlewares/auth.ts
 var PUBLIC_SECRETS = /* @__PURE__ */ new Set([
   "",
   "fallback_secret",
@@ -62750,7 +62765,7 @@ async function requireAuth(req, res, next) {
         return;
       }
       effectiveRole = device.role === "admin" ? user.role : "user";
-      effectivePermissions = device.role === "admin" ? parsePermissions(user.permissions) : parsePermissions(device.permissionsJson);
+      effectivePermissions = device.role !== "admin" && user.role === "admin" ? parsePermissions(device.permissionsJson) : parsePermissions(user.permissions);
       const clientIp = req.ip || "";
       void db.update(mobileDevicesTable).set({
         lastSeenAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -62778,6 +62793,10 @@ async function requireAuth(req, res, next) {
       tokenId: payload.tokenId,
       deviceName: payload.deviceName
     };
+    if (!canSeeCosts(req.user)) {
+      const sendJson = res.json.bind(res);
+      res.json = (body) => sendJson(hideCosts(body));
+    }
     next();
   } catch (err) {
     next(err);
@@ -62787,6 +62806,12 @@ function hasPermission(user, permission) {
   if (!user) return false;
   if (user.role === "admin") return true;
   return user.permissions.includes(permission);
+}
+function canView(user, permission) {
+  return hasPermission(user, permission) || hasPermission(user, `${permission}_view`);
+}
+function canSeeCosts(user) {
+  return hasPermission(user, "can_view_costs") || canView(user, "purchases");
 }
 function requireAdmin(req, res, next) {
   if (!req.user) {
@@ -62805,12 +62830,20 @@ function requirePermission(...permissions) {
       res.status(401).json({ error: "\u064A\u062C\u0628 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644" });
       return;
     }
-    if (permissions.some((p) => hasPermission(req.user, p))) {
+    const allows = req.method === "GET" ? canView : hasPermission;
+    if (permissions.some((p) => allows(req.user, p))) {
       next();
       return;
     }
     res.status(403).json({ error: "\u0644\u064A\u0633 \u0644\u062F\u064A\u0643 \u0635\u0644\u0627\u062D\u064A\u0629 \u0644\u0647\u0630\u0647 \u0627\u0644\u0639\u0645\u0644\u064A\u0629" });
   };
+}
+function requireCostAccess(req, res, next) {
+  if (!canSeeCosts(req.user)) {
+    res.status(403).json({ error: "\u0644\u064A\u0633 \u0644\u062F\u064A\u0643 \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0627\u0637\u0644\u0627\u0639 \u0639\u0644\u0649 \u0627\u0644\u062A\u0643\u0644\u0641\u0629 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062D", code: "COSTS_HIDDEN" });
+    return;
+  }
+  next();
 }
 
 // src/lib/rateLimit.ts
@@ -64434,8 +64467,9 @@ router5.put("/products/:id", requireAuth, requirePermission("inventory", "can_ed
         return;
       }
     }
-    const costLyd = toFiniteNumber(req.body.costLyd ?? req.body.cost_price, existing.costLyd);
-    const costUsd = toFiniteNumber(req.body.costUsd ?? req.body.cost_usd, existing.costUsd);
+    const costBody = canSeeCosts(req.user) ? req.body : {};
+    const costLyd = toFiniteNumber(costBody.costLyd ?? costBody.cost_price, existing.costLyd);
+    const costUsd = toFiniteNumber(costBody.costUsd ?? costBody.cost_usd, existing.costUsd);
     const sellPriceLyd = toFiniteNumber(req.body.sellPriceLyd ?? req.body.sell_price, existing.sellPriceLyd);
     const sellPriceUsd = toFiniteNumber(req.body.sellPriceUsd ?? req.body.sell_price_usd, existing.sellPriceUsd);
     const minSellPriceLyd = toFiniteNumber(req.body.minSellPriceLyd ?? req.body.min_sell_price, existing.minSellPriceLyd);
@@ -64443,7 +64477,7 @@ router5.put("/products/:id", requireAuth, requirePermission("inventory", "can_ed
     const stock = toFiniteNumber(req.body.stock ?? req.body.quantity, existing.stock);
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, existing.minStock);
     const unit = String(req.body.unit ?? existing.unit ?? "\u0642\u0637\u0639\u0629");
-    const costCurrency = String(req.body.costCurrency ?? existing.costCurrency ?? "LYD");
+    const costCurrency = String(costBody.costCurrency ?? existing.costCurrency ?? "LYD");
     const preferredSupplierId = req.body.preferredSupplierId !== void 0 ? req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null : existing.preferredSupplierId;
     const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, null) : existing.maxStock;
     const reorderMultiple = req.body.reorderMultiple !== void 0 ? toFiniteNumber(req.body.reorderMultiple, 1) : existing.reorderMultiple;
@@ -64689,8 +64723,9 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
     const defaultPieceCostLyd = piecesPerPackage > 0 ? parent.costLyd / piecesPerPackage : 0;
     const piecePriceLyd = Math.max(0, toFiniteNumber(req.body.piecePriceLyd, defaultPieceSellLyd));
     const piecePriceUsd = Math.max(0, toFiniteNumber(req.body.piecePriceUsd, usdRate > 0 ? piecePriceLyd / usdRate : 0));
-    const pieceCostLyd = Math.max(0, toFiniteNumber(req.body.pieceCostLyd, defaultPieceCostLyd));
-    const pieceCostUsd = Math.max(0, toFiniteNumber(req.body.pieceCostUsd, usdRate > 0 ? pieceCostLyd / usdRate : 0));
+    const costBody = canSeeCosts(req.user) ? req.body : {};
+    const pieceCostLyd = Math.max(0, toFiniteNumber(costBody.pieceCostLyd, defaultPieceCostLyd));
+    const pieceCostUsd = Math.max(0, toFiniteNumber(costBody.pieceCostUsd, usdRate > 0 ? pieceCostLyd / usdRate : 0));
     let [child] = await db.select().from(productsTable).where(eq(productsTable.parentProductId, parent.id));
     if (!child) {
       const childBarcode = await getUniqueBarcode(req.body.childBarcode);
@@ -66425,7 +66460,7 @@ var invoices_default = router7;
 // src/routes/purchases.ts
 var import_express8 = __toESM(require_express2(), 1);
 var router8 = (0, import_express8.Router)();
-router8.get("/purchases", requireAuth, async (req, res) => {
+router8.get("/purchases", requireAuth, requireCostAccess, async (req, res) => {
   try {
     const purchases = await db.select({
       id: purchasesTable.id,
@@ -66771,7 +66806,7 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
     res.status(500).json({ error: "Server error" });
   }
 });
-router8.get("/purchases/:id", requireAuth, async (req, res) => {
+router8.get("/purchases/:id", requireAuth, requireCostAccess, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -68068,6 +68103,7 @@ router9.get(
   "/finance/profit-report",
   requireAuth,
   requirePermission("finance", "reports"),
+  requireCostAccess,
   async (req, res) => {
     try {
       const from = req.query.from || new Date(Date.now() - 29 * 864e5).toLocaleDateString("en-CA");
@@ -69766,8 +69802,8 @@ function escalationError(actor, role, permissions, target) {
   if (role === "admin" || target?.role === "admin") {
     return "\u0625\u062F\u0627\u0631\u0629 \u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u0645\u0633\u0624\u0648\u0644\u064A\u0646 \u0645\u062A\u0627\u062D\u0629 \u0644\u0644\u0645\u0633\u0624\u0648\u0644 \u0641\u0642\u0637";
   }
-  const own2 = new Set(actor?.permissions ?? []);
-  if ((permissions ?? []).some((p) => !own2.has(p))) {
+  const holds = (p) => hasPermission(actor, p) || p.endsWith("_view") && hasPermission(actor, p.slice(0, -5));
+  if ((permissions ?? []).some((p) => !holds(p) && !(p === "can_view_costs" && canSeeCosts(actor)))) {
     return "\u0644\u0627 \u064A\u0645\u0643\u0646\u0643 \u0645\u0646\u062D \u0635\u0644\u0627\u062D\u064A\u0627\u062A \u0644\u0627 \u062A\u0645\u0644\u0643\u0647\u0627";
   }
   return null;
@@ -72187,7 +72223,8 @@ router13.get("/audit-logs", requireAuth, requirePermission("reports"), async (re
         entityType: r.entityType,
         entityId: r.entityId,
         description: r.description,
-        metadata: r.metadata ?? null
+        // Stored as JSON text, so hideCosts cannot see the amounts inside it
+        metadata: canSeeCosts(req.user) ? r.metadata ?? null : null
       }))
     });
   } catch (err) {
@@ -72633,7 +72670,7 @@ async function insertRows(tableName, rows) {
     }
   }
 }
-router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_backups"), async (req, res) => {
+router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_backups"), requireCostAccess, async (req, res) => {
   try {
     const [
       customers,
@@ -73481,7 +73518,7 @@ router16.put("/requisitions/items/:id", requireAuth, requirePermission("requisit
   }
   const { name, quantity, unit, notes, productId, supplierId, estimatedCostLyd } = req.body ?? {};
   const qty = quantity !== void 0 ? Number(quantity) : void 0;
-  const cost = estimatedCostLyd !== void 0 ? Number(estimatedCostLyd) : void 0;
+  const cost = estimatedCostLyd !== void 0 && canSeeCosts(req.user) ? Number(estimatedCostLyd) : void 0;
   const prodId = productId !== void 0 ? optionalId(productId) : void 0;
   const supId = supplierId !== void 0 ? optionalId(supplierId) : void 0;
   if (name !== void 0 && (typeof name !== "string" || !name.trim()) || !isText(notes) || !isText(unit) || qty !== void 0 && (!Number.isFinite(qty) || qty <= 0) || cost !== void 0 && (!Number.isFinite(cost) || cost < 0) || prodId === null || supId === null) {
@@ -75094,7 +75131,7 @@ router20.get("/reports/dead-stock", requireAuth, requirePermission("inventory", 
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/profit-by-item", requireAuth, requirePermission("finance", "reports"), async (req, res) => {
+router20.get("/reports/profit-by-item", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
   try {
     const to = dateParam(req.query.to, today());
     const from = dateParam(req.query.from, daysAgo(29));
@@ -75361,7 +75398,7 @@ async function buildPeriodSummary(from, to) {
     topProducts: top.map((t) => ({ name: t.name ?? "\u0645\u0646\u062A\u062C \u0645\u062D\u0630\u0648\u0641", quantity: round22(num(t.qty)), revenueLyd: round22(num(t.revenue)) }))
   };
 }
-async function buildDailySummary(date5) {
+async function buildDailySummary(date5, { withProfit = true } = {}) {
   const { from: _from, to: _to, ...totals } = await buildPeriodSummary(date5, date5);
   const summary = { date: date5, ...totals };
   const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -75370,7 +75407,7 @@ async function buildDailySummary(date5) {
     `\u{1F9FE} \u0639\u062F\u062F \u0627\u0644\u0641\u0648\u0627\u062A\u064A\u0631: ${summary.invoiceCount}`,
     `\u{1F4B0} \u0635\u0627\u0641\u064A \u0627\u0644\u0645\u0628\u064A\u0639\u0627\u062A: ${fmt(summary.netSalesLyd)} \u062F.\u0644 ($${fmt(summary.netSalesUsd)})`,
     summary.returnsLyd > 0 ? `\u21A9\uFE0F \u0627\u0644\u0645\u0631\u062A\u062C\u0639\u0627\u062A: ${fmt(summary.returnsLyd)} \u062F.\u0644` : null,
-    `\u{1F4C8} \u0645\u062C\u0645\u0644 \u0627\u0644\u0631\u0628\u062D: ${fmt(summary.grossProfitLyd)} \u062F.\u0644`,
+    withProfit ? `\u{1F4C8} \u0645\u062C\u0645\u0644 \u0627\u0644\u0631\u0628\u062D: ${fmt(summary.grossProfitLyd)} \u062F.\u0644` : null,
     summary.discountLyd > 0 ? `\u{1F3F7}\uFE0F \u0627\u0644\u062E\u0635\u0648\u0645\u0627\u062A: ${fmt(summary.discountLyd)} \u062F.\u0644` : null,
     `\u{1F4B5} \u0627\u0644\u0645\u0642\u0628\u0648\u0636\u0627\u062A: ${fmt(summary.collectedLyd)} \u062F.\u0644`,
     `\u{1F4DD} \u0645\u0628\u064A\u0639\u0627\u062A \u0622\u062C\u0644\u0629 \u062C\u062F\u064A\u062F\u0629: ${fmt(summary.newCreditLyd)} \u062F.\u0644`,
@@ -75385,7 +75422,7 @@ async function buildDailySummary(date5) {
 router20.get("/reports/daily-summary", requireAuth, requirePermission("dashboard", "reports", "finance"), async (req, res) => {
   try {
     const date5 = dateParam(req.query.date, today());
-    const summary = await buildDailySummary(date5);
+    const summary = await buildDailySummary(date5, { withProfit: canSeeCosts(req.user) });
     const [settings] = await db.select({ ownerPhone: companySettingsTable.owner_phone }).from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     res.json({ ...summary, ownerPhone: settings?.ownerPhone ?? "" });
   } catch (err) {
@@ -75393,7 +75430,7 @@ router20.get("/reports/daily-summary", requireAuth, requirePermission("dashboard
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"), async (req, res) => {
+router20.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const now = /* @__PURE__ */ new Date();
@@ -75539,7 +75576,7 @@ router20.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/customer-profitability", requireAuth, requirePermission("finance", "reports", "customers"), async (req, res) => {
+router20.get("/reports/customer-profitability", requireAuth, requirePermission("finance", "reports", "customers"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const startDate = dateParam(req.query.from || req.query.startDate, daysAgo(29));
@@ -75663,7 +75700,7 @@ router20.get("/reports/customer-profitability", requireAuth, requirePermission("
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/category-profitability", requireAuth, requirePermission("finance", "reports", "inventory"), async (req, res) => {
+router20.get("/reports/category-profitability", requireAuth, requirePermission("finance", "reports", "inventory"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const startDate = dateParam(req.query.from || req.query.startDate, daysAgo(29));
@@ -75910,7 +75947,7 @@ router20.get("/reports/tax-register", requireAuth, requirePermission("finance", 
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/inventory-valuation", requireAuth, requirePermission("inventory", "reports"), async (req, res) => {
+router20.get("/reports/inventory-valuation", requireAuth, requirePermission("inventory", "reports"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const rows = await q(`
@@ -76408,7 +76445,7 @@ router22.post(
         action: "stock_scrap",
         entityType: "product",
         entityId: pId,
-        description: `\u0625\u062A\u0644\u0627\u0641 ${scrapQty} ${product.unit} \u0645\u0646 "${product.name}" \u0641\u064A "${targetWarehouseName}" \u0628\u0642\u064A\u0645\u0629 \u062E\u0633\u0627\u0631\u0629 ${totalLossLyd} \u062F.\u0644 (\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644: ${scrapNumber})`,
+        description: `\u0625\u062A\u0644\u0627\u0641 ${scrapQty} ${product.unit} \u0645\u0646 "${product.name}" \u0641\u064A "${targetWarehouseName}" (\u0631\u0642\u0645 \u0627\u0644\u0633\u062C\u0644: ${scrapNumber})`,
         metadata: { warehouseId: targetWarehouseId, scrapNumber, quantity: scrapQty, totalLossLyd }
       });
       res.status(201).json({ ...scrapRecord, warehouseName: targetWarehouseName });
