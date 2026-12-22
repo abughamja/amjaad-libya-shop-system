@@ -74754,7 +74754,9 @@ router19.post("/parked-sales", requireAuth, requirePermission("sales"), async (r
   const clean = cart.map((i) => ({
     productId: Number(i.productId),
     quantity: Number(i.quantity),
-    unitPriceLyd: Number(i.unitPriceLyd)
+    unitPriceLyd: Number(i.unitPriceLyd),
+    // A carton must come back as a carton, not as one piece at the carton price
+    ...Number(i.packagingId) > 0 && Number(i.containedUnits) > 0 ? { packagingId: Number(i.packagingId), packageName: String(i.packageName ?? "").slice(0, 100), containedUnits: Number(i.containedUnits) } : {}
   })).filter((i) => i.productId > 0 && i.quantity > 0 && Number.isFinite(i.unitPriceLyd));
   if (clean.length === 0) {
     res.status(400).json({ error: "\u0627\u0644\u0633\u0644\u0629 \u0641\u0627\u0631\u063A\u0629" });
