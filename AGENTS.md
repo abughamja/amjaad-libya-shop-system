@@ -42,6 +42,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 | Multi-warehouse & off-site storage transfers | `artifacts/api-server/src/routes/warehouses.ts`, `lib/warehouseStock.ts`, `lib/db/src/sqlite-schema/warehouses.ts`, `artifacts/sales-system/src/pages/warehouses.tsx`, `lib/warehouses.ts`, `components/warehouse-badge.tsx` |
 | Phone period report (`GET /mobile/report?period=today|week|month`, same formulas as the daily summary via `buildPeriodSummary`) and phone API contract fixtures | `artifacts/api-server/src/routes/mobile.ts`, `routes/insights.ts`, `scripts/capture-phone-fixtures.mjs`, `android-app/app/src/test/kotlin/com/amjaad/pos/ApiContractTest.kt` |
 | Mobile companion API, LAN/Tunnel & SSE | `artifacts/api-server/src/routes/mobile.ts`, `lib/liveBus.ts`, `lib/companionNetwork.ts`, `lib/rateLimit.ts`, `artifacts/sales-system/src/components/mobile-companion-card.tsx` |
+| Phone's fixed address on the shop's own hosting ("signpost"): one PHP file holds the current tunnel address, encrypted; the phone reads it when its link stops answering | `artifacts/api-server/src/lib/signpost.ts`, tunnel restart and health check in `lib/companionNetwork.ts`, `android-app/.../network/Signpost.kt` and `AmjaadApi.findThroughSignpost` |
 | High-scale daily financial summaries rollups | `artifacts/api-server/src/routes/finance.ts`, `lib/db/src/sqlite-schema/finance.ts` |
 | Non-blocking confirmation & numeric input primitives | `artifacts/sales-system/src/components/confirm-dialog.tsx`, `components/numeric-input.tsx` |
 | Open package / Break bulk (تجزئة العلب) | `artifacts/api-server/src/routes/products.ts` (`/products/:id/unpack`, `/unpack-info`), `artifacts/sales-system/src/components/unpack-dialog.tsx` |
@@ -95,6 +96,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 - **UI dialogs**: NEVER use `window.alert`, `window.confirm`, or `window.prompt` (unsupported or focus-locking in Electron). Always use Radix `<Dialog>` or `<ConfirmDialog>`.
 - **React hooks**: call every hook before any early `return` (e.g. `if (!item) return null;` goes after the last `useMutation`/`useQuery`/`useState`). A hook after an early return crashed the Salaries screen in v1.1.0; `pnpm.cmd run lint` (`react-hooks/rules-of-hooks` in `artifacts/sales-system/eslint.config.js`) fails on it.
 - **Forms and saves**: every `<form>` has an `onSubmit` (lint enforces it; Enter in a bare form reloads the page and empties the cart). Every mutation has an `onError` that shows the server's reason, and every validated field shows its message, because a save that fails silently looks like a dead button. `@hookform/resolvers` must be 5.x with Zod 4: 3.x throws the `ZodError` instead of returning it, so no message appears. A keyboard shortcut needs its own guard (`cartBusyRef` in `sales.tsx`); the button's `disabled` does not cover it.
+- **Phone link**: the write token and the phone key live in `app_secrets` and never appear in a settings response, a log or the hosting file (which holds only the token's SHA-256). The page format is shared by `signpost.ts`, the PHP inside it and `Signpost.kt`; after changing it run `node scripts/capture-phone-fixtures.mjs --only=signpost` and the phone unit tests. A quick tunnel's address changes on every restart, so `checkTunnel` replaces a link only when it has answered before and the internet itself works.
 - **Windows CLI**: invoke `pnpm.cmd` and `npx.cmd` on Windows PowerShell.
 
 ## Verify before you finish
@@ -102,7 +104,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 pnpm.cmd run typecheck
 pnpm.cmd run lint
 pnpm.cmd run test:system
-pnpm.cmd run test:api   # ~12 s: every route (401/403/bad input never 500), money scenarios, seeded op sequence + invariants, concurrency
+pnpm.cmd run test:api   # ~25 s: every route (401/403/bad input never 500), money scenarios, seeded op sequence + invariants, concurrency, phone link (LNK-xx, `--part=link`)
 pnpm.cmd run test:ui    # ~6 min: real headless Chrome opens every route, tab and dialog (owner + cashier); fails on crash screen, console.error, 5xx, or a REGRESSIONS check
 ```
 - `pnpm.cmd run build:installer` runs the same checks itself (typecheck and lint before building, then `test:system`, `test:api` and `test:ui` against the fresh API bundle) and stops on the first failure. `--skip-checks` bypasses them; never use it for a release.

@@ -33,6 +33,7 @@ export const companySettingsTable = sqliteTable("company_settings", {
   mobile_remote_url: text("mobile_remote_url").notNull().default(""),
   mobile_tunnel_enabled: integer("mobile_tunnel_enabled").notNull().default(0),
   mobile_tunnel_token: text("mobile_tunnel_token").notNull().default(""),
+  mobile_signpost_url: text("mobile_signpost_url").notNull().default(""),
   createdAt: text("created_at")
     .default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at")

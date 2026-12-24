@@ -15,6 +15,7 @@ import {
   Copy,
   Check,
   Loader2,
+  Signpost,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,8 @@ interface NetworkStatus {
   configuredRemoteUrl: string;
   remoteUrl: string;
   hasTunnelToken: boolean;
+  signpostUrl: string;
+  signpost: { state: "off" | "waiting" | "ok" | "error"; error: string; savedAt: string | null };
 }
 
 interface PairedDevice {
@@ -73,6 +76,7 @@ export function MobileCompanionCard() {
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [qrMeta, setQrMeta] = useState<{ code: string; lanUrls: string[]; remoteUrl: string; role: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [signpostInput, setSignpostInput] = useState("");
 
   const { data: netStatus, isLoading: netLoading } = useQuery<NetworkStatus>({
     queryKey: ["mobile-network-status"],
@@ -90,6 +94,10 @@ export function MobileCompanionCard() {
       setCustomRemoteUrl(netStatus.configuredRemoteUrl || "");
     }
   }, [netStatus?.configuredRemoteUrl]);
+
+  useEffect(() => {
+    if (netStatus?.signpostUrl !== undefined) setSignpostInput(netStatus.signpostUrl);
+  }, [netStatus?.signpostUrl]);
 
   const updateNetworkMutation = useMutation({
     mutationFn: (payload: Record<string, unknown>) =>
@@ -127,6 +135,33 @@ export function MobileCompanionCard() {
     onError: (err: Error) => {
       toast({ variant: "destructive", title: "خطأ في النفق الخارجي", description: err.message });
     },
+  });
+
+  const hostingFileMutation = useMutation({
+    mutationFn: () => apiFetch<{ fileName: string; content: string }>("/api/mobile/signpost/file", { method: "POST" }),
+    onSuccess: ({ fileName, content }) => {
+      const url = URL.createObjectURL(new Blob([content], { type: "application/octet-stream" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast({ title: "تم تنزيل ملف الاستضافة", description: "ارفعه باسم index.php إلى مجلد العنوان في الاستضافة" });
+    },
+    onError: (err: Error) => {
+      toast({ variant: "destructive", title: "تعذر تنزيل الملف", description: err.message });
+    },
+  });
+
+  const testSignpostMutation = useMutation({
+    mutationFn: () => apiFetch("/api/mobile/signpost/test", { method: "POST" }),
+    onSuccess: () => toast({ title: "العنوان الثابت يعمل", description: "سيجد الهاتف كمبيوتر المحل من هذا العنوان تلقائياً" }),
+    onError: (err: Error) => {
+      toast({ variant: "destructive", title: "العنوان الثابت لا يعمل بعد", description: err.message });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["mobile-network-status"] }),
   });
 
   const createQrMutation = useMutation({
@@ -332,10 +367,10 @@ export function MobileCompanionCard() {
               <div className="space-y-2 pt-1 border-t border-border/60">
                 <div className="flex items-end gap-2">
                   <div className="flex-1 space-y-1">
-                    <Label className="text-xs text-muted-foreground">عنوان خارجي ثابت دائم (Cloudflare / Tailscale):</Label>
+                    <Label className="text-xs text-muted-foreground">رابط نفق ثابت خاص بك (اتركه فارغاً إن لم يكن لديك نفق Cloudflare مسجل أو Tailscale):</Label>
                     <Input
                       dir="ltr"
-                      placeholder="https://pos.yourshop.ly أو http://100.x.x.x:38492"
+                      placeholder="http://100.x.x.x:38492"
                       value={customRemoteUrl}
                       onChange={(e) => setCustomRemoteUrl(e.target.value)}
                       className="h-8 text-xs"
@@ -382,6 +417,93 @@ export function MobileCompanionCard() {
                   </Button>
                 </div>
               </div>
+            </div>
+
+            {/* Fixed address on the shop's own hosting */}
+            <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+              <div className="flex items-center gap-2.5">
+                <Signpost className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                <div>
+                  <div className="text-sm font-bold text-foreground">عنوان ثابت على استضافة الشركة</div>
+                  <div className="text-xs text-muted-foreground">
+                    يجد الهاتف كمبيوتر المحل من هذا العنوان بعد كل تشغيل، دون مسح رمز QR من جديد
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-end gap-2">
+                <div className="flex-1 space-y-1">
+                  <Label htmlFor="signpost-url" className="text-xs text-muted-foreground">العنوان:</Label>
+                  <Input
+                    id="signpost-url"
+                    dir="ltr"
+                    placeholder="https://pos.yourshop.ly"
+                    value={signpostInput}
+                    onChange={(e) => setSignpostInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "Enter") return;
+                      // This card sits inside the company form: Enter must save the address, not that form
+                      e.preventDefault();
+                      updateNetworkMutation.mutate({ mobile_signpost_url: signpostInput });
+                    }}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  disabled={updateNetworkMutation.isPending || signpostInput.trim() === (netStatus?.signpostUrl ?? "")}
+                  onClick={() => updateNetworkMutation.mutate({ mobile_signpost_url: signpostInput })}
+                >
+                  حفظ العنوان
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  disabled={hostingFileMutation.isPending}
+                  onClick={() => hostingFileMutation.mutate()}
+                >
+                  {hostingFileMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                  تنزيل ملف الاستضافة
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  disabled={testSignpostMutation.isPending || !netStatus?.signpostUrl}
+                  onClick={() => testSignpostMutation.mutate()}
+                >
+                  {testSignpostMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                  اختبار العنوان
+                </Button>
+              </div>
+
+              {netStatus?.signpostUrl && (
+                <p
+                  role="status"
+                  className={`text-xs font-medium ${
+                    netStatus.signpost.state === "ok"
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : netStatus.signpost.state === "error"
+                        ? "text-rose-600 dark:text-rose-400"
+                        : "text-muted-foreground"
+                  }`}
+                >
+                  {netStatus.signpost.state === "ok" && netStatus.signpost.savedAt
+                    ? `يعمل. آخر تحديث للعنوان: ${new Date(netStatus.signpost.savedAt).toLocaleString("ar-LY")}`
+                    : netStatus.signpost.state === "error"
+                      ? `${netStatus.signpost.error} تعاد المحاولة تلقائياً.`
+                      : "ينتظر تشغيل الاتصال الخارجي أعلاه."}
+                </p>
+              )}
             </div>
 
             {/* Paired Devices List */}

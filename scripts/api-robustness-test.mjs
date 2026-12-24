@@ -31,7 +31,11 @@
  *       checked in SQL during and after the run.
  *    7. Concurrency bursts: last units, payments, returns, conversions, deletes, payroll, apply.
  *
- * Usage:   node scripts/api-robustness-test.mjs [--seed=N] [--ops=N] [--part=all|sweep|ledger]
+ *  Part C — "link" server
+ *    8. The phone's fixed address on the shop's hosting (LNK-xx), with a pretend hosting folder and
+ *       a pretend cloudflared: dropped link, no internet, dead address, wrong file, hosting down
+ *
+ * Usage:   node scripts/api-robustness-test.mjs [--seed=N] [--ops=N] [--part=all|sweep|ledger|link]
  *                                               [--verbose] [--report=out.json] [--keep]
  * Exit code 1 when any check fails (warnings do not fail the run).
  */
@@ -39,10 +43,12 @@
 import fs from "fs";
 import os from "os";
 import net from "net";
+import http from "http";
 import path from "path";
 import crypto from "crypto";
 import readline from "readline";
 import { spawn } from "child_process";
+import { pathToFileURL } from "url";
 
 const WORKSPACE_ROOT = process.cwd();
 const API_ENTRY = path.resolve(WORKSPACE_ROOT, "artifacts/api-server/dist/index.mjs");
@@ -298,7 +304,7 @@ class ApiServer {
     this.label = label;
   }
 
-  async start() {
+  async start({ cwd = WORKSPACE_ROOT, env = {} } = {}) {
     this.dir = fs.mkdtempSync(path.join(os.tmpdir(), `amjaad_robust_${this.label}_`));
     tempDirs.add(this.dir);
     this.dbPath = path.join(this.dir, "robust.sqlite");
@@ -307,9 +313,10 @@ class ApiServer {
     this.baseUrl = `http://127.0.0.1:${this.port}`;
     const fd = fs.openSync(this.logPath, "a");
     this.child = spawn(process.execPath, [API_ENTRY], {
-      cwd: WORKSPACE_ROOT,
+      cwd,
       env: {
         ...process.env,
+        ...env,
         PORT: String(this.port),
         DATABASE_URL: `file:${this.dbPath}`,
         JWT_SECRET: "",
@@ -2378,6 +2385,196 @@ async function concurrency(B, ctx) {
   }
 }
 
+// ═════════════════════════════ Part C: the phone's fixed address ═════════════════════════════
+// A pretend hosting folder (same answers as the PHP file) and a pretend cloudflared.exe (a copy of
+// node running tunnel.js) play out what happens in a shop. Every other internet address is blocked
+// inside the server under test, so nothing here reaches Cloudflare or a real website.
+const FAKE_TUNNEL = `
+const fs = require("fs");
+if (fs.existsSync("offline")) { console.error("failed to request quick Tunnel: no such host"); process.exit(1); }
+const n = (fs.existsSync("count") ? Number(fs.readFileSync("count", "utf8")) : 0) + 1;
+fs.writeFileSync("count", String(n));
+fs.writeFileSync("pid", String(process.pid));
+console.error("INF |  https://fake-link-" + n + ".trycloudflare.com  |");
+setInterval(() => {}, 1000);
+`;
+const FAKE_INTERNET = `
+import fs from "fs";
+const real = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = new URL(String(input?.url ?? input));
+  if (url.hostname === "127.0.0.1") return real(input, init);
+  const has = (name) => fs.existsSync(name);
+  if (url.hostname.endsWith(".trycloudflare.com") && !has("dead-link") && !has("no-internet")) return new Response("{}");
+  if (url.hostname === "www.cloudflare.com" && !has("no-internet")) return new Response("ok");
+  throw new TypeError("fetch failed");
+};
+`;
+
+function fakeHosting() {
+  const site = { mode: "website", tokenHash: "", data: "", posts: 0 };
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const reply = (status, obj) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify({ app: "amjaad-link", ...obj }));
+      if (site.mode === "down") return req.socket.destroy();
+      if (site.mode === "website") return res.writeHead(200, { "Content-Type": "text/html" }).end("<html>موقع الشركة</html>");
+      if (site.mode === "no-php") return res.writeHead(200).end("<?php $tokenHash = 'x';");
+      if (req.method !== "POST") return reply(200, { v: 1, data: site.data });
+      site.posts++;
+      const form = new URLSearchParams(body);
+      if (crypto.createHash("sha256").update(form.get("token") ?? "").digest("hex") !== site.tokenHash) return reply(403, { error: "token" });
+      if (site.mode === "read-only") return reply(500, { error: "write" });
+      site.data = form.get("data") ?? "";
+      reply(200, { ok: true });
+    });
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(Object.assign(site, { url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() }))));
+}
+
+/** Opens the page the way Signpost.kt does on the phone. */
+function openAsPhone(data, key) {
+  try {
+    const [, iv, body] = data.split(".").map((p) => Buffer.from(p, "base64url"));
+    const d = crypto.createDecipheriv("aes-256-gcm", Buffer.from(key, "base64url"), iv);
+    d.setAAD(Buffer.from("amjaad-link-v1"));
+    d.setAuthTag(body.subarray(-16));
+    return JSON.parse(Buffer.concat([d.update(body.subarray(0, -16)), d.final()]).toString()).url;
+  } catch {
+    return null;
+  }
+}
+
+async function partLink() {
+  console.log("\n━━ Part C: the phone's fixed address on the shop's hosting ━━");
+  const g = "phone-link";
+  if (process.platform !== "win32") return rec("warn", g, "skipped: the pretend cloudflared.exe needs Windows");
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "amjaad_robust_home_"));
+  tempDirs.add(home);
+  fs.mkdirSync(path.join(home, ".amjaad-tools"));
+  fs.copyFileSync(process.execPath, path.join(home, ".amjaad-tools", "cloudflared.exe"));
+  fs.writeFileSync(path.join(home, "tunnel.js"), FAKE_TUNNEL);
+  fs.writeFileSync(path.join(home, "internet.mjs"), FAKE_INTERNET);
+  const flag = (name, on) => (on ? fs.writeFileSync(path.join(home, name), "") : fs.rmSync(path.join(home, name), { force: true }));
+  const linkCount = () => Number(fs.readFileSync(path.join(home, "count"), "utf8"));
+  const dropLink = () => process.kill(Number(fs.readFileSync(path.join(home, "pid"), "utf8")));
+  const until = async (fn, ms = 9000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(60)) if (await fn()) return true;
+    return false;
+  };
+
+  const site = await fakeHosting();
+  const C = await new ApiServer("link").start({
+    cwd: home,
+    env: { USERPROFILE: home, LINK_RETRY_BASE_MS: "250", LINK_CHECK_MS: "150", NODE_OPTIONS: `--import=${pathToFileURL(path.join(home, "internet.mjs"))}` },
+  });
+  try {
+    const token = await (await bootstrapAdmin(C)).changePassword();
+    const save = (url) => C.req("PUT", "/api/mobile/network-config", { token, body: { mobile_signpost_url: url } });
+    const test = () => C.req("POST", "/api/mobile/signpost/test", { token });
+    const net = async () => (await C.req("GET", "/api/mobile/network-status", { token })).json;
+
+    // Settings
+    for (const bad of ["http://pos.example.ly", "javascript:alert(1)", "https://user:pw@pos.example.ly", "pos", "https://abc.trycloudflare.com", "x".repeat(400)]) {
+      const r = await save(bad);
+      check(r.status === 400, g, `LNK-01 refuses "${bad.slice(0, 40)}" as the hosting address`, brief(r));
+    }
+    await save("pos.example.ly/link");
+    check((await net()).signpostUrl === "https://pos.example.ly/link/", g, "LNK-02 a typed address is completed with https:// and its last slash", JSON.stringify((await net()).signpostUrl));
+    const mixedUp = await C.req("PUT", "/api/mobile/network-config", { token, body: { mobile_remote_url: "https://pos.example.ly" } });
+    check(mixedUp.status === 400, g, "LNK-25 the hosting address typed in the tunnel box is refused", brief(mixedUp));
+    check((await test()).status === 400, g, "LNK-03 the test asks for the internet link first when it is off");
+
+    // The hosting file
+    const staff = await createUser(C, token, "link_staff", ["settings"]);
+    const staffToken = staff.token ?? staff;
+    const denied = await C.req("POST", "/api/mobile/signpost/file", { token: staffToken });
+    check(denied.status === 403, g, "LNK-04 only an owner can download the hosting file", brief(denied));
+    const file = (await must(C.req("POST", "/api/mobile/signpost/file", { token }), "hosting file")).content;
+    const again = (await must(C.req("POST", "/api/mobile/signpost/file", { token }), "hosting file")).content;
+    const secrets = Object.fromEntries((await C.q("SELECT key, value FROM app_secrets")).map((r) => [r.key, r.value]));
+    check(file === again && file.startsWith("<?php"), g, "LNK-05 the hosting file stays the same when it is downloaded again");
+    check(!Object.values(secrets).some((v) => file.includes(v)), g, "LNK-06 the hosting file holds no secret, only the hash of the write token");
+    const settingsText = (await C.req("GET", "/api/settings", { token: staffToken })).text + (await C.req("GET", "/api/mobile/network-status", { token: staffToken })).text;
+    check(!Object.values(secrets).some((v) => settingsText.includes(v)), g, "LNK-07 the settings screens never show the link's secrets");
+
+    // What the owner sees at each step on the hosting
+    await must(C.req("POST", "/api/mobile/tunnel/start", { token }), "start the pretend link");
+    await save(site.url);
+    const says = async (mode, part, name) => {
+      site.mode = mode;
+      const r = await test();
+      check(r.status === 400 && r.json?.error?.includes(part), g, name, brief(r));
+    };
+    await says("website", "index.php", "LNK-08 an ordinary website at the address: asks for the file to be uploaded");
+    await says("no-php", "PHP", "LNK-09 hosting that shows the file instead of running it: says to switch PHP on");
+    await says("old-file", "نزّل الملف من جديد", "LNK-10 a file from another computer: says to download it again");
+    site.tokenHash = /tokenHash = '([0-9a-f]{64})'/.exec(file)?.[1] ?? "";
+    await says("read-only", "755", "LNK-11 a folder that cannot be written: names the folder permission");
+    await says("down", "تعذر الوصول", "LNK-12 hosting that does not answer: says it cannot be reached");
+    site.mode = "file";
+    const good = await test();
+    check(good.status === 200, g, "LNK-13 with the right file the test passes", brief(good));
+    check(!/fake-link|trycloudflare|http/.test(site.data) && site.data.startsWith("v1."), g, "LNK-14 the hosting only holds an unreadable address", site.data);
+
+    // A phone
+    const qr = await must(C.req("POST", "/api/mobile/pair/create-qr", { token, body: { role: "salesman" } }), "QR");
+    const { shop } = await must(C.req("POST", "/api/mobile/pair/redeem", { body: { code: qr.code, secret: qr.secret, deviceName: "link phone" } }), "pair");
+    const phoneSees = () => openAsPhone(site.data, shop.signpostKey);
+    const link = (n) => `https://fake-link-${n}.trycloudflare.com`;
+    check(shop.signpostUrl === site.url && phoneSees() === link(linkCount()), g, "LNK-15 pairing gives the phone what it needs to read the address", `${shop.signpostUrl} -> ${phoneSees()}`);
+    check(openAsPhone(site.data, "A".repeat(43)) === null, g, "LNK-16 a phone of another shop cannot read it");
+
+    // The link breaks in the ways it does in a shop, and nobody touches the computer
+    const newLink = async (name, breakIt) => {
+      const before = linkCount();
+      await breakIt();
+      const ok = await until(() => linkCount() > before && phoneSees() === link(linkCount()));
+      check(ok, g, name, `links ${before} -> ${linkCount()}, phone finds ${phoneSees()}, status ${JSON.stringify(await net())}`);
+    };
+    await newLink("LNK-17 the link program stops: a new link starts and the phone finds it", dropLink);
+    await newLink("LNK-18 no internet when the link starts (router still booting): it keeps trying until it works", async () => {
+      flag("offline", true);
+      dropLink();
+      await sleep(1500);
+      check((await net()).tunnelStatus === "error", g, "LNK-18a meanwhile Settings says the link is down");
+      flag("offline", false);
+    });
+    await sleep(500);
+    await newLink("LNK-19 Cloudflare forgot the link while its program still runs: it is replaced", async () => flag("dead-link", true));
+    flag("dead-link", false);
+    await until(async () => (await net()).tunnelUrl === link(linkCount()));
+    await sleep(600);
+    const beforeOutage = linkCount();
+    flag("no-internet", true);
+    await sleep(1500);
+    check(linkCount() === beforeOutage, g, "LNK-20 an internet outage does not change a working address", `${beforeOutage} -> ${linkCount()}`);
+    flag("no-internet", false);
+
+    site.mode = "down";
+    await newLink("LNK-21 the hosting is down for a while: the address is saved when it is back", async () => {
+      dropLink();
+      check(await until(async () => (await net()).signpost.state === "error"), g, "LNK-21a meanwhile Settings shows the reason");
+      site.mode = "file";
+    });
+
+    await must(C.req("POST", "/api/mobile/tunnel/stop", { token }), "stop");
+    const stopped = linkCount();
+    await sleep(1200);
+    check(linkCount() === stopped && (await net()).tunnelStatus === "stopped", g, "LNK-22 a link the owner stopped stays stopped", `${stopped} -> ${linkCount()}`);
+    const posts = site.posts;
+    await save("");
+    await sleep(400);
+    check((await net()).signpost.state === "off" && site.posts === posts, g, "LNK-23 clearing the address switches the feature off");
+    check(C.child.exitCode === null, g, "LNK-24 the server is still running after all of it", C.logTail(10));
+  } finally {
+    await C.stop();
+    site.close();
+    try { dropLink(); } catch {}
+  }
+}
+
 // ═════════════════════════════ main ═════════════════════════════
 async function main() {
   const t0 = Date.now();
@@ -2393,6 +2590,7 @@ async function main() {
   }
   if (PART === "all" || PART === "sweep") await partSweep();
   if (PART === "all" || PART === "ledger") await partLedger();
+  if (PART === "all" || PART === "link") await partLink();
   return Date.now() - t0;
 }
 

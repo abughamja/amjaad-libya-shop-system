@@ -31,6 +31,9 @@ enum class ConnectionMode {
 @Serializable
 private data class ErrorEnvelope(val error: String = "")
 
+private const val SIGNPOST_MIN_WAIT_MS = 8_000L
+private const val SIGNPOST_MAX_WAIT_MS = 60_000L
+
 class AmjaadApi(private val store: PreferencesStore) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -51,6 +54,13 @@ class AmjaadApi(private val store: PreferencesStore) {
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
+    // The hosting and a fresh link over mobile data need longer than a probe on the shop's Wi-Fi
+    private val signpostClient = OkHttpClient.Builder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
+        .build()
+
     private val sseClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS) // infinite stream
@@ -64,13 +74,36 @@ class AmjaadApi(private val store: PreferencesStore) {
     var activeBaseUrl: String = store.lastWorkingUrl
         private set
 
-    private suspend fun probeUrl(baseUrl: String): Boolean = withContext(Dispatchers.IO) {
+    private var nextSignpostLookupMs = 0L
+    private var signpostWaitMs = SIGNPOST_MIN_WAIT_MS
+
+    private suspend fun probeUrl(baseUrl: String, client: OkHttpClient = probeClient): Boolean = withContext(Dispatchers.IO) {
         val clean = baseUrl.trim().trimEnd('/')
         if (clean.isBlank()) return@withContext false
         runCatching {
             val req = Request.Builder().url("$clean/api/healthz").get().build()
-            probeClient.newCall(req).execute().use { resp -> resp.isSuccessful }
+            client.newCall(req).execute().use { resp -> resp.isSuccessful }
         }.getOrDefault(false)
+    }
+
+    /**
+     * Asks the shop's hosting where the shop computer is now. Returns the address only when the
+     * computer answers there. While it is off, the hosting is asked less and less often.
+     */
+    private suspend fun findThroughSignpost(): String? {
+        val page = store.signpostUrl
+        val now = System.currentTimeMillis()
+        if (page.isBlank() || now < nextSignpostLookupMs) return null
+        nextSignpostLookupMs = now + signpostWaitMs
+        signpostWaitMs = (signpostWaitMs * 2).coerceAtMost(SIGNPOST_MAX_WAIT_MS)
+        val note = withContext(Dispatchers.IO) {
+            runCatching {
+                signpostClient.newCall(Request.Builder().url(page).header("Cache-Control", "no-cache").get().build())
+                    .execute().use { resp -> Signpost.read(resp.body?.string().orEmpty(), store.signpostKey) }
+            }.getOrNull()
+        } ?: return null
+        store.remoteUrl = note.url
+        return note.url.takeIf { probeUrl(it, signpostClient) }
     }
 
     suspend fun resolveBestBaseUrl(forceProbe: Boolean = false): String {
@@ -103,6 +136,15 @@ class AmjaadApi(private val store: PreferencesStore) {
             activeMode = ConnectionMode.REMOTE_TUNNEL
             store.lastWorkingUrl = remote
             return remote
+        }
+
+        if (forceProbe) signpostWaitMs = SIGNPOST_MIN_WAIT_MS
+        findThroughSignpost()?.let { address ->
+            activeBaseUrl = address
+            activeMode = ConnectionMode.REMOTE_TUNNEL
+            store.lastWorkingUrl = address
+            signpostWaitMs = SIGNPOST_MIN_WAIT_MS
+            return address
         }
 
         val fallback = lanList.firstOrNull()?.trimEnd('/')
@@ -145,6 +187,9 @@ class AmjaadApi(private val store: PreferencesStore) {
             try {
                 apiClient.newCall(reqBuilder.build()).execute().use { resp ->
                     val respText = resp.body?.string().orEmpty()
+                    if (Signpost.isDeadLink(resp.code, respText)) {
+                        throw IOException("كمبيوتر المحل غير متصل بالإنترنت الآن. تجري إعادة المحاولة تلقائياً.")
+                    }
                     if (resp.code == 401) {
                         val msg = extractErrorMessage(respText, "تم إلغاء صلاحية هذا الهاتف أو انتهت الجلسة")
                         throw UnauthorizedException(msg)
@@ -256,6 +301,8 @@ class AmjaadApi(private val store: PreferencesStore) {
         store.shopAddress = res.shop.address
         store.footerNote = res.shop.footerNote
         store.usdRate = res.shop.usdExchangeRate
+        store.signpostUrl = res.shop.signpostUrl
+        store.signpostKey = res.shop.signpostKey
         if (res.shop.lanUrls.isNotEmpty()) store.lanUrls = res.shop.lanUrls
         if (res.shop.remoteUrl.isNotBlank()) {
             store.remoteUrl = res.shop.remoteUrl

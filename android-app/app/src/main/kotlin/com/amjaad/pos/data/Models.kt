@@ -31,6 +31,8 @@ data class PairedShopInfo(
     val usdExchangeRate: Double = 7.0,
     val lanUrls: List<String> = emptyList(),
     val remoteUrl: String = "",
+    val signpostUrl: String = "",
+    val signpostKey: String = "",
 )
 
 @Serializable

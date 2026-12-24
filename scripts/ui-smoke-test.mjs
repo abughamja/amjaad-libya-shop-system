@@ -891,7 +891,7 @@ function wirePageEvents() {
         return;
       }
       if (forced?.delayMs) await sleep(forced.delayMs);
-      const stub = STUBBED_ENDPOINTS.find(([re]) => re.test(p));
+      const stub = forced?.allow ? null : STUBBED_ENDPOINTS.find(([re]) => re.test(p));
       if (stub || method === "DELETE") {
         warn(stub ? "side-effect-stubbed" : "delete-neutralised", `${method} ${p}${stub ? ` (${stub[1]})` : ""}`);
         await cdp.send(
@@ -1597,8 +1597,8 @@ const showsRefusal = (route, name, open, fields, save) => ({
 });
 
 /**
- * Bugs found on 2026-12-23 that a crawl cannot see, because nothing crashes: the control just does
- * nothing, or does too much. Each check returns null, or what went wrong.
+ * Things a crawl cannot see, because nothing crashes: the control just does nothing, or does too
+ * much (most were found on 2026-12-23). Each check returns null, or what went wrong.
  */
 const REGRESSIONS = [
   {
@@ -1729,6 +1729,32 @@ const REGRESSIONS = [
   showsRefusal("suppliers", "new supplier", [button("/مورد جديد/")], ["مورد مرفوض"], "/^حفظ/"),
   showsRefusal("finance", "new expense", ["[...document.querySelectorAll('main [role=tab]')].find((t) => /المصروفات/.test(t.innerText))", button("/مصروف جديد/")], ["مصروف مرفوض", "5"], "/^حفظ/"),
   showsRefusal("finance", "new cash movement", ["[...document.querySelectorAll('main [role=tab]')].find((t) => /حركة الخزينة/.test(t.innerText))", button("/حركة جديدة/")], ["5"], "/^حفظ/"),
+  {
+    route: "settings",
+    name: "the phone's fixed address: wrong address, save, file and test all answer",
+    run: async () => {
+      const box = "document.querySelector('#signpost-url')";
+      if (!(await page.eval(`!!${box}`)) && !(await clickFound("[...document.querySelectorAll('main button, main [role=tab]')].find((b) => /الهاتف|الجوال|الأندرويد/.test(b.innerText))"))) return "the phone section is missing";
+      const type = async (text) => {
+        await page.eval(`(${box}.focus(), ${box}.select())`);
+        await page.send("Input.insertText", { text });
+        return clickFound(button("/^حفظ العنوان$/"));
+      };
+      // Real saves, because only the hosting address is sent: the LAN and the tunnel stay off
+      interceptApi = (_method, p) => (p === "/api/mobile/network-config" ? { allow: true } : null);
+      if (!(await type("http://pos.example.ly"))) return "the save button stayed disabled";
+      if (!(await shows("عنوان الاستضافة غير صحيح"))) return "a wrong address was not explained";
+      // A local address, so that nothing leaves this computer
+      if (!(await type("http://127.0.0.1:9/link"))) return "a good address could not be saved";
+      if ((await testApi("/mobile/network-status")).signpostUrl !== "http://127.0.0.1:9/link/") return "the address was not saved";
+      if (!(await clickFound(button("/^اختبار العنوان$/")))) return "the test button stayed disabled";
+      if (!(await shows("شغّل الاتصال الخارجي أولاً"))) return "the test did not say what is missing";
+      let asked = false;
+      interceptApi = (_method, p) => ((asked ||= p === "/api/mobile/signpost/file"), null);
+      if (!(await clickFound(button("/تنزيل ملف الاستضافة/"))) || !asked) return "the file was not requested";
+      return (await shows("تم تنزيل ملف الاستضافة")) ? null : "the download was not confirmed";
+    },
+  },
 ];
 
 async function runRegressions(routes) {

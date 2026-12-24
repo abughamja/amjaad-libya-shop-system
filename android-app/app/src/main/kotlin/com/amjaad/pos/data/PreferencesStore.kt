@@ -1,11 +1,13 @@
 package com.amjaad.pos.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-class PreferencesStore(context: Context) {
-    private val prefs = context.getSharedPreferences("amjaad_mobile_prefs", Context.MODE_PRIVATE)
+class PreferencesStore(private val prefs: SharedPreferences) {
+    constructor(context: Context) : this(context.getSharedPreferences("amjaad_mobile_prefs", Context.MODE_PRIVATE))
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     var authToken: String
@@ -22,6 +24,15 @@ class PreferencesStore(context: Context) {
     var remoteUrl: String
         get() = prefs.getString("remote_url", "") ?: ""
         set(v) = prefs.edit().putString("remote_url", v).apply()
+
+    /** Page on the shop's own hosting that holds the current remote address, and the key to read it. */
+    var signpostUrl: String
+        get() = prefs.getString("signpost_url", "") ?: ""
+        set(v) = prefs.edit().putString("signpost_url", v).apply()
+
+    var signpostKey: String
+        get() = prefs.getString("signpost_key", "") ?: ""
+        set(v) = prefs.edit().putString("signpost_key", v).apply()
 
     var lastWorkingUrl: String
         get() = prefs.getString("last_working_url", "") ?: ""
@@ -100,6 +111,8 @@ class PreferencesStore(context: Context) {
             .remove("lan_urls")
             .remove("remote_url")
             .remove("last_working_url")
+            .remove("signpost_url")
+            .remove("signpost_key")
             .apply()
     }
 }

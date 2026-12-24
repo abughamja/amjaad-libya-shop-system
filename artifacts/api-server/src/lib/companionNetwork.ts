@@ -7,6 +7,7 @@ import type { Express } from "express";
 import { db, companySettingsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { logger } from "./logger.js";
+import { announceTunnelUrl, refreshSignpost } from "./signpost.js";
 
 let boundApp: Express | null = null;
 let lanServer: http.Server | null = null;
@@ -17,6 +18,23 @@ let tunnelPublicUrl = "";
 let tunnelStatus: "stopped" | "starting" | "running" | "error" = "stopped";
 let tunnelError = "";
 let tunnelInstallInProgress = false;
+
+// The link must come back by itself: after a power cut the PC is often up before the router.
+const RESTART_BASE_MS = Number(process.env.LINK_RETRY_BASE_MS) || 10_000;
+const RESTART_MAX_MS = 5 * 60_000;
+const CHECK_MS = Number(process.env.LINK_CHECK_MS) || 60_000;
+const FAILED_CHECKS_BEFORE_RESTART = 3;
+let tunnelWanted: { port: number; token: string } | null = null;
+let restartTimer: NodeJS.Timeout | null = null;
+let restartAttempts = 0;
+let checkTimer: NodeJS.Timeout | null = null;
+let answeredOnce = false;
+let failedChecks = 0;
+
+function setTunnelUrl(url: string): void {
+  tunnelPublicUrl = url;
+  announceTunnelUrl(url);
+}
 
 export function getLanUrls(port: number): string[] {
   const ifaces = os.networkInterfaces();
@@ -145,29 +163,92 @@ export async function installCloudflaredBinary(): Promise<{ installed: boolean; 
   }
 }
 
-export function stopCloudflareTunnel(): void {
-  if (tunnelChild) {
-    try {
-      tunnelChild.kill();
-    } catch {
-      // ignore
-    }
-    tunnelChild = null;
+function endTunnelProcess(): void {
+  if (restartTimer) clearTimeout(restartTimer);
+  if (checkTimer) clearInterval(checkTimer);
+  restartTimer = checkTimer = null;
+  answeredOnce = false;
+  failedChecks = 0;
+  const child = tunnelChild;
+  tunnelChild = null;
+  try {
+    child?.kill();
+  } catch {
+    // ignore
   }
-  tunnelPublicUrl = "";
+  setTunnelUrl("");
+}
+
+export function stopCloudflareTunnel(): void {
+  tunnelWanted = null;
+  restartAttempts = 0;
+  endTunnelProcess();
   tunnelStatus = "stopped";
   tunnelError = "";
 }
 
+function scheduleTunnelRestart(): void {
+  if (!tunnelWanted || restartTimer) return;
+  const wait = Math.min(RESTART_BASE_MS * 2 ** Math.min(restartAttempts, 10), RESTART_MAX_MS);
+  restartAttempts += 1;
+  restartTimer = setTimeout(() => {
+    restartTimer = null;
+    const wanted = tunnelWanted;
+    if (!wanted) return;
+    startCloudflareTunnel(wanted.port, wanted.token).catch((err) => {
+      logger.warn({ err }, "Phone internet link restart failed");
+      scheduleTunnelRestart();
+    });
+  }, wait);
+  restartTimer.unref();
+}
+
+async function answers(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    await res.body?.cancel();
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * After a long outage Cloudflare can forget a free link while cloudflared keeps running, and the
+ * phone then gets nothing. Only a link that has answered before is replaced, and only while the
+ * internet itself works, so slow DNS for a new address or a dead line never changes the address.
+ */
+async function checkTunnel(): Promise<void> {
+  const [child, url] = [tunnelChild, tunnelPublicUrl];
+  if (!child || !url) return;
+  const ok = await answers(`${url}/api/healthz`);
+  if (tunnelChild !== child) return;
+  if (ok) {
+    answeredOnce = true;
+    failedChecks = 0;
+    restartAttempts = 0;
+    return;
+  }
+  if (!answeredOnce) return;
+  failedChecks += 1;
+  if (failedChecks < FAILED_CHECKS_BEFORE_RESTART) return;
+  if (!(await answers("https://www.cloudflare.com/cdn-cgi/trace")) || tunnelChild !== child) return;
+  logger.warn("Phone internet link stopped answering, starting a new one");
+  endTunnelProcess();
+  tunnelStatus = "starting";
+  scheduleTunnelRestart();
+}
+
 export async function startCloudflareTunnel(localPort: number, tunnelToken?: string): Promise<{ url: string; status: string; error?: string }> {
   const bin = findCloudflaredBinary();
+  tunnelWanted = { port: localPort, token: tunnelToken ?? "" };
   if (!bin) {
     tunnelStatus = "error";
     tunnelError = "أداة cloudflared غير مثبتة بعد على جهاز المحل";
     return { url: "", status: tunnelStatus, error: tunnelError };
   }
 
-  stopCloudflareTunnel();
+  endTunnelProcess();
   tunnelStatus = "starting";
   tunnelError = "";
 
@@ -184,31 +265,35 @@ export async function startCloudflareTunnel(localPort: number, tunnelToken?: str
   const extractUrl = (chunk: Buffer) => {
     const text = chunk.toString("utf8");
     const match = text.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
-    if (match && match[0]) {
-      tunnelPublicUrl = match[0];
+    if (match && match[0] && tunnelChild === child && match[0] !== tunnelPublicUrl) {
       tunnelStatus = "running";
+      tunnelError = "";
+      setTunnelUrl(match[0]);
     }
   };
 
   child.stdout?.on("data", extractUrl);
   child.stderr?.on("data", extractUrl);
-  child.on("exit", (code) => {
-    if (tunnelChild === child) {
-      tunnelChild = null;
-      if (tunnelStatus !== "stopped") {
-        tunnelStatus = code === 0 ? "stopped" : "error";
-        if (code !== 0 && !tunnelError) {
-          tunnelError = `توقف نفق الاتصال (رمز ${code ?? "?"})`;
-        }
-      }
-    }
-  });
+  const startedAt = Date.now();
+  const onEnd = (reason: string) => {
+    if (tunnelChild !== child) return;
+    if (Date.now() - startedAt > RESTART_MAX_MS) restartAttempts = 0;
+    endTunnelProcess();
+    tunnelStatus = "error";
+    tunnelError = `انقطع الاتصال الخارجي (${reason}). تعاد المحاولة تلقائياً.`;
+    scheduleTunnelRestart();
+  };
+  child.on("error", (err: NodeJS.ErrnoException) => onEnd(err.code || "تعذر التشغيل"));
+  child.on("exit", (code) => onEnd(`رمز ${code ?? "?"}`));
 
   if (tunnelToken && tunnelToken.trim().length > 10) {
     // Named tunnels use the configured custom domain stored in mobile_remote_url
     tunnelStatus = "running";
     return { url: tunnelPublicUrl, status: tunnelStatus };
   }
+
+  checkTimer = setInterval(() => void checkTunnel(), CHECK_MS);
+  checkTimer.unref();
 
   // Wait up to 8 seconds for quick tunnel URL
   const deadline = Date.now() + 8000;
@@ -245,9 +330,10 @@ export async function syncCompanionNetwork(): Promise<{
   const localTargetPort = Number(process.env.PORT || 38491);
   if (tunnelEnabled && !tunnelChild) {
     await startCloudflareTunnel(localTargetPort, tunnelToken);
-  } else if (!tunnelEnabled && tunnelChild) {
+  } else if (!tunnelEnabled && (tunnelChild || tunnelWanted)) {
     stopCloudflareTunnel();
   }
+  void refreshSignpost();
 
   const effectiveRemoteUrl = configuredRemote || tunnelPublicUrl;
   return {

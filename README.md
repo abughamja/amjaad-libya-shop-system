@@ -25,6 +25,16 @@ An Arabic (right-to-left), 100% offline point-of-sale and shop management system
 
 ## For shop staff
 
+### Fixed phone address on the company's hosting
+The phone's internet link gets a new address each time the shop PC starts. One small file on the company's own hosting lets the phone find the new address by itself. The hosting only holds an encrypted address: no sales, customers or passwords.
+1. In the hosting panel, make a sub-address with its own **empty** folder, for example `pos.yourshop.ly`, with HTTPS on. Don't use the main website's folder.
+2. In the app: **الإعدادات → ربط تطبيق الأندرويد → عنوان ثابت على استضافة الشركة**. Type the address, press **حفظ العنوان**, then **تنزيل ملف الاستضافة**.
+3. Upload that file to the folder. Its name there must be exactly `index.php`.
+4. Make sure **الاتصال من خارج المحل** is on, then press **اختبار العنوان**. If something is wrong, the message says what to fix.
+5. Create a QR code and scan it once with each phone (phone app 2.2.0 or later).
+
+If the app's data is moved to another PC and the test says the file is old, download the file again, upload it over the old one and scan the QR code again.
+
 ### Starting the app
 - Double-click the **Amjaad Sales System** shortcut on the desktop. To install or update, close the app and run `Amjaad-Sales-System-Setup-<version>.exe`; the data is kept.
 - First login on a new database: **`admin` / `admin123`**. The app then requires a new password before anything else works (any account still on `admin123` gets `must_change_password = 1` at startup and the API answers `403 PASSWORD_CHANGE_REQUIRED` until `POST /api/auth/change-password`).

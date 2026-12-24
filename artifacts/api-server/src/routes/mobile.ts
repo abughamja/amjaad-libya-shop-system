@@ -31,6 +31,14 @@ import {
   startCloudflareTunnel,
   stopCloudflareTunnel,
 } from "../lib/companionNetwork.js";
+import {
+  buildHostingFile,
+  getSignpostPhoneKey,
+  getSignpostStatus,
+  isSignpostError,
+  normalizeSignpostUrl,
+  testSignpost,
+} from "../lib/signpost.js";
 import { logAudit } from "../audit.js";
 import { checkLoginRateLimit, recordFailedLogin, clearFailedLogins } from "../lib/rateLimit.js";
 
@@ -87,6 +95,8 @@ router.get("/mobile/network-status", requireAuth, requirePermission("settings"),
       configuredRemoteUrl: configuredRemote,
       remoteUrl: configuredRemote || snap.tunnelUrl || "",
       hasTunnelToken: Boolean((settings as any)?.mobile_tunnel_token),
+      signpostUrl: settings?.mobile_signpost_url || "",
+      signpost: getSignpostStatus(),
     });
   } catch (err) {
     res.status(500).json({ error: "فشل تحميل حالة الاتصال بالهاتف" });
@@ -101,11 +111,20 @@ router.put("/mobile/network-config", requireAuth, requirePermission("settings"),
       mobile_remote_url,
       mobile_tunnel_enabled,
       mobile_tunnel_token,
+      mobile_signpost_url,
     } = req.body || {};
 
     const [existing] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     if (!existing) {
       res.status(400).json({ error: "يرجى حفظ إعدادات المتجر الأساسية أولاً" });
+      return;
+    }
+
+    const cleanSignpostUrl = mobile_signpost_url !== undefined
+      ? normalizeSignpostUrl(mobile_signpost_url)
+      : existing.mobile_signpost_url;
+    if (cleanSignpostUrl === null) {
+      res.status(400).json({ error: "عنوان الاستضافة غير صحيح. اكتبه مثل: https://pos.yourshop.ly" });
       return;
     }
 
@@ -117,6 +136,15 @@ router.put("/mobile/network-config", requireAuth, requirePermission("settings"),
     const cleanRemoteUrl = mobile_remote_url !== undefined
       ? String(mobile_remote_url || "").trim().replace(/\/+$/, "")
       : String((existing as any).mobile_remote_url || "");
+
+    // The hosting page only says where the shop is; a phone sent there as if it were the shop gets nothing
+    const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : "");
+    if (cleanSignpostUrl && hostOf(cleanRemoteUrl) === hostOf(cleanSignpostUrl)) {
+      res.status(400).json({
+        error: "هذا عنوان الاستضافة وليس رابط نفق. اكتبه فقط في مربع «عنوان ثابت على استضافة الشركة» وامسح مربع رابط النفق.",
+      });
+      return;
+    }
 
     const cleanTunnelToken = mobile_tunnel_token !== undefined
       ? String(mobile_tunnel_token || "").trim()
@@ -130,6 +158,7 @@ router.put("/mobile/network-config", requireAuth, requirePermission("settings"),
         mobile_remote_url: cleanRemoteUrl,
         mobile_tunnel_enabled: mobile_tunnel_enabled != null ? (mobile_tunnel_enabled ? 1 : 0) : (existing as any).mobile_tunnel_enabled,
         mobile_tunnel_token: cleanTunnelToken,
+        mobile_signpost_url: cleanSignpostUrl,
         updatedAt: new Date().toISOString(),
       } as any)
       .where(eq(companySettingsTable.id, 1));
@@ -158,6 +187,28 @@ router.put("/mobile/network-config", requireAuth, requirePermission("settings"),
     });
   } catch (err) {
     res.status(500).json({ error: "فشل حفظ إعدادات شبكة الهاتف" });
+  }
+});
+
+// The file the owner uploads once to the shop's hosting (see lib/signpost.ts)
+router.post("/mobile/signpost/file", requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    res.json({ fileName: "index.php", content: await buildHostingFile() });
+  } catch (err) {
+    res.status(500).json({ error: "تعذر إنشاء ملف الاستضافة" });
+  }
+});
+
+router.post("/mobile/signpost/test", requireAuth, requirePermission("settings"), async (_req, res) => {
+  try {
+    await testSignpost();
+    res.json({ ok: true, signpost: getSignpostStatus() });
+  } catch (err) {
+    if (isSignpostError(err)) {
+      res.status(400).json({ error: err.message, code: "SIGNPOST_FAILED" });
+      return;
+    }
+    res.status(500).json({ error: "تعذر اختبار عنوان الاستضافة" });
   }
 });
 
@@ -397,6 +448,9 @@ router.post("/mobile/pair/redeem", async (req, res) => {
         usdExchangeRate: Number(settings?.usd_exchange_rate || 7.0),
         lanUrls: snap.lanUrls,
         remoteUrl: configuredRemote || snap.tunnelUrl || "",
+        // Lets the phone find the shop again after its address changes
+        signpostUrl: settings?.mobile_signpost_url || "",
+        signpostKey: settings?.mobile_signpost_url ? await getSignpostPhoneKey() : "",
       },
     });
   } catch (err) {

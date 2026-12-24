@@ -1,7 +1,7 @@
 /**
  * Records real API responses for the Android app's contract tests.
  *
- *   node scripts/capture-phone-fixtures.mjs
+ *   node scripts/capture-phone-fixtures.mjs [--only=signpost]
  *
  * Boots artifacts/api-server/dist/index.mjs on a free port against a throwaway SQLite file
  * (never the shop's database), creates a small sale, pairs an owner phone and a salesman
@@ -12,6 +12,7 @@
 import fs from "fs";
 import os from "os";
 import net from "net";
+import http from "http";
 import path from "path";
 import { spawn } from "child_process";
 
@@ -57,7 +58,9 @@ async function main() {
     if (!res.ok) fail(`${method} ${urlPath} -> ${res.status} ${text}`);
     return data;
   };
+  const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
   const save = (name, data) => {
+    if (only && !name.startsWith(only)) return;
     fs.writeFileSync(path.join(OUT_DIR, `${name}.json`), JSON.stringify(data, null, 2) + "\n", "utf8");
     console.log(`  saved ${name}.json`);
   };
@@ -144,6 +147,35 @@ async function main() {
     // Only owner phones show "apply" and profit
     save("stocktake_apply", await call(`/api/stocktaking/${created.id}/apply`, owner, { method: "POST" }));
     save("report_owner", await call("/api/mobile/report?period=month", owner));
+
+    // The fixed address on the shop's hosting: the page as the PHP file shows it, and the phone's key
+    let saved = "";
+    const hosting = http.createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c)).on("end", () => {
+        saved = new URLSearchParams(body).get("data") || saved;
+        res.end(JSON.stringify({ app: "amjaad-link", ok: true }));
+      });
+    });
+    await new Promise((r) => hosting.listen(0, "127.0.0.1", r));
+    await call("/api/mobile/network-config", admin, {
+      method: "PUT",
+      body: {
+        mobile_remote_url: "https://fixture-shop-link.trycloudflare.com",
+        mobile_signpost_url: `http://127.0.0.1:${hosting.address().port}`,
+      },
+    });
+    for (let i = 0; !saved && i < 50; i++) await new Promise((r) => setTimeout(r, 100));
+    hosting.close();
+    if (!saved) fail("The server did not save its address on the hosting");
+    const qr = await call("/api/mobile/pair/create-qr", admin, { method: "POST", body: { role: "salesman" } });
+    const paired = await call("/api/mobile/pair/redeem", null, {
+      method: "POST",
+      body: { code: qr.code, secret: qr.secret, deviceName: "fixture-link" },
+    });
+    fs.writeFileSync(path.join(OUT_DIR, "signpost_page.json"), JSON.stringify({ app: "amjaad-link", v: 1, data: saved }) + "\n");
+    fs.writeFileSync(path.join(OUT_DIR, "signpost_key.txt"), paired.shop.signpostKey + "\n");
+    console.log("  saved signpost_page.json and signpost_key.txt");
     console.log(`Fixtures written to ${OUT_DIR}`);
   } finally {
     child.kill();
