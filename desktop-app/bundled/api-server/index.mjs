@@ -1210,11 +1210,11 @@ var require_statuses = __commonJS({
   "../../node_modules/.pnpm/statuses@2.0.2/node_modules/statuses/index.js"(exports, module) {
     "use strict";
     var codes = require_codes();
-    module.exports = status;
-    status.message = codes;
-    status.code = createMessageToStatusCodeMap(codes);
-    status.codes = createStatusCodeList(codes);
-    status.redirect = {
+    module.exports = status2;
+    status2.message = codes;
+    status2.code = createMessageToStatusCodeMap(codes);
+    status2.codes = createStatusCodeList(codes);
+    status2.redirect = {
       300: true,
       301: true,
       302: true,
@@ -1223,12 +1223,12 @@ var require_statuses = __commonJS({
       307: true,
       308: true
     };
-    status.empty = {
+    status2.empty = {
       204: true,
       205: true,
       304: true
     };
-    status.retry = {
+    status2.retry = {
       502: true,
       503: true,
       504: true
@@ -1237,8 +1237,8 @@ var require_statuses = __commonJS({
       var map2 = {};
       Object.keys(codes2).forEach(function forEachCode(code) {
         var message = codes2[code];
-        var status2 = Number(code);
-        map2[message.toLowerCase()] = status2;
+        var status3 = Number(code);
+        map2[message.toLowerCase()] = status3;
       });
       return map2;
     }
@@ -1249,18 +1249,18 @@ var require_statuses = __commonJS({
     }
     function getStatusCode(message) {
       var msg = message.toLowerCase();
-      if (!Object.prototype.hasOwnProperty.call(status.code, msg)) {
+      if (!Object.prototype.hasOwnProperty.call(status2.code, msg)) {
         throw new Error('invalid status message: "' + message + '"');
       }
-      return status.code[msg];
+      return status2.code[msg];
     }
     function getStatusMessage(code) {
-      if (!Object.prototype.hasOwnProperty.call(status.message, code)) {
+      if (!Object.prototype.hasOwnProperty.call(status2.message, code)) {
         throw new Error("invalid status code: " + code);
       }
-      return status.message[code];
+      return status2.message[code];
     }
-    function status(code) {
+    function status2(code) {
       if (typeof code === "number") {
         return getStatusMessage(code);
       }
@@ -1348,22 +1348,22 @@ var require_http_errors = __commonJS({
     module.exports.HttpError = createHttpErrorConstructor();
     module.exports.isHttpError = createIsHttpErrorFunction(module.exports.HttpError);
     populateConstructorExports(module.exports, statuses.codes, module.exports.HttpError);
-    function codeClass(status) {
-      return Number(String(status).charAt(0) + "00");
+    function codeClass(status2) {
+      return Number(String(status2).charAt(0) + "00");
     }
     function createError() {
       var err;
       var msg;
-      var status = 500;
+      var status2 = 500;
       var props = {};
       for (var i = 0; i < arguments.length; i++) {
         var arg = arguments[i];
         var type = typeof arg;
         if (type === "object" && arg instanceof Error) {
           err = arg;
-          status = err.status || err.statusCode || status;
+          status2 = err.status || err.statusCode || status2;
         } else if (type === "number" && i === 0) {
-          status = arg;
+          status2 = arg;
         } else if (type === "string") {
           msg = arg;
         } else if (type === "object") {
@@ -1372,20 +1372,20 @@ var require_http_errors = __commonJS({
           throw new TypeError("argument #" + (i + 1) + " unsupported type " + type);
         }
       }
-      if (typeof status === "number" && (status < 400 || status >= 600)) {
+      if (typeof status2 === "number" && (status2 < 400 || status2 >= 600)) {
         deprecate("non-error status code; use only 4xx or 5xx status codes");
       }
-      if (typeof status !== "number" || !statuses.message[status] && (status < 400 || status >= 600)) {
-        status = 500;
+      if (typeof status2 !== "number" || !statuses.message[status2] && (status2 < 400 || status2 >= 600)) {
+        status2 = 500;
       }
-      var HttpError = createError[status] || createError[codeClass(status)];
+      var HttpError = createError[status2] || createError[codeClass(status2)];
       if (!err) {
-        err = HttpError ? new HttpError(msg) : new Error(msg || statuses.message[status]);
+        err = HttpError ? new HttpError(msg) : new Error(msg || statuses.message[status2]);
         Error.captureStackTrace(err, createError);
       }
-      if (!HttpError || !(err instanceof HttpError) || err.status !== status) {
-        err.expose = status < 500;
-        err.status = err.statusCode = status;
+      if (!HttpError || !(err instanceof HttpError) || err.status !== status2) {
+        err.expose = status2 < 500;
+        err.status = err.statusCode = status2;
       }
       for (var key in props) {
         if (key !== "status" && key !== "statusCode") {
@@ -19232,35 +19232,35 @@ var require_finalhandler = __commonJS({
       return function(err) {
         var headers;
         var msg;
-        var status;
+        var status2;
         if (!err && res.headersSent) {
           debug("cannot 404 after headers sent");
           return;
         }
         if (err) {
-          status = getErrorStatusCode(err);
-          if (status === void 0) {
-            status = getResponseStatusCode(res);
+          status2 = getErrorStatusCode(err);
+          if (status2 === void 0) {
+            status2 = getResponseStatusCode(res);
           } else {
             headers = getErrorHeaders(err);
           }
-          msg = getErrorMessage(err, status, env);
+          msg = getErrorMessage(err, status2, env);
         } else {
-          status = 404;
+          status2 = 404;
           msg = "Cannot " + req.method + " " + encodeUrl(getResourceName(req));
         }
-        debug("default %s", status);
+        debug("default %s", status2);
         if (err && onerror) {
           setImmediate(onerror, err, req, res);
         }
         if (res.headersSent) {
-          debug("cannot %d after headers sent", status);
+          debug("cannot %d after headers sent", status2);
           if (req.socket) {
             req.socket.destroy();
           }
           return;
         }
-        send(req, res, status, headers, msg);
+        send(req, res, status2, headers, msg);
       };
     }
     function getErrorHeaders(err) {
@@ -19269,7 +19269,7 @@ var require_finalhandler = __commonJS({
       }
       return { ...err.headers };
     }
-    function getErrorMessage(err, status, env) {
+    function getErrorMessage(err, status2, env) {
       var msg;
       if (env !== "production") {
         msg = err.stack;
@@ -19277,7 +19277,7 @@ var require_finalhandler = __commonJS({
           msg = err.toString();
         }
       }
-      return msg || statuses.message[status];
+      return msg || statuses.message[status2];
     }
     function getErrorStatusCode(err) {
       if (typeof err.status === "number" && err.status >= 400 && err.status < 600) {
@@ -19296,18 +19296,18 @@ var require_finalhandler = __commonJS({
       }
     }
     function getResponseStatusCode(res) {
-      var status = res.statusCode;
-      if (typeof status !== "number" || status < 400 || status > 599) {
-        status = 500;
+      var status2 = res.statusCode;
+      if (typeof status2 !== "number" || status2 < 400 || status2 > 599) {
+        status2 = 500;
       }
-      return status;
+      return status2;
     }
-    function send(req, res, status, headers, message) {
+    function send(req, res, status2, headers, message) {
       function write() {
         var body = createHtmlDocument(message);
-        res.statusCode = status;
+        res.statusCode = status2;
         if (req.httpVersionMajor < 2) {
-          res.statusMessage = statuses.message[status];
+          res.statusMessage = statuses.message[status2];
         }
         res.removeHeader("Content-Encoding");
         res.removeHeader("Content-Language");
@@ -19539,14 +19539,14 @@ var require_etag = __commonJS({
   "../../node_modules/.pnpm/etag@1.8.1/node_modules/etag/index.js"(exports, module) {
     "use strict";
     module.exports = etag;
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     var Stats = __require("fs").Stats;
     var toString = Object.prototype.toString;
     function entitytag(entity) {
       if (entity.length === 0) {
         return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"';
       }
-      var hash3 = crypto4.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
+      var hash3 = crypto5.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
       var len = typeof entity === "string" ? Buffer.byteLength(entity, "utf8") : entity.length;
       return '"' + len.toString(16) + "-" + hash3 + '"';
     }
@@ -22892,9 +22892,9 @@ var require_request = __commonJS({
     defineGetter(req, "fresh", function() {
       var method = this.method;
       var res = this.res;
-      var status = res.statusCode;
+      var status2 = res.statusCode;
       if ("GET" !== method && "HEAD" !== method) return false;
-      if (status >= 200 && status < 300 || 304 === status) {
+      if (status2 >= 200 && status2 < 300 || 304 === status2) {
         return fresh(this.headers, {
           "etag": res.get("ETag"),
           "last-modified": res.get("Last-Modified")
@@ -23085,17 +23085,17 @@ var require_content_disposition = __commonJS({
 // ../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js
 var require_cookie_signature = __commonJS({
   "../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js"(exports) {
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     exports.sign = function(val, secret) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
-      return val + "." + crypto4.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto5.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports.unsign = function(input2, secret) {
       if ("string" != typeof input2) throw new TypeError("Signed cookie string must be provided.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
       var tentativeValue = input2.slice(0, input2.lastIndexOf(".")), expectedInput = exports.sign(tentativeValue, secret), expectedBuffer = Buffer.from(expectedInput), inputBuffer = Buffer.from(input2);
-      return expectedBuffer.length === inputBuffer.length && crypto4.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
+      return expectedBuffer.length === inputBuffer.length && crypto5.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
     };
   }
 });
@@ -23320,18 +23320,18 @@ var require_send = __commonJS({
       this._root = opts.root ? resolve(opts.root) : null;
     }
     util2.inherits(SendStream, Stream);
-    SendStream.prototype.error = function error62(status, err) {
+    SendStream.prototype.error = function error62(status2, err) {
       if (hasListeners(this, "error")) {
-        return this.emit("error", createHttpError(status, err));
+        return this.emit("error", createHttpError(status2, err));
       }
       var res = this.res;
-      var msg = statuses.message[status] || String(status);
+      var msg = statuses.message[status2] || String(status2);
       var doc = createHtmlDocument("Error", escapeHtml(msg));
       clearHeaders(res);
       if (err && err.headers) {
         setHeaders(res, err.headers);
       }
-      res.statusCode = status;
+      res.statusCode = status2;
       res.setHeader("Content-Type", "text/html; charset=UTF-8");
       res.setHeader("Content-Length", Buffer.byteLength(doc));
       res.setHeader("Content-Security-Policy", "default-src 'none'");
@@ -23682,11 +23682,11 @@ var require_send = __commonJS({
     function createHtmlDocument(title, body) {
       return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>' + title + "</title>\n</head>\n<body>\n<pre>" + body + "</pre>\n</body>\n</html>\n";
     }
-    function createHttpError(status, err) {
+    function createHttpError(status2, err) {
       if (!err) {
-        return createError(status);
+        return createError(status2);
       }
-      return err instanceof Error ? createError(status, err, { expose: false }) : createError(status, err);
+      return err instanceof Error ? createError(status2, err, { expose: false }) : createError(status2, err);
     }
     function decode3(path7) {
       try {
@@ -23849,7 +23849,7 @@ var require_response = __commonJS({
     var { Buffer: Buffer2 } = __require("node:buffer");
     var res = Object.create(http2.ServerResponse.prototype);
     module.exports = res;
-    res.status = function status(code) {
+    res.status = function status2(code) {
       if (!Number.isInteger(code)) {
         throw new TypeError(`Invalid status code: ${JSON.stringify(code)}. Status code must be an integer.`);
       }
@@ -24149,9 +24149,9 @@ var require_response = __commonJS({
     res.redirect = function redirect(url2) {
       var address = url2;
       var body;
-      var status = 302;
+      var status2 = 302;
       if (arguments.length === 2) {
-        status = arguments[0];
+        status2 = arguments[0];
         address = arguments[1];
       }
       if (!address) {
@@ -24160,23 +24160,23 @@ var require_response = __commonJS({
       if (typeof address !== "string") {
         deprecate("Url must be a string");
       }
-      if (typeof status !== "number") {
+      if (typeof status2 !== "number") {
         deprecate("Status must be a number");
       }
       address = this.location(address).get("Location");
       this.format({
         text: function() {
-          body = statuses.message[status] + ". Redirecting to " + address;
+          body = statuses.message[status2] + ". Redirecting to " + address;
         },
         html: function() {
           var u = escapeHtml(address);
-          body = "<p>" + statuses.message[status] + ". Redirecting to " + u + "</p>";
+          body = "<p>" + statuses.message[status2] + ". Redirecting to " + u + "</p>";
         },
         default: function() {
           body = "";
         }
       });
-      this.status(status);
+      this.status(status2);
       this.set("Content-Length", Buffer2.byteLength(body));
       if (this.req.method === "HEAD") {
         this.end();
@@ -31337,14 +31337,14 @@ var require_buffer_equal_constant_time = __commonJS({
 var require_jwa = __commonJS({
   "../../node_modules/.pnpm/jwa@2.0.1/node_modules/jwa/index.js"(exports, module) {
     var Buffer2 = require_safe_buffer().Buffer;
-    var crypto4 = __require("crypto");
+    var crypto5 = __require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
     var util2 = __require("util");
     var MSG_INVALID_ALGORITHM = '"%s" is not a valid algorithm.\n  Supported algorithms are:\n  "HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512" and "none".';
     var MSG_INVALID_SECRET = "secret must be a string or buffer";
     var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
     var MSG_INVALID_SIGNER_KEY = "key must be a string, a buffer or an object";
-    var supportsKeyObjects = typeof crypto4.createPublicKey === "function";
+    var supportsKeyObjects = typeof crypto5.createPublicKey === "function";
     if (supportsKeyObjects) {
       MSG_INVALID_VERIFIER_KEY += " or a KeyObject";
       MSG_INVALID_SECRET += "or a KeyObject";
@@ -31434,17 +31434,17 @@ var require_jwa = __commonJS({
       return function sign(thing, secret) {
         checkIsSecretKey(secret);
         thing = normalizeInput(thing);
-        var hmac = crypto4.createHmac("sha" + bits, secret);
+        var hmac = crypto5.createHmac("sha" + bits, secret);
         var sig = (hmac.update(thing), hmac.digest("base64"));
         return fromBase64(sig);
       };
     }
     var bufferEqual;
-    var timingSafeEqual = "timingSafeEqual" in crypto4 ? function timingSafeEqual2(a, b) {
+    var timingSafeEqual = "timingSafeEqual" in crypto5 ? function timingSafeEqual2(a, b) {
       if (a.byteLength !== b.byteLength) {
         return false;
       }
-      return crypto4.timingSafeEqual(a, b);
+      return crypto5.timingSafeEqual(a, b);
     } : function timingSafeEqual2(a, b) {
       if (!bufferEqual) {
         bufferEqual = require_buffer_equal_constant_time();
@@ -31461,7 +31461,7 @@ var require_jwa = __commonJS({
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto4.createSign("RSA-SHA" + bits);
+        var signer = crypto5.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign(privateKey, "base64"));
         return fromBase64(sig);
       };
@@ -31471,7 +31471,7 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto4.createVerify("RSA-SHA" + bits);
+        var verifier = crypto5.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify(publicKey, signature, "base64");
       };
@@ -31480,11 +31480,11 @@ var require_jwa = __commonJS({
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto4.createSign("RSA-SHA" + bits);
+        var signer = crypto5.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign({
           key: privateKey,
-          padding: crypto4.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto4.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto5.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto5.constants.RSA_PSS_SALTLEN_DIGEST
         }, "base64"));
         return fromBase64(sig);
       };
@@ -31494,12 +31494,12 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto4.createVerify("RSA-SHA" + bits);
+        var verifier = crypto5.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify({
           key: publicKey,
-          padding: crypto4.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto4.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto5.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto5.constants.RSA_PSS_SALTLEN_DIGEST
         }, signature, "base64");
       };
     }
@@ -33970,18 +33970,18 @@ var require_verify = __commonJS({
         return done(new JsonWebTokenError("invalid token"));
       }
       const header = decodedToken.header;
-      let getSecret;
+      let getSecret2;
       if (typeof secretOrPublicKey === "function") {
         if (!callback) {
           return done(new JsonWebTokenError("verify must be called asynchronous if secret or public key is provided as a callback"));
         }
-        getSecret = secretOrPublicKey;
+        getSecret2 = secretOrPublicKey;
       } else {
-        getSecret = function(header2, secretCallback) {
+        getSecret2 = function(header2, secretCallback) {
           return secretCallback(null, secretOrPublicKey);
         };
       }
-      return getSecret(header, function(err, secretOrPublicKey2) {
+      return getSecret2(header, function(err, secretOrPublicKey2) {
         if (err) {
           return done(new JsonWebTokenError("error in secret or public key callback: " + err.message));
         }
@@ -61401,6 +61401,7 @@ var companySettingsTable = sqliteTable("company_settings", {
   mobile_remote_url: text("mobile_remote_url").notNull().default(""),
   mobile_tunnel_enabled: integer2("mobile_tunnel_enabled").notNull().default(0),
   mobile_tunnel_token: text("mobile_tunnel_token").notNull().default(""),
+  mobile_signpost_url: text("mobile_signpost_url").notNull().default(""),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
   updatedAt: text("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull()
 });
@@ -62532,6 +62533,7 @@ var MIGRATIONS = [
   "ALTER TABLE company_settings ADD COLUMN mobile_remote_url TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_enabled INTEGER NOT NULL DEFAULT 0;",
   "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_token TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN mobile_signpost_url TEXT NOT NULL DEFAULT '';",
   `CREATE TABLE IF NOT EXISTS mobile_devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     device_name TEXT NOT NULL,
@@ -69363,13 +69365,13 @@ router9.get("/finance/budget", requireAuth, requirePermission("finance", "can_ma
       const actualLyd = Number(actualMap.get(cat) || 0);
       const varianceLyd = budgetLyd - actualLyd;
       const utilization = budgetLyd > 0 ? actualLyd / budgetLyd * 100 : actualLyd > 0 ? 100 : 0;
-      let status = "ok";
+      let status2 = "ok";
       if (budgetLyd === 0 && actualLyd > 0) {
-        status = "unbudgeted";
+        status2 = "unbudgeted";
       } else if (actualLyd > budgetLyd && budgetLyd > 0) {
-        status = "over";
+        status2 = "over";
       } else if (budgetLyd > 0 && utilization >= 85) {
-        status = "warning";
+        status2 = "warning";
       }
       return {
         budgetId: bEntry?.id ?? null,
@@ -69378,7 +69380,7 @@ router9.get("/finance/budget", requireAuth, requirePermission("finance", "can_ma
         actualLyd: round22(actualLyd),
         varianceLyd: round22(varianceLyd),
         utilizationPercent: round22(utilization),
-        status,
+        status: status2,
         notes: bEntry?.notes || ""
       };
     });
@@ -69505,7 +69507,7 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
       for (const ret of retRows.rows) events.push({ date: ret.created_at, type: "RETURN", row: ret });
       for (const pay of payRows.rows) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
       events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-      let running2 = 0;
+      let running3 = 0;
       const lines = events.map((ev) => {
         let debit = 0;
         let credit = 0;
@@ -69517,17 +69519,17 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           debit = round22(upfrontPaid);
           docNum = `PUR-${ev.row.id}`;
           desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${ev.row.id}${debit > 0 ? ` (\u0645\u062F\u0641\u0648\u0639 \u0646\u0642\u062F\u0627\u064B \u0639\u0646\u062F \u0627\u0644\u0634\u0631\u0627\u0621: ${debit.toFixed(2)} \u062F.\u0644)` : ""}`;
-          running2 += credit - debit;
+          running3 += credit - debit;
         } else if (ev.type === "RETURN") {
           debit = Number(ev.row.value_lyd || 0);
           docNum = `PRET-${ev.row.id}`;
           desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.purchase_id}`;
-          running2 -= debit;
+          running3 -= debit;
         } else if (ev.type === "PAYMENT") {
           debit = Number(ev.row.amount_lyd || 0);
           docNum = `SPAY-${ev.row.id}`;
           desc2 = `\u0633\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0644\u0644\u0645\u0648\u0631\u062F${ev.row.description ? ` \u2014 ${ev.row.description}` : ""}`;
-          running2 -= debit;
+          running3 -= debit;
         }
         return {
           date: safeIsoString(ev.date),
@@ -69537,13 +69539,13 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           description: desc2,
           debitLyd: round22(debit),
           creditLyd: round22(credit),
-          balanceLyd: round22(running2)
+          balanceLyd: round22(running3)
         };
       });
       res.json({
         partnerType: "supplier",
         partner: { id: supplier.id, name: supplier.name, contact: supplier.contact },
-        currentBalanceLyd: round22(running2),
+        currentBalanceLyd: round22(running3),
         lines
       });
     } else {
@@ -69572,7 +69574,7 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
       for (const ret of retRows.rows) events.push({ date: ret.created_at, type: "RETURN", row: ret });
       for (const pay of payRows.rows) events.push({ date: pay.created_at, type: "PAYMENT", row: pay });
       events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-      let running2 = 0;
+      let running3 = 0;
       const lines = events.map((ev) => {
         let debit = 0;
         let credit = 0;
@@ -69583,18 +69585,18 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           credit = Number(ev.row.paid_lyd || 0) + Number(ev.row.refunded_lyd || 0);
           docNum = `INV-${ev.row.id}`;
           desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0628\u064A\u0639\u0627\u062A #${ev.row.id}${credit > 0 ? ` (\u0645\u062F\u0641\u0648\u0639: ${credit.toFixed(2)} \u062F.\u0644)` : ""}`;
-          running2 += debit - credit;
+          running3 += debit - credit;
         } else if (ev.type === "RETURN") {
           credit = Number(ev.row.value_lyd || 0);
           debit = Number(ev.row.refund_lyd || 0);
           docNum = `RET-${ev.row.id}`;
           desc2 = `\u0645\u0631\u062A\u062C\u0639 \u0645\u0628\u064A\u0639\u0627\u062A \u0639\u0646 \u0641\u0627\u062A\u0648\u0631\u0629 #${ev.row.invoice_id}${debit > 0 ? ` (\u0645\u0633\u062A\u0631\u062F \u0646\u0642\u062F\u0627\u064B: ${debit.toFixed(2)} \u062F.\u0644)` : ""}`;
-          running2 += debit - credit;
+          running3 += debit - credit;
         } else if (ev.type === "PAYMENT") {
           credit = Number(ev.row.amount_lyd || 0);
           docNum = `PAY-${ev.row.id}`;
           desc2 = `\u0633\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0646\u0642\u062F\u064A\u0629${ev.row.description ? ` \u2014 ${ev.row.description}` : ""}`;
-          running2 -= credit;
+          running3 -= credit;
         }
         return {
           date: safeIsoString(ev.date),
@@ -69604,13 +69606,13 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
           description: desc2,
           debitLyd: round22(debit),
           creditLyd: round22(credit),
-          balanceLyd: round22(running2)
+          balanceLyd: round22(running3)
         };
       });
       res.json({
         partnerType: "customer",
         partner: { id: customer.id, name: customer.name, phone: customer.phone },
-        currentBalanceLyd: round22(running2),
+        currentBalanceLyd: round22(running3),
         lines
       });
     }
@@ -71363,7 +71365,7 @@ router12.get(
   requirePermission("salaries", "can_disburse_advance", "can_add_deduction_bonus"),
   async (req, res) => {
     try {
-      const { employeeId, month, status, type } = req.query;
+      const { employeeId, month, status: status2, type } = req.query;
       let where = "WHERE 1=1";
       const params = [];
       if (employeeId) {
@@ -71374,8 +71376,8 @@ router12.get(
         params.push(month);
         where += ` AND a.payroll_month = $${params.length}`;
       }
-      if (status) {
-        params.push(status);
+      if (status2) {
+        params.push(status2);
         where += ` AND a.status = $${params.length}`;
       }
       if (type) {
@@ -73220,12 +73222,12 @@ router16.put("/requisitions/:id", requireAuth, requirePermission("requisitions")
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  const { title, notes, status, supplierId } = req.body ?? {};
+  const { title, notes, status: status2, supplierId } = req.body ?? {};
   try {
     const updateData = {};
     if (title !== void 0) updateData.title = String(title).trim();
     if (notes !== void 0) updateData.notes = String(notes).trim();
-    if (status !== void 0) updateData.status = String(status);
+    if (status2 !== void 0) updateData.status = String(status2);
     if (supplierId !== void 0) {
       const supId = optionalId(supplierId);
       if (supId === null) {
@@ -76663,7 +76665,7 @@ var landed_costs_default = router23;
 // src/routes/mobile.ts
 var import_express24 = __toESM(require_express2(), 1);
 init_bcryptjs();
-import crypto3 from "crypto";
+import crypto4 from "crypto";
 
 // src/lib/companionNetwork.ts
 import http from "http";
@@ -76671,6 +76673,235 @@ import os2 from "os";
 import fs5 from "fs";
 import path5 from "path";
 import { spawn } from "child_process";
+
+// src/lib/signpost.ts
+import crypto3 from "crypto";
+var WRITE_TOKEN = "signpost_write_token";
+var PHONE_KEY = "signpost_phone_key";
+var AAD = Buffer.from("amjaad-link-v1");
+var APP_MARK = "amjaad-link";
+var REQUEST_TIMEOUT_MS = 15e3;
+var RETRY_BASE_MS = Number(process.env.LINK_RETRY_BASE_MS) || 15e3;
+var RETRY_MAX_MS = 5 * 6e4;
+var REFRESH_MS = 60 * 6e4;
+var status = { state: "off", error: "", savedAt: null };
+var tunnelUrl = "";
+var timer = null;
+var failures = 0;
+var running2 = null;
+var runAgain = false;
+async function getSecret(name) {
+  await sqliteClient.execute({
+    sql: "INSERT OR IGNORE INTO app_secrets (key, value) VALUES (?, ?)",
+    args: [name, crypto3.randomBytes(32).toString("base64url")]
+  });
+  const row = await sqliteClient.execute({ sql: "SELECT value FROM app_secrets WHERE key = ?", args: [name] });
+  return String(row.rows[0]?.value ?? "");
+}
+var getSignpostPhoneKey = () => getSecret(PHONE_KEY);
+function normalizeSignpostUrl(raw) {
+  const text2 = String(raw ?? "").trim();
+  if (!text2) return "";
+  if (text2.length > 300) return null;
+  let url2;
+  try {
+    url2 = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text2) ? text2 : `https://${text2}`);
+  } catch {
+    return null;
+  }
+  const local = url2.hostname === "127.0.0.1" || url2.hostname === "localhost";
+  if (url2.protocol !== "https:" && !(local && url2.protocol === "http:")) return null;
+  if (url2.username || url2.password) return null;
+  if (!local && (!url2.hostname.includes(".") || url2.hostname.endsWith(".trycloudflare.com"))) return null;
+  url2.search = "";
+  url2.hash = "";
+  if (!url2.pathname.endsWith("/") && !url2.pathname.split("/").pop().includes(".")) url2.pathname += "/";
+  return url2.toString();
+}
+function sealAddress(address, phoneKey, at = Date.now()) {
+  const iv = crypto3.randomBytes(12);
+  const cipher = crypto3.createCipheriv("aes-256-gcm", Buffer.from(phoneKey, "base64url"), iv);
+  cipher.setAAD(AAD);
+  const body = Buffer.concat([cipher.update(JSON.stringify({ url: address, at }), "utf8"), cipher.final(), cipher.getAuthTag()]);
+  return `v1.${iv.toString("base64url")}.${body.toString("base64url")}`;
+}
+function openAddress(sealed, phoneKey) {
+  try {
+    const [version3, iv, body] = sealed.split(".");
+    if (version3 !== "v1") return null;
+    const raw = Buffer.from(body, "base64url");
+    const decipher = crypto3.createDecipheriv("aes-256-gcm", Buffer.from(phoneKey, "base64url"), Buffer.from(iv, "base64url"));
+    decipher.setAAD(AAD);
+    decipher.setAuthTag(raw.subarray(raw.length - 16));
+    return JSON.parse(Buffer.concat([decipher.update(raw.subarray(0, raw.length - 16)), decipher.final()]).toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+async function buildHostingFile() {
+  const tokenHash = crypto3.createHash("sha256").update(await getSecret(WRITE_TOKEN)).digest("hex");
+  return `<?php
+/*
+ * \u0645\u0646\u0638\u0648\u0645\u0629 \u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A: \u0639\u0646\u0648\u0627\u0646 \u0627\u062A\u0635\u0627\u0644 \u0627\u0644\u0647\u0627\u062A\u0641 \u0628\u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644
+ *
+ * Keeps the shop computer's current address so that a paired phone can find it.
+ * The address is encrypted: this website and its visitors cannot read it.
+ * No sales, customers or passwords are ever sent here.
+ *
+ * Upload it as index.php to a folder of its own (for example the folder of pos.yourshop.ly).
+ */
+error_reporting(0);
+ini_set('display_errors', '0');
+
+$tokenHash = '${tokenHash}';
+$file = __DIR__ . '/amjaad-address.txt';
+$format = '/^v1\\.[A-Za-z0-9_-]{16}\\.[A-Za-z0-9_-]{22,1400}$/D';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('X-LiteSpeed-Cache-Control: no-cache');
+header('X-Robots-Tag: noindex, nofollow');
+header('X-Content-Type-Options: nosniff');
+
+function reply($status, $body) {
+    http_response_code($status);
+    echo json_encode(array('app' => '${APP_MARK}') + $body);
+    exit;
+}
+
+if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = isset($_POST['token']) && is_string($_POST['token']) ? $_POST['token'] : '';
+    $data = isset($_POST['data']) && is_string($_POST['data']) ? $_POST['data'] : '';
+    if (!hash_equals($tokenHash, hash('sha256', $token))) reply(403, array('error' => 'token'));
+    if (!preg_match($format, $data)) reply(400, array('error' => 'data'));
+    $temp = $file . '.' . getmypid() . '.tmp';
+    if (file_put_contents($temp, $data) !== strlen($data) || !rename($temp, $file)) {
+        @unlink($temp);
+        reply(500, array('error' => 'write'));
+    }
+    reply(200, array('ok' => true));
+}
+
+$data = is_file($file) ? trim((string) file_get_contents($file)) : '';
+reply(200, array('v' => 1, 'data' => preg_match($format, $data) ? $data : ''));
+`;
+}
+var SignpostError = class extends Error {
+};
+async function callHosting(url2, init) {
+  const host = new URL(url2).host;
+  let res;
+  try {
+    res = await fetch(url2, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  } catch (err) {
+    const code = String(err?.cause?.code ?? "");
+    if (/CERT|SSL|TLS|SELF_SIGNED|ALTNAME/i.test(code)) {
+      throw new SignpostError(`\u0634\u0647\u0627\u062F\u0629 \u0627\u0644\u0623\u0645\u0627\u0646 (SSL) \u0644\u0644\u0639\u0646\u0648\u0627\u0646 ${host} \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629. \u0641\u0639\u0651\u0644\u0647\u0627 \u0645\u0646 \u0644\u0648\u062D\u0629 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629.`);
+    }
+    throw new SignpostError(`\u062A\u0639\u0630\u0631 \u0627\u0644\u0648\u0635\u0648\u0644 \u0625\u0644\u0649 ${host}. \u062A\u0623\u0643\u062F \u0645\u0646 \u0627\u0644\u0625\u0646\u062A\u0631\u0646\u062A \u0648\u0645\u0646 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u0639\u0646\u0648\u0627\u0646.`);
+  }
+  const text2 = await res.text().catch(() => "");
+  let body = null;
+  try {
+    body = JSON.parse(text2);
+  } catch {
+  }
+  if (body?.app !== APP_MARK) {
+    if (text2.includes("$tokenHash")) {
+      throw new SignpostError(`\u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629 ${host} \u0644\u0627 \u062A\u0634\u063A\u0651\u0644 \u0645\u0644\u0641\u0627\u062A PHP. \u0641\u0639\u0651\u0644 PHP \u0644\u0647\u0630\u0627 \u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0645\u0646 \u0644\u0648\u062D\u0629 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629.`);
+    }
+    throw new SignpostError(`\u0627\u0644\u0639\u0646\u0648\u0627\u0646 ${host} \u0644\u0627 \u064A\u0639\u0631\u0636 \u0645\u0644\u0641 \u0623\u0645\u062C\u0627\u062F. \u0627\u0631\u0641\u0639 \u0627\u0644\u0645\u0644\u0641 index.php \u0625\u0644\u0649 \u0645\u062C\u0644\u062F \u0647\u0630\u0627 \u0627\u0644\u0639\u0646\u0648\u0627\u0646.`);
+  }
+  if (body.error === "token") {
+    throw new SignpostError("\u0645\u0644\u0641 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629 \u0642\u062F\u064A\u0645 \u0623\u0648 \u0645\u0646 \u062C\u0647\u0627\u0632 \u0622\u062E\u0631. \u0646\u0632\u0651\u0644 \u0627\u0644\u0645\u0644\u0641 \u0645\u0646 \u062C\u062F\u064A\u062F \u0648\u0627\u0631\u0641\u0639\u0647 \u0628\u062F\u0644 \u0627\u0644\u0642\u062F\u064A\u0645.");
+  }
+  if (body.error === "write") {
+    throw new SignpostError("\u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629 \u0644\u0627 \u062A\u0633\u0645\u062D \u0628\u0627\u0644\u062D\u0641\u0638 \u062F\u0627\u062E\u0644 \u0627\u0644\u0645\u062C\u0644\u062F. \u0627\u0636\u0628\u0637 \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u0645\u062C\u0644\u062F \u0639\u0644\u0649 755.");
+  }
+  if (!res.ok || body.error) throw new SignpostError(`\u0631\u0641\u0636\u062A \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629 \u062D\u0641\u0638 \u0627\u0644\u0639\u0646\u0648\u0627\u0646 (${res.status}).`);
+  return body;
+}
+async function saveAddress(hostingUrl, address) {
+  const [token, key] = [await getSecret(WRITE_TOKEN), await getSecret(PHONE_KEY)];
+  await callHosting(hostingUrl, {
+    method: "POST",
+    body: new URLSearchParams({ token, data: sealAddress(address, key) })
+  });
+}
+async function readSettings() {
+  const [row] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
+  const fixed = String(row?.mobile_remote_url || "").trim().replace(/\/+$/, "");
+  return { hostingUrl: String(row?.mobile_signpost_url || "").trim(), address: fixed || tunnelUrl };
+}
+function schedule(ms) {
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => void refreshSignpost(), ms);
+  timer.unref();
+}
+async function runOnce() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  try {
+    const { hostingUrl, address } = await readSettings();
+    if (!hostingUrl) {
+      failures = 0;
+      status = { state: "off", error: "", savedAt: null };
+      return;
+    }
+    if (!address) {
+      status = { ...status, state: "waiting", error: "" };
+      return;
+    }
+    await saveAddress(hostingUrl, address);
+    failures = 0;
+    status = { state: "ok", error: "", savedAt: (/* @__PURE__ */ new Date()).toISOString() };
+    schedule(REFRESH_MS);
+  } catch (err) {
+    if (failures === 0) logger.warn({ err }, "Could not save the phone address on the hosting");
+    failures += 1;
+    status = {
+      ...status,
+      state: "error",
+      error: err instanceof SignpostError ? err.message : "\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0647\u0627\u062A\u0641 \u0639\u0644\u0649 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629."
+    };
+    schedule(Math.min(RETRY_BASE_MS * 2 ** Math.min(failures - 1, 10), RETRY_MAX_MS));
+  }
+}
+async function refreshSignpost() {
+  if (running2) {
+    runAgain = true;
+    return running2;
+  }
+  running2 = (async () => {
+    do {
+      runAgain = false;
+      await runOnce();
+    } while (runAgain);
+  })().finally(() => {
+    running2 = null;
+  });
+  return running2;
+}
+function announceTunnelUrl(url2) {
+  if (tunnelUrl === url2) return;
+  tunnelUrl = url2;
+  void refreshSignpost();
+}
+var getSignpostStatus = () => ({ ...status });
+async function testSignpost() {
+  const { hostingUrl, address } = await readSettings();
+  if (!hostingUrl) throw new SignpostError("\u0627\u0643\u062A\u0628 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629 \u0648\u0627\u062D\u0641\u0638\u0647 \u0623\u0648\u0644\u0627\u064B.");
+  if (!address) throw new SignpostError("\u0634\u063A\u0651\u0644 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0627\u0644\u062E\u0627\u0631\u062C\u064A \u0623\u0648\u0644\u0627\u064B\u060C \u062B\u0645 \u0623\u0639\u062F \u0627\u0644\u0627\u062E\u062A\u0628\u0627\u0631.");
+  await refreshSignpost();
+  if (status.state !== "ok") throw new SignpostError(status.error || "\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0647\u0627\u062A\u0641 \u0639\u0644\u0649 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629.");
+  const body = await callHosting(hostingUrl);
+  if (openAddress(String(body.data ?? ""), await getSecret(PHONE_KEY))?.url !== address) {
+    throw new SignpostError("\u062D\u064F\u0641\u0638 \u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0644\u0643\u0646 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629 \u062A\u0639\u0631\u0636 \u0646\u0633\u062E\u0629 \u0642\u062F\u064A\u0645\u0629. \u0623\u0648\u0642\u0641 \u0627\u0644\u062A\u062E\u0632\u064A\u0646 \u0627\u0644\u0645\u0624\u0642\u062A (Cache) \u0644\u0647\u0630\u0627 \u0627\u0644\u0639\u0646\u0648\u0627\u0646.");
+  }
+}
+var isSignpostError = (err) => err instanceof SignpostError;
+
+// src/lib/companionNetwork.ts
 var boundApp = null;
 var lanServer = null;
 var lanListeningPort = null;
@@ -76679,6 +76910,20 @@ var tunnelPublicUrl = "";
 var tunnelStatus = "stopped";
 var tunnelError = "";
 var tunnelInstallInProgress = false;
+var RESTART_BASE_MS = Number(process.env.LINK_RETRY_BASE_MS) || 1e4;
+var RESTART_MAX_MS = 5 * 6e4;
+var CHECK_MS = Number(process.env.LINK_CHECK_MS) || 6e4;
+var FAILED_CHECKS_BEFORE_RESTART = 3;
+var tunnelWanted = null;
+var restartTimer = null;
+var restartAttempts = 0;
+var checkTimer = null;
+var answeredOnce = false;
+var failedChecks = 0;
+function setTunnelUrl(url2) {
+  tunnelPublicUrl = url2;
+  announceTunnelUrl(url2);
+}
 function getLanUrls(port2) {
   const ifaces = os2.networkInterfaces();
   const candidates = [];
@@ -76797,26 +77042,80 @@ async function installCloudflaredBinary() {
     tunnelInstallInProgress = false;
   }
 }
-function stopCloudflareTunnel() {
-  if (tunnelChild) {
-    try {
-      tunnelChild.kill();
-    } catch {
-    }
-    tunnelChild = null;
+function endTunnelProcess() {
+  if (restartTimer) clearTimeout(restartTimer);
+  if (checkTimer) clearInterval(checkTimer);
+  restartTimer = checkTimer = null;
+  answeredOnce = false;
+  failedChecks = 0;
+  const child = tunnelChild;
+  tunnelChild = null;
+  try {
+    child?.kill();
+  } catch {
   }
-  tunnelPublicUrl = "";
+  setTunnelUrl("");
+}
+function stopCloudflareTunnel() {
+  tunnelWanted = null;
+  restartAttempts = 0;
+  endTunnelProcess();
   tunnelStatus = "stopped";
   tunnelError = "";
 }
+function scheduleTunnelRestart() {
+  if (!tunnelWanted || restartTimer) return;
+  const wait = Math.min(RESTART_BASE_MS * 2 ** Math.min(restartAttempts, 10), RESTART_MAX_MS);
+  restartAttempts += 1;
+  restartTimer = setTimeout(() => {
+    restartTimer = null;
+    const wanted = tunnelWanted;
+    if (!wanted) return;
+    startCloudflareTunnel(wanted.port, wanted.token).catch((err) => {
+      logger.warn({ err }, "Phone internet link restart failed");
+      scheduleTunnelRestart();
+    });
+  }, wait);
+  restartTimer.unref();
+}
+async function answers(url2) {
+  try {
+    const res = await fetch(url2, { signal: AbortSignal.timeout(1e4) });
+    await res.body?.cancel();
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+async function checkTunnel() {
+  const [child, url2] = [tunnelChild, tunnelPublicUrl];
+  if (!child || !url2) return;
+  const ok = await answers(`${url2}/api/healthz`);
+  if (tunnelChild !== child) return;
+  if (ok) {
+    answeredOnce = true;
+    failedChecks = 0;
+    restartAttempts = 0;
+    return;
+  }
+  if (!answeredOnce) return;
+  failedChecks += 1;
+  if (failedChecks < FAILED_CHECKS_BEFORE_RESTART) return;
+  if (!await answers("https://www.cloudflare.com/cdn-cgi/trace") || tunnelChild !== child) return;
+  logger.warn("Phone internet link stopped answering, starting a new one");
+  endTunnelProcess();
+  tunnelStatus = "starting";
+  scheduleTunnelRestart();
+}
 async function startCloudflareTunnel(localPort, tunnelToken) {
   const bin = findCloudflaredBinary();
+  tunnelWanted = { port: localPort, token: tunnelToken ?? "" };
   if (!bin) {
     tunnelStatus = "error";
     tunnelError = "\u0623\u062F\u0627\u0629 cloudflared \u063A\u064A\u0631 \u0645\u062B\u0628\u062A\u0629 \u0628\u0639\u062F \u0639\u0644\u0649 \u062C\u0647\u0627\u0632 \u0627\u0644\u0645\u062D\u0644";
     return { url: "", status: tunnelStatus, error: tunnelError };
   }
-  stopCloudflareTunnel();
+  endTunnelProcess();
   tunnelStatus = "starting";
   tunnelError = "";
   const args = tunnelToken && tunnelToken.trim().length > 10 ? ["tunnel", "--no-autoupdate", "run", "--token", tunnelToken.trim()] : ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${localPort}`];
@@ -76828,28 +77127,31 @@ async function startCloudflareTunnel(localPort, tunnelToken) {
   const extractUrl = (chunk) => {
     const text2 = chunk.toString("utf8");
     const match = text2.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
-    if (match && match[0]) {
-      tunnelPublicUrl = match[0];
+    if (match && match[0] && tunnelChild === child && match[0] !== tunnelPublicUrl) {
       tunnelStatus = "running";
+      tunnelError = "";
+      setTunnelUrl(match[0]);
     }
   };
   child.stdout?.on("data", extractUrl);
   child.stderr?.on("data", extractUrl);
-  child.on("exit", (code) => {
-    if (tunnelChild === child) {
-      tunnelChild = null;
-      if (tunnelStatus !== "stopped") {
-        tunnelStatus = code === 0 ? "stopped" : "error";
-        if (code !== 0 && !tunnelError) {
-          tunnelError = `\u062A\u0648\u0642\u0641 \u0646\u0641\u0642 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 (\u0631\u0645\u0632 ${code ?? "?"})`;
-        }
-      }
-    }
-  });
+  const startedAt = Date.now();
+  const onEnd = (reason) => {
+    if (tunnelChild !== child) return;
+    if (Date.now() - startedAt > RESTART_MAX_MS) restartAttempts = 0;
+    endTunnelProcess();
+    tunnelStatus = "error";
+    tunnelError = `\u0627\u0646\u0642\u0637\u0639 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0627\u0644\u062E\u0627\u0631\u062C\u064A (${reason}). \u062A\u0639\u0627\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0629 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B.`;
+    scheduleTunnelRestart();
+  };
+  child.on("error", (err) => onEnd(err.code || "\u062A\u0639\u0630\u0631 \u0627\u0644\u062A\u0634\u063A\u064A\u0644"));
+  child.on("exit", (code) => onEnd(`\u0631\u0645\u0632 ${code ?? "?"}`));
   if (tunnelToken && tunnelToken.trim().length > 10) {
     tunnelStatus = "running";
     return { url: tunnelPublicUrl, status: tunnelStatus };
   }
+  checkTimer = setInterval(() => void checkTunnel(), CHECK_MS);
+  checkTimer.unref();
   const deadline = Date.now() + 8e3;
   while (Date.now() < deadline && !tunnelPublicUrl && tunnelChild === child) {
     await new Promise((r) => setTimeout(r, 250));
@@ -76872,9 +77174,10 @@ async function syncCompanionNetwork() {
   const localTargetPort = Number(process.env.PORT || 38491);
   if (tunnelEnabled && !tunnelChild) {
     await startCloudflareTunnel(localTargetPort, tunnelToken);
-  } else if (!tunnelEnabled && tunnelChild) {
+  } else if (!tunnelEnabled && (tunnelChild || tunnelWanted)) {
     stopCloudflareTunnel();
   }
+  void refreshSignpost();
   const effectiveRemoteUrl = configuredRemote || tunnelPublicUrl;
   return {
     lanEnabled,
@@ -76935,7 +77238,9 @@ router24.get("/mobile/network-status", requireAuth, requirePermission("settings"
       cloudflaredInstalled: snap.cloudflaredInstalled,
       configuredRemoteUrl: configuredRemote,
       remoteUrl: configuredRemote || snap.tunnelUrl || "",
-      hasTunnelToken: Boolean(settings?.mobile_tunnel_token)
+      hasTunnelToken: Boolean(settings?.mobile_tunnel_token),
+      signpostUrl: settings?.mobile_signpost_url || "",
+      signpost: getSignpostStatus()
     });
   } catch (err) {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u062D\u0627\u0644\u0629 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0647\u0627\u062A\u0641" });
@@ -76948,16 +77253,29 @@ router24.put("/mobile/network-config", requireAuth, requirePermission("settings"
       mobile_lan_port,
       mobile_remote_url,
       mobile_tunnel_enabled,
-      mobile_tunnel_token
+      mobile_tunnel_token,
+      mobile_signpost_url
     } = req.body || {};
     const [existing] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     if (!existing) {
       res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u062D\u0641\u0638 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0645\u062A\u062C\u0631 \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629 \u0623\u0648\u0644\u0627\u064B" });
       return;
     }
+    const cleanSignpostUrl = mobile_signpost_url !== void 0 ? normalizeSignpostUrl(mobile_signpost_url) : existing.mobile_signpost_url;
+    if (cleanSignpostUrl === null) {
+      res.status(400).json({ error: "\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D. \u0627\u0643\u062A\u0628\u0647 \u0645\u062B\u0644: https://pos.yourshop.ly" });
+      return;
+    }
     const parsedPort = Number(mobile_lan_port);
     const cleanPort = Number.isFinite(parsedPort) && parsedPort >= 1024 && parsedPort <= 65535 ? Math.round(parsedPort) : Number(existing.mobile_lan_port || 38492);
     const cleanRemoteUrl = mobile_remote_url !== void 0 ? String(mobile_remote_url || "").trim().replace(/\/+$/, "") : String(existing.mobile_remote_url || "");
+    const hostOf = (url2) => URL.canParse(url2) ? new URL(url2).host : "";
+    if (cleanSignpostUrl && hostOf(cleanRemoteUrl) === hostOf(cleanSignpostUrl)) {
+      res.status(400).json({
+        error: "\u0647\u0630\u0627 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629 \u0648\u0644\u064A\u0633 \u0631\u0627\u0628\u0637 \u0646\u0641\u0642. \u0627\u0643\u062A\u0628\u0647 \u0641\u0642\u0637 \u0641\u064A \u0645\u0631\u0628\u0639 \xAB\u0639\u0646\u0648\u0627\u0646 \u062B\u0627\u0628\u062A \u0639\u0644\u0649 \u0627\u0633\u062A\u0636\u0627\u0641\u0629 \u0627\u0644\u0634\u0631\u0643\u0629\xBB \u0648\u0627\u0645\u0633\u062D \u0645\u0631\u0628\u0639 \u0631\u0627\u0628\u0637 \u0627\u0644\u0646\u0641\u0642."
+      });
+      return;
+    }
     const cleanTunnelToken = mobile_tunnel_token !== void 0 ? String(mobile_tunnel_token || "").trim() : String(existing.mobile_tunnel_token || "");
     await db.update(companySettingsTable).set({
       mobile_lan_enabled: mobile_lan_enabled != null ? mobile_lan_enabled ? 1 : 0 : existing.mobile_lan_enabled,
@@ -76965,31 +77283,51 @@ router24.put("/mobile/network-config", requireAuth, requirePermission("settings"
       mobile_remote_url: cleanRemoteUrl,
       mobile_tunnel_enabled: mobile_tunnel_enabled != null ? mobile_tunnel_enabled ? 1 : 0 : existing.mobile_tunnel_enabled,
       mobile_tunnel_token: cleanTunnelToken,
+      mobile_signpost_url: cleanSignpostUrl,
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     }).where(eq(companySettingsTable.id, 1));
-    const status = await syncCompanionNetwork();
+    const status2 = await syncCompanionNetwork();
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
       action: "mobile_network_updated",
       entityType: "settings",
-      description: `\u062A\u062D\u062F\u064A\u062B \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0631\u0628\u0637 \u062A\u0637\u0628\u064A\u0642 \u0627\u0644\u0623\u0646\u062F\u0631\u0648\u064A\u062F (\u0648\u0627\u064A \u0641\u0627\u064A: ${status.lanEnabled ? "\u0645\u0641\u0639\u0651\u0644" : "\u0645\u062A\u0648\u0642\u0641"})`
+      description: `\u062A\u062D\u062F\u064A\u062B \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0631\u0628\u0637 \u062A\u0637\u0628\u064A\u0642 \u0627\u0644\u0623\u0646\u062F\u0631\u0648\u064A\u062F (\u0648\u0627\u064A \u0641\u0627\u064A: ${status2.lanEnabled ? "\u0645\u0641\u0639\u0651\u0644" : "\u0645\u062A\u0648\u0642\u0641"})`
     });
     res.json({
-      lanEnabled: status.lanEnabled,
+      lanEnabled: status2.lanEnabled,
       lanActive: getCompanionNetworkSnapshot().lanActive,
-      lanPort: status.lanPort,
-      lanUrls: status.lanUrls,
+      lanPort: status2.lanPort,
+      lanUrls: status2.lanUrls,
       tunnelEnabled: Boolean(mobile_tunnel_enabled ?? existing.mobile_tunnel_enabled),
-      tunnelStatus: status.tunnelStatus,
-      tunnelUrl: status.tunnelUrl,
-      tunnelError: status.tunnelError,
-      cloudflaredInstalled: status.cloudflaredInstalled,
+      tunnelStatus: status2.tunnelStatus,
+      tunnelUrl: status2.tunnelUrl,
+      tunnelError: status2.tunnelError,
+      cloudflaredInstalled: status2.cloudflaredInstalled,
       configuredRemoteUrl: cleanRemoteUrl,
-      remoteUrl: status.remoteUrl
+      remoteUrl: status2.remoteUrl
     });
   } catch (err) {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062D\u0641\u0638 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0634\u0628\u0643\u0629 \u0627\u0644\u0647\u0627\u062A\u0641" });
+  }
+});
+router24.post("/mobile/signpost/file", requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    res.json({ fileName: "index.php", content: await buildHostingFile() });
+  } catch (err) {
+    res.status(500).json({ error: "\u062A\u0639\u0630\u0631 \u0625\u0646\u0634\u0627\u0621 \u0645\u0644\u0641 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629" });
+  }
+});
+router24.post("/mobile/signpost/test", requireAuth, requirePermission("settings"), async (_req, res) => {
+  try {
+    await testSignpost();
+    res.json({ ok: true, signpost: getSignpostStatus() });
+  } catch (err) {
+    if (isSignpostError(err)) {
+      res.status(400).json({ error: err.message, code: "SIGNPOST_FAILED" });
+      return;
+    }
+    res.status(500).json({ error: "\u062A\u0639\u0630\u0631 \u0627\u062E\u062A\u0628\u0627\u0631 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629" });
   }
 });
 router24.post("/mobile/tunnel/install", requireAuth, requireAdmin, async (_req, res) => {
@@ -77030,8 +77368,8 @@ router24.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, r
     const snap = getCompanionNetworkSnapshot();
     const configuredRemote = String(settings?.mobile_remote_url || "").trim().replace(/\/+$/, "");
     const remoteUrl = configuredRemote || snap.tunnelUrl || "";
-    const code = crypto3.randomBytes(3).toString("hex").toUpperCase();
-    const secret = crypto3.randomBytes(24).toString("hex");
+    const code = crypto4.randomBytes(3).toString("hex").toUpperCase();
+    const secret = crypto4.randomBytes(24).toString("hex");
     const expiresAt = Date.now() + 5 * 60 * 1e3;
     pairingTickets.set(code, {
       code,
@@ -77092,7 +77430,7 @@ router24.post("/mobile/pair/redeem", async (req, res) => {
       }
       const secBufA = Buffer.from(ticket.secret);
       const secBufB = Buffer.from(secret);
-      if (secBufA.length !== secBufB.length || !crypto3.timingSafeEqual(secBufA, secBufB)) {
+      if (secBufA.length !== secBufB.length || !crypto4.timingSafeEqual(secBufA, secBufB)) {
         recordFailedLogin(ipKey);
         res.status(401).json({ error: "\u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" });
         return;
@@ -77145,7 +77483,7 @@ router24.post("/mobile/pair/redeem", async (req, res) => {
       res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u0645\u0633\u062D \u0631\u0645\u0632 QR \u0623\u0648 \u0625\u062F\u062E\u0627\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644" });
       return;
     }
-    const tokenId = crypto3.randomBytes(16).toString("hex");
+    const tokenId = crypto4.randomBytes(16).toString("hex");
     const effectivePerms = defaultPermissionsForRole(deviceRole, userPerms);
     const clientIp = (req.ip || "").replace("::ffff:", "").slice(0, 64);
     const [created] = await db.insert(mobileDevicesTable).values({
@@ -77196,7 +77534,10 @@ router24.post("/mobile/pair/redeem", async (req, res) => {
         footerNote: settings?.footer_note || "",
         usdExchangeRate: Number(settings?.usd_exchange_rate || 7),
         lanUrls: snap.lanUrls,
-        remoteUrl: configuredRemote || snap.tunnelUrl || ""
+        remoteUrl: configuredRemote || snap.tunnelUrl || "",
+        // Lets the phone find the shop again after its address changes
+        signpostUrl: settings?.mobile_signpost_url || "",
+        signpostKey: settings?.mobile_signpost_url ? await getSignpostPhoneKey() : ""
       }
     });
   } catch (err) {
