@@ -76863,6 +76863,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('X-LiteSpeed-Cache-Control: no-cache');
 header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
+header('Vary: Accept');
 
 function reply($status, $body) {
     http_response_code($status);
@@ -76881,6 +76882,13 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') 
         reply(500, array('error' => 'write'));
     }
     reply(200, array('ok' => true));
+}
+
+// Web browsers ask for a web page; the app and the phone never do. A visitor finds nothing here.
+if (isset($_SERVER['HTTP_ACCEPT']) && strpos($_SERVER['HTTP_ACCEPT'], 'text/html') !== false) {
+    http_response_code(404);
+    header('Content-Type: text/html; charset=utf-8');
+    exit('<!DOCTYPE html><title>404 Not Found</title><h1>Not Found</h1><p>The requested page was not found.</p>');
 }
 
 $data = is_file($file) ? trim((string) file_get_contents($file)) : '';
