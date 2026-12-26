@@ -2421,6 +2421,8 @@ function fakeHosting() {
       if (site.mode === "down") return req.socket.destroy();
       if (site.mode === "website") return res.writeHead(200, { "Content-Type": "text/html" }).end("<html>موقع الشركة</html>");
       if (site.mode === "no-php") return res.writeHead(200).end("<?php $tokenHash = 'x';");
+      // The real file hides itself from web browsers, so the app must never ask the way they do
+      if (req.method !== "POST" && /text\/html/.test(req.headers.accept ?? "")) return res.writeHead(404).end("Not Found");
       if (req.method !== "POST") return reply(200, { v: 1, data: site.data });
       site.posts++;
       const form = new URLSearchParams(body);

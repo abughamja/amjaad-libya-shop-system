@@ -40,8 +40,8 @@ import {
   Layers,
   History,
   PackageOpen,
-  Cpu,
-  Sliders,
+  ChevronDown,
+  Minus,
   AlertTriangle,
   Warehouse,
 } from "lucide-react";
@@ -78,7 +78,7 @@ import {
 } from "@/components/ui/form";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
+import { ProductFormFields, productSchema, type ProductFormValues } from "@/components/product-form-fields";
 import {
   Select,
   SelectContent,
@@ -86,12 +86,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import ReactBarcode from "react-barcode";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { bluetoothPrinter } from "@/lib/bluetooth-printer";
 import { Bluetooth } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import {
   generateBarcodeSvg,
   renderBarcodeLabelMono,
@@ -120,21 +118,10 @@ function resolveAutoProtocol(protocol: string, printerName: string): "cpcl" | "t
   return "cpcl";
 }
 
-const productSchema = z.object({
-  name: z.string().min(1, "اسم المنتج مطلوب"),
-  category: z.string().min(1, "التصنيف مطلوب"),
-  unit: z.string().min(1, "وحدة القياس مطلوبة"),
-  barcode: z.string().optional(),
-  warehouseId: z.coerce.number<number>().optional(),
-  costLyd: z.coerce.number<number>().min(0).optional(),
-  costUsd: z.coerce.number<number>().min(0).optional(),
-  sellPriceLyd: z.coerce.number<number>().min(0, "سعر البيع مطلوب"),
-  sellPriceUsd: z.coerce.number<number>().min(0).optional(),
-  minSellPriceLyd: z.coerce.number<number>().min(0).optional(),
-  minSellPriceUsd: z.coerce.number<number>().min(0).optional(),
-  stock: z.coerce.number<number>().min(0, "الكمية مطلوبة"),
-  minStock: z.coerce.number<number>().min(0).optional(),
-});
+const LABEL_SIZES = ["40x30", "38x25", "50x25", "50x30"] as const;
+type LabelSize = (typeof LABEL_SIZES)[number];
+const PRINTER_SELECT =
+  "w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring";
 
 type BarcodeProduct = { id: number; name: string; barcode: string; sellPriceLyd?: number };
 
@@ -316,7 +303,10 @@ export default function Inventory() {
     null,
   );
   const [barcodeQuantity, setBarcodeQuantity] = useState(1);
-  const [barcodeLabelSize, setBarcodeLabelSize] = useState<"40x30" | "38x25" | "50x25" | "50x30">("40x30");
+  const [barcodeLabelSize, setBarcodeLabelSize] = useState<LabelSize>(() => {
+    const saved = localStorage.getItem("barcode_label_size");
+    return LABEL_SIZES.find((size) => size === saved) ?? "40x30";
+  });
   const [barcodeProtocol, setBarcodeProtocol] = useState<"cpcl" | "tspl" | "escpos" | "gdi" | "auto">(() => {
     return (localStorage.getItem("barcode_protocol") as any) || "cpcl";
   });
@@ -366,8 +356,8 @@ export default function Inventory() {
       }
     }
   }, []);
-  const [includeBarcodePrice, setIncludeBarcodePrice] = useState(true);
-  const [includeBarcodeStore, setIncludeBarcodeStore] = useState(true);
+  const [includeBarcodePrice, setIncludeBarcodePrice] = useState(() => localStorage.getItem("barcode_show_price") !== "false");
+  const [includeBarcodeStore, setIncludeBarcodeStore] = useState(() => localStorage.getItem("barcode_show_store") !== "false");
   const [isPrintingBarcode, setIsPrintingBarcode] = useState(false);
   const [selectedBarcodePrinter, setSelectedBarcodePrinter] = useState<string>("");
   const [availablePrinters, setAvailablePrinters] = useState<any[]>([]);
@@ -461,7 +451,7 @@ export default function Inventory() {
     }
   }, [barcodeProduct, companySettings?.barcode_printer]);
 
-  const form = useForm<z.infer<typeof productSchema>>({
+  const form = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: "",
@@ -480,7 +470,7 @@ export default function Inventory() {
     },
   });
 
-  const editForm = useForm<z.infer<typeof productSchema>>({
+  const editForm = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: "",
@@ -516,7 +506,16 @@ export default function Inventory() {
     });
   };
 
-  const onEditSubmit = (data: z.infer<typeof productSchema>) => {
+  /** Opens the print window for a product that was just saved, with the barcode the server gave it */
+  const openBarcodeFor = (saved: { id: number; name: string; barcode?: string | null; sellPriceLyd?: unknown }) => {
+    if (!saved.barcode) {
+      toast({ variant: "destructive", title: "لا يوجد باركود لهذا المنتج", description: "اكتب الباركود في المنتج ثم اطبع الملصق." });
+      return;
+    }
+    setBarcodeProduct({ id: saved.id, name: saved.name, barcode: saved.barcode, sellPriceLyd: Number(saved.sellPriceLyd || 0) });
+  };
+
+  const onEditSubmit = (data: ProductFormValues, thenPrint = false) => {
     if (!editingProduct) return;
     updateMutation.mutate(
       {
@@ -538,10 +537,11 @@ export default function Inventory() {
         } as any,
       },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           toast({ title: "تم تعديل المنتج بنجاح" });
           setEditingProduct(null);
           invalidateAllStockQueries(queryClient);
+          if (thenPrint) openBarcodeFor(saved);
         },
         onError: (err: any) => {
           toast({
@@ -554,7 +554,7 @@ export default function Inventory() {
     );
   };
 
-  const onSubmit = (data: z.infer<typeof productSchema>) => {
+  const onSubmit = (data: ProductFormValues, thenPrint = false) => {
     createMutation.mutate(
       {
         data: {
@@ -575,11 +575,12 @@ export default function Inventory() {
         } as any,
       },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           toast({ title: "تم إضافة المنتج بنجاح" });
           setIsAddOpen(false);
           form.reset();
           invalidateAllStockQueries(queryClient);
+          if (thenPrint) openBarcodeFor(saved);
         },
         onError: (err: any) => {
           toast({
@@ -1411,113 +1412,26 @@ export default function Inventory() {
 
         {/* ADD PRODUCT DIALOG */}
         <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-          <DialogContent className="sm:max-w-[480px] max-h-[90vh] overflow-y-auto" dir="rtl">
+          <DialogContent className="sm:max-w-[580px] max-h-[90vh] overflow-y-auto" dir="rtl">
             <DialogHeader className="text-right pr-8">
               <DialogTitle className="text-right">إضافة منتج جديد</DialogTitle>
             </DialogHeader>
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>اسم المنتج</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="category"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>التصنيف</FormLabel>
-                        <Select
-                          onValueChange={field.onChange}
-                          value={field.value}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="اختر التصنيف" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {categories?.map((c) => (
-                              <SelectItem key={c.id} value={c.name}>
-                                {c.name}
-                              </SelectItem>
-                            ))}
-                            {(!categories || !categories.length) && (
-                              <SelectItem value="عام">عام</SelectItem>
-                            )}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="unit"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>وحدة القياس</FormLabel>
-                        <Select
-                          onValueChange={field.onChange}
-                          value={field.value}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="اختر الوحدة" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="قطعة">قطعة</SelectItem>
-                            <SelectItem value="متر">متر</SelectItem>
-                            <SelectItem value="كيلو جرام">كيلو جرام</SelectItem>
-                            <SelectItem value="علبة">علبة</SelectItem>
-                            <SelectItem value="كرتون">كرتون</SelectItem>
-                            <SelectItem value="لتر">لتر</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="barcode"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          الباركود{" "}
-                          <span className="text-xs text-muted-foreground">
-                            (يُولَّد تلقائياً)
-                          </span>
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            dir="ltr"
-                            placeholder="اتركه فارغاً للتوليد التلقائي"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+              <form onSubmit={form.handleSubmit((data) => onSubmit(data))} className="space-y-3">
+                <ProductFormFields
+                  form={form}
+                  categories={categories}
+                  usdRate={usdRate}
+                  canSeeCosts={canSeeCosts}
+                  barcodePlaceholder="فارغ = توليد تلقائي"
+                >
                   {activeWarehouses.length > 0 && (
                     <FormField
                       control={form.control}
                       name="warehouseId"
                       render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>مخزن الرصيد الابتدائي</FormLabel>
+                        <FormItem className="flex items-center gap-3 space-y-0">
+                          <FormLabel className="shrink-0 text-xs">مخزن الرصيد الابتدائي</FormLabel>
                           <Select
                             onValueChange={(v) => field.onChange(Number(v))}
                             value={String(field.value ?? 1)}
@@ -1540,207 +1454,23 @@ export default function Inventory() {
                       )}
                     />
                   )}
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="stock"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>الكمية الحالية</FormLabel>
-                        <FormControl>
-                          <NumericInput
-                            min={0}
-                            value={field.value}
-                            onChange={field.onChange}
-                            placeholder="0"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="minStock"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>الحد الأدنى للتنبيه</FormLabel>
-                        <FormControl>
-                          <NumericInput
-                            min={0}
-                            value={field.value}
-                            onChange={field.onChange}
-                            placeholder="0"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                {/* Pricing Section with Real-Time USD / LYD Sync */}
-                <div className="p-3 bg-amber-500/5 border border-amber-200 dark:border-amber-900/40 rounded-lg space-y-3">
-                  <div className="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center justify-between">
-                    <span>التسعير وتحديد العملة (1$ = {usdRate} د.ل)</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <FormField
-                      control={form.control}
-                      name="sellPriceUsd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">سعر البيع ($ دولار)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="0.00 $"
-                              value={field.value}
-                              onChange={(usd) => {
-                                field.onChange(usd);
-                                if (usdRate > 0) {
-                                  form.setValue("sellPriceLyd", Math.round(usd * usdRate * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="sellPriceLyd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">سعر البيع (د.ل دينار)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="0.00 د.ل"
-                              value={field.value}
-                              onChange={(lyd) => {
-                                field.onChange(lyd);
-                                if (usdRate > 0) {
-                                  form.setValue("sellPriceUsd", Math.round((lyd / usdRate) * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    {canSeeCosts && (
-                      <>
-                        <FormField
-                          control={form.control}
-                          name="costUsd"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel className="text-xs">التكلفة ($ دولار)</FormLabel>
-                              <FormControl>
-                                <NumericInput
-                                  min={0}
-                                  placeholder="0.00 $"
-                                  value={field.value}
-                                  onChange={(usd) => {
-                                    field.onChange(usd);
-                                    if (usdRate > 0) {
-                                      form.setValue("costLyd", Math.round(usd * usdRate * 100) / 100);
-                                    }
-                                  }}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={form.control}
-                          name="costLyd"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel className="text-xs">التكلفة (د.ل دينار)</FormLabel>
-                              <FormControl>
-                                <NumericInput
-                                  min={0}
-                                  placeholder="0.00 د.ل"
-                                  value={field.value}
-                                  onChange={(lyd) => {
-                                    field.onChange(lyd);
-                                    if (usdRate > 0) {
-                                      form.setValue("costUsd", Math.round((lyd / usdRate) * 100) / 100);
-                                    }
-                                  }}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </>
-                    )}
-
-                    <FormField
-                      control={form.control}
-                      name="minSellPriceUsd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">الحد الأدنى ($)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="أقل سعر $"
-                              value={field.value}
-                              onChange={(usd) => {
-                                field.onChange(usd);
-                                if (usdRate > 0) {
-                                  form.setValue("minSellPriceLyd", Math.round(usd * usdRate * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="minSellPriceLyd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">الحد الأدنى (د.ل)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="أقل سعر د.ل"
-                              value={field.value}
-                              onChange={(lyd) => {
-                                field.onChange(lyd);
-                                if (usdRate > 0) {
-                                  form.setValue("minSellPriceUsd", Math.round((lyd / usdRate) * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
+                </ProductFormFields>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button type="submit" className="flex-1" disabled={createMutation.isPending}>
+                    حفظ المنتج
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setIsAddOpen(false)}
+                    className="flex-1 gap-2"
+                    disabled={createMutation.isPending}
+                    onClick={form.handleSubmit((data) => onSubmit(data, true))}
                   >
-                    إلغاء
+                    <Barcode className="h-4 w-4" />
+                    حفظ وطباعة الباركود
                   </Button>
-                  <Button type="submit" disabled={createMutation.isPending}>
-                    حفظ المنتج
+                  <Button type="button" variant="ghost" onClick={() => setIsAddOpen(false)}>
+                    إلغاء
                   </Button>
                 </div>
               </form>
@@ -1755,165 +1485,18 @@ export default function Inventory() {
             if (!open) setEditingProduct(null);
           }}
         >
-          <DialogContent className="sm:max-w-[480px] max-h-[90vh] overflow-y-auto" dir="rtl">
+          <DialogContent className="sm:max-w-[580px] max-h-[90vh] overflow-y-auto" dir="rtl">
             <DialogHeader className="text-right pr-8">
               <DialogTitle className="text-right">تعديل المنتج</DialogTitle>
             </DialogHeader>
             <Form {...editForm}>
-              <form
-                onSubmit={editForm.handleSubmit(onEditSubmit)}
-                className="space-y-4"
-              >
-                <FormField
-                  control={editForm.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>اسم المنتج</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={editForm.control}
-                    name="category"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>التصنيف</FormLabel>
-                        <Select
-                          onValueChange={field.onChange}
-                          value={field.value}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="اختر التصنيف" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {categories?.map((c) => (
-                              <SelectItem key={c.id} value={c.name}>
-                                {c.name}
-                              </SelectItem>
-                            ))}
-                            {(!categories || !categories.length) && (
-                              <SelectItem value="عام">عام</SelectItem>
-                            )}
-                            {/* Keep showing a category that was deleted from the list
-                                (products store the name as text), instead of a blank field. */}
-                            {field.value &&
-                              !(categories ?? []).some((c) => c.name === field.value) &&
-                              !(!categories?.length && field.value === "عام") && (
-                                <SelectItem value={field.value}>{field.value}</SelectItem>
-                              )}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={editForm.control}
-                    name="unit"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>وحدة القياس</FormLabel>
-                        <Select
-                          onValueChange={field.onChange}
-                          value={field.value}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="اختر الوحدة" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="قطعة">قطعة</SelectItem>
-                            <SelectItem value="متر">متر</SelectItem>
-                            <SelectItem value="كيلو جرام">كيلو جرام</SelectItem>
-                            <SelectItem value="علبة">علبة</SelectItem>
-                            <SelectItem value="كرتون">كرتون</SelectItem>
-                            <SelectItem value="لتر">لتر</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={editForm.control}
-                    name="barcode"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>الباركود</FormLabel>
-                        <FormControl>
-                          <Input {...field} dir="ltr" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={editForm.control}
-                    name="stock"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>الكمية الحالية</FormLabel>
-                        <FormControl>
-                          <NumericInput
-                            min={0}
-                            value={field.value}
-                            onChange={field.onChange}
-                            placeholder="0"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={editForm.control}
-                    name="minStock"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>الحد الأدنى للتنبيه</FormLabel>
-                        <FormControl>
-                          <NumericInput
-                            min={0}
-                            value={field.value}
-                            onChange={field.onChange}
-                            placeholder="0"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                {(() => {
-                  const split = getProductStockSplit(editingProduct);
-                  if (!split.hasWarehouseData && warehouses.length <= 1) return null;
-                  return (
-                    <div className="rounded-xl border border-border bg-muted/30 p-2.5 space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-foreground">توزيع الأرصدة الحالي:</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingProduct(null);
-                            setLocation("/warehouses");
-                          }}
-                          className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
-                        >
-                          نقل بين المخازن
-                        </button>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
+              <form onSubmit={editForm.handleSubmit((data) => onEditSubmit(data))} className="space-y-3">
+                <ProductFormFields form={editForm} categories={categories} usdRate={usdRate} canSeeCosts={canSeeCosts}>
+                  {(() => {
+                    const split = getProductStockSplit(editingProduct);
+                    if (!split.hasWarehouseData && warehouses.length <= 1) return null;
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
                         {split.entries.length > 0 ? (
                           split.entries.map((ws) => (
                             <WarehouseBadge
@@ -1929,172 +1512,36 @@ export default function Inventory() {
                             <WarehouseBadge warehouse={{ id: 2, isDefault: 0 }} label={`خارجي: ${split.externalStock}`} compact />
                           </>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProduct(null);
+                            setLocation("/warehouses");
+                          }}
+                          className="mr-auto text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                        >
+                          نقل بين المخازن
+                        </button>
                       </div>
-                    </div>
-                  );
-                })()}
-                {/* Pricing Section with Real-Time USD / LYD Sync */}
-                <div className="p-3 bg-amber-500/5 border border-amber-200 dark:border-amber-900/40 rounded-lg space-y-3">
-                  <div className="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center justify-between">
-                    <span>التسعير وتحديد العملة (1$ = {usdRate} د.ل)</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <FormField
-                      control={editForm.control}
-                      name="sellPriceUsd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">سعر البيع ($ دولار)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="0.00 $"
-                              value={field.value}
-                              onChange={(usd) => {
-                                field.onChange(usd);
-                                if (usdRate > 0) {
-                                  editForm.setValue("sellPriceLyd", Math.round(usd * usdRate * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={editForm.control}
-                      name="sellPriceLyd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">سعر البيع (د.ل دينار)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="0.00 د.ل"
-                              value={field.value}
-                              onChange={(lyd) => {
-                                field.onChange(lyd);
-                                if (usdRate > 0) {
-                                  editForm.setValue("sellPriceUsd", Math.round((lyd / usdRate) * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    {canSeeCosts && (
-                      <>
-                        <FormField
-                          control={editForm.control}
-                          name="costUsd"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel className="text-xs">التكلفة ($ دولار)</FormLabel>
-                              <FormControl>
-                                <NumericInput
-                                  min={0}
-                                  placeholder="0.00 $"
-                                  value={field.value}
-                                  onChange={(usd) => {
-                                    field.onChange(usd);
-                                    if (usdRate > 0) {
-                                      editForm.setValue("costLyd", Math.round(usd * usdRate * 100) / 100);
-                                    }
-                                  }}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={editForm.control}
-                          name="costLyd"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel className="text-xs">التكلفة (د.ل دينار)</FormLabel>
-                              <FormControl>
-                                <NumericInput
-                                  min={0}
-                                  placeholder="0.00 د.ل"
-                                  value={field.value}
-                                  onChange={(lyd) => {
-                                    field.onChange(lyd);
-                                    if (usdRate > 0) {
-                                      editForm.setValue("costUsd", Math.round((lyd / usdRate) * 100) / 100);
-                                    }
-                                  }}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      </>
-                    )}
-
-                    <FormField
-                      control={editForm.control}
-                      name="minSellPriceUsd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">الحد الأدنى ($)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="أقل سعر $"
-                              value={field.value}
-                              onChange={(usd) => {
-                                field.onChange(usd);
-                                if (usdRate > 0) {
-                                  editForm.setValue("minSellPriceLyd", Math.round(usd * usdRate * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={editForm.control}
-                      name="minSellPriceLyd"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">الحد الأدنى (د.ل)</FormLabel>
-                          <FormControl>
-                            <NumericInput
-                              min={0}
-                              placeholder="أقل سعر د.ل"
-                              value={field.value}
-                              onChange={(lyd) => {
-                                field.onChange(lyd);
-                                if (usdRate > 0) {
-                                  editForm.setValue("minSellPriceUsd", Math.round((lyd / usdRate) * 100) / 100);
-                                }
-                              }}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
+                    );
+                  })()}
+                </ProductFormFields>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button type="submit" className="flex-1" disabled={updateMutation.isPending}>
+                    حفظ التعديلات
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setEditingProduct(null)}
+                    className="flex-1 gap-2"
+                    disabled={updateMutation.isPending}
+                    onClick={editForm.handleSubmit((data) => onEditSubmit(data, true))}
                   >
-                    إلغاء
+                    <Barcode className="h-4 w-4" />
+                    حفظ وطباعة الباركود
                   </Button>
-                  <Button type="submit" disabled={updateMutation.isPending}>
-                    حفظ التعديلات
+                  <Button type="button" variant="ghost" onClick={() => setEditingProduct(null)}>
+                    إلغاء
                   </Button>
                 </div>
               </form>
@@ -2105,40 +1552,31 @@ export default function Inventory() {
         {/* CATEGORIES DIALOG */}
         <CategoriesDialog open={isCatOpen} onClose={() => setIsCatOpen(false)} />
 
-        {/* BARCODE DIALOG */}
+        {/* BARCODE DIALOG: what is needed for every label stays visible, the printer's setup is folded away */}
         <Dialog
           open={!!barcodeProduct}
           onOpenChange={(open) => {
             if (!open) setBarcodeProduct(null);
           }}
         >
-          <DialogContent className="sm:max-w-[440px]">
-            <DialogHeader>
-              <div className="flex items-center justify-between">
-                <DialogTitle className="flex items-center gap-2">
-                  <Barcode className="h-5 w-5 text-primary" />
-                  طباعة ملصقات الباركود
-                </DialogTitle>
-                {selectedBarcodePrinter && (
-                  <Badge variant="outline" className="text-[11px] font-mono bg-blue-500/10 text-blue-600 border-blue-500/20">
-                    {selectedBarcodePrinter}
-                  </Badge>
-                )}
-              </div>
+          <DialogContent className="sm:max-w-[420px] max-h-[90vh] overflow-y-auto gap-3" dir="rtl">
+            <DialogHeader className="text-right pr-8">
+              <DialogTitle className="flex items-center gap-2 text-right">
+                <Barcode className="h-5 w-5 text-primary" />
+                طباعة ملصقات الباركود
+              </DialogTitle>
             </DialogHeader>
             {barcodeProduct && (
-              <div className="space-y-3.5 pt-1">
+              <div className="space-y-3">
                 {/* Live Sticker Simulation Box */}
                 <div
-                  className="text-center border-2 border-dashed rounded-xl p-3 bg-muted/20 flex flex-col items-center justify-center min-h-[140px]"
+                  className="text-center border-2 border-dashed rounded-xl p-2 bg-muted/20 flex flex-col items-center justify-center"
                   ref={barcodeRef}
                 >
                   {includeBarcodeStore && companySettings?.name && (
-                    <p className="text-[10px] text-muted-foreground font-bold mb-0.5">
-                      {companySettings.name}
-                    </p>
+                    <p className="text-[10px] text-muted-foreground font-bold">{companySettings.name}</p>
                   )}
-                  <p className="font-bold text-xs text-foreground mb-1 leading-snug max-w-[260px] truncate">
+                  <p className="font-bold text-xs text-foreground leading-snug max-w-[260px] truncate">
                     {barcodeProduct.name}
                   </p>
                   <div
@@ -2155,304 +1593,77 @@ export default function Inventory() {
                     }}
                   />
                   {includeBarcodePrice && (
-                    <div className="mt-1 font-black text-xs text-primary bg-primary/10 px-2.5 py-0.5 rounded-md">
+                    <div className="font-black text-xs text-primary">
                       السعر: {Number(barcodeProduct.sellPriceLyd || 0).toFixed(2)} د.ل
                     </div>
                   )}
                 </div>
 
-                {/* Target Printer Selector */}
-                <div className="rounded-xl border bg-muted/30 p-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-bold flex items-center gap-1.5">
-                      <Printer className="h-3.5 w-3.5 text-primary" />
-                      طابعة الملصقات المحددة:
-                    </Label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground"
-                      onClick={async () => {
-                        if (getDesktopIpc()) {
-                          try {
-                            const ipcRenderer = getDesktopIpc()!;
-                            const r = await ipcRenderer.invoke("get-printers");
-                            if (r?.printers) {
-                              setAvailablePrinters(r.printers);
-                              return;
-                            }
-                          } catch (e) {
-                            console.warn("Electron get-printers failed:", e);
-                          }
-                        }
-                        try {
-                          const r: any = await apiFetch("/api/hardware/printers");
-                          if (r?.printers) setAvailablePrinters(r.printers);
-                        } catch (e) {
-                          console.warn("API hardware/printers failed:", e);
-                        }
-                      }}
-                    >
-                      <RefreshCw className="h-3 w-3 mr-1" />
-                      تحديث
-                    </Button>
-                  </div>
-
-                  <select
-                    value={selectedBarcodePrinter}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setSelectedBarcodePrinter(val);
-                      localStorage.setItem("barcode_printer", val);
-                      if (/pt-?260/i.test(val)) {
-                        setBarcodeProtocol("cpcl");
-                        localStorage.setItem("barcode_protocol", "cpcl");
-                      }
-                    }}
-                    className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    {availablePrinters.length === 0 && (
-                      <option value="">
-                        {isLoadingPrinters ? "جاري البحث عن الطابعات..." : (selectedBarcodePrinter || "لا توجد طابعات متصلة")}
-                      </option>
-                    )}
-                    {availablePrinters.map((p) => {
-                      const isPt260 = /pt-?260/i.test(p.name);
-                      const typeLabel = isPt260
-                        ? " [طابعة PT-260 بلوتوث - CPCL/TSPL]"
-                        : p.isBarcodeCandidate
-                          ? " [ملصقات TSPL/CPCL]"
-                          : p.isReceiptCandidate
-                            ? " [إيصالات 80مم]"
-                            : p.isVirtual
-                              ? " [افتراضية A4]"
-                              : "";
-                      const offline = !p.connected ? " (غير متصل)" : "";
-                      return (
-                        <option key={p.name} value={p.name}>
-                          {p.name}
-                          {typeLabel}
-                          {offline}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                {/* Protocol Selector */}
-                <div className="rounded-xl border bg-muted/30 p-2.5 space-y-1.5">
-                  <Label className="text-xs font-bold flex items-center gap-1.5">
-                    <Cpu className="h-3.5 w-3.5 text-primary" />
-                    بروتوكول الطباعة:
-                  </Label>
-                  <select
-                    value={barcodeProtocol}
-                    onChange={(e) => {
-                      const p = e.target.value as any;
-                      setBarcodeProtocol(p);
-                      localStorage.setItem("barcode_protocol", p);
-                    }}
-                    className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    <option value="cpcl">CPCL (طابعات الملصقات المحمولة / PT260 / Zebra - موصى به)</option>
-                    <option value="tspl">TSPL (طابعات TSC و Xprinter)</option>
-                    <option value="escpos">ESC/POS (طابعات الإيصالات 80مم)</option>
-                    <option value="gdi">GDI (طباعة Windows العادية)</option>
-                  </select>
-                </div>
-
-                {/* Advanced Barcode Optical Optimization Controls */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-xl border bg-muted/30 p-2.5 space-y-1.5">
-                    <Label className="text-xs font-bold flex items-center gap-1.5">
-                      <Barcode className="h-3.5 w-3.5 text-primary" />
-                      ترميز الباركود:
-                    </Label>
-                    <select
-                      value={barcodeSymbology}
-                      onChange={(e) => {
-                        const val = e.target.value as any;
-                        setBarcodeSymbology(val);
-                        localStorage.setItem("barcode_symbology", val);
-                      }}
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <option value="auto">تلقائي (EAN-13 / Code128 - موصى به)</option>
-                      <option value="ean13">EAN-13 (قياسي 13 خانة - قراءة فورية)</option>
-                      <option value="code128c">Code 128C (مزدوج الأرقام - مضغوط)</option>
-                      <option value="code128">Code 128 عام</option>
-                    </select>
-                  </div>
-
-                  <div className="rounded-xl border bg-muted/30 p-2.5 space-y-1.5">
-                    <Label className="text-xs font-bold flex items-center gap-1.5">
-                      <Sliders className="h-3.5 w-3.5 text-primary" />
-                      سمك الخطوط (Module):
-                    </Label>
-                    <select
-                      value={barcodeModuleWidth}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setBarcodeModuleWidth(val);
-                        localStorage.setItem("barcode_module_width", String(val));
-                        if (val === 1) {
-                          setBarcodeBwr(false);
-                          localStorage.setItem("barcode_bwr", "false");
-                        }
-                      }}
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <option value={2}>2 نقطة (0.25 مم - قياسي متوازن - موصى به)</option>
-                      <option value={3}>3 نقاط (0.375 مم - عريض وكبير جداً 35.6 مم)</option>
-                      <option value={1}>1 نقطة (0.125 مم - نحيف جداً بدون BWR)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-xl border bg-muted/30 p-2.5 space-y-1.5">
-                    <Label className="text-xs font-bold flex items-center gap-1.5">
-                      <Layers className="h-3.5 w-3.5 text-primary" />
-                      وضع التوليد (Print Mode):
-                    </Label>
-                    <select
-                      value={barcodePrintMode}
-                      onChange={(e) => {
-                        const val = e.target.value as any;
-                        setBarcodePrintMode(val);
-                        localStorage.setItem("barcode_print_mode", val);
-                      }}
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <option value="graphics">صورة نقطية 1-Bit (عالي الدقة 203 DPI مع منطقة أمان كاملة - موصى به)</option>
-                      <option value="firmware">أمر الهاردوير المباشر (Firmware ASIC)</option>
-                    </select>
-                  </div>
-
-                  <div className="rounded-xl border bg-muted/30 p-2.5 space-y-1.5">
-                    <Label className="text-xs font-bold flex items-center gap-1.5">
-                      <Cpu className="h-3.5 w-3.5 text-primary" />
-                      حرارة رأس الطباعة:
-                    </Label>
-                    <select
-                      value={barcodeThermalHeat}
-                      onChange={(e) => {
-                        const val = e.target.value as any;
-                        setBarcodeThermalHeat(val);
-                        localStorage.setItem("barcode_thermal_heat", val);
-                      }}
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <option value="normal">عادية قياسية (Tone +8 / Speed 2 - تباين داكن وقراءة ممتازة - موصى به)</option>
-                      <option value="low">منخفضة (Tone -5)</option>
-                      <option value="high">داكنة جداً (Tone +18)</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Bar Width Reduction (BWR) Switch */}
-                <div className="flex items-center justify-between p-2.5 rounded-xl border bg-muted/20 text-xs">
-                  <div className="space-y-0.5">
-                    <div className="font-bold text-foreground">تعويض التمدد الحراري (BWR - Bar Width Reduction):</div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {barcodeModuleWidth === 1
-                        ? "غير متاح عند عرض 1 نقطة (يتطلب عرض نقطتين 2-dot للحفاظ على نسب الأعمدة)"
-                        : "ينحف خطوط الباركود نقطة واحدة لمنع تلاصقها بفعل حرارة الرأس"}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="barcode-quantity" className="text-xs font-bold">عدد الملصقات</Label>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 shrink-0"
+                        aria-label="ملصق أكثر"
+                        onClick={() => setBarcodeQuantity((n) => n + 1)}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                      <NumericInput
+                        id="barcode-quantity"
+                        min={1}
+                        allowDecimals={false}
+                        emptyAsZero={false}
+                        value={barcodeQuantity}
+                        onChange={(val) => setBarcodeQuantity(val > 0 ? val : 1)}
+                        className="w-full text-center font-mono font-bold"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 shrink-0"
+                        aria-label="ملصق أقل"
+                        onClick={() => setBarcodeQuantity((n) => Math.max(1, n - 1))}
+                      >
+                        <Minus className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
-                  <input
-                    type="checkbox"
-                    disabled={barcodeModuleWidth === 1}
-                    checked={barcodeModuleWidth >= 2 && barcodeBwr}
-                    onChange={(e) => {
-                      setBarcodeBwr(e.target.checked);
-                      localStorage.setItem("barcode_bwr", String(e.target.checked));
-                    }}
-                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  />
-                </div>
-
-                {/* Hardware Centering & Printhead Offset */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-xl border bg-muted/30 p-2.5 space-y-1.5">
-                    <Label className="text-xs font-bold flex items-center gap-1.5">
-                      <Sliders className="h-3.5 w-3.5 text-primary" />
-                      محاذاة الورق في الطابعة:
-                    </Label>
+                  <div className="space-y-1">
+                    <Label htmlFor="barcode-size" className="text-xs font-bold">مقاس الملصق</Label>
                     <select
-                      value={barcodePaperAlignment}
-                      onChange={(e) => {
-                        const val = e.target.value as any;
-                        setBarcodePaperAlignment(val);
-                        localStorage.setItem("barcode_paper_align", val);
-                      }}
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
-                    >
-                      <option value="center">وسط رأس الطباعة (PT-260 / 58مم - تلقائي)</option>
-                      <option value="left">يسار رأس الطباعة (0 مم)</option>
-                      <option value="right">يمين رأس الطباعة (+8 مم)</option>
-                    </select>
-                  </div>
-
-                  <div className="rounded-xl border bg-muted/30 p-2.5 space-y-1.5">
-                    <Label className="text-xs font-bold flex items-center gap-1.5">
-                      <Sliders className="h-3.5 w-3.5 text-primary" />
-                      إزاحة أفقية دقيقة (مم):
-                    </Label>
-                    <NumericInput
-                      value={barcodeOffsetMm}
-                      onChange={(val) => {
-                        setBarcodeOffsetMm(val);
-                        localStorage.setItem("barcode_offset_mm", String(val));
-                      }}
-                      allowDecimals={true}
-                      allowNegative={true}
-                      emptyAsZero={false}
-                      min={-10}
-                      max={10}
-                      step={0.5}
-                      className="w-full text-center font-mono font-bold text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* Quantity and Size Controls */}
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">الكمية (عدد الملصقات):</Label>
-                    <NumericInput
-                      min={1}
-                      allowDecimals={false}
-                      emptyAsZero={false}
-                      value={barcodeQuantity}
-                      onChange={(val) => setBarcodeQuantity(val > 0 ? val : 1)}
-                      className="w-full text-center font-mono font-bold"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">مقاس الملصق:</Label>
-                    <select
+                      id="barcode-size"
                       value={barcodeLabelSize}
-                      onChange={(e) => setBarcodeLabelSize(e.target.value as any)}
-                      className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-ring"
+                      onChange={(e) => {
+                        const size = e.target.value as LabelSize;
+                        setBarcodeLabelSize(size);
+                        localStorage.setItem("barcode_label_size", size);
+                      }}
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-ring"
                     >
-                      <option value="40x30">40 × 30 مم (قياسي)</option>
-                      <option value="38x25">38 × 25 مم (صغير)</option>
-                      <option value="50x25">50 × 25 مم</option>
-                      <option value="50x30">50 × 30 مم</option>
+                      {LABEL_SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          {size.replace("x", " × ")} مم
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
 
-                {/* Options Checkboxes */}
-                <div className="flex items-center justify-between gap-4 p-2.5 rounded-lg bg-muted/40 border text-xs">
+                <div className="flex items-center gap-5 text-xs">
                   <label className="flex items-center gap-2 cursor-pointer font-medium select-none">
                     <input
                       type="checkbox"
                       checked={includeBarcodePrice}
-                      onChange={(e) => setIncludeBarcodePrice(e.target.checked)}
+                      onChange={(e) => {
+                        setIncludeBarcodePrice(e.target.checked);
+                        localStorage.setItem("barcode_show_price", String(e.target.checked));
+                      }}
                       className="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
                     />
                     <span>إظهار السعر</span>
@@ -2461,67 +1672,290 @@ export default function Inventory() {
                     <input
                       type="checkbox"
                       checked={includeBarcodeStore}
-                      onChange={(e) => setIncludeBarcodeStore(e.target.checked)}
+                      onChange={(e) => {
+                        setIncludeBarcodeStore(e.target.checked);
+                        localStorage.setItem("barcode_show_store", String(e.target.checked));
+                      }}
                       className="rounded border-gray-300 text-primary focus:ring-primary h-4 w-4"
                     />
                     <span>إظهار اسم المتجر</span>
                   </label>
                 </div>
 
-                {/* Print Action Buttons */}
-                <div className="flex flex-col gap-2 pt-1">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      className="gap-2 font-bold shadow-sm"
-                      onClick={() => handlePrintBarcode("label")}
-                      disabled={isPrintingBarcode}
-                    >
-                      <Tag className="h-4 w-4" />
-                      {isPrintingBarcode ? "جاري الطباعة..." : `طباعة (${barcodeQuantity}) ملصق`}
-                    </Button>
+                <Button
+                  className="w-full h-11 gap-2 text-base font-bold"
+                  onClick={() => handlePrintBarcode("label")}
+                  disabled={isPrintingBarcode}
+                >
+                  <Tag className="h-4 w-4" />
+                  {isPrintingBarcode ? "جاري الطباعة..." : `طباعة (${barcodeQuantity}) ملصق`}
+                </Button>
 
-                    <Button
-                      variant="secondary"
-                      className="gap-1.5 font-bold shadow-sm"
-                      onClick={() => handlePrintBarcode("label", 1)}
-                      disabled={isPrintingBarcode}
-                    >
-                      <Barcode className="h-4 w-4" />
-                      طباعة تجربة (1)
-                    </Button>
-                  </div>
+                <Collapsible>
+                  <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 rounded-md px-1 py-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Printer className="h-3.5 w-3.5 shrink-0" />
+                      {selectedBarcodePrinter ? (
+                        <span className="truncate font-bold" dir="ltr">{selectedBarcodePrinter}</span>
+                      ) : (
+                        <span className="font-bold text-amber-700 dark:text-amber-400">
+                          {isLoadingPrinters ? "جاري البحث عن الطابعات..." : "لم تُحدد طابعة"}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 font-bold">
+                      خيارات الطابعة
+                      <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
+                    </span>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-2 pt-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="gap-1 px-1 text-xs"
+                        onClick={() => handlePrintBarcode("label", 1)}
+                        disabled={isPrintingBarcode}
+                      >
+                        <Barcode className="h-3.5 w-3.5" />
+                        طباعة تجربة
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1 px-1 text-xs"
+                        onClick={() => handlePrintBarcode("a4")}
+                        disabled={isPrintingBarcode}
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        ورقة A4
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1 px-1 text-xs"
+                        onClick={() => handleBluetoothPrint()}
+                        disabled={isPrintingBarcode}
+                      >
+                        <Bluetooth className="h-3.5 w-3.5" />
+                        بلوتوث
+                      </Button>
+                    </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      variant="outline"
-                      className="gap-1.5 text-xs font-semibold"
-                      onClick={() => handlePrintBarcode("a4")}
-                      disabled={isPrintingBarcode}
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                      ورقة A4 كاملة
-                    </Button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="col-span-2 flex items-end gap-2">
+                        <label className="flex-1 space-y-1 min-w-0">
+                          <span className="block text-[11px] font-bold text-muted-foreground">الطابعة</span>
+                          <select
+                            value={selectedBarcodePrinter}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setSelectedBarcodePrinter(val);
+                              localStorage.setItem("barcode_printer", val);
+                              if (/pt-?260/i.test(val)) {
+                                setBarcodeProtocol("cpcl");
+                                localStorage.setItem("barcode_protocol", "cpcl");
+                              }
+                            }}
+                            className={PRINTER_SELECT}
+                          >
+                            {availablePrinters.length === 0 && (
+                              <option value="">
+                                {isLoadingPrinters ? "جاري البحث عن الطابعات..." : (selectedBarcodePrinter || "لا توجد طابعات متصلة")}
+                              </option>
+                            )}
+                            {availablePrinters.map((p) => {
+                              const isPt260 = /pt-?260/i.test(p.name);
+                              const typeLabel = isPt260
+                                ? " [طابعة PT-260 بلوتوث - CPCL/TSPL]"
+                                : p.isBarcodeCandidate
+                                  ? " [ملصقات TSPL/CPCL]"
+                                  : p.isReceiptCandidate
+                                    ? " [إيصالات 80مم]"
+                                    : p.isVirtual
+                                      ? " [افتراضية A4]"
+                                      : "";
+                              const offline = !p.connected ? " (غير متصل)" : "";
+                              return (
+                                <option key={p.name} value={p.name}>
+                                  {p.name}
+                                  {typeLabel}
+                                  {offline}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </label>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 gap-1 text-xs"
+                          onClick={async () => {
+                            if (getDesktopIpc()) {
+                              try {
+                                const ipcRenderer = getDesktopIpc()!;
+                                const r = await ipcRenderer.invoke("get-printers");
+                                if (r?.printers) {
+                                  setAvailablePrinters(r.printers);
+                                  return;
+                                }
+                              } catch (e) {
+                                console.warn("Electron get-printers failed:", e);
+                              }
+                            }
+                            try {
+                              const r: any = await apiFetch("/api/hardware/printers");
+                              if (r?.printers) setAvailablePrinters(r.printers);
+                            } catch (e) {
+                              console.warn("API hardware/printers failed:", e);
+                            }
+                          }}
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          تحديث
+                        </Button>
+                      </div>
+                      <label className="col-span-2 space-y-1 min-w-0">
+                        <span className="block text-[11px] font-bold text-muted-foreground">بروتوكول الطباعة</span>
+                        <select
+                          value={barcodeProtocol}
+                          onChange={(e) => {
+                            const p = e.target.value as any;
+                            setBarcodeProtocol(p);
+                            localStorage.setItem("barcode_protocol", p);
+                          }}
+                          className={PRINTER_SELECT}
+                        >
+                          <option value="cpcl">CPCL (طابعات الملصقات المحمولة / PT260 / Zebra - موصى به)</option>
+                          <option value="tspl">TSPL (طابعات TSC و Xprinter)</option>
+                          <option value="escpos">ESC/POS (طابعات الإيصالات 80مم)</option>
+                          <option value="gdi">GDI (طباعة Windows العادية)</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1 min-w-0">
+                        <span className="block text-[11px] font-bold text-muted-foreground">ترميز الباركود</span>
+                        <select
+                          value={barcodeSymbology}
+                          onChange={(e) => {
+                            const val = e.target.value as any;
+                            setBarcodeSymbology(val);
+                            localStorage.setItem("barcode_symbology", val);
+                          }}
+                          className={PRINTER_SELECT}
+                        >
+                          <option value="auto">تلقائي (EAN-13 / Code128 - موصى به)</option>
+                          <option value="ean13">EAN-13 (قياسي 13 خانة - قراءة فورية)</option>
+                          <option value="code128c">Code 128C (مزدوج الأرقام - مضغوط)</option>
+                          <option value="code128">Code 128 عام</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1 min-w-0">
+                        <span className="block text-[11px] font-bold text-muted-foreground">سمك الخطوط</span>
+                        <select
+                          value={barcodeModuleWidth}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setBarcodeModuleWidth(val);
+                            localStorage.setItem("barcode_module_width", String(val));
+                            if (val === 1) {
+                              setBarcodeBwr(false);
+                              localStorage.setItem("barcode_bwr", "false");
+                            }
+                          }}
+                          className={PRINTER_SELECT}
+                        >
+                          <option value={2}>2 نقطة (0.25 مم - قياسي متوازن - موصى به)</option>
+                          <option value={3}>3 نقاط (0.375 مم - عريض وكبير جداً 35.6 مم)</option>
+                          <option value={1}>1 نقطة (0.125 مم - نحيف جداً بدون BWR)</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1 min-w-0">
+                        <span className="block text-[11px] font-bold text-muted-foreground">وضع التوليد</span>
+                        <select
+                          value={barcodePrintMode}
+                          onChange={(e) => {
+                            const val = e.target.value as any;
+                            setBarcodePrintMode(val);
+                            localStorage.setItem("barcode_print_mode", val);
+                          }}
+                          className={PRINTER_SELECT}
+                        >
+                          <option value="graphics">صورة نقطية 1-Bit (عالي الدقة 203 DPI مع منطقة أمان كاملة - موصى به)</option>
+                          <option value="firmware">أمر الهاردوير المباشر (Firmware ASIC)</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1 min-w-0">
+                        <span className="block text-[11px] font-bold text-muted-foreground">حرارة رأس الطباعة</span>
+                        <select
+                          value={barcodeThermalHeat}
+                          onChange={(e) => {
+                            const val = e.target.value as any;
+                            setBarcodeThermalHeat(val);
+                            localStorage.setItem("barcode_thermal_heat", val);
+                          }}
+                          className={PRINTER_SELECT}
+                        >
+                          <option value="normal">عادية قياسية (Tone +8 / Speed 2 - تباين داكن وقراءة ممتازة - موصى به)</option>
+                          <option value="low">منخفضة (Tone -5)</option>
+                          <option value="high">داكنة جداً (Tone +18)</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1 min-w-0">
+                        <span className="block text-[11px] font-bold text-muted-foreground">محاذاة الورق</span>
+                        <select
+                          value={barcodePaperAlignment}
+                          onChange={(e) => {
+                            const val = e.target.value as any;
+                            setBarcodePaperAlignment(val);
+                            localStorage.setItem("barcode_paper_align", val);
+                          }}
+                          className={PRINTER_SELECT}
+                        >
+                          <option value="center">وسط رأس الطباعة (PT-260 / 58مم - تلقائي)</option>
+                          <option value="left">يسار رأس الطباعة (0 مم)</option>
+                          <option value="right">يمين رأس الطباعة (+8 مم)</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1 min-w-0">
+                        <span className="block text-[11px] font-bold text-muted-foreground">إزاحة أفقية (مم)</span>
+                        <NumericInput
+                          value={barcodeOffsetMm}
+                          onChange={(val) => {
+                            setBarcodeOffsetMm(val);
+                            localStorage.setItem("barcode_offset_mm", String(val));
+                          }}
+                          allowDecimals={true}
+                          allowNegative={true}
+                          emptyAsZero={false}
+                          min={-10}
+                          max={10}
+                          step={0.5}
+                          className="h-8 text-center font-mono font-bold text-xs"
+                        />
+                      </label>
+                    </div>
 
-                    <Button
-                      variant="outline"
-                      className="gap-1.5 text-xs text-blue-600 hover:text-blue-700 font-semibold"
-                      onClick={() => handleBluetoothPrint()}
-                      disabled={isPrintingBarcode}
-                    >
-                      <Bluetooth className="h-3.5 w-3.5" />
-                      طابعة بلوتوث
-                    </Button>
-                  </div>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full text-xs text-muted-foreground mt-1"
-                    onClick={() => setBarcodeProduct(null)}
-                  >
-                    إغلاق
-                  </Button>
-                </div>
+                    <label className="flex items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        disabled={barcodeModuleWidth === 1}
+                        checked={barcodeModuleWidth >= 2 && barcodeBwr}
+                        onChange={(e) => {
+                          setBarcodeBwr(e.target.checked);
+                          localStorage.setItem("barcode_bwr", String(e.target.checked));
+                        }}
+                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      />
+                      <span>
+                        <span className="font-bold">تعويض التمدد الحراري (BWR)</span>{" "}
+                        <span className="text-[11px] text-muted-foreground">
+                          {barcodeModuleWidth === 1 ? "غير متاح عند عرض 1 نقطة" : "ينحف الخطوط نقطة واحدة لمنع تلاصقها"}
+                        </span>
+                      </span>
+                    </label>
+                  </CollapsibleContent>
+                </Collapsible>
               </div>
             )}
           </DialogContent>

@@ -282,7 +282,7 @@ export function generateBarcodeSvg(
     ${rects}
     ${
       showText
-        ? `<text x="${textX}" y="${textY}" text-anchor="middle" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="bold" fill="#000" letter-spacing="1.5">${displayText}</text>`
+        ? `<text x="${textX}" y="${textY}" text-anchor="middle" direction="ltr" font-family="'Courier New', Courier, monospace" font-size="12" font-weight="bold" fill="#000" letter-spacing="1.5">${displayText}</text>`
         : ""
     }
   </svg>`;

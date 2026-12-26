@@ -49,13 +49,14 @@ Guide for coding agents and developers. Read this before changing code. `README.
 | Barcode generation & GS1 EAN-13 uniqueness | `artifacts/api-server/src/routes/products.ts` (`generateBarcode`, `getUniqueBarcode`, `GET /products/generate-barcode`) |
 | `v4` 203-DPI Direct 1-Bit Monochrome Barcode Engine & Raw Payloads | `artifacts/sales-system/src/lib/barcode-svg.ts` (`renderBarcodeLabelMono`, `buildBarcodeRawPayload`, `generateBarcodeSvg`), `lib/bluetooth-printer.ts` |
 | Silent printing, CPCL/TSPL/ESCPOS raw spooling & focus restoration | `desktop-app/main.js` (`print-silent`, `print-raw`, `bgraToMono`, `restoreMainFocus`), `desktop-app/raw-printer.ps1`, `artifacts/api-server/src/routes/hardware.ts` |
+| Add/edit product fields (one shared form) and the label print window; both must fit the app's 1200x800 window without scrolling | `artifacts/sales-system/src/components/product-form-fields.tsx`, `pages/inventory.tsx` |
 | Finance & Report tabs | `artifacts/sales-system/src/components/finance-tabs.tsx`, `components/insight-tabs.tsx` |
 | Excel UTF-8 BOM export & WhatsApp helpers | `artifacts/sales-system/src/lib/export.ts`, `lib/whatsapp.ts`, `lib/supplier-statement.ts` |
 | Role-aware route guards (UI) | `artifacts/sales-system/src/App.tsx` (`ProtectedRoute`, `getFirstPermittedRoute`) |
 | Live HTTP + SQLite 21-step E2E test suite | `scripts/full-system-test.mjs` (`pnpm run test:system`) |
 | Day-1 reset & seed scripts | `scripts/src/reset.ts` (`CONFIRM_RESET=YES` guard), `scripts/src/seed.ts` |
 | Offline ZIP packager (excludes live DB/logs/env) | `scripts/build-offline-pack.mjs` |
-| Windows NSIS installer (`pnpm run build:installer`; stages only runtime files + `@libsql/client` closure + VC++ DLLs, firewall rule in `installer.nsh`) | `desktop-app/build-installer.mjs`, `desktop-app/installer.nsh` |
+| Windows NSIS installer (`pnpm run build:installer`; stages only runtime files + `@libsql/client` closure + VC++ DLLs, update page, closing the open app, data backup and firewall rule in `installer.nsh`) | `desktop-app/build-installer.mjs`, `desktop-app/installer-config.mjs`, `desktop-app/installer.nsh` |
 
 ## Rules that keep the money correct (do not break these)
 1. **Writes that belong together go in one `db.batch([...])` / `sqliteClient.batch([...], "write")`.** A sale = invoice + lines + stock updates + stock movements. Use `sql\`(SELECT MAX(id) FROM <table>)\`` to reference the row inserted earlier in the same batch. Do **not** use `db.transaction()`: libsql hands the transaction its own connection with no busy timeout, so other writes fail with "database is busy".
@@ -99,7 +100,7 @@ Guide for coding agents and developers. Read this before changing code. `README.
 - **Money retries** use `Idempotency-Key` scoped by user and device. Record the receipt in the same batch as its sale, payment or return. Keep the Android key until the result is confirmed. Unkeyed writes must not be retried automatically.
 - **Reports** count tender rows using `lib/tenders.ts`, exclude document-linked vault movements already counted from their source, charge refunds to their disbursing shift, and use the frozen cost per sold unit (including carton size). Preserve the base piece costs during upgrades.
 - **Phone history** uses `GET /api/mobile/invoices` with limit, offset, q and salesOnly. Keep invoice lists out of the background refresh loop.
-- **Phone link**: the write token and the phone key live in `app_secrets` and never appear in a settings response, a log or the hosting file (which holds only the token's SHA-256). The page format is shared by `signpost.ts`, the PHP inside it and `Signpost.kt`; after changing it run `node scripts/capture-phone-fixtures.mjs --only=signpost` and the phone unit tests. A quick tunnel's address changes on every restart, so `checkTunnel` replaces a link only when it has answered before and the internet itself works.
+- **Phone link**: the write token and the phone key live in `app_secrets` and never appear in a settings response, a log or the hosting file (which holds only the token's SHA-256). The page format is shared by `signpost.ts`, the PHP inside it and `Signpost.kt`; the PHP answers web browsers (`Accept: text/html`) with a 404, so neither client may send that header. After changing the format run `node scripts/capture-phone-fixtures.mjs --only=signpost` and the phone unit tests. A quick tunnel's address changes on every restart, so `checkTunnel` replaces a link only when it has answered before and the internet itself works.
 - **Windows CLI**: invoke `pnpm.cmd` and `npx.cmd` on Windows PowerShell.
 
 ## Verify before you finish
@@ -112,6 +113,7 @@ pnpm.cmd run test:ui    # ~6 min: real headless Chrome opens every route, tab an
 ```
 - `pnpm.cmd run build:installer` runs the same checks itself (typecheck and lint before building, then `test:system`, `test:api` and `test:ui` against the fresh API bundle) and stops on the first failure. `--skip-checks` bypasses them; never use it for a release.
 - `test:api` (`scripts/api-robustness-test.mjs`) takes `--seed=N --ops=N` for other random sequences; a new money rule gets a scenario there. A control that does nothing, or too much, without crashing gets a `REGRESSIONS` entry in `scripts/ui-smoke-test.mjs` (`--regressions-only` replays them in about 1 minute). `test:ui` (same file) takes `--routes=a,b` and `--artifacts=<dir>` for screenshots. Neither touches hardware, the LAN/tunnel, or the installed app's port 38491.
+- After any change to `installer.nsh` or `installer-config.mjs`, run `pnpm.cmd run test:installer` (about 20 s) in a normal terminal. It clicks through real installers of a stand-in app: fresh, update with the app open, repair, silent. `build:installer` does not run it. `installer.nsh` must stay UTF-8 with BOM.
 - `scripts/review-cases.mjs` runs in a second fresh shop during `test:system`. Run just these cases with `node scripts/full-system-test.mjs --review-cases`. The tests cover receipt replay, split payments, shift refunds, legacy carton costs, cash reports and bounded 10,000-invoice history.
 - `pnpm.cmd run test:system` automatically boots `artifacts/api-server/dist/index.mjs` on an ephemeral free localhost port against an isolated 0-byte SQLite file in `os.tmpdir()` and deterministically deletes all temp files on exit.
 - **Never test against the shop's real `local_database.sqlite`.** `scripts/src/reset.ts` enforces a `CONFIRM_RESET=YES` safety guard for every target, including the scripts workspace.

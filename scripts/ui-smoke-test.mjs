@@ -1569,6 +1569,27 @@ async function startSale() {
   if ((await cartSize()) !== 1) throw new Error("the sale did not start");
 }
 
+/** The inside of the desktop app's window as it opens (desktop-app/main.js: 1200x800). */
+const inAppWindow = async (run) => {
+  const size = (width, height) => page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await size(1184, 741);
+  try {
+    return await run();
+  } finally {
+    await size(VIEW_W, VIEW_H);
+  }
+};
+/** Null when the open window fits the screen and the button is in view without scrolling. */
+const fitsWithButton = (re) => page.eval(`(() => {
+  const d = window.__smokeLib.topDialog(); if (!d) return 'no window opened';
+  const w = d.getBoundingClientRect(), b = [...d.querySelectorAll('button')].find((x) => ${re}.test(x.innerText.trim()))?.getBoundingClientRect();
+  if (w.top < 0 || w.bottom > innerHeight) return 'the window (' + Math.round(w.height) + ' px) is cut off by the screen (' + innerHeight + ' px)';
+  if (!b || b.bottom > Math.min(w.bottom, innerHeight) || b.top < w.top) return 'the button is not in view';
+  return d.scrollHeight > d.clientHeight + 2 ? 'the window has to be scrolled' : null;
+})()`);
+const productRow = (re, icon) => `[...document.querySelectorAll('main tbody tr')].find((r) => ${re}.test(r.innerText))?.querySelector('${icon}')?.closest('button')`;
+const PEN = ".lucide-pencil", LABEL = ".lucide-barcode";
+
 /** Save with a required value missing: the form must say so instead of doing nothing. */
 const saysWhatIsMissing = (route, name, open, save, message) => ({
   route,
@@ -1751,6 +1772,95 @@ const REGRESSIONS = [
   showsRefusal("suppliers", "new supplier", [button("/مورد جديد/")], ["مورد مرفوض"], "/^حفظ/"),
   showsRefusal("finance", "new expense", ["[...document.querySelectorAll('main [role=tab]')].find((t) => /المصروفات/.test(t.innerText))", button("/مصروف جديد/")], ["مصروف مرفوض", "5"], "/^حفظ/"),
   showsRefusal("finance", "new cash movement", ["[...document.querySelectorAll('main [role=tab]')].find((t) => /حركة الخزينة/.test(t.innerText))", button("/حركة جديدة/")], ["5"], "/^حفظ/"),
+  {
+    route: "inventory",
+    name: "the label window fits the app's window, and every printer option can be reached",
+    run: () => inAppWindow(async () => {
+      if (!(await clickFound(productRow("/سكر/", LABEL)))) return "could not open the label window";
+      const bad = await fitsWithButton("/^طباعة \\(\\d+\\) ملصق/");
+      if (bad) return bad;
+      // On a right-to-left page the digit groups under the bars must still read left to right
+      if (!(await page.eval("(() => { const t = window.__smokeLib.topDialog().querySelector('svg text'); return t.getExtentOfChar(0).x < t.getExtentOfChar(t.getNumberOfChars() - 1).x; })()"))) return "the number under the bars is in the wrong order";
+      if (!(await clickFound(button("/خيارات الطابعة/")))) return "the printer options did not open";
+      return page.eval(`(async () => {
+        const d = window.__smokeLib.topDialog(); const w = d.getBoundingClientRect();
+        if (w.top < 0 || w.bottom > innerHeight) return 'with the options open the window is cut off';
+        const controls = [...d.querySelectorAll('select, input, button')]; if (d.querySelectorAll('select').length !== 8) return d.querySelectorAll('select').length + ' lists instead of 8';
+        for (const c of controls) { c.scrollIntoView({ block: 'nearest' }); const r = c.getBoundingClientRect(); if (r.top < w.top - 1 || r.bottom > w.bottom + 1) return 'cannot reach ' + (c.innerText || c.value); }
+        return ['طباعة تجربة', 'ورقة A4', 'بلوتوث', 'تحديث'].find((t) => !controls.some((c) => c.innerText?.trim() === t)) ?? null;
+      })()`);
+    }),
+  },
+  {
+    route: "inventory",
+    name: "the edit and new product windows fit the app's window",
+    run: () => inAppWindow(async () => {
+      if (!(await clickFound(productRow("/سكر/", PEN)))) return "could not open the edit window";
+      const edit = await fitsWithButton("/^حفظ التعديلات$/");
+      if (edit) return `edit: ${edit}`;
+      await clickFound(button("/^إلغاء$/"));
+      if (!(await clickFound(button("/منتج جديد/")))) return "could not open the new product window";
+      const add = await fitsWithButton("/^حفظ المنتج$/");
+      return add && `new product: ${add}`;
+    }),
+  },
+  {
+    route: "inventory",
+    name: "«حفظ وطباعة الباركود» saves, then opens a working label window with the new price",
+    run: async () => {
+      const setBox = async (label, text) => {
+        await page.eval(`(() => { const i = window.__smokeLib.topDialog().querySelector('input[aria-label="${label}"]'); i.focus(); i.select(); })()`);
+        await page.send("Input.insertText", { text });
+      };
+      const sugar = (await testApi("/products")).find((p) => /سكر/.test(p.name));
+      if (!(await clickFound(productRow("/سكر/", PEN)))) return "could not open the edit window";
+      await setBox("سعر البيع (دينار)", "9.8");
+      if ((await page.eval("window.__smokeLib.topDialog().querySelector('input[aria-label=\"سعر البيع (دولار)\"]').value")) !== "1.4") return "the dollar price did not follow";
+      if (!(await clickFound(button("/^حفظ وطباعة الباركود$/")))) return "the button is missing";
+      await settle();
+      const saved = (await testApi("/products")).find((p) => p.id === sugar.id);
+      const same = ["name", "barcode", "category", "unit", "stock", "minStock", "costLyd", "costUsd", "minSellPriceLyd"].filter((k) => String(saved[k]) !== String(sugar[k]));
+      if (Number(saved.sellPriceLyd) !== 9.8) return `the price was saved as ${saved.sellPriceLyd}`;
+      if (same.length) return `saving also changed ${same.join(", ")}`;
+      if (!(await shows("السعر: 9.80 د.ل"))) return "the label window did not open with the new price";
+      const more = "window.__smokeLib.topDialog().querySelector('[aria-label=\"ملصق أكثر\"]')", less = more.replace("أكثر", "أقل");
+      await clickFound(more); await clickFound(more); await clickFound(less);
+      return (await shows("طباعة (2) ملصق")) ? null : "the + and − buttons do not count";
+    },
+  },
+  {
+    route: "inventory",
+    name: "a new product can be saved and its label printed straight away",
+    run: async () => {
+      if (!(await clickFound(button("/منتج جديد/")))) return "could not open the new product window";
+      await page.eval("window.__smokeLib.topDialog().querySelector('input[name=name]').focus()");
+      await page.send("Input.insertText", { text: "صنف للطباعة" });
+      if (!(await clickFound("window.__smokeLib.topDialog().querySelector('[role=combobox]')")) || !(await clickFound("document.querySelector('[role=option]')"))) return "could not choose a category";
+      if (!(await clickFound(button("/^حفظ وطباعة الباركود$/")))) return "the button is missing";
+      await settle();
+      const made = (await testApi("/products")).filter((p) => p.name === "صنف للطباعة");
+      if (made.length !== 1 || !made[0].barcode) return `${made.length} products were made, barcode ${made[0]?.barcode}`;
+      return (await page.eval("window.__smokeLib.topDialog()?.innerText || ''")).includes("صنف للطباعة") ? null : "the label window did not open";
+    },
+  },
+  {
+    route: "inventory",
+    name: "the label size and what is printed on it are remembered",
+    run: async () => {
+      const read = () => page.eval("(() => { const d = window.__smokeLib.topDialog(); return [d.querySelector('#barcode-size').value, ...[...d.querySelectorAll('input[type=checkbox]')].slice(0, 2).map((c) => c.checked)].join(); })()");
+      const open = () => clickFound(productRow("/سكر/", LABEL));
+      await open();
+      await page.eval("(() => { const e = document.querySelector('#barcode-size'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, '50x30'); e.dispatchEvent(new Event('change', { bubbles: true })); })()");
+      await clickFound("window.__smokeLib.topDialog().querySelectorAll('input[type=checkbox]')[1]");
+      const chosen = await read();
+      await gotoRoute("dashboard");
+      await gotoRoute("inventory");
+      await open();
+      const after = await read();
+      await page.eval("['barcode_label_size', 'barcode_show_price', 'barcode_show_store'].forEach((k) => localStorage.removeItem(k))");
+      return chosen === "50x30,true,false" && after === chosen ? null : `chose ${chosen}, came back as ${after}`;
+    },
+  },
   {
     route: "settings",
     name: "the phone's fixed address: wrong address, save, file and test all answer",
