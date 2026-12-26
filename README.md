@@ -43,7 +43,7 @@ The phone's internet link gets a new address each time the shop PC starts. One s
 If the app's data is moved to another PC and the test says the file is old, download the file again, upload it over the old one and scan the QR code again.
 
 ### Starting the app
-- Double-click the **Amjaad Sales System** shortcut on the desktop. To install or update, close the app and run `Amjaad-Sales-System-Setup-<version>.exe`; the data is kept.
+- Double-click the **Amjaad Sales System** shortcut on the desktop. To install or update, run `Amjaad-Sales-System-Setup-<version>.exe`. If the app is already on the PC, the first page offers **تحديث**: it closes the app, saves a backup of the data in `%APPDATA%\Amjaad Sales System\backups\before-<version>-<date>`, updates in the same place and opens the app again.
 - First login on a new database: **`admin` / `admin123`**. The app then requires a new password before anything else works (any account still on `admin123` gets `must_change_password = 1` at startup and the API answers `403 PASSWORD_CHANGE_REQUIRED` until `POST /api/auth/change-password`).
 
 ### POS Keyboard Shortcuts

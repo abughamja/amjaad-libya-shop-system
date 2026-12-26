@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { installerConfig } from "./installer-config.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -163,32 +164,7 @@ execFileSync(path.join(packagedDir, `${PRODUCT}.exe`), ["-e", "require('@libsql/
 
 // 7. Installer
 console.log("\n[installer] electron-builder NSIS");
-const config = {
-  appId: "com.amjaad.salessystem",
-  productName: PRODUCT,
-  copyright: "Amjaad",
-  directories: { output: outDir },
-  win: { target: [{ target: "nsis", arch: ["x64"] }], icon: path.join(here, "icon.ico"), signAndEditExecutable: false },
-  nsis: {
-    oneClick: false,
-    perMachine: false,
-    allowElevation: true,
-    allowToChangeInstallationDirectory: true,
-    createDesktopShortcut: "always",
-    createStartMenuShortcut: true,
-    shortcutName: PRODUCT,
-    menuCategory: false,
-    runAfterFinish: true,
-    deleteAppDataOnUninstall: false,
-    installerIcon: path.join(here, "icon.ico"),
-    uninstallerIcon: path.join(here, "icon.ico"),
-    installerLanguages: ["ar_SA", "en_US"],
-    language: "1025",
-    include: path.join(here, "installer.nsh"),
-    artifactName: "Amjaad-Sales-System-Setup-${version}.${ext}",
-  },
-  extraMetadata: { version: pkg.version },
-};
+const config = installerConfig({ appId: "com.amjaad.salessystem", productName: PRODUCT, version: pkg.version, outDir });
 const configPath = path.join(staging, "electron-builder.json");
 fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
 const builderBin = createRequire(path.join(here, "noop.js")).resolve("electron-builder/cli.js");
