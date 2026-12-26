@@ -54973,7 +54973,7 @@ var DeleteUserResponse = object({
 var router = (0, import_express.Router)();
 router.get("/healthz", (_req, res) => {
   const data = HealthCheckResponse.parse({ status: "ok" });
-  res.json(data);
+  res.set("X-Amjaad-Write-Receipts", "1").json(data);
 });
 var health_default = router;
 
@@ -60610,7 +60610,8 @@ __export(sqlite_schema_exports, {
   vaultTransfersTable: () => vaultTransfersTable,
   vaultsTable: () => vaultsTable,
   warehouseStockTable: () => warehouseStockTable,
-  warehousesTable: () => warehousesTable
+  warehousesTable: () => warehousesTable,
+  writeReceiptsTable: () => writeReceiptsTable
 });
 
 // ../../lib/db/src/sqlite-schema/audit.ts
@@ -60995,6 +60996,7 @@ var expensesTable = sqliteTable("expenses", {
   vaultId: integer2("vault_id")
 });
 var transactionsTable = sqliteTable("transactions", {
+  sourceKind: text("source_kind"),
   id: integer2("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   type: text("type").notNull(),
@@ -61170,7 +61172,10 @@ var invoiceItemsTable = sqliteTable("invoice_items", {
   listPriceLyd: real("list_price_lyd").notNull().default(0),
   // Multi-level packaging support
   packagingId: integer2("packaging_id"),
-  containedUnits: real("contained_units").default(1)
+  containedUnits: real("contained_units").default(1),
+  // Package rows keep their original frozen per-piece values alongside per-package costs.
+  pieceCostLyd: real("piece_cost_lyd"),
+  pieceCostUsd: real("piece_cost_usd")
 });
 var invoiceReturnsTable = sqliteTable("invoice_returns", {
   id: integer2("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -61187,7 +61192,14 @@ var invoiceReturnsTable = sqliteTable("invoice_returns", {
   refundUsd: real("refund_usd").notNull().default(0),
   createdByUserId: integer2("created_by_user_id"),
   createdBy: text("created_by").notNull().default(""),
-  vaultId: integer2("vault_id")
+  vaultId: integer2("vault_id"),
+  sessionId: integer2("session_id")
+});
+var writeReceiptsTable = sqliteTable("write_receipts", {
+  operationKey: text("operation_key").primaryKey(),
+  requestHash: text("request_hash").notNull(),
+  responseJson: text("response_json").notNull(),
+  status: integer2("status").notNull()
 });
 var invoicePaymentAllocationsTable = sqliteTable("invoice_payment_allocations", {
   id: integer2("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -62333,6 +62345,20 @@ var MIGRATIONS = [
   "CREATE INDEX IF NOT EXISTS idx_product_packagings_barcode ON product_packagings(barcode);",
   "ALTER TABLE invoice_items ADD COLUMN packaging_id INTEGER;",
   "ALTER TABLE invoice_items ADD COLUMN contained_units REAL DEFAULT 1;",
+  "ALTER TABLE transactions ADD COLUMN source_kind TEXT;",
+  "ALTER TABLE invoice_items ADD COLUMN piece_cost_lyd REAL;",
+  "ALTER TABLE invoice_items ADD COLUMN piece_cost_usd REAL;",
+  "ALTER TABLE invoice_returns ADD COLUMN session_id INTEGER REFERENCES pos_sessions(id);",
+  "CREATE INDEX IF NOT EXISTS idx_return_session ON invoice_returns(session_id);",
+  "CREATE INDEX IF NOT EXISTS idx_return_line ON invoice_return_items(invoice_item_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_customer_order ON invoices(customer_id, created_at, id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_history ON invoices(created_at DESC, id DESC);",
+  `CREATE TABLE IF NOT EXISTS write_receipts (
+    operation_key TEXT PRIMARY KEY NOT NULL,
+    request_hash TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    status INTEGER NOT NULL
+  );`,
   // Formal Scrap & Damage Register
   `CREATE TABLE IF NOT EXISTS stock_scraps (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -62609,6 +62635,35 @@ async function backfillLegacyReturns() {
     );
   }
 }
+function packageCostStatements() {
+  const pending = "contained_units > 1 AND piece_cost_lyd IS NULL";
+  return [
+    // Classify only old system-generated audit entries. User-entered cash uses IN/OUT.
+    `UPDATE transactions SET source_kind='document'
+      WHERE source_kind IS NULL AND type IN ('CASH_IN','CASH_OUT') AND
+      (description LIKE '\u0645\u0635\u0631\u0648\u0641: %' OR description LIKE '\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0645\u0635\u0631\u0648\u0641 \u0645\u0644\u063A\u064A: %'
+       OR description LIKE '\u0625\u0644\u063A\u0627\u0621 \u0648\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0645\u0628\u064A\u0639\u0627\u062A \u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u062D\u0630\u0648\u0641\u0629 #%'
+       OR description LIKE '\u062A\u062D\u0635\u064A\u0644 \u062F\u064A\u0648\u0646 \u0645\u0646 \u0627\u0644\u0639\u0645\u064A\u0644: %' OR description LIKE '\u0625\u0644\u063A\u0627\u0621 \u062F\u0641\u0639\u0629 \u0639\u0645\u064A\u0644 \u0645\u0633\u062A\u0644\u0645\u0629 \u0631\u0642\u0645 #%')`,
+    `UPDATE invoice_return_items AS ri
+        SET unit_cost_lyd = ri.unit_cost_lyd * ii.contained_units,
+            unit_cost_usd = ri.unit_cost_usd * ii.contained_units
+       FROM invoice_items AS ii
+      WHERE ri.invoice_item_id = ii.id AND ${pending}`,
+    `UPDATE invoice_returns AS r
+        SET (cost_lyd,cost_usd) = (
+          SELECT SUM(quantity * unit_cost_lyd), SUM(quantity * unit_cost_usd)
+          FROM invoice_return_items WHERE return_id = r.id
+        )
+      WHERE id IN (SELECT ri.return_id FROM invoice_return_items ri
+        JOIN invoice_items ii ON ii.id = ri.invoice_item_id WHERE ${pending})`,
+    `UPDATE invoice_items SET piece_cost_lyd = unit_cost_lyd, piece_cost_usd = unit_cost_usd,
+        unit_cost_lyd = unit_cost_lyd * contained_units, unit_cost_usd = unit_cost_usd * contained_units
+      WHERE ${pending}`
+  ];
+}
+async function normalizePackageCosts() {
+  await sqliteClient.batch(packageCostStatements(), "write");
+}
 async function migrateDatabase() {
   for (const stmt of MIGRATIONS) {
     try {
@@ -62629,6 +62684,13 @@ async function migrateDatabase() {
   } catch (err) {
     console.error("Legacy trigger cleanup failed:", err);
   }
+  await normalizePackageCosts();
+  await sqliteClient.execute(`UPDATE invoice_returns AS r
+      SET session_id = s.id, vault_id = COALESCE(i.vault_id,1)
+     FROM invoices i JOIN pos_sessions s ON s.id = i.session_id
+    WHERE r.invoice_id = i.id AND r.session_id IS NULL AND r.vault_id IS NULL
+      AND r.refund_lyd > 0 AND s.status = 'opened' AND s.vault_id = COALESCE(i.vault_id,1)
+      AND julianday(r.created_at) >= julianday(s.opened_at)`);
   try {
     await backfillLegacyReturns();
   } catch (err) {
@@ -63098,6 +63160,39 @@ var auth_default = router2;
 // src/routes/dashboard.ts
 var import_express4 = __toESM(require_express2(), 1);
 
+// src/lib/writeReceipts.ts
+import { createHash } from "node:crypto";
+async function replayWrite(op, res) {
+  if (!op) return false;
+  const [row] = (await sqliteClient.execute({
+    sql: "SELECT request_hash, response_json, status FROM write_receipts WHERE operation_key = ?",
+    args: [op.operationKey]
+  })).rows;
+  if (!row) return false;
+  if (row.request_hash !== op.requestHash) {
+    res.status(409).json({ code: "OPERATION_CONFLICT", error: "\u0647\u0630\u0627 \u0627\u0644\u0631\u0642\u0645 \u064A\u062E\u0635 \u0639\u0645\u0644\u064A\u0629 \u0623\u062E\u0631\u0649. \u0631\u0627\u062C\u0639 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629." });
+  } else {
+    res.status(Number(row.status)).json(JSON.parse(String(row.response_json)));
+  }
+  return true;
+}
+async function beginWrite(req, res) {
+  const key = req.get("Idempotency-Key");
+  if (key === void 0) return void 0;
+  if (!/^[a-zA-Z0-9_-]{16,100}$/.test(key)) {
+    res.status(400).json({ code: "INVALID_OPERATION", error: "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return null;
+  }
+  const op = {
+    operationKey: [req.user.userId, req.user.deviceId ?? "desktop", key].join(":"),
+    requestHash: createHash("sha256").update(JSON.stringify([req.path, req.body])).digest("hex")
+  };
+  return await replayWrite(op, res) ? null : op;
+}
+function recordWrite(op, status2, responseJson) {
+  return op ? [db.insert(writeReceiptsTable).values({ ...op, status: status2, responseJson })] : [];
+}
+
 // src/routes/customers.ts
 var import_express3 = __toESM(require_express2(), 1);
 
@@ -63305,7 +63400,7 @@ async function reconcileCustomerInvoices(customerId) {
     id: invoicesTable.id,
     totalLyd: invoicesTable.totalLyd,
     paidLyd: invoicesTable.paidLyd
-  }).from(invoicesTable).where(and(eq(invoicesTable.customerId, customerId), ne(invoicesTable.type, "Proforma"))).orderBy(asc(invoicesTable.createdAt));
+  }).from(invoicesTable).where(and(eq(invoicesTable.customerId, customerId), ne(invoicesTable.type, "Proforma"))).orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
   const [payResult] = await db.select({
     total: sql`coalesce(sum(amount_lyd), 0)`
   }).from(customerPaymentsTable).where(eq(customerPaymentsTable.customerId, customerId));
@@ -63376,23 +63471,19 @@ async function paymentReceipt(customerId, payment, { reprint = false } = {}) {
 var router3 = (0, import_express3.Router)();
 router3.get("/customers", requireAuth, async (req, res) => {
   try {
-    const customers = await db.select().from(customersTable);
-    const result = await Promise.all(
-      customers.map(async (c) => {
-        const [invResult] = await db.select({
-          total: sql`coalesce(sum(total_lyd), 0)`,
-          paid: sql`coalesce(sum(paid_lyd), 0)`
-        }).from(invoicesTable).where(and(eq(invoicesTable.customerId, c.id), ne(invoicesTable.type, "Proforma")));
-        const [payResult] = await db.select({
-          paid: sql`coalesce(sum(amount_lyd), 0)`
-        }).from(customerPaymentsTable).where(eq(customerPaymentsTable.customerId, c.id));
-        const totalDebt = Math.max(
-          0,
-          Number(invResult.total ?? 0) - Number(invResult.paid ?? 0) - Number(payResult.paid ?? 0)
-        );
-        return { ...c, isGeneral: c.isGeneral === 1, totalDebt };
-      })
-    );
+    const invoices = db.select({
+      customerId: invoicesTable.customerId,
+      outstanding: sql`sum(total_lyd - paid_lyd)`.as("outstanding")
+    }).from(invoicesTable).where(ne(invoicesTable.type, "Proforma")).groupBy(invoicesTable.customerId).as("bills");
+    const payments = db.select({
+      customerId: customerPaymentsTable.customerId,
+      collected: sql`sum(amount_lyd)`.as("collected")
+    }).from(customerPaymentsTable).groupBy(customerPaymentsTable.customerId).as("collections");
+    const rows = await db.select({
+      customer: customersTable,
+      totalDebt: sql`MAX(0, coalesce(${invoices.outstanding}, 0) - coalesce(${payments.collected}, 0))`
+    }).from(customersTable).leftJoin(invoices, eq(invoices.customerId, customersTable.id)).leftJoin(payments, eq(payments.customerId, customersTable.id));
+    const result = rows.map(({ customer, totalDebt }) => ({ ...customer, isGeneral: customer.isGeneral === 1, totalDebt }));
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "List customers error");
@@ -63472,7 +63563,7 @@ router3.get("/customers/:id/invoices", requireAuth, async (req, res) => {
       paymentMethod: invoicesTable.paymentMethod,
       status: invoicesTable.status,
       type: invoicesTable.type
-    }).from(invoicesTable).where(eq(invoicesTable.customerId, id)).orderBy(asc(invoicesTable.createdAt));
+    }).from(invoicesTable).where(eq(invoicesTable.customerId, id)).orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
     const [payRes] = await db.select({ total: sql`coalesce(sum(amount_lyd), 0)` }).from(customerPaymentsTable).where(eq(customerPaymentsTable.customerId, id));
     let remPay = Number(payRes.total ?? 0);
     const settle2 = await settlementsByInvoice([id]);
@@ -63663,7 +63754,10 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
     res.status(400).json({ error: "Invalid input" });
     return;
   }
+  let op;
   try {
+    op = await beginWrite(req, res);
+    if (op === null) return;
     const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, id));
     if (!customer) {
       res.status(404).json({ error: "\u0627\u0644\u0639\u0645\u064A\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
@@ -63714,8 +63808,8 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
         args: [parsed.data.amountLyd, chosenVaultId]
       });
       batchStmts.push({
-        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
+              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document')`,
         args: [
           parsed.data.amountLyd,
           parsed.data.amountLyd,
@@ -63739,9 +63833,21 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
       });
       remainingPayment -= toApply;
     }
-    await sqliteClient.batch(batchStmts, "write");
+    if (op) batchStmts.push({
+      sql: `INSERT INTO write_receipts (operation_key, request_hash, status, response_json)
+           SELECT ?, ?, 201, json_object('id',p.id,'amountLyd',p.amount_lyd,'paymentMethod',p.payment_method,
+             'customerName',?, 'balanceAfterLyd', MAX(0, balance), 'creditAfterLyd', MAX(0,-balance))
+           FROM customer_payments p CROSS JOIN (
+             SELECT ROUND(COALESCE((SELECT SUM(total_lyd - paid_lyd) FROM invoices
+               WHERE customer_id = ? AND type != 'Proforma'),0)
+               - COALESCE((SELECT SUM(amount_lyd) FROM customer_payments WHERE customer_id = ?),0),2) AS balance
+           ) WHERE p.id=(SELECT MAX(id) FROM customer_payments)`,
+      args: [op.operationKey, op.requestHash, customer.name, id, id]
+    });
+    batchStmts.push({ sql: "SELECT * FROM customer_payments ORDER BY id DESC LIMIT 1", args: [] });
+    const results = await sqliteClient.batch(batchStmts, "write");
+    const paymentRes = results[results.length - 1].rows[0];
     await reconcileCustomerInvoices(id);
-    const [paymentRes] = (await sqliteClient.execute("SELECT * FROM customer_payments WHERE id = (SELECT MAX(id) FROM customer_payments)")).rows;
     const payment = {
       ...paymentRes,
       createdAt: safeIsoString(paymentRes.created_at),
@@ -63764,13 +63870,19 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
         vaultId: chosenVaultId
       }
     });
+    if (op) {
+      await replayWrite(op, res);
+      return;
+    }
     res.status(201).json({
       ...payment,
+      paymentMethod: parsed.data.paymentMethod,
       customerName: customer?.name ?? "",
       customerPhone: customer?.phone ?? null,
       ...receipt
     });
   } catch (err) {
+    if (op && await replayWrite(op, res)) return;
     const ce = clientError(err);
     if (ce) {
       res.status(ce.status).json(ce.body);
@@ -63812,8 +63924,8 @@ router3.delete("/customers/:id/payments/:paymentId", requireAuth, requirePermiss
         args: [amtLyd, vaultId]
       });
       batchStmts.push({
-        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
+              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document')`,
         args: [amtLyd, amtLyd, amtUsd, rate, `\u0625\u0644\u063A\u0627\u0621 \u062F\u0641\u0639\u0629 \u0639\u0645\u064A\u0644 \u0645\u0633\u062A\u0644\u0645\u0629 \u0631\u0642\u0645 #${paymentId}`]
       });
     }
@@ -65415,6 +65527,48 @@ var isCashMethod = (m) => {
   return u === "CASH" || u.includes("CASH") || u === "\u0646\u0642\u062F\u064A";
 };
 var router7 = (0, import_express7.Router)();
+router7.get("/mobile/invoices", requireAuth, requirePermission("sales", "customers", "reports"), async (req, res) => {
+  const limit = Number(req.query.limit ?? 60);
+  const offset = Number(req.query.offset ?? 0);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
+    res.status(400).json({ error: "\u0646\u0637\u0627\u0642 \u0627\u0644\u0641\u0648\u0627\u062A\u064A\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return;
+  }
+  const q2 = String(req.query.q ?? "").trim().replace(/^#/, "");
+  const sales = req.query.salesOnly === "1";
+  const result = await sqliteClient.execute({
+    sql: `WITH page AS (
+      SELECT i.id, i.created_at, i.customer_id, c.name, i.total_lyd, i.paid_lyd,
+             i.discount_lyd, i.payment_method, i.status, i.type, i.created_by
+      FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
+      WHERE 1=1 ${sales ? "AND i.type != 'Proforma'" : ""}
+       ${q2 ? "AND (CAST(i.id AS TEXT) = ? OR instr(lower(c.name), lower(?)) > 0)" : ""}
+      ORDER BY i.created_at DESC, i.id DESC LIMIT ? OFFSET ?
+    )
+    SELECT p.*,
+      CASE WHEN p.type = 'Proforma' OR p.paid_lyd >= p.total_lyd THEN p.paid_lyd
+      ELSE MIN(p.total_lyd, p.paid_lyd + MAX(0,
+        COALESCE((SELECT SUM(amount_lyd) FROM customer_payments WHERE customer_id=p.customer_id),0)
+        - COALESCE((SELECT SUM(MAX(0, i.total_lyd-i.paid_lyd)) FROM invoices i
+           WHERE i.customer_id=p.customer_id AND i.type!='Proforma'
+           AND (i.created_at,i.id)<(p.created_at,p.id)),0))) END AS effective
+      FROM page p ORDER BY p.created_at DESC,p.id DESC`,
+    args: [...q2 ? [q2, q2] : [], limit, offset]
+  });
+  res.json(result.rows.map((r) => ({
+    id: r.id,
+    createdAt: safeIsoString(r.created_at),
+    customerId: r.customer_id,
+    customerName: r.name,
+    totalLyd: r.total_lyd,
+    paidLyd: r.effective,
+    discountLyd: r.discount_lyd,
+    paymentMethod: r.payment_method,
+    type: r.type,
+    createdBy: r.created_by,
+    status: r.type === "Proforma" ? r.status : Number(r.effective) >= Number(r.total_lyd) ? "PAID" : Number(r.effective) > 0 ? "PARTIAL" : "UNPAID"
+  })));
+});
 router7.get("/invoices", requireAuth, async (req, res) => {
   try {
     const invoices = await db.select({
@@ -65438,7 +65592,7 @@ router7.get("/invoices", requireAuth, async (req, res) => {
       dueDate: invoicesTable.dueDate,
       warehouseId: invoicesTable.warehouseId,
       warehouseName: warehousesTable.name
-    }).from(invoicesTable).leftJoin(customersTable, eq(invoicesTable.customerId, customersTable.id)).leftJoin(warehousesTable, eq(invoicesTable.warehouseId, warehousesTable.id)).orderBy(asc(invoicesTable.createdAt));
+    }).from(invoicesTable).leftJoin(customersTable, eq(invoicesTable.customerId, customersTable.id)).leftJoin(warehousesTable, eq(invoicesTable.warehouseId, warehousesTable.id)).orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
     const payRes = await db.select({
       customerId: customerPaymentsTable.customerId,
       total: sql`coalesce(sum(amount_lyd), 0)`
@@ -65638,7 +65792,9 @@ async function checkSaleLines(lines, user, rate, opts) {
   return { lines: enriched };
 }
 function saleLineValues(line, rate, invoiceId) {
-  const unitCostLyd = Number(line.product.costLyd ?? 0);
+  const factor = line.containedUnits && line.containedUnits > 0 ? line.containedUnits : 1;
+  const pieceCostLyd = Number(line.product.costLyd ?? 0);
+  const pieceCostUsd = Number(line.product.costUsd || (rate > 0 ? pieceCostLyd / rate : 0));
   return {
     invoiceId,
     productId: line.productId,
@@ -65647,8 +65803,10 @@ function saleLineValues(line, rate, invoiceId) {
     unitPriceUsd: rate > 0 ? line.unitPriceLyd / rate : 0,
     exchangeRate: rate,
     listPriceLyd: line.listPriceLyd,
-    unitCostLyd,
-    unitCostUsd: Number(line.product.costUsd || (rate > 0 ? unitCostLyd / rate : 0)),
+    unitCostLyd: pieceCostLyd * factor,
+    unitCostUsd: pieceCostUsd * factor,
+    pieceCostLyd: factor > 1 ? pieceCostLyd : null,
+    pieceCostUsd: factor > 1 ? pieceCostUsd : null,
     returnedQuantity: 0,
     packagingId: line.packagingId || null,
     containedUnits: line.containedUnits && line.containedUnits > 0 ? line.containedUnits : 1
@@ -65662,7 +65820,10 @@ async function walkInUnpaidError(customerId, totalLyd, paidLyd) {
 }
 var discountOf = (lines) => lines.reduce((s, l) => s + Math.max(0, l.listPriceLyd - l.unitPriceLyd) * l.quantity, 0);
 router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, res) => {
+  let op;
   try {
+    op = await beginWrite(req, res);
+    if (op === null) return;
     let rawItems = Array.isArray(req.body.items) ? req.body.items : Array.isArray(req.body.products) ? req.body.products : Array.isArray(req.body.cart) ? req.body.cart : [];
     if (rawItems.length === 0 && (req.body.productId || req.body.product_id || req.body.id)) {
       rawItems = [req.body];
@@ -65827,9 +65988,26 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     const dueDate = req.body.dueDate ?? req.body.due_date ?? null;
     const newInvoiceId = sql`(SELECT MAX(id) FROM invoices)`;
     const finalPaymentMethod = paymentLines.length > 1 ? "MULTI" : paymentLines.length === 1 ? paymentLines[0].paymentMethod : paymentMethod || "Cash";
+    const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, finalCustomerId));
+    const saleResponse = {
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      customerId: finalCustomerId,
+      customerName: customer?.name ?? "\u0639\u0645\u064A\u0644 \u0645\u062D\u0630\u0648\u0641",
+      totalLyd,
+      totalUsd,
+      paidLyd: cappedPaid,
+      paidUsd,
+      exchangeRate: usdRate,
+      paymentMethod: finalPaymentMethod,
+      status: invoiceStatus,
+      type,
+      discountLyd,
+      warehouseId: targetWarehouseId,
+      warehouseName: targetWarehouseName
+    };
     const [inserted] = await db.batch([
       db.insert(invoicesTable).values({
-        createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+        createdAt: saleResponse.createdAt,
         customerId: finalCustomerId,
         totalLyd,
         totalUsd,
@@ -65888,13 +66066,13 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
           amountUsd: paidUsd,
           allocatedBy: "sale"
         })
-      ] : []
+      ] : [],
+      ...recordWrite(op, 201, sql`json_set(${JSON.stringify(saleResponse)}, '$.id', ${newInvoiceId})`)
     ]);
     const invoice = inserted[0];
     if (!isProforma) {
       await reconcileCustomerInvoices(finalCustomerId);
     }
-    const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, finalCustomerId));
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
@@ -65929,24 +66107,9 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
         }
       });
     }
-    res.status(201).json({
-      id: invoice.id,
-      createdAt: safeIsoString(invoice.createdAt),
-      customerId: invoice.customerId,
-      customerName: customer?.name ?? "\u0639\u0645\u064A\u0644 \u0645\u062D\u0630\u0648\u0641",
-      totalLyd: invoice.totalLyd,
-      totalUsd,
-      paidLyd: invoice.paidLyd,
-      paidUsd,
-      exchangeRate: invoice.exchangeRate,
-      paymentMethod: invoice.paymentMethod,
-      status: invoice.status,
-      type: invoice.type,
-      discountLyd,
-      warehouseId: targetWarehouseId,
-      warehouseName: targetWarehouseName
-    });
+    res.status(201).json({ ...saleResponse, id: invoice.id });
   } catch (err) {
+    if (op && await replayWrite(op, res)) return;
     const ce = clientError(err);
     if (ce) {
       res.status(ce.status).json(ce.body);
@@ -66156,7 +66319,7 @@ router7.get("/invoices/:id", requireAuth, async (req, res) => {
         paidLyd: invoicesTable.paidLyd,
         status: invoicesTable.status,
         type: invoicesTable.type
-      }).from(invoicesTable).where(and(eq(invoicesTable.customerId, invoice.customerId), ne(invoicesTable.type, "Proforma"))).orderBy(asc(invoicesTable.createdAt));
+      }).from(invoicesTable).where(and(eq(invoicesTable.customerId, invoice.customerId), ne(invoicesTable.type, "Proforma"))).orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
       const payRes = await db.select({ total: sql`coalesce(sum(amount_lyd), 0)` }).from(customerPaymentsTable).where(eq(customerPaymentsTable.customerId, invoice.customerId));
       let remPay = Number(payRes[0]?.total ?? 0);
       for (const inv of customerInvoices) {
@@ -66240,7 +66403,8 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
       return;
     }
     const items = await db.select().from(invoiceItemsTable).where(eq(invoiceItemsTable.invoiceId, id));
-    const returnIds = (await db.select({ id: invoiceReturnsTable.id }).from(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id))).map((r) => r.id);
+    const refunds = await db.select().from(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id));
+    const returnIds = refunds.map((r) => r.id);
     const splitPayments = await db.select().from(invoicePaymentsTable).where(eq(invoicePaymentsTable.invoiceId, id));
     const vaultDeltas = /* @__PURE__ */ new Map();
     const addVaultDelta = (vid, amt) => vaultDeltas.set(vid, round22((vaultDeltas.get(vid) ?? 0) + amt));
@@ -66253,7 +66417,10 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
       } else if (isCashMethod(inv.paymentMethod)) {
         addVaultDelta(Number(inv.vaultId || 1), -(Number(inv.paidLyd || 0) + refunded));
       }
-      if (refunded > 5e-3) addVaultDelta(Number(inv.vaultId || 1), refunded);
+      for (const refund of refunds) {
+        addVaultDelta(Number(refund.vaultId || inv.vaultId || 1), Number(refund.refundLyd));
+      }
+      if (!refunds.length && refunded > 5e-3) addVaultDelta(Number(inv.vaultId || 1), refunded);
     }
     const totalCashRemaining = round22(-[...vaultDeltas.values()].reduce((s, d) => s + d, 0));
     const targetWarehouseId = Number(inv.warehouseId || 1);
@@ -66278,6 +66445,7 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
       ),
       ...Math.abs(totalCashRemaining) > 5e-3 ? [
         db.insert(transactionsTable).values({
+          sourceKind: "document",
           type: totalCashRemaining > 0 ? "CASH_OUT" : "CASH_IN",
           amount: Math.abs(totalCashRemaining),
           currency: "LYD",
@@ -66327,7 +66495,10 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
     res.status(400).json({ error: "Invalid return items input" });
     return;
   }
+  let op;
   try {
+    op = await beginWrite(req, res);
+    if (op === null) return;
     const [invoice] = await db.select().from(invoicesTable).where(eq(invoicesTable.id, id));
     if (!invoice) {
       res.status(404).json({ error: "Invoice not found" });
@@ -66376,6 +66547,9 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
     const newPaid = Math.min(invoice.paidLyd, newTotal);
     const cashRefundLyd = round22(Math.max(0, invoice.paidLyd - newPaid));
     const newReturnId = sql`(SELECT MAX(id) FROM invoice_returns)`;
+    const [payingShift] = cashRefundLyd > 0 ? await db.select().from(posSessionsTable).where(eq(posSessionsTable.status, "opened")).orderBy(desc(sql`${posSessionsTable.cashierUserId} = ${req.user.userId}`), desc(posSessionsTable.id)).limit(1) : [];
+    const refundVault = payingShift?.vaultId ?? invoice.vaultId ?? 1;
+    const receipt = { success: true, refundedLyd: cashRefundLyd, returnedValueLyd: valueLyd };
     const targetWarehouseId = Number(invoice.warehouseId || 1);
     await db.batch([
       db.insert(invoiceReturnsTable).values({
@@ -66388,6 +66562,8 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
         valueUsd,
         costLyd,
         costUsd,
+        sessionId: payingShift?.id ?? null,
+        vaultId: cashRefundLyd > 0 ? refundVault : null,
         refundLyd: cashRefundLyd,
         refundUsd: cashRefundLyd / rate,
         createdByUserId: req.user?.userId ?? null,
@@ -66433,8 +66609,9 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
         refundedUsd: sql`${invoicesTable.refundedUsd} + ${cashRefundLyd / rate}`
       }).where(eq(invoicesTable.id, id)),
       ...cashRefundLyd > 0 ? [
-        db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${cashRefundLyd}` }).where(eq(vaultsTable.id, invoice.vaultId || 1))
-      ] : []
+        db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} - ${cashRefundLyd}` }).where(eq(vaultsTable.id, refundVault))
+      ] : [],
+      ...recordWrite(op, 200, JSON.stringify(receipt))
     ]);
     await reconcileCustomerInvoices(invoice.customerId);
     void logAudit({
@@ -66446,8 +66623,9 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
       description: `\u0645\u0631\u062A\u062C\u0639 \u0639\u0644\u0649 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 #${id} \u2014 \u0642\u064A\u0645\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639: ${valueLyd.toLocaleString("ar-LY")} \u062F.\u0644 \u2014 \u0627\u0644\u0645\u0633\u062A\u0631\u062F \u0646\u0642\u062F\u0627\u064B: ${cashRefundLyd.toLocaleString("ar-LY")} \u062F.\u0644`,
       metadata: { valueLyd, cashRefundLyd, items: lines.map((l) => ({ itemId: l.item.id, qty: l.qty })) }
     });
-    res.json({ success: true, refundedLyd: cashRefundLyd, returnedValueLyd: valueLyd });
+    res.json(receipt);
   } catch (err) {
+    if (op && await replayWrite(op, res)) return;
     const ce = clientError(err);
     if (ce) {
       res.status(ce.status).json(ce.body);
@@ -67087,6 +67265,20 @@ router8.post("/purchases/:id/returns", requireAuth, requirePermission("purchases
 });
 var purchases_default = router8;
 
+// src/lib/tenders.ts
+var tenders = `(
+  SELECT i.id, i.created_at, i.session_id, i.exchange_rate,
+    COALESCE(p.payment_method, i.payment_method) AS payment_method,
+    COALESCE(p.amount_lyd, i.paid_lyd+i.refunded_lyd) AS paid_lyd,
+    COALESCE(p.amount_lyd, i.paid_lyd+i.refunded_lyd) / COALESCE(NULLIF(i.exchange_rate,0),7.0) AS paid_usd,
+    CASE WHEN p.id IS NULL OR p.id=(SELECT MIN(id) FROM invoice_payments WHERE invoice_id=i.id)
+      THEN 1 ELSE 0 END AS first_line,
+    (i.total_lyd+i.returned_lyd-i.paid_lyd-i.refunded_lyd) AS unpaid
+  FROM invoices i LEFT JOIN invoice_payments p ON p.invoice_id=i.id
+  WHERE i.type != 'Proforma'
+)`;
+var independentCash = `(source_kind IS NULL OR source_kind != 'document')`;
+
 // src/routes/finance.ts
 var import_express9 = __toESM(require_express2(), 1);
 
@@ -67136,7 +67328,7 @@ async function returnsByDay(from, to, normalizeMethod = (m) => m) {
     d.costUsd += Number(r.cost_usd) || 0;
     d.refundLyd += Number(r.refund_lyd) || 0;
     d.refundUsd += Number(r.refund_usd) || 0;
-    const m = normalizeMethod(String(r.payment_method ?? "CASH"));
+    const m = normalizeMethod("CASH");
     const rm = d.refundByMethod[m] ?? { lyd: 0, usd: 0 };
     rm.lyd += Number(r.refund_lyd) || 0;
     rm.usd += Number(r.refund_usd) || 0;
@@ -67280,8 +67472,8 @@ router9.post("/finance/expenses", requireAuth, requirePermission("finance", "reg
         args: [amt, chosenVaultId]
       });
       batchStmts.push({
-        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
+              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document')`,
         args: [amt, amt, amountUsd, currentRate, `\u0645\u0635\u0631\u0648\u0641: ${description} (\u062A\u0635\u0646\u064A\u0641: ${cat})`]
       });
     }
@@ -67349,8 +67541,8 @@ router9.delete(
           args: [expAmt, expVaultId]
         });
         batchStmts.push({
-          sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-                VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+          sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
+                VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document')`,
           args: [expAmt, expAmt, expAmtUsd, rate, `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0645\u0635\u0631\u0648\u0641 \u0645\u0644\u063A\u064A: ${exp.description || `#${id}`}`]
         });
       }
@@ -67500,7 +67692,9 @@ router9.get("/finance/summary", requireAuth, requirePermission("finance"), async
         SELECT payment_method,
                paid_lyd as amount,
                (case when paid_usd > 0 then paid_usd when exchange_rate > 0 then paid_lyd / exchange_rate else (case when paid_lyd > 0 then paid_lyd / ${usdRate > 0 ? usdRate : 7} else 0 end) end) as amount_usd
-        FROM invoices WHERE paid_lyd > 0 AND type != 'Proforma'
+        FROM ${tenders} WHERE paid_lyd > 0
+        UNION ALL
+        SELECT 'CASH', -refund_lyd, -refund_usd FROM invoice_returns WHERE refund_lyd > 0
         UNION ALL
         SELECT payment_method,
                amount_lyd as amount,
@@ -67575,10 +67769,10 @@ router9.get("/finance/summary", requireAuth, requirePermission("finance"), async
       total: sql`coalesce(sum(amount_lyd), 0)`,
       totalUsd: sql`coalesce(sum(case when amount_usd > 0 then amount_usd when exchange_rate > 0 then amount_lyd / exchange_rate else 0 end), 0)`
     }).from(expensesTable).where(sql`category IN ('راتب', 'رواتب', 'إيجار')`);
-    const [txIn] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` }).from(transactionsTable).where(sql`type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND (currency = 'LYD' OR currency IS NULL)`);
-    const [txOut] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` }).from(transactionsTable).where(sql`type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND (currency = 'LYD' OR currency IS NULL)`);
-    const [txInUsd] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_usd, 0)), 0)` }).from(transactionsTable).where(sql`type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND currency = 'USD'`);
-    const [txOutUsd] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_usd, 0)), 0)` }).from(transactionsTable).where(sql`type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND currency = 'USD'`);
+    const [txIn] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND (currency = 'LYD' OR currency IS NULL)`);
+    const [txOut] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND (currency = 'LYD' OR currency IS NULL)`);
+    const [txInUsd] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_usd, 0)), 0)` }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND currency = 'USD'`);
+    const [txOutUsd] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_usd, 0)), 0)` }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND currency = 'USD'`);
     const [stockValRes] = await db.select({
       totalCostLyd: sql`coalesce(sum(stock * cost_lyd), 0)`,
       totalRetailLyd: sql`coalesce(sum(stock * sell_price_lyd), 0)`
@@ -67685,10 +67879,10 @@ router9.get(
       const dateStr = req.query.date || (/* @__PURE__ */ new Date()).toLocaleDateString("en-CA");
       const salesByMethod = await query(
         `
-      SELECT payment_method, COUNT(*)::int AS count, COALESCE(SUM(paid_lyd + refunded_lyd),0) AS total_lyd,
-             COALESCE(SUM(paid_usd + refunded_usd),0) AS total_usd
-      FROM invoices
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date AND type != 'Proforma'
+      SELECT payment_method, COUNT(DISTINCT id)::int AS count, COALESCE(SUM(paid_lyd),0) AS total_lyd,
+             COALESCE(SUM(paid_usd),0) AS total_usd
+      FROM ${tenders}
+      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
       GROUP BY payment_method ORDER BY total_lyd DESC
     `,
         [dateStr]
@@ -67770,7 +67964,7 @@ router9.get(
              COALESCE(amount_usd, 0) AS amount_usd,
              COALESCE(exchange_rate, 7.0) AS exchange_rate, description, created_at
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
       ORDER BY id ASC
     `,
         [dateStr]
@@ -67909,8 +68103,8 @@ router9.get(
       }
       const grossProfit = totalRevenue - totalCost;
       const grossProfitUsd = totalRevenueUsd - totalCostUsd;
-      const netProfit = totalRevenue - totalCost - totalExpenses + totalTransactionsIn - totalTransactionsOut;
-      const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd + totalTransactionsInUsd - totalTransactionsOutUsd;
+      const netProfit = totalRevenue - totalCost - totalExpenses;
+      const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd;
       res.json({
         date: dateStr,
         usdRate: dailyUsdRate,
@@ -68143,11 +68337,11 @@ router9.get(
       );
       const byMethod = await query(
         `
-      SELECT payment_method, COUNT(*)::int AS count,
-             COALESCE(SUM(paid_lyd + refunded_lyd),0) AS total_lyd,
-             COALESCE(SUM(paid_usd + refunded_usd),0) AS total_usd
-      FROM invoices
-      WHERE DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date AND type != 'Proforma'
+      SELECT payment_method, COUNT(DISTINCT id)::int AS count,
+             COALESCE(SUM(paid_lyd),0) AS total_lyd,
+             COALESCE(SUM(paid_usd),0) AS total_usd
+      FROM ${tenders}
+      WHERE DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
       GROUP BY payment_method ORDER BY total_lyd DESC
     `,
         [from, to]
@@ -68206,7 +68400,7 @@ router9.get(
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN amount_lyd ELSE 0 END),0) AS total_out,
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN amount_usd ELSE 0 END),0) AS total_out_usd
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
     `,
         [from, to]
       );
@@ -68218,7 +68412,7 @@ router9.get(
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN amount_lyd ELSE 0 END),0) AS total_out,
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN amount_usd ELSE 0 END),0) AS total_out_usd
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
       GROUP BY DATE(created_at AT TIME ZONE 'UTC')
     `,
         [from, to]
@@ -68280,8 +68474,8 @@ router9.get(
       const totalTransactionsOutUsd = Number(txTotals.rows[0]?.total_out_usd ?? 0);
       const grossProfit = totalRevenue - totalCost;
       const grossProfitUsd = totalRevenueUsd - totalCostUsd;
-      const netProfit = totalRevenue - totalCost - totalExpenses + totalTransactionsIn - totalTransactionsOut;
-      const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd + totalTransactionsInUsd - totalTransactionsOutUsd;
+      const netProfit = totalRevenue - totalCost - totalExpenses;
+      const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd;
       const profitMethodMap = {
         CASH: { method: "CASH", count: 0, totalLyd: 0, totalUsd: 0 },
         BANK_TRANSFER: { method: "BANK_TRANSFER", count: 0, totalLyd: 0, totalUsd: 0 },
@@ -68354,8 +68548,8 @@ router9.get(
           const txOutUsd = txOutUsdMap[r.date] ?? 0;
           const gp = rev - cost;
           const gpUsd = revUsd - costUsd;
-          const np = rev - cost - exp + txIn - txOut;
-          const npUsd = revUsd - costUsd - expUsd + txInUsd - txOutUsd;
+          const np = rev - cost - exp;
+          const npUsd = revUsd - costUsd - expUsd;
           return {
             date: r.date,
             invoiceCount: Number(r.invoice_count),
@@ -68654,7 +68848,7 @@ router9.get(
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN amount_lyd ELSE 0 END),0) AS total_out,
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN amount_usd ELSE 0 END),0) AS total_out_usd
       FROM transactions
-      WHERE EXTRACT(YEAR FROM created_at AT TIME ZONE 'UTC') = $1
+      WHERE ${independentCash} AND EXTRACT(YEAR FROM created_at AT TIME ZONE 'UTC') = $1
       GROUP BY month
     `,
         [year]
@@ -68729,8 +68923,8 @@ router9.get(
         const txOutUsd = txOutUsdMap[m] ?? 0;
         const gp = rev - c;
         const gpUsd = revUsd - cUsd;
-        const np = rev - c - exp + txIn - txOut;
-        const npUsd = revUsd - cUsd - expUsd + txInUsd - txOutUsd;
+        const np = rev - c - exp;
+        const npUsd = revUsd - cUsd - expUsd;
         return {
           month: m,
           monthName: MONTHS[i],
@@ -68831,6 +69025,7 @@ router9.get(
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN amount_lyd ELSE 0 END),0) AS total_out,
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN amount_usd ELSE 0 END),0) AS total_out_usd
       FROM transactions
+      WHERE ${independentCash}
       GROUP BY year
     `);
       const costMap = {};
@@ -68870,8 +69065,8 @@ router9.get(
         const txOutUsd = txOutUsdMap[r.year] ?? 0;
         const gp = rev - c;
         const gpUsd = revUsd - cUsd;
-        const np = rev - c - exp + txIn - txOut;
-        const npUsd = revUsd - cUsd - expUsd + txInUsd - txOutUsd;
+        const np = rev - c - exp;
+        const npUsd = revUsd - cUsd - expUsd;
         return {
           year: r.year,
           invoiceCount: Number(r.invoice_count),
@@ -69650,9 +69845,9 @@ router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("
               ROUND(COALESCE(SUM(total_lyd + returned_lyd), 0), 2) as total_sales_lyd,
               ROUND(COALESCE(SUM(total_usd + returned_usd), 0), 2) as total_sales_usd,
               ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as cash_sales_lyd,
-              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_CARD' THEN paid_lyd ELSE 0 END), 0), 2) as card_sales_lyd,
-              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_TRANSFER' THEN paid_lyd ELSE 0 END), 0), 2) as transfer_sales_lyd,
-              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CERTIFIED_CHECK' THEN paid_lyd ELSE 0 END), 0), 2) as check_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_CARD' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as card_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_TRANSFER' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as transfer_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CERTIFIED_CHECK' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as check_sales_lyd,
               COUNT(id) as invoice_count
             FROM invoices 
             WHERE ${localDate("created_at")} = ? AND type != 'Proforma'`,
@@ -69669,7 +69864,7 @@ router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("
     const splitAmt = (method) => round22(Number(splitSummaryRows.find((r) => normalizePaymentMethod2(r.payment_method) === method)?.amount_lyd || 0));
     const [returnsRow] = (await sqliteClient.execute({
       sql: `SELECT 
-              ROUND(COALESCE(SUM(value_lyd), 0), 2) as returns_lyd,
+              ROUND(COALESCE(SUM(value_lyd), 0), 2) as returns_lyd, SUM(cost_lyd) AS returned_cost,
               ROUND(COALESCE(SUM(refund_lyd), 0), 2) as cash_refunds_lyd
             FROM invoice_returns 
             WHERE ${localDate("created_at")} = ?`,
@@ -69709,7 +69904,7 @@ router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("
     })).rows;
     const totalSalesLyd = Number(salesRow?.total_sales_lyd || 0);
     const returnsLyd = Number(returnsRow?.returns_lyd || 0);
-    const cogsLyd = Number(cogsRow?.cogs_lyd || 0);
+    const cogsLyd = round22(Number(cogsRow?.cogs_lyd || 0) - Number(returnsRow?.returned_cost || 0));
     const expensesLyd = Number(expRow?.expenses_lyd || 0);
     const grossProfitLyd = round22(totalSalesLyd - returnsLyd - cogsLyd);
     const netProfitLyd = round22(grossProfitLyd - expensesLyd);
@@ -70010,13 +70205,12 @@ router11.get("/register/preview", requireAuth, requirePermission("register"), as
     const invRows = await queryDate(
       `
       SELECT payment_method,
-             COALESCE(SUM(total_lyd + returned_lyd), 0) AS total_sales,
-             COALESCE(SUM(case when total_usd > 0 then total_usd + returned_usd when exchange_rate > 0 then (total_lyd + returned_lyd) / exchange_rate else (case when total_lyd > 0 then (total_lyd + returned_lyd) / ${usdRate > 0 ? usdRate : 7} else 0 end) end), 0) AS total_sales_usd,
-             COALESCE(SUM(paid_lyd + refunded_lyd), 0) AS paid_lyd,
-             COALESCE(SUM(case when paid_usd > 0 then paid_usd + refunded_usd when exchange_rate > 0 then (paid_lyd + refunded_lyd) / exchange_rate else (case when paid_lyd > 0 then (paid_lyd + refunded_lyd) / ${usdRate > 0 ? usdRate : 7} else 0 end) end), 0) AS paid_usd,
-             COUNT(*) AS count
-      FROM invoices
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date AND type != 'Proforma'
+             SUM(paid_lyd + first_line * unpaid) AS total_sales,
+             SUM(paid_usd + first_line * unpaid / COALESCE(NULLIF(exchange_rate,0),7.0)) AS total_sales_usd,
+             SUM(paid_lyd) AS paid_lyd, SUM(paid_usd) AS paid_usd,
+             SUM(first_line) AS count
+      FROM ${tenders}
+      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
       GROUP BY payment_method
     `,
       dateStr
@@ -70034,7 +70228,7 @@ router11.get("/register/preview", requireAuth, requirePermission("register"), as
       `
       SELECT COALESCE(SUM(amount_lyd), 0) AS total_expenses
       FROM expenses
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
     `,
       dateStr
     );
@@ -70042,7 +70236,7 @@ router11.get("/register/preview", requireAuth, requirePermission("register"), as
       `
       SELECT description, amount_lyd, category
       FROM expenses
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
       ORDER BY id ASC
     `,
       dateStr
@@ -70051,7 +70245,7 @@ router11.get("/register/preview", requireAuth, requirePermission("register"), as
       `
       SELECT id, type, COALESCE(NULLIF(amount, 0), amount_lyd, 0) AS amount, currency, COALESCE(exchange_rate, 7.0) AS exchange_rate, description, created_at
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
       ORDER BY id ASC
     `,
       dateStr
@@ -70211,9 +70405,9 @@ router11.post(
       };
       const totalsRes = await queryDate(
         `
-      SELECT payment_method, COALESCE(SUM(total_lyd + returned_lyd), 0) AS total_sales, COALESCE(SUM(paid_lyd + refunded_lyd), 0) AS paid_lyd
-      FROM invoices
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date AND type != 'Proforma'
+      SELECT payment_method, SUM(paid_lyd + first_line * unpaid) AS total_sales, SUM(paid_lyd) AS paid_lyd
+      FROM ${tenders}
+      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
       GROUP BY payment_method
     `,
         date5
@@ -70231,15 +70425,15 @@ router11.post(
         `
       SELECT COALESCE(SUM(amount_lyd), 0) AS total_expenses
       FROM expenses
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
     `,
         date5
       );
       const txRes = await queryDate(
         `
-      SELECT type, COALESCE(NULLIF(amount, 0), amount_lyd, 0) AS amount
+      SELECT type, CASE WHEN currency = 'USD' THEN amount * exchange_rate ELSE COALESCE(NULLIF(amount, 0), amount_lyd, 0) END AS amount
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date AND (currency = 'LYD' OR currency IS NULL)
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
     `,
         date5
       );
@@ -70407,11 +70601,8 @@ async function getSessionLiveMetrics(sessionId) {
   }
   const payRes = await sqliteClient.execute({
     sql: `
-      SELECT ip.payment_method, COALESCE(SUM(ip.amount_lyd), 0) AS total_amount
-      FROM invoice_payments ip
-      JOIN invoices i ON i.id = ip.invoice_id
-      WHERE i.session_id = ? AND i.type != 'Proforma'
-      GROUP BY ip.payment_method
+      SELECT payment_method, SUM(paid_lyd) AS total_amount FROM ${tenders}
+      WHERE session_id = ? GROUP BY payment_method
     `,
     args: [sessionId]
   });
@@ -70428,31 +70619,12 @@ async function getSessionLiveMetrics(sessionId) {
       else if (pm === "BANK_TRANSFER") transferSalesLyd += amt;
       else if (pm === "CERTIFIED_CHECK") checkSalesLyd += amt;
     }
-  } else {
-    const invRes = await sqliteClient.execute({
-      sql: `
-        SELECT payment_method, COALESCE(SUM(paid_lyd), 0) AS total_paid
-        FROM invoices
-        WHERE session_id = ? AND type != 'Proforma'
-        GROUP BY payment_method
-      `,
-      args: [sessionId]
-    });
-    for (const r of invRes.rows) {
-      const pm = normalizePaymentMethod3(r.payment_method);
-      const amt = Number(r.total_paid || 0);
-      if (pm === "CASH") cashSalesLyd += amt;
-      else if (pm === "BANK_CARD") cardSalesLyd += amt;
-      else if (pm === "BANK_TRANSFER") transferSalesLyd += amt;
-      else if (pm === "CERTIFIED_CHECK") checkSalesLyd += amt;
-    }
   }
   const refRes = await sqliteClient.execute({
     sql: `
       SELECT COALESCE(SUM(ir.refund_lyd), 0) AS total_refund
       FROM invoice_returns ir
-      JOIN invoices i ON i.id = ir.invoice_id
-      WHERE i.session_id = ?
+      WHERE ir.session_id = ?
     `,
     args: [sessionId]
   });
@@ -72646,31 +72818,44 @@ var ALLOWED_TABLES = /* @__PURE__ */ new Set([
   "stock_transfer_items",
   "daily_finance_summaries",
   "mobile_devices",
-  "mobile_print_jobs"
+  "mobile_print_jobs",
+  "write_receipts"
 ]);
-async function insertRows(tableName, rows) {
-  if (!ALLOWED_TABLES.has(tableName)) {
-    throw new Error(`Unauthorized or unknown table for backup restore: ${tableName}`);
-  }
-  if (!rows || !Array.isArray(rows) || rows.length === 0) return;
-  const info = await query3(`PRAGMA table_info("${tableName}")`);
-  const validCols = new Set(info.rows.map((r) => String(r.name)));
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-    const keys = Object.keys(row).filter((k) => validCols.has(k));
-    if (keys.length === 0) continue;
-    const placeholders = keys.map(() => "?").join(", ");
-    const colNames = keys.map((k) => `"${k.replace(/"/g, '""')}"`).join(", ");
-    try {
-      await query3(
-        `INSERT INTO "${tableName}" (${colNames}) VALUES (${placeholders})`,
-        keys.map((k) => row[k] ?? null)
-      );
-    } catch (err) {
-      console.error(`Error inserting into ${tableName}:`, err, row);
-      throw err;
+function invalidBackup() {
+  throw new Error("INVALID_BACKUP");
+}
+async function restorePlan(file2) {
+  const data = file2?.data;
+  if (!data || !["1.0", "1.1"].includes(file2.version)) invalidBackup();
+  const statements = [];
+  for (const table of ALLOWED_TABLES) {
+    const key = table.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+    const rows = table === "company_settings" ? [data[key]] : table === "write_receipts" && file2.version === "1.0" ? [] : data[key];
+    if (!Array.isArray(rows) || file2.version === "1.1" && file2.counts?.[key] !== rows.length) invalidBackup();
+    const { rows: info } = await query3(`PRAGMA table_info("${table}")`);
+    const cols = new Set(info.map((c) => String(c.name)));
+    for (const row of rows) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) invalidBackup();
+      if (cols.has("id") && (!Number.isSafeInteger(row.id) || row.id < 1)) invalidBackup();
+      if (table === "write_receipts" && (typeof row.response_json !== "string" || ![200, 201].includes(row.status))) invalidBackup();
+      const keys = Object.keys(row);
+      if (keys.length === 0 || keys.some((k) => !cols.has(k))) invalidBackup();
+      statements.push({
+        sql: `INSERT INTO "${table}" (${keys.map((k) => '"' + k + '"').join(",")}) VALUES (${keys.map(() => "?").join(",")})`,
+        args: keys.map((k) => row[k])
+      });
     }
   }
+  if (!data.customers.some((c) => c.is_general === 1) || !data.warehouses.some((w) => w.id === 1) || !data.vaults.some((v) => v.id === 1) || data.companySettings.id !== 1) invalidBackup();
+  for (const [heads, lines, fk] of [
+    ["invoices", "invoiceItems", "invoice_id"],
+    ["purchases", "purchaseItems", "purchase_id"]
+  ]) {
+    const ids = new Set(data[heads].map((h) => h.id));
+    const linked = new Set(data[lines].map((l) => l[fk]));
+    if ([...ids].some((id) => !linked.has(id)) || [...linked].some((id) => !ids.has(id))) invalidBackup();
+  }
+  return statements;
 }
 router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_backups"), requireCostAccess, async (req, res) => {
   try {
@@ -72726,7 +72911,8 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
       stockTransferItems,
       dailyFinanceSummaries,
       mobileDevices,
-      mobilePrintJobs
+      mobilePrintJobs,
+      writeReceipts
     ] = await Promise.all([
       query3("SELECT * FROM customers ORDER BY id"),
       query3("SELECT * FROM products ORDER BY id"),
@@ -72779,13 +72965,14 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
       query3("SELECT * FROM stock_transfer_items ORDER BY id"),
       query3("SELECT * FROM daily_finance_summaries ORDER BY id"),
       query3("SELECT * FROM mobile_devices ORDER BY id"),
-      query3("SELECT * FROM mobile_print_jobs ORDER BY id")
+      query3("SELECT * FROM mobile_print_jobs ORDER BY id"),
+      query3("SELECT * FROM write_receipts")
     ]);
     const isAdmin = req.user?.role === "admin";
     const companySettings = settings.rows[0] ? { ...settings.rows[0] } : null;
     if (companySettings && !isAdmin) delete companySettings.mobile_tunnel_token;
     const backup = {
-      version: "1.0",
+      version: "1.1",
       exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
       data: {
         customers: customers.rows,
@@ -72839,13 +73026,15 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
         stockTransferItems: stockTransferItems.rows,
         dailyFinanceSummaries: dailyFinanceSummaries.rows,
         mobileDevices: mobileDevices.rows,
-        mobilePrintJobs: mobilePrintJobs.rows
+        mobilePrintJobs: mobilePrintJobs.rows,
+        writeReceipts: writeReceipts.rows
       }
     };
+    const counts = Object.fromEntries(Object.entries(backup.data).map(([key, rows]) => [key, Array.isArray(rows) ? rows.length : Number(!!rows)]));
     const filename = `backup-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json`;
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.json(backup);
+    res.json({ ...backup, counts });
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" });
@@ -72906,132 +73095,44 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
     "customers",
     "company_settings"
   ];
+  let inserts;
   try {
-    const rawData = req.body?.data || req.body;
-    if (!rawData || typeof rawData !== "object" || Array.isArray(rawData) || !["products", "customers", "invoices"].every((key) => Array.isArray(rawData[key]))) {
-      res.status(400).json({ error: "\u0627\u0644\u0645\u0644\u0641 \u0644\u064A\u0633 \u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u0635\u0627\u0644\u062D\u0629 \u0645\u0646 \u0627\u0644\u0646\u0638\u0627\u0645", code: "INVALID_BACKUP" });
-      return;
-    }
-    try {
-      const backupDir = path3.join(path3.dirname(localDbPath), "backups");
-      fs3.mkdirSync(backupDir, { recursive: true });
-      const stamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
-      preRestoreSnapshotPath = path3.join(backupDir, `pre-restore-${stamp}.sqlite`);
-      await sqliteClient.execute({ sql: "VACUUM INTO ?", args: [preRestoreSnapshotPath] });
-      req.log.info({ preRestoreSnapshotPath }, "Emergency pre-restore snapshot taken successfully");
-    } catch (snapErr) {
-      req.log.warn({ snapErr }, "Could not take pre-restore snapshot; proceeding with import");
-    }
-    try {
-      await query3("PRAGMA foreign_keys = OFF");
-      if (Array.isArray(rawData.users) && rawData.users.length > 0) {
-        tablesToDelete.push("users");
-      }
-      for (const tbl of tablesToDelete) {
-        try {
-          await query3(`DELETE FROM "${tbl}"`);
-        } catch (e) {
-          console.error(`Error deleting from ${tbl}:`, e);
-        }
-      }
-      if (Array.isArray(rawData.users) && rawData.users.length > 0) {
-        await insertRows("users", rawData.users);
-      }
-      if (rawData.companySettings) {
-        const cs = Array.isArray(rawData.companySettings) ? rawData.companySettings : [rawData.companySettings];
-        await insertRows("company_settings", cs);
-      }
-      await insertRows("vaults", rawData.vaults);
-      await insertRows("warehouses", rawData.warehouses);
-      await insertRows("customers", rawData.customers);
-      await insertRows("categories", rawData.categories);
-      await insertRows("products", rawData.products);
-      await insertRows("warehouse_stock", rawData.warehouseStock);
-      await insertRows("suppliers", rawData.suppliers);
-      await insertRows("employees", rawData.employees);
-      await insertRows("requisitions", rawData.requisitions);
-      await insertRows("invoices", rawData.invoices);
-      await insertRows("invoice_items", rawData.invoiceItems);
-      await insertRows("purchases", rawData.purchases);
-      await insertRows("purchase_items", rawData.purchaseItems);
-      await insertRows("requisition_items", rawData.requisitionItems);
-      await insertRows("stock_transfers", rawData.stockTransfers);
-      await insertRows("stock_transfer_items", rawData.stockTransferItems);
-      await insertRows("expenses", rawData.expenses);
-      await insertRows("transactions", rawData.transactions);
-      await insertRows("register_closures", rawData.registerClosures);
-      await insertRows("salary_payments", rawData.salaryPayments);
-      await insertRows("salary_advances", rawData.salaryAdvances);
-      await insertRows("customer_payments", rawData.customerPayments);
-      await insertRows("supplier_payments", rawData.supplierPayments);
-      await insertRows("audit_logs", rawData.auditLogs);
-      await insertRows("invoice_returns", rawData.invoiceReturns);
-      await insertRows("invoice_return_items", rawData.invoiceReturnItems);
-      await insertRows("product_price_tiers", rawData.productPriceTiers);
-      await insertRows("parked_sales", rawData.parkedSales);
-      await insertRows("exchange_rate_history", rawData.exchangeRateHistory);
-      await insertRows("stock_movements", rawData.stockMovements);
-      await insertRows("purchase_returns", rawData.purchaseReturns);
-      await insertRows("purchase_return_items", rawData.purchaseReturnItems);
-      await insertRows("stocktaking_sessions", rawData.stocktakingSessions);
-      await insertRows("stocktaking_items", rawData.stocktakingItems);
-      await insertRows("vault_transfers", rawData.vaultTransfers);
-      await insertRows("budgets", rawData.budgets);
-      await insertRows("pos_sessions", rawData.posSessions);
-      await insertRows("pos_cash_moves", rawData.posCashMoves);
-      await insertRows("invoice_payments", rawData.invoicePayments);
-      await insertRows("product_packagings", rawData.productPackagings);
-      await insertRows("stock_scraps", rawData.stockScraps);
-      await insertRows("purchase_landed_costs", rawData.purchaseLandedCosts);
-      await insertRows("purchase_landed_cost_lines", rawData.purchaseLandedCostLines);
-      await insertRows("salary_rules", rawData.salaryRules);
-      await insertRows("payslip_lines", rawData.payslipLines);
-      await insertRows("invoice_payment_allocations", rawData.invoicePaymentAllocations);
-      await insertRows("purchase_payment_allocations", rawData.purchasePaymentAllocations);
-      await insertRows("daily_finance_summaries", rawData.dailyFinanceSummaries);
-      await insertRows("mobile_devices", rawData.mobileDevices);
-      await insertRows("mobile_print_jobs", rawData.mobilePrintJobs);
-    } finally {
-      await query3("PRAGMA foreign_keys = ON");
-    }
-    await migrateDatabase();
+    inserts = await restorePlan(req.body);
+    if (req.body.data.users.length) tablesToDelete.push("users");
+    tablesToDelete.push("write_receipts");
+  } catch {
+    res.status(400).json({ code: "INVALID_BACKUP", error: "\u0627\u0644\u0646\u0633\u062E\u0629 \u0646\u0627\u0642\u0635\u0629 \u0623\u0648 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629. \u0644\u0645 \u064A\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A." });
+    return;
+  }
+  try {
+    const backupDir = path3.join(path3.dirname(localDbPath), "backups");
+    fs3.mkdirSync(backupDir, { recursive: true });
+    preRestoreSnapshotPath = path3.join(backupDir, `pre-restore-${Date.now()}.sqlite`);
+    await query3("VACUUM INTO ?", [preRestoreSnapshotPath]);
+    if (!fs3.statSync(preRestoreSnapshotPath).size) throw new Error("Empty recovery copy");
+  } catch (err) {
+    req.log.error({ err }, "Restore cancelled before any changes");
+    res.status(503).json({ code: "SNAPSHOT_FAILED", error: "\u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0646\u0633\u062E\u0629 \u0627\u0644\u0623\u0645\u0627\u0646. \u0644\u0645 \u062A\u062A\u063A\u064A\u0631 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A." });
+    return;
+  }
+  try {
+    await sqliteClient.batch([
+      "PRAGMA defer_foreign_keys = ON",
+      ...tablesToDelete.map((table) => `DELETE FROM "${table}"`),
+      ...inserts,
+      ...packageCostStatements()
+    ], "write");
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
       action: "backup_imported",
       entityType: "system",
-      description: "\u062A\u0645 \u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u0648\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0627\u0644\u0646\u0638\u0627\u0645 \u0628\u0646\u062C\u0627\u062D"
+      description: "\u062A\u0645 \u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0646\u0633\u062E\u0629 \u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u0628\u0646\u062C\u0627\u062D"
     });
-    res.json({ success: true, message: "\u062A\u0645 \u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u0628\u0646\u062C\u0627\u062D", preRestoreSnapshot: preRestoreSnapshotPath });
+    res.json({ success: true, preRestoreSnapshot: preRestoreSnapshotPath });
   } catch (err) {
-    req.log.error(err, "Backup restore failed");
-    let autoReverted = false;
-    if (preRestoreSnapshotPath && fs3.existsSync(preRestoreSnapshotPath)) {
-      try {
-        await query3("PRAGMA foreign_keys = OFF");
-        await query3(`ATTACH DATABASE '${preRestoreSnapshotPath.replace(/'/g, "''")}' AS pre_restore_db`);
-        for (const tbl of tablesToDelete) {
-          try {
-            await query3(`DELETE FROM main."${tbl}"`);
-            await query3(`INSERT INTO main."${tbl}" SELECT * FROM pre_restore_db."${tbl}"`);
-          } catch (revertTblErr) {
-            console.error(`Error rolling back table ${tbl}:`, revertTblErr);
-          }
-        }
-        await query3("DETACH DATABASE pre_restore_db");
-        await query3("PRAGMA foreign_keys = ON");
-        autoReverted = true;
-        req.log.warn({ preRestoreSnapshotPath }, "Auto-reverted database from emergency pre-restore snapshot after import failure");
-      } catch (rollbackErr) {
-        req.log.error(rollbackErr, "Failed automatic rollback from pre-restore snapshot");
-      }
-    }
-    res.status(500).json({
-      error: autoReverted ? "\u0641\u0634\u0644 \u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u2014 \u062A\u0645 \u0627\u0644\u062A\u0631\u0627\u062C\u0639 \u0627\u0644\u062A\u0644\u0642\u0627\u0626\u064A \u0648\u0627\u0633\u062A\u0639\u0627\u062F\u0629 \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0625\u0644\u0649 \u062D\u0627\u0644\u062A\u0647\u0627 \u0627\u0644\u0633\u0627\u0628\u0642\u0629 \u0628\u0646\u062C\u0627\u062D" : "\u0641\u0634\u0644 \u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629",
-      autoReverted,
-      preRestoreSnapshot: preRestoreSnapshotPath,
-      details: err?.message || String(err)
-    });
+    req.log.error({ err }, "Atomic import failed");
+    res.status(400).json({ code: "RESTORE_FAILED", error: "\u0641\u0634\u0644 \u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0627\u0644\u0646\u0633\u062E\u0629. \u062A\u0645 \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u063A\u064A\u064A\u0631\u0627\u062A.", preRestoreSnapshot: preRestoreSnapshotPath });
   }
 });
 router15.get("/backup/auto", requireAuth, requirePermission("settings", "can_manage_backups"), async (req, res) => {
@@ -77631,11 +77732,11 @@ router24.get("/mobile/overview", requireAuth, async (req, res) => {
     const [todayStatsRes, returnsRes, activeShiftRows, vaultsRows, expensesRes, lowStockRows, discountUserRows] = await Promise.all([
       sqliteClient.execute({
         sql: `SELECT
-                COUNT(*) AS invoice_count,
-                COALESCE(SUM(total_lyd + returned_lyd), 0) AS gross_sales_lyd,
-                COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd + refunded_lyd ELSE 0 END), 0) AS gross_cash_lyd
-              FROM invoices
-              WHERE type != 'Proforma' AND ${invDate} = ?`,
+                SUM(first_line) AS invoice_count,
+                SUM(paid_lyd + first_line * unpaid) AS gross_sales_lyd,
+                SUM(CASE WHEN UPPER(payment_method) IN ('CASH','\u0646\u0642\u062F\u064A') THEN paid_lyd ELSE 0 END) AS gross_cash_lyd
+              FROM ${tenders}
+              WHERE ${invDate} = ?`,
         args: [dayStr]
       }),
       sqliteClient.execute({
@@ -77662,8 +77763,8 @@ router24.get("/mobile/overview", requireAuth, async (req, res) => {
     const maxDiscountPct = isOwner ? 0 : Number(discountUserRows?.[0]?.maxDiscountPct ?? 0);
     const tRow = todayStatsRes.rows[0] || {};
     const rRow = returnsRes.rows[0] || {};
-    const netSalesLyd = Math.max(0, Number(tRow.gross_sales_lyd || 0) - Number(rRow.ret_lyd || 0));
-    const netCashSalesLyd = Math.max(0, Number(tRow.gross_cash_lyd || 0) - Number(rRow.ref_lyd || 0));
+    const netSalesLyd = Number(tRow.gross_sales_lyd || 0) - Number(rRow.ret_lyd || 0);
+    const netCashSalesLyd = Number(tRow.gross_cash_lyd || 0) - Number(rRow.ref_lyd || 0);
     let events = liveBus.getRecent(30, isOwner);
     if (events.length === 0) {
       const auditFallback = await db.select().from(auditLogsTable).orderBy(desc(auditLogsTable.id)).limit(20);

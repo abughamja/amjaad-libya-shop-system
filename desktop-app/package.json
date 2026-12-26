@@ -1,6 +1,6 @@
 {
   "name": "@workspace/desktop-app",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "Amjaad Sales System Desktop App",
   "main": "main.js",
   "scripts": {
