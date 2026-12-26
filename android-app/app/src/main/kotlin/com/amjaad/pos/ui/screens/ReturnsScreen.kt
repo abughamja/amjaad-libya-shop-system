@@ -20,13 +20,18 @@ import com.amjaad.pos.ui.theme.Shop
 @Composable
 fun ReturnsScreen(vm: ReturnsViewModel, onHome: () -> Unit, onChanged: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val page by vm.history.page.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         // coming back after a finished return starts a fresh one
         if (vm.state.value.result != null) vm.startOver() else vm.load()
     }
     ReturnsContent(
-        state = state,
-        onSearch = vm::setSearch,
+        state = state.copy(
+            search = page.query, invoices = page.rows,
+            isLoading = state.isLoading || page.loading, error = state.error ?: page.error,
+        ),
+        onSearch = vm.history::search,
+        onMore = if (page.hasMore && !page.loading) vm.history::more else null,
         onOpenInvoice = vm::openInvoice,
         onChangeQty = vm::changeQty,
         onSetQty = vm::setQty,
@@ -35,7 +40,7 @@ fun ReturnsScreen(vm: ReturnsViewModel, onHome: () -> Unit, onChanged: () -> Uni
         onSubmit = { vm.submit(onChanged) },
         onStartOver = vm::startOver,
         onHome = onHome,
-        onDismissError = vm::clearError,
+        onDismissError = { vm.clearError(); vm.history.dismissError() },
     )
 }
 
@@ -52,6 +57,7 @@ fun ReturnsContent(
     onStartOver: () -> Unit,
     onHome: () -> Unit,
     onDismissError: () -> Unit,
+    onMore: (() -> Unit)? = null,
 ) {
     var confirmOpen by remember { mutableStateOf(false) }
     var typingLine by remember { mutableStateOf<InvoiceItemLine?>(null) }
@@ -159,6 +165,7 @@ fun ReturnsContent(
                 items(state.shownInvoices, key = { "inv${it.id}" }) { inv ->
                     InvoiceRow(inv = inv, onClick = { onOpenInvoice(inv.id) })
                 }
+                if (onMore != null) item { BigOutlineButton("عرض فواتير أقدم", onClick = onMore) }
             }
         }
     }

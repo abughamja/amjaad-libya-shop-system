@@ -18,12 +18,19 @@ An Arabic (right-to-left), 100% offline point-of-sale and shop management system
 | **Finance (المالية المتقدمة والخزائن الموحدة)** | • **Unified Vault Cash Binding (محرك الخزائن الموحد)**: Zero cash leakage connecting all expenses, customer debt receipts, supplier disbursements, and POS cash sales/returns directly to `vaults.balance` atomically in `db.batch` with symmetric `transactions` audit records; hard document deletions reverse vault balances automatically with symmetric logs.<br>• **كشف حساب الشريك الموحد (Running Partner Statements)**: Real-time chronological statements with debit, credit, and running balance with upfront purchase cash debit.<br>• **الميزانية التقديرية والمصروف الفعلي (Budget vs Actuals)**: Monthly budgets compared against deduplicated expenses, purchases, and payroll.<br>• **قائمة الدخل والأرباح الشاملة (P&L Income Statement)**: Gross sales, returns on return day, net revenue, AVCO COGS, gross profit, categorized operating expenses, and net profit.<br>• **الخزائن المتعددة والحسابات المصرفية (Multi-Vaults)**: 5 default vaults with atomic transfers.<br>• **كشف التدفقات النقدية (Cash Flow Statement)**: IAS 7 aligned inflows and outflows eliminating double deduction of cash refunds.<br>• **الملخصات المالية اليومية (Daily Summaries)**: High-speed rollup table for multi-year analytical reporting. |
 | **Salaries, Payroll & Payslips (الرواتب وقسائم القبض)** | • **Dynamic Salary Rules (هيكل قواعد الرواتب)**: Configurable allowance and deduction rules (`salary_rules`, `payslip_lines`).<br>• **Official Printable Arabic Payslip (قسيمة راتب عربية رسمية)**: Dual-mode A4 and 80mm thermal receipt views with itemized gross earnings, deductions breakdown, net pay in Libyan Dinars (words and numbers), and dual signature blocks.<br>• **صرف السلف النقدية (Cash Advances)**: Atomic vault disbursement + `CASH_OUT` ledger entry (and full vault refund + `CASH_IN` if cancelled before settlement).<br>• **كشف حساب الموظف وتصدير Excel / واتساب**. |
 | **Reports (التقارير التحليلية)** | Inventory valuation (**FIFO vs AVCO**), **Tax Register** (Output vs Input tax), **Customer & Category Profitability**, **Customer & Supplier Ageing**, item profitability, cashier & peak-hour analytics, reorder suggestions, dead stock, and universal **UTF-8 BOM Excel (`.csv`)** + print exports. |
-| **Users, Security & Backups** | Mandatory JWT authentication (`app_secrets`) with login/pairing brute-force rate limiting (`429`); granular role-aware permissions (`getFirstPermittedRoute`) mirrored on the server; non-blocking Radix UI dialogs everywhere; full audit log; automatic daily `VACUUM INTO` database snapshots + emergency pre-restore snapshot with auto-rollback, plus FK-safe JSON backup export and restore across all **52 data tables** (everything except `app_secrets` and `offline_sync_queue`). |
-| **Android Mobile App (`android-app/`)** | Companion POS & Live Control APK (Kotlin + Jetpack Compose): connects over shop Wi-Fi (`38492`) or outside the shop (Cloudflare Tunnel / Tailscale) using password login or QR pairing, optional Biometric/PIN App Lock, live SSE + 3.5s sync, bidirectional USD rate control, mobile POS with discounts, Bluetooth ESC/POS printing, counter printing, and WhatsApp sharing. Big-button home screen with task tiles: sell (typed cash with automatic change), returns, customer debt payments, camera stock count (جرد), and plain-language reports for today / 7 days / this month (`GET /api/mobile/report`; profit and expenses only on owner phones). |
+| **Users, Security & Backups** | Mandatory JWT authentication (`app_secrets`) with login/pairing brute-force rate limiting (`429`); granular role-aware permissions (`getFirstPermittedRoute`) mirrored on the server; non-blocking Radix UI dialogs everywhere; full audit log; automatic daily `VACUUM INTO` database snapshots + emergency pre-restore snapshot with auto-rollback, plus FK-safe JSON backup export and restore across all **53 data tables** (everything except `app_secrets` and `offline_sync_queue`). |
+| **Android Mobile App (`android-app/`)** | Companion POS & Live Control APK (Kotlin + Jetpack Compose): connects over shop Wi-Fi (`38492`) or outside the shop (Cloudflare Tunnel / Tailscale) using password login or QR pairing, optional Biometric/PIN App Lock, live SSE with periodic fallback refresh, bidirectional USD rate control, mobile POS with discounts, Bluetooth ESC/POS printing, counter printing, and WhatsApp sharing. Big-button home screen with task tiles: sell (typed cash with automatic change), returns, customer debt payments, camera stock count (جرد), and plain-language reports for today / 7 days / this month (`GET /api/mobile/report`; profit and expenses only on owner phones). |
 
 ---
 
 ## For shop staff
+
+### Upgrading the PC and phone together
+Install the Windows update (1.1.6 or newer) first, then update the phone to 2.2.1. Keep the existing pairing. The phone checks that the PC supports saved receipts before sending a sale, collection or return. If a reply is lost, retry the same details on the same paired phone to recover the original receipt. Check the history before changing the order, disconnecting or using another device.
+
+The invoice and return lists show the latest 60 first. Search by invoice number or customer name, or tap **عرض فواتير أقدم** for older records. The home screen no longer downloads invoice history on a timer.
+
+When upgrading, carton costs are recalculated once from the original stored cost per piece and the recorded package size. The update keeps invoice totals, quantities, vault balances and closed shifts unchanged. Daily reports use the individual payment lines for split sales. A cash refund belongs to the shift paying it. When no shift is open it uses the sale's original vault, or the default vault for older sales.
 
 ### Fixed phone address on the company's hosting
 The phone's internet link gets a new address each time the shop PC starts. One small file on the company's own hosting lets the phone find the new address by itself. The hosting only holds an encrypted address: no sales, customers or passwords.
@@ -78,7 +85,7 @@ desktop-app/         Electron shell: starts the bundled API, loads the bundled f
   bundled/           Built API + frontend synced here before packaging (never contains .sqlite or .env)
 android-app/         Native Android APK (Kotlin + Compose) for Mobile POS, live alerts & Bluetooth printing
 lib/
-  db/                Drizzle SQLite schema (`sqlite-schema/*`) + 54-table self-bootstrapping `MIGRATIONS`
+  db/                Drizzle SQLite schema (`sqlite-schema/*`) + 55-table self-bootstrapping `MIGRATIONS`
   api-spec/          OpenAPI spec + Orval codegen config
   api-client-react/  Generated React Query hooks + fetch client
   api-zod/           Generated Zod validation schemas
@@ -107,12 +114,12 @@ pnpm.cmd run dev:frontend
    ```bash
    pnpm.cmd run test:system
    ```
-   *Boots the built API server on an ephemeral free port against an isolated 0-byte SQLite file in `os.tmpdir()`, verifying 54-table self-bootstrapping, JWT auth, GS1 EAN-13 check digits, package unpack, stock movement ledger integrity, metric decimal sales (`متر`), USD price tiers, `WALKIN_MUST_PAY`, `CREDIT_LIMIT`, Proforma non-deduction, FIFO debt settlements, rate repricing vs historical freezing, fractional returns, supplier overpayment `credit_lyd`, vault transfers, salary advances/payroll/settled locks, POS shift sessions & cash control, multi-tender split checkout, multi-packaging barcodes, scrap write-offs, auto-replenishment, penny-rounding landed costs, mobile companion pairing/revocation, whole-invoice LYD/% discounts & pro-rata returns, multi-warehouse CRUD/transfers/invariants, cash-flow & budget reports, JSON backup roundtrip, `reset.ts`, and deterministic temp-file cleanup.*
+   *Boots the built API server on an ephemeral free port against an isolated 0-byte SQLite file in `os.tmpdir()`, verifying 55-table self-bootstrapping, JWT auth, GS1 EAN-13 check digits, package unpack, stock movement ledger integrity, metric decimal sales (`متر`), USD price tiers, `WALKIN_MUST_PAY`, `CREDIT_LIMIT`, Proforma non-deduction, FIFO debt settlements, rate repricing vs historical freezing, fractional returns, supplier overpayment `credit_lyd`, vault transfers, salary advances/payroll/settled locks, POS shift sessions & cash control, multi-tender split checkout, multi-packaging barcodes, scrap write-offs, auto-replenishment, penny-rounding landed costs, mobile companion pairing/revocation, whole-invoice LYD/% discounts & pro-rata returns, multi-warehouse CRUD/transfers/invariants, cash-flow & budget reports, JSON backup roundtrip, `reset.ts`, and deterministic temp-file cleanup.*
 3. **Resetting to a clean Day-1 shop database** (protected by `CONFIRM_RESET=YES`):
    ```bash
    cross-env CONFIRM_RESET=YES pnpm.cmd run reset
    ```
-   *Truncates all 54 tables, resets `sqlite_sequence`, runs `VACUUM`, and seeds only `admin` (`admin123`), walk-in customer (`زبون نقدي (عام)`), default `company_settings`, and the 5 zero-balance `vaults`.*
+   *Truncates all 55 tables, resets `sqlite_sequence`, runs `VACUUM`, and seeds only `admin` (`admin123`), walk-in customer (`زبون نقدي (عام)`), default `company_settings`, and the 5 zero-balance `vaults`.*
 
 ### Building and updating the desktop app
 ```bash
@@ -151,7 +158,7 @@ node scripts/build-offline-pack.mjs
 `lib/db/src/index.ts` resolves the SQLite file in this order:
 1. `DATABASE_URL=file:<path>` (or `file:///...`)
 2. First existing non-empty `local_database.sqlite` walking up from the working directory (stopping at workspace root in dev).
-3. New `local_database.sqlite` in the working directory (the desktop app always passes `DATABASE_URL` pointing at `%APPDATA%\Amjaad Sales System\`) — automatically initialized from 0 bytes by `migrateDatabase()` (all 54 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
+3. New `local_database.sqlite` in the working directory (the desktop app always passes `DATABASE_URL` pointing at `%APPDATA%\Amjaad Sales System\`) — automatically initialized from 0 bytes by `migrateDatabase()` (all 55 tables + 5 default vaults) and `bootstrapDatabase()` (`admin`, walk-in customer, `company_settings`).
 
 ### Environment variables
 | Variable | Purpose |
@@ -161,7 +168,7 @@ node scripts/build-offline-pack.mjs
 | `JWT_SECRET` | Auth secret. If unset, a 48-byte cryptographic secret is generated once and persisted in `app_secrets` |
 | `AMJAAD_DATA_DIR` | Desktop app only: folder for the database, backups and log instead of `%APPDATA%\Amjaad Sales System` (portable installs, isolated testing) |
 | `ADMIN_INITIAL_PASSWORD` | Initial password for `admin` on a fresh/reset DB (`admin123` by default) |
-| `CONFIRM_RESET` | Must be set to `YES` to allow `scripts/src/reset.ts` to wipe the root `local_database.sqlite` |
+| `CONFIRM_RESET` | Must be set to `YES` to allow `scripts/src/reset.ts` to wipe any database, regardless of the working directory |
 
 ---
 

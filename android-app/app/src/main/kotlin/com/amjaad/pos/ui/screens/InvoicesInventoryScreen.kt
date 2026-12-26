@@ -10,17 +10,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.amjaad.pos.ui.MainUiState
+import com.amjaad.pos.ui.InvoicePager
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import com.amjaad.pos.ui.components.*
 import com.amjaad.pos.ui.formatLyd
 
 @Composable
 fun InvoicesInventoryScreen(
     state: MainUiState,
+    history: InvoicePager,
     onOpenInvoice: (Int) -> Unit,
     onSearchCatalog: (String) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf("invoices") }
 
+    val page by history.page.collectAsStateWithLifecycle()
+    DisposableEffect(tab) {
+        onDispose { history.clear() }
+    }
+    val event = state.liveEvents.firstOrNull { entry ->
+        listOf("invoice", "return", "payment", "quote").any { entry.type.contains(it, ignoreCase = true) }
+    }
+    LaunchedEffect(tab, state.sseConnected, event?.id, state.isUnlocked) {
+        if (tab != "invoices" || !state.isUnlocked) return@LaunchedEffect
+        // Keep an older page open while the cashier is browsing it.
+        if (page.rows.size <= 60) history.refresh()
+        while (!state.sseConnected) {
+            delay(30_000L)
+            if (history.page.value.rows.size <= 60) history.refresh()
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -41,10 +61,15 @@ fun InvoicesInventoryScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (state.invoices.isEmpty()) item { EmptyHint("لا توجد فواتير بعد") }
-            items(state.invoices.take(60), key = { "inv${it.id}" }) { inv ->
+            item { BigSearchField(value = page.query, onValueChange = history::search, placeholder = "رقم الفاتورة أو اسم الزبون") }
+            item { BigOutlineButton(text = "تحديث الفواتير", onClick = history::refresh, enabled = !page.loading) }
+            page.error?.let { item { ErrorBanner(it, history::dismissError) } }
+            if (!page.loading && page.rows.isEmpty() && page.error == null) item { EmptyHint("لا توجد فواتير مطابقة") }
+            items(page.rows, key = { "inv${it.id}" }) { inv ->
                 InvoiceRow(inv = inv, onClick = { onOpenInvoice(inv.id) })
             }
+            if (page.loading) item { LoadingRow() }
+            else if (page.hasMore) item { BigOutlineButton("عرض فواتير أقدم", onClick = history::more) }
         } else {
             item { BigSearchField(value = state.searchQuery, onValueChange = onSearchCatalog, placeholder = "ابحث باسم الصنف أو الباركود") }
             if (state.catalogProducts.isEmpty()) item { EmptyHint("لا توجد أصناف مطابقة") }

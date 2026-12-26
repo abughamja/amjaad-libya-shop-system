@@ -752,6 +752,23 @@ export default function Sales() {
   );
   const combinedDiscountLyd = round2(itemLevelDiscountLyd + invoiceExtraDiscountLyd);
 
+  // A split belongs to one customer, total and amount received.
+  const saleCustomer = form.watch("customerId");
+  const received = form.watch("paidLyd");
+  const splitFor = useRef({ totalLyd, saleCustomer });
+  useEffect(() => {
+    if (!splitPaymentLines) return;
+    const splitPaid = round2(splitPaymentLines.reduce((sum, line) => sum + line.amountLyd, 0));
+    if (!cart.length || splitFor.current.totalLyd !== totalLyd ||
+        splitFor.current.saleCustomer !== saleCustomer || splitPaid !== round2(Number(received))) {
+      setSplitPaymentLines(null);
+      form.setValue("paymentMethod", "CASH");
+      if (!cart.length || splitFor.current.saleCustomer !== saleCustomer || splitFor.current.totalLyd !== totalLyd) {
+        form.setValue("paidLyd", customers?.find(c => c.id === Number(saleCustomer))?.isGeneral ? totalLyd : 0);
+      }
+    }
+  }, [cart.length, totalLyd, saleCustomer, received, form, splitPaymentLines, customers]);
+
   // Auto-select walk-in customer and keep paidLyd synced with totalLyd for walk-ins
   useEffect(() => {
     if (customers && customers.length > 0) {
@@ -1268,6 +1285,7 @@ export default function Sales() {
         }),
       });
       setCart([]);
+      setSplitPaymentLines(null);
       setDiscountInput("");
       setDiscountMode("lyd");
       form.reset();
@@ -1301,6 +1319,7 @@ export default function Sales() {
           : { manualPrice: Math.abs(line.unitPriceLyd - list) > 0.005 }),
       });
     }
+    setSplitPaymentLines(null);
     setCart(restored);
     setDiscountInput("");
     setDiscountMode("lyd");
@@ -2641,7 +2660,12 @@ export default function Sales() {
                 )}
                 {cart.length > 0 && (
                   <button
-                    onClick={() => setCart([])}
+                    onClick={() => {
+                      setCart([]);
+                      setSplitPaymentLines(null);
+                      setDiscountInput("");
+                      form.reset();
+                    }}
                     className="text-xs text-rose-500 hover:text-rose-600 mr-auto cursor-pointer"
                   >
                     مسح الكل
@@ -4227,8 +4251,10 @@ export default function Sales() {
         open={isSplitPaymentOpen}
         onOpenChange={setIsSplitPaymentOpen}
         totalLyd={totalLyd}
+        initialLines={splitPaymentLines}
         currentPaidLyd={Number(form.watch("paidLyd") || 0)}
         onConfirm={(lines) => {
+          splitFor.current = { totalLyd, saleCustomer };
           setSplitPaymentLines(lines);
           const totalPaidFromLines = lines.reduce((s, l) => s + l.amountLyd, 0);
           form.setValue("paidLyd", totalPaidFromLines);

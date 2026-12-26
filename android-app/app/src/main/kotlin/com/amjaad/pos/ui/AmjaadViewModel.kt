@@ -16,13 +16,14 @@ import com.amjaad.pos.printing.ReceiptBitmapRenderer
 import com.amjaad.pos.printing.WhatsAppSharer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import okhttp3.sse.EventSource
 import java.util.Locale
@@ -53,7 +54,6 @@ data class MainUiState(
     val catalogProducts: List<CatalogProduct> = emptyList(),
     val matchedPackagingHint: ProductPackaging? = null,
     val customers: List<CustomerItem> = emptyList(),
-    val invoices: List<InvoiceSummary> = emptyList(),
     val cart: List<CartItem> = emptyList(),
     val selectedCustomerId: Int? = null,
     val paymentMethod: String = "CASH",
@@ -126,6 +126,9 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     private val notifier = LiveAlertNotifier(application)
     private val json = Json { ignoreUnknownKeys = true }
 
+    val history = InvoicePager(api, viewModelScope)
+    // Serialise full/manual and live refreshes. A timer tick may be skipped while busy.
+    private val snapshotLock = Mutex()
     private var eventSource: EventSource? = null
     private var fastSyncJob: Job? = null
     private var lastSseConnectAttemptMs: Long = 0L
@@ -244,42 +247,43 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     fun refreshAll() {
         if (!store.isPaired) return
         viewModelScope.launch {
-            _state.update { it.copy(isRefreshing = true) }
-            try {
-                val ov = api.fetchOverview()
-                val customers = runCatching { api.fetchCustomers() }.getOrDefault(_state.value.customers)
-                val invoices = runCatching { api.fetchInvoices() }.getOrDefault(_state.value.invoices)
-                val catalog = runCatching { api.lookupCatalog(_state.value.searchQuery) }.getOrNull()
-                val defaultCust = customers.firstOrNull { it.isGeneral }?.id ?: customers.firstOrNull()?.id
+            snapshotLock.withLock {
+                if (!store.isPaired) return@withLock
+                _state.update { it.copy(isRefreshing = true) }
+                try {
+                    val ov = api.fetchOverview()
+                    val customers = runCatching { api.fetchCustomers() }.getOrDefault(_state.value.customers)
+                    val catalog = runCatching { api.lookupCatalog(_state.value.searchQuery) }.getOrNull()
+                    val defaultCust = customers.firstOrNull { it.isGeneral }?.id ?: customers.firstOrNull()?.id
 
-                _state.update { cur ->
-                    val mergedEvents = (ov.recentEvents + cur.liveEvents)
-                        .distinctBy { "${it.id}-${it.timestamp}" }
-                        .sortedByDescending { it.id }
-                        .take(60)
-                    cur.copy(
-                        isRefreshing = false,
-                        connectionMode = api.activeMode,
-                        activeBaseUrl = api.activeBaseUrl,
-                        shopName = ov.shopName,
-                        deviceRole = if (ov.isOwner) "admin" else store.role,
-                        overview = ov,
-                        liveEvents = mergedEvents,
-                        customers = customers,
-                        selectedCustomerId = cur.selectedCustomerId ?: defaultCust,
-                        invoices = invoices,
-                        catalogProducts = catalog?.products ?: cur.catalogProducts,
-                    )
-                }
-            } catch (e: UnauthorizedException) {
-                handleRevoked(e.message ?: "تم إلغاء صلاحية هذا الهاتف")
-            } catch (e: Exception) {
-                _state.update {
-                    it.copy(
-                        isRefreshing = false,
-                        connectionMode = api.activeMode,
-                        errorMessage = e.message ?: "تعذر تحديث البيانات",
-                    )
+                    _state.update { cur ->
+                        val mergedEvents = (ov.recentEvents + cur.liveEvents)
+                            .distinctBy { "${it.id}-${it.timestamp}" }
+                            .sortedByDescending { it.id }
+                            .take(60)
+                        cur.copy(
+                            isRefreshing = false,
+                            connectionMode = api.activeMode,
+                            activeBaseUrl = api.activeBaseUrl,
+                            shopName = ov.shopName,
+                            deviceRole = if (ov.isOwner) "admin" else store.role,
+                            overview = ov,
+                            liveEvents = mergedEvents,
+                            customers = customers,
+                            selectedCustomerId = cur.selectedCustomerId ?: defaultCust,
+                            catalogProducts = catalog?.products ?: cur.catalogProducts,
+                        )
+                    }
+                } catch (e: UnauthorizedException) {
+                    handleRevoked(e.message ?: "تم إلغاء صلاحية هذا الهاتف")
+                } catch (e: Exception) {
+                    _state.update {
+                        it.copy(
+                            isRefreshing = false,
+                            connectionMode = api.activeMode,
+                            errorMessage = e.message ?: "تعذر تحديث البيانات",
+                        )
+                    }
                 }
             }
         }
@@ -288,6 +292,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     private fun handleRevoked(msg: String) {
         stopLiveStream()
         stopFastSyncLoop()
+        history.clear()
         store.clearPairing()
         _state.update {
             MainUiState(
@@ -348,7 +353,6 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                         t.contains("customer")
                     ) {
                         refreshLiveSnapshot(
-                            includeInvoices = t.contains("invoice") || t.contains("return") || t.contains("session"),
                             includeCatalog = true,
                         )
                     }
@@ -370,9 +374,9 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
         fastSyncJob?.cancel()
         fastSyncJob = viewModelScope.launch {
             while (true) {
-                delay(3500L)
+                delay(if (_state.value.sseConnected) 30_000L else 10_000L)
                 if (!store.isPaired || !_state.value.isUnlocked) continue
-                refreshLiveSnapshot(includeInvoices = true, includeCatalog = true)
+                refreshLiveSnapshot(includeCatalog = true)
                 val now = System.currentTimeMillis()
                 if (!_state.value.sseConnected && now - lastSseConnectAttemptMs >= 10_000L) {
                     startLiveStream()
@@ -389,7 +393,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     fun onAppResumed() {
         if (!store.isPaired) return
         if (_state.value.isUnlocked) {
-            refreshLiveSnapshot(includeInvoices = true, includeCatalog = true)
+            refreshLiveSnapshot(includeCatalog = true)
         }
         if (!_state.value.sseConnected) {
             startLiveStream()
@@ -399,38 +403,32 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     fun onTabSelected(tabIndex: Int) {
         if (!store.isPaired || !_state.value.isUnlocked) return
         refreshLiveSnapshot(
-            includeInvoices = tabIndex == 2 || tabIndex == 1,
             includeCatalog = tabIndex == 0 || tabIndex == 2,
         )
     }
 
     private fun refreshLiveSnapshot(
-        includeInvoices: Boolean = false,
         includeCatalog: Boolean = true,
     ) {
         if (!store.isPaired) return
         viewModelScope.launch {
-            coroutineScope {
+            if (snapshotLock.isLocked) return@launch
+            snapshotLock.withLock {
                 val ovDeferred = async { runCatching { api.fetchOverview() } }
                 val catDeferred = if (includeCatalog) {
                     async { runCatching { api.lookupCatalog(_state.value.searchQuery) }.getOrNull() }
                 } else null
-                val invDeferred = if (includeInvoices) {
-                    async { runCatching { api.fetchInvoices() }.getOrNull() }
-                } else null
-
                 val ovResult = ovDeferred.await()
                 val err = ovResult.exceptionOrNull()
                 if (err is UnauthorizedException) {
                     handleRevoked(err.message ?: "تم إلغاء الجلسة")
-                    return@coroutineScope
+                    return@withLock
                 }
 
                 val ov = ovResult.getOrNull()
                 val cat = catDeferred?.await()
-                val inv = invDeferred?.await()
 
-                if (ov != null || cat != null || inv != null) {
+                if (ov != null || cat != null) {
                     _state.update { cur ->
                         val mergedEvents = if (ov != null) {
                             (ov.recentEvents + cur.liveEvents)
@@ -448,7 +446,6 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                             overview = ov ?: cur.overview,
                             liveEvents = mergedEvents,
                             catalogProducts = cat?.products ?: cur.catalogProducts,
-                            invoices = inv ?: cur.invoices,
                         )
                     }
                 }
@@ -936,7 +933,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                         toastMessage = "تم تحديث سعر الدولار إلى ${String.format(Locale.US, "%.2f", appliedRate)} د.ل (${res.updatedCount} صنف)",
                     )
                 }
-                refreshLiveSnapshot(includeInvoices = true, includeCatalog = true)
+                refreshLiveSnapshot(includeCatalog = true)
             } catch (e: UnauthorizedException) {
                 handleRevoked(e.message ?: "تم إلغاء الجلسة")
             } catch (e: Exception) {

@@ -101,7 +101,26 @@ class PreferencesStore(private val prefs: SharedPreferences) {
     val isPaired: Boolean
         get() = authToken.isNotBlank() && (lanUrls.isNotEmpty() || remoteUrl.isNotBlank() || lastWorkingUrl.isNotBlank())
 
+    // Only a request fingerprint and its random receipt id survive a connection loss.
+    // Synchronous writes run on Dispatchers.IO before any money leaves the phone.
+    @Synchronized
+    internal fun pendingWrite(fingerprint: String): String {
+        val key = "pending_write_" + fingerprint
+        return prefs.getString(key, null) ?: java.util.UUID.randomUUID().toString().also {
+            check(prefs.edit().putString(key, it).commit()) { "تعذر حفظ رقم العملية على الهاتف" }
+        }
+    }
+
+    @Synchronized
+    internal fun confirmWrite(fingerprint: String, id: String) {
+        val key = "pending_write_" + fingerprint
+        if (prefs.getString(key, null) == id) prefs.edit().remove(key).commit()
+    }
+
+    @Synchronized
     fun clearPairing() {
+        val pending = prefs.all.keys.filter { it.startsWith("pending_write_") }
+        if (pending.isNotEmpty()) prefs.edit().apply { pending.forEach { remove(it) } }.apply()
         val hint = remoteUrl.ifBlank { lanUrls.firstOrNull() ?: lastWorkingUrl }
         if (hint.isNotBlank()) {
             savedServerUrl = hint

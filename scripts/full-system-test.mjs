@@ -25,14 +25,9 @@ const TSX_BIN = path.resolve(
 );
 const PNPM_CMD = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 
-const TEST_DB_PATH = path.join(
-  os.tmpdir(),
-  `amjaad_full_system_test_${process.pid}_${Date.now()}.sqlite`,
-);
-const BACKUP_TMP_DIR = path.join(
-  os.tmpdir(),
-  `amjaad_test_backups_${process.pid}_${Date.now()}`,
-);
+const TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "amjaad-system-"));
+const TEST_DB_PATH = path.join(TEST_DIR, "sandbox.sqlite");
+const BACKUP_TMP_DIR = path.join(TEST_DIR, "backups");
 
 console.log("=================================================");
 console.log("🚀 Starting Amjaad Sales System Full System Test");
@@ -202,8 +197,8 @@ async function runTest() {
     );
     const tableNames = tableRows.map((r) => String(r.name));
     assert(
-      tableNames.length === 54,
-      `Expected all 54 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
+      tableNames.length === 55,
+      `Expected all 55 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
     );
     const vaultsInit = dbQuery("SELECT COUNT(*) as c FROM vaults");
     assert(Number(vaultsInit[0].c) === 5, "5 default vaults seeded automatically");
@@ -321,6 +316,14 @@ async function runTest() {
     const parentId = Number(parentCreate.data.id);
     passedSteps++;
     console.log(`  ✅ Step 4 Passed: Created packaged product id=${parentId} with valid EAN-13 barcode ${genBc1.data.barcode}.\n`);
+
+    if (process.argv.includes("--review-cases")) {
+      const health = await fetch(baseUrl + "/api/healthz");
+      assert(health.headers.get("X-Amjaad-Write-Receipts") === "1", "Phones can verify receipt support before sending money");
+      const { runReviewCases } = await import("./review-cases.mjs");
+      await runReviewCases({ apiFetch, token, creditCustId, parentId, dbQuery });
+      return;
+    }
 
     // STEP 5: Metric Unit Product ("متر") Supporting Fractional Quantities (Rule 13)
     console.log("Step 5: Creating metric unit product ('متر')...");
@@ -1541,8 +1544,33 @@ async function runTest() {
         Array.isArray(backupExport.data?.data?.dailyFinanceSummaries) &&
         Array.isArray(backupExport.data?.data?.mobileDevices) &&
         Array.isArray(backupExport.data?.data?.mobilePrintJobs),
-      "Full 54-table JSON backup exported (including warehouses, warehouseStock, stockTransfers & mobile tables)",
+      "Full 55-table JSON backup exported (including warehouses, warehouseStock, stockTransfers & mobile tables)",
     );
+    const restore = body => apiFetch("/api/backup/import", token, { method: "POST", body });
+    const rowsBefore = () => JSON.stringify(dbQuery("SELECT id,invoice_id,quantity FROM invoice_items ORDER BY id"));
+    const preserved = rowsBefore();
+    for (const change of [
+      data => { delete data.invoiceItems; },
+      data => { data.invoiceItems.pop(); },
+      data => { delete data.users; },
+      data => { data.products[0].id = data.products[1].id; }, // fail during INSERT after deletes
+    ]) {
+      const damaged = structuredClone(backupExport.data);
+      change(damaged.data);
+      const result = await restore(damaged);
+      assert(result.status === 400 && rowsBefore() === preserved, "Incomplete or conflicting restore rejected with original lines intact");
+    }
+    // Block only the temporary shop's snapshot directory, even as an administrator.
+    fs.renameSync(BACKUP_TMP_DIR, BACKUP_TMP_DIR + "-saved");
+    try {
+      fs.writeFileSync(BACKUP_TMP_DIR, "test blocker");
+      const unavailable = await restore(backupExport.data);
+      assert(unavailable.status === 503 && unavailable.data.code === "SNAPSHOT_FAILED" && rowsBefore() === preserved,
+        "Restore requires a successful pre-restore snapshot");
+    } finally {
+      fs.unlinkSync(BACKUP_TMP_DIR);
+      fs.renameSync(BACKUP_TMP_DIR + "-saved", BACKUP_TMP_DIR);
+    }
     const backupImport = await apiFetch("/api/backup/import", token, {
       method: "POST",
       body: backupExport.data,
@@ -1553,24 +1581,19 @@ async function runTest() {
     await stopChild(apiChild);
     apiChild = null;
 
-    // 21a: Verify reset.ts refuses to wipe root local_database.sqlite without CONFIRM_RESET=YES
-    let guardTriggered = false;
-    try {
-      const envWithoutDb = { ...process.env };
-      delete envWithoutDb.DATABASE_URL;
-      delete envWithoutDb.CONFIRM_RESET;
-      execFileSync(
-        process.platform === "win32" ? "cmd.exe" : TSX_BIN,
-        process.platform === "win32"
-          ? ["/c", TSX_BIN, path.resolve(WORKSPACE_ROOT, "scripts/src/reset.ts")]
-          : [path.resolve(WORKSPACE_ROOT, "scripts/src/reset.ts")],
-        { cwd: WORKSPACE_ROOT, env: envWithoutDb, stdio: "pipe" },
-      );
-    } catch {
-      guardTriggered = true;
+    // 21a: the pnpm script starts in scripts/, unlike direct runs from the root.
+    for (const cwd of [WORKSPACE_ROOT, path.join(WORKSPACE_ROOT, "scripts")]) {
+      const env = { ...process.env, DATABASE_URL: `file:${TEST_DB_PATH}`, CONFIRM_RESET: "" };
+      const marker = dbQuery("SELECT COUNT(*) AS n FROM invoices")[0].n;
+      let refused = false;
+      try {
+        execFileSync(process.platform === "win32" ? "cmd.exe" : TSX_BIN,
+          [...(process.platform === "win32" ? ["/c", TSX_BIN] : []), path.join(WORKSPACE_ROOT, "scripts/src/reset.ts")],
+          { cwd, env, stdio: "pipe" });
+      } catch (e) { refused = String(e.stderr).includes("[SAFETY GUARD]"); }
+      assert(refused && marker > 0 && dbQuery("SELECT COUNT(*) AS n FROM invoices")[0].n === marker,
+        "unconfirmed reset refused with data intact from " + cwd);
     }
-    assert(guardTriggered, "reset.ts safety guard blocked unconfirmed reset of live local_database.sqlite");
-
     // 21b: Run reset.ts against isolated TEST_DB_PATH and verify clean Day-1 truncation + 5-vault & WH-MAIN re-seed
     execFileSync(
       process.platform === "win32" ? "cmd.exe" : TSX_BIN,
@@ -1579,7 +1602,7 @@ async function runTest() {
         : [path.resolve(WORKSPACE_ROOT, "scripts/src/reset.ts")],
       {
         cwd: WORKSPACE_ROOT,
-        env: { ...process.env, DATABASE_URL: `file:${TEST_DB_PATH}` },
+        env: { ...process.env, DATABASE_URL: `file:${TEST_DB_PATH}`, CONFIRM_RESET: "YES" },
         stdio: "pipe",
       },
     );
@@ -1589,6 +1612,7 @@ async function runTest() {
       "categories",
       "invoices",
       "invoice_items",
+      "write_receipts",
       "purchases",
       "suppliers",
       "expenses",
@@ -1613,7 +1637,7 @@ async function runTest() {
       "reset.ts re-seeded admin, walk-in customer, 5 default vaults & default warehouse #1",
     );
     passedSteps++;
-    console.log("  ✅ Step 21 Passed: JSON backup roundtrip, clean 54-table reset & safety guard verified.\n");
+    console.log("  ✅ Step 21 Passed: JSON backup roundtrip, clean 55-table reset & safety guard verified.\n");
 
     console.log("=================================================");
     console.log(`🎉 ALL ${passedSteps} INTEGRATION TEST STEPS PASSED (${passedSteps}/21)`);
@@ -1634,12 +1658,15 @@ async function runTest() {
         }
       }
     }
-    if (fs.existsSync(BACKUP_TMP_DIR)) {
+    if (fs.existsSync(TEST_DIR)) {
       try {
-        fs.rmSync(BACKUP_TMP_DIR, { recursive: true, force: true });
+        fs.rmSync(TEST_DIR, { recursive: true, force: true });
       } catch {}
     }
   }
 }
 
-runTest();
+await runTest();
+if (!process.exitCode && !process.argv.includes("--review-cases")) {
+  execFileSync(process.execPath, [process.argv[1], "--review-cases"], { stdio: "inherit" });
+}

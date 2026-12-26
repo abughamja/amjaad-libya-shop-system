@@ -1,3 +1,4 @@
+import { tenders } from "../lib/tenders.js";
 import { Router, type Request } from "express";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
@@ -559,11 +560,11 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
     const [todayStatsRes, returnsRes, activeShiftRows, vaultsRows, expensesRes, lowStockRows, discountUserRows] = await Promise.all([
       sqliteClient.execute({
         sql: `SELECT
-                COUNT(*) AS invoice_count,
-                COALESCE(SUM(total_lyd + returned_lyd), 0) AS gross_sales_lyd,
-                COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd + refunded_lyd ELSE 0 END), 0) AS gross_cash_lyd
-              FROM invoices
-              WHERE type != 'Proforma' AND ${invDate} = ?`,
+                SUM(first_line) AS invoice_count,
+                SUM(paid_lyd + first_line * unpaid) AS gross_sales_lyd,
+                SUM(CASE WHEN UPPER(payment_method) IN ('CASH','نقدي') THEN paid_lyd ELSE 0 END) AS gross_cash_lyd
+              FROM ${tenders}
+              WHERE ${invDate} = ?`,
         args: [dayStr],
       }),
       sqliteClient.execute({
@@ -607,8 +608,8 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
 
     const tRow: any = todayStatsRes.rows[0] || {};
     const rRow: any = returnsRes.rows[0] || {};
-    const netSalesLyd = Math.max(0, Number(tRow.gross_sales_lyd || 0) - Number(rRow.ret_lyd || 0));
-    const netCashSalesLyd = Math.max(0, Number(tRow.gross_cash_lyd || 0) - Number(rRow.ref_lyd || 0));
+    const netSalesLyd = Number(tRow.gross_sales_lyd || 0) - Number(rRow.ret_lyd || 0);
+    const netCashSalesLyd = Number(tRow.gross_cash_lyd || 0) - Number(rRow.ref_lyd || 0);
 
     let events = liveBus.getRecent(30, isOwner);
     if (events.length === 0) {

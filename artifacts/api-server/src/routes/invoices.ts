@@ -1,5 +1,6 @@
+import { beginWrite, replayWrite, recordWrite, type Operation } from "../lib/writeReceipts.js";
 import { Router } from "express";
-import { db } from "@workspace/db";
+import { db, sqliteClient } from "@workspace/db";
 import {
   invoicesTable,
   invoiceItemsTable,
@@ -59,6 +60,44 @@ const isCashMethod = (m?: string | null) => {
 
 const router = Router();
 
+// Return just the requested phone page. Calculate outstanding balances from the
+// entire FIFO queue, even when earlier invoices are outside this search/page.
+router.get("/mobile/invoices", requireAuth, requirePermission("sales", "customers", "reports"), async (req, res) => {
+  const limit = Number(req.query.limit ?? 60);
+  const offset = Number(req.query.offset ?? 0);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
+    res.status(400).json({ error: "نطاق الفواتير غير صالح" });
+    return;
+  }
+  const q = String(req.query.q ?? "").trim().replace(/^#/, "");
+  const sales = req.query.salesOnly === "1";
+  const result = await sqliteClient.execute({
+    sql: `WITH page AS (
+      SELECT i.id, i.created_at, i.customer_id, c.name, i.total_lyd, i.paid_lyd,
+             i.discount_lyd, i.payment_method, i.status, i.type, i.created_by
+      FROM invoices i LEFT JOIN customers c ON c.id = i.customer_id
+      WHERE 1=1 ${sales ? "AND i.type != 'Proforma'" : ""}
+       ${q ? "AND (CAST(i.id AS TEXT) = ? OR instr(lower(c.name), lower(?)) > 0)" : ""}
+      ORDER BY i.created_at DESC, i.id DESC LIMIT ? OFFSET ?
+    )
+    SELECT p.*,
+      CASE WHEN p.type = 'Proforma' OR p.paid_lyd >= p.total_lyd THEN p.paid_lyd
+      ELSE MIN(p.total_lyd, p.paid_lyd + MAX(0,
+        COALESCE((SELECT SUM(amount_lyd) FROM customer_payments WHERE customer_id=p.customer_id),0)
+        - COALESCE((SELECT SUM(MAX(0, i.total_lyd-i.paid_lyd)) FROM invoices i
+           WHERE i.customer_id=p.customer_id AND i.type!='Proforma'
+           AND (i.created_at,i.id)<(p.created_at,p.id)),0))) END AS effective
+      FROM page p ORDER BY p.created_at DESC,p.id DESC`,
+    args: [...(q ? [q, q] : []), limit, offset],
+  });
+  res.json(result.rows.map((r) => ({
+    id: r.id, createdAt: safeIsoString(r.created_at), customerId: r.customer_id, customerName: r.name,
+    totalLyd: r.total_lyd, paidLyd: r.effective, discountLyd: r.discount_lyd, paymentMethod: r.payment_method,
+    type: r.type, createdBy: r.created_by,
+    status: r.type === "Proforma" ? r.status : Number(r.effective) >= Number(r.total_lyd) ? "PAID" : Number(r.effective) > 0 ? "PARTIAL" : "UNPAID",
+  })));
+});
+
 router.get("/invoices", requireAuth, async (req, res) => {
   try {
     const invoices = await db
@@ -87,7 +126,7 @@ router.get("/invoices", requireAuth, async (req, res) => {
       .from(invoicesTable)
       .leftJoin(customersTable, eq(invoicesTable.customerId, customersTable.id))
       .leftJoin(warehousesTable, eq(invoicesTable.warehouseId, warehousesTable.id))
-      .orderBy(asc(invoicesTable.createdAt));
+      .orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
 
     const payRes = await db
       .select({
@@ -363,7 +402,9 @@ async function checkSaleLines(
 
 /** Build the insert for one sale line with its USD price, rate and LYD price frozen at sale time. */
 function saleLineValues(line: CheckedLine, rate: number, invoiceId: number | SQL) {
-  const unitCostLyd = Number(line.product.costLyd ?? 0);
+  const factor = line.containedUnits && line.containedUnits > 0 ? line.containedUnits : 1;
+  const pieceCostLyd = Number(line.product.costLyd ?? 0);
+  const pieceCostUsd = Number(line.product.costUsd || (rate > 0 ? pieceCostLyd / rate : 0));
   return {
     invoiceId: invoiceId as number,
     productId: line.productId,
@@ -372,8 +413,10 @@ function saleLineValues(line: CheckedLine, rate: number, invoiceId: number | SQL
     unitPriceUsd: rate > 0 ? line.unitPriceLyd / rate : 0,
     exchangeRate: rate,
     listPriceLyd: line.listPriceLyd,
-    unitCostLyd,
-    unitCostUsd: Number(line.product.costUsd || (rate > 0 ? unitCostLyd / rate : 0)),
+    unitCostLyd: pieceCostLyd * factor,
+    unitCostUsd: pieceCostUsd * factor,
+    pieceCostLyd: factor > 1 ? pieceCostLyd : null,
+    pieceCostUsd: factor > 1 ? pieceCostUsd : null,
     returnedQuantity: 0,
     packagingId: line.packagingId || null,
     containedUnits: line.containedUnits && line.containedUnits > 0 ? line.containedUnits : 1,
@@ -398,7 +441,10 @@ const discountOf = (lines: CheckedLine[]) =>
   lines.reduce((s, l) => s + Math.max(0, l.listPriceLyd - l.unitPriceLyd) * l.quantity, 0);
 
 router.post("/invoices", requireAuth, requirePermission("sales"), async (req, res) => {
+  let op: Operation | null | undefined;
   try {
+    op = await beginWrite(req, res);
+    if (op === null) return;
     let rawItems = Array.isArray(req.body.items) ? req.body.items : (Array.isArray(req.body.products) ? req.body.products : (Array.isArray(req.body.cart) ? req.body.cart : []));
     if (rawItems.length === 0 && (req.body.productId || req.body.product_id || req.body.id)) {
       rawItems = [req.body];
@@ -609,12 +655,19 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       ? paymentLines[0].paymentMethod
       : paymentMethod || "Cash";
 
+    const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, finalCustomerId));
+    const saleResponse = {
+      createdAt: new Date().toISOString(), customerId: finalCustomerId,
+      customerName: customer?.name ?? "عميل محذوف", totalLyd, totalUsd, paidLyd: cappedPaid, paidUsd,
+      exchangeRate: usdRate, paymentMethod: finalPaymentMethod, status: invoiceStatus, type, discountLyd,
+      warehouseId: targetWarehouseId, warehouseName: targetWarehouseName,
+    };
     // One atomic batch (Rule 1): the invoice, its lines, stock movements, multi-tender payments and vault cash
     const [inserted] = await db.batch([
       db
         .insert(invoicesTable)
         .values({
-          createdAt: new Date().toISOString(),
+          createdAt: saleResponse.createdAt,
           customerId: finalCustomerId,
           totalLyd,
           totalUsd,
@@ -691,6 +744,7 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
             }),
           ]
         : []),
+      ...recordWrite(op, 201, sql`json_set(${JSON.stringify(saleResponse)}, '$.id', ${newInvoiceId})`),
     ] as any);
     const invoice = (inserted as (typeof invoicesTable.$inferSelect)[])[0];
 
@@ -698,10 +752,6 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       await reconcileCustomerInvoices(finalCustomerId);
     }
 
-    const [customer] = await db
-      .select()
-      .from(customersTable)
-      .where(eq(customersTable.id, finalCustomerId));
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "نظام",
@@ -738,24 +788,9 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
         },
       });
     }
-    res.status(201).json({
-      id: invoice.id,
-      createdAt: safeIsoString(invoice.createdAt),
-      customerId: invoice.customerId,
-      customerName: customer?.name ?? "عميل محذوف",
-      totalLyd: invoice.totalLyd,
-      totalUsd,
-      paidLyd: invoice.paidLyd,
-      paidUsd,
-      exchangeRate: invoice.exchangeRate,
-      paymentMethod: invoice.paymentMethod,
-      status: invoice.status,
-      type: invoice.type,
-      discountLyd,
-      warehouseId: targetWarehouseId,
-      warehouseName: targetWarehouseName,
-    });
+    res.status(201).json({ ...saleResponse, id: invoice.id });
   } catch (err) {
+    if (op && await replayWrite(op, res)) return;
     const ce = clientError(err);
     if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Create invoice error");
@@ -1014,7 +1049,7 @@ router.get("/invoices/:id", requireAuth, async (req, res) => {
         })
         .from(invoicesTable)
         .where(and(eq(invoicesTable.customerId, invoice.customerId), ne(invoicesTable.type, "Proforma")))
-        .orderBy(asc(invoicesTable.createdAt));
+        .orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
       const payRes = await db
         .select({ total: sql<number>`coalesce(sum(amount_lyd), 0)` })
         .from(customerPaymentsTable)
@@ -1115,9 +1150,8 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
       .select()
       .from(invoiceItemsTable)
       .where(eq(invoiceItemsTable.invoiceId, id));
-    const returnIds = (
-      await db.select({ id: invoiceReturnsTable.id }).from(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id))
-    ).map((r) => r.id);
+    const refunds = await db.select().from(invoiceReturnsTable).where(eq(invoiceReturnsTable.invoiceId, id));
+    const returnIds = refunds.map((r) => r.id);
     const splitPayments = await db
       .select()
       .from(invoicePaymentsTable)
@@ -1137,7 +1171,10 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
       } else if (isCashMethod(inv.paymentMethod)) {
         addVaultDelta(Number(inv.vaultId || 1), -(Number(inv.paidLyd || 0) + refunded));
       }
-      if (refunded > 0.005) addVaultDelta(Number(inv.vaultId || 1), refunded);
+      for (const refund of refunds) {
+        addVaultDelta(Number(refund.vaultId || inv.vaultId || 1), Number(refund.refundLyd));
+      }
+      if (!refunds.length && refunded > 0.005) addVaultDelta(Number(inv.vaultId || 1), refunded);
     }
     // Positive: cash leaves the vaults (CASH_OUT); negative: refunded cash comes back (CASH_IN)
     const totalCashRemaining = round2(-[...vaultDeltas.values()].reduce((s, d) => s + d, 0));
@@ -1177,6 +1214,7 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
       ...(Math.abs(totalCashRemaining) > 0.005
         ? [
             db.insert(transactionsTable).values({
+              sourceKind: "document",
               type: totalCashRemaining > 0 ? "CASH_OUT" : "CASH_IN",
               amount: Math.abs(totalCashRemaining),
               currency: "LYD",
@@ -1227,7 +1265,10 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
     return;
   }
 
+  let op: Operation | null | undefined;
   try {
+    op = await beginWrite(req, res);
+    if (op === null) return;
     const [invoice] = await db
       .select()
       .from(invoicesTable)
@@ -1297,6 +1338,13 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
     const newPaid = Math.min(invoice.paidLyd, newTotal);
     const cashRefundLyd = round2(Math.max(0, invoice.paidLyd - newPaid));
     const newReturnId = sql`(SELECT MAX(id) FROM invoice_returns)`;
+    // Attribute cash to the shift actually disbursing it. Never reopen a closed shift.
+    const [payingShift] = cashRefundLyd > 0
+      ? await db.select().from(posSessionsTable).where(eq(posSessionsTable.status, "opened"))
+          .orderBy(desc(sql`${posSessionsTable.cashierUserId} = ${req.user!.userId}`), desc(posSessionsTable.id)).limit(1)
+      : [];
+    const refundVault = payingShift?.vaultId ?? invoice.vaultId ?? 1;
+    const receipt = { success: true, refundedLyd: cashRefundLyd, returnedValueLyd: valueLyd };
 
     // The return is recorded on today's date in the returns ledger; the invoice
     // keeps its original date. Everything is written in one atomic batch.
@@ -1312,6 +1360,8 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
         valueUsd,
         costLyd,
         costUsd,
+        sessionId: payingShift?.id ?? null,
+        vaultId: cashRefundLyd > 0 ? refundVault : null,
         refundLyd: cashRefundLyd,
         refundUsd: cashRefundLyd / rate,
         createdByUserId: req.user?.userId ?? null,
@@ -1367,9 +1417,10 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
             db
               .update(vaultsTable)
               .set({ balance: sql`${vaultsTable.balance} - ${cashRefundLyd}` })
-              .where(eq(vaultsTable.id, invoice.vaultId || 1)),
+              .where(eq(vaultsTable.id, refundVault)),
           ]
         : []),
+      ...recordWrite(op, 200, JSON.stringify(receipt)),
     ] as any);
 
     await reconcileCustomerInvoices(invoice.customerId);
@@ -1383,8 +1434,9 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
       metadata: { valueLyd, cashRefundLyd, items: lines.map((l) => ({ itemId: l.item.id, qty: l.qty })) },
     });
 
-    res.json({ success: true, refundedLyd: cashRefundLyd, returnedValueLyd: valueLyd });
+    res.json(receipt);
   } catch (err) {
+    if (op && await replayWrite(op, res)) return;
     const ce = clientError(err);
     if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Return invoice items error");

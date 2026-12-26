@@ -5,7 +5,7 @@ const router: IRouter = Router();
 
 router.get("/healthz", (_req, res) => {
   const data = HealthCheckResponse.parse({ status: "ok" });
-  res.json(data);
+  res.set("X-Amjaad-Write-Receipts", "1").json(data);
 });
 
 export default router;

@@ -13,17 +13,11 @@ import bcrypt from "bcryptjs";
 import { sql } from "drizzle-orm";
 
 async function reset() {
-  // Safety guard: refuse to wipe the workspace root local_database.sqlite unless explicitly confirmed
-  const rootDefaultDb = path.resolve(process.cwd(), "local_database.sqlite");
+  // pnpm starts this process in scripts/, while the DB resolves the workspace root.
+  // Refuse every unconfirmed target (including custom data locations).
   const resolvedTarget = path.resolve(localDbPath);
-  if (
-    resolvedTarget.toLowerCase() === rootDefaultDb.toLowerCase() &&
-    process.env.CONFIRM_RESET !== "YES"
-  ) {
-    console.error(
-      `[SAFETY GUARD] Refusing to reset live database at ${resolvedTarget}.\n` +
-        `Set CONFIRM_RESET=YES to wipe local_database.sqlite intentionally, or set DATABASE_URL=file:<scratch.sqlite> for testing.`,
-    );
+  if (process.env.CONFIRM_RESET !== "YES") {
+    console.error(`[SAFETY GUARD] Refusing to reset ${resolvedTarget} without CONFIRM_RESET=YES`);
     process.exit(1);
   }
 
@@ -33,6 +27,7 @@ async function reset() {
 
   // SQLite tables in child-before-parent foreign-key order
   const tables = [
+    "write_receipts",
     "mobile_print_jobs",
     "mobile_devices",
     "daily_finance_summaries",

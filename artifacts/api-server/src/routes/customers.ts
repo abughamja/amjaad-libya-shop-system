@@ -1,3 +1,4 @@
+import { beginWrite, replayWrite, type Operation } from "../lib/writeReceipts.js";
 import { Router } from "express";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
@@ -45,7 +46,7 @@ export async function reconcileCustomerInvoices(customerId: number) {
     })
     .from(invoicesTable)
     .where(and(eq(invoicesTable.customerId, customerId), ne(invoicesTable.type, 'Proforma')))
-    .orderBy(asc(invoicesTable.createdAt));
+    .orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
 
   const [payResult] = await db
     .select({
@@ -159,31 +160,22 @@ const router = Router();
 
 router.get("/customers", requireAuth, async (req, res) => {
   try {
-    const customers = await db.select().from(customersTable);
-    const result = await Promise.all(
-      customers.map(async (c) => {
-        const [invResult] = await db
-          .select({
-            total: sql<number>`coalesce(sum(total_lyd), 0)`,
-            paid: sql<number>`coalesce(sum(paid_lyd), 0)`,
-          })
-          .from(invoicesTable)
-          .where(and(eq(invoicesTable.customerId, c.id), ne(invoicesTable.type, 'Proforma')));
-        const [payResult] = await db
-          .select({
-            paid: sql<number>`coalesce(sum(amount_lyd), 0)`,
-          })
-          .from(customerPaymentsTable)
-          .where(eq(customerPaymentsTable.customerId, c.id));
-        const totalDebt = Math.max(
-          0,
-          Number(invResult.total ?? 0) -
-            Number(invResult.paid ?? 0) -
-            Number(payResult.paid ?? 0),
-        );
-        return { ...c, isGeneral: c.isGeneral === 1, totalDebt };
-      }),
-    );
+    const invoices = db.select({
+      customerId: invoicesTable.customerId,
+      outstanding: sql<number>`sum(total_lyd - paid_lyd)`.as("outstanding"),
+    }).from(invoicesTable).where(ne(invoicesTable.type, "Proforma"))
+      .groupBy(invoicesTable.customerId).as("bills");
+    const payments = db.select({
+      customerId: customerPaymentsTable.customerId,
+      collected: sql<number>`sum(amount_lyd)`.as("collected"),
+    }).from(customerPaymentsTable).groupBy(customerPaymentsTable.customerId).as("collections");
+    const rows = await db.select({
+      customer: customersTable,
+      totalDebt: sql<number>`MAX(0, coalesce(${invoices.outstanding}, 0) - coalesce(${payments.collected}, 0))`,
+    }).from(customersTable)
+      .leftJoin(invoices, eq(invoices.customerId, customersTable.id))
+      .leftJoin(payments, eq(payments.customerId, customersTable.id));
+    const result = rows.map(({customer, totalDebt}) => ({ ...customer, isGeneral: customer.isGeneral === 1, totalDebt }));
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "List customers error");
@@ -284,7 +276,7 @@ router.get("/customers/:id/invoices", requireAuth, async (req, res) => {
       })
       .from(invoicesTable)
       .where(eq(invoicesTable.customerId, id))
-      .orderBy(asc(invoicesTable.createdAt));
+      .orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
 
     const [payRes] = await db
       .select({ total: sql<number>`coalesce(sum(amount_lyd), 0)` })
@@ -526,7 +518,11 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
     res.status(400).json({ error: "Invalid input" });
     return;
   }
+  let op: Operation | null | undefined;
   try {
+    op = await beginWrite(req, res);
+    if (op === null) return;
+
     const [customer] = await db
       .select()
       .from(customersTable)
@@ -595,8 +591,8 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
         args: [parsed.data.amountLyd, chosenVaultId],
       });
       batchStmts.push({
-        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
+              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document')`,
         args: [
           parsed.data.amountLyd,
           parsed.data.amountLyd,
@@ -624,12 +620,24 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
       remainingPayment -= toApply;
     }
 
-    await sqliteClient.batch(batchStmts, "write");
+    // Capture the payment id and resulting balance before any other writer can
+    // advance MAX(id). The replay record commits or rolls back with this payment.
+    if (op) batchStmts.push({
+      sql: `INSERT INTO write_receipts (operation_key, request_hash, status, response_json)
+           SELECT ?, ?, 201, json_object('id',p.id,'amountLyd',p.amount_lyd,'paymentMethod',p.payment_method,
+             'customerName',?, 'balanceAfterLyd', MAX(0, balance), 'creditAfterLyd', MAX(0,-balance))
+           FROM customer_payments p CROSS JOIN (
+             SELECT ROUND(COALESCE((SELECT SUM(total_lyd - paid_lyd) FROM invoices
+               WHERE customer_id = ? AND type != 'Proforma'),0)
+               - COALESCE((SELECT SUM(amount_lyd) FROM customer_payments WHERE customer_id = ?),0),2) AS balance
+           ) WHERE p.id=(SELECT MAX(id) FROM customer_payments)`,
+      args: [op.operationKey, op.requestHash, customer.name, id, id],
+    });
+    batchStmts.push({sql: "SELECT * FROM customer_payments ORDER BY id DESC LIMIT 1", args: []});
+    const results = await sqliteClient.batch(batchStmts, "write");
+    const paymentRes = results[results.length - 1].rows[0] as any;
     await reconcileCustomerInvoices(id);
 
-    const [paymentRes] = (
-      await sqliteClient.execute("SELECT * FROM customer_payments WHERE id = (SELECT MAX(id) FROM customer_payments)")
-    ).rows as any[];
     const payment = {
       ...paymentRes,
       createdAt: safeIsoString(paymentRes.created_at),
@@ -654,13 +662,19 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
       },
     });
 
+    if (op) {
+      // The phone receives exactly the immutable snapshot, including on replay.
+      await replayWrite(op, res);
+      return;
+    }
     res.status(201).json({
-      ...payment,
+      ...payment, paymentMethod: parsed.data.paymentMethod,
       customerName: customer?.name ?? "",
       customerPhone: customer?.phone ?? null,
       ...receipt,
     });
   } catch (err) {
+    if (op && await replayWrite(op, res)) return;
     const ce = clientError(err);
     if (ce) { res.status(ce.status).json(ce.body); return; }
     req.log.error({ err }, "Add customer payment error");
@@ -702,8 +716,8 @@ router.delete("/customers/:id/payments/:paymentId", requireAuth, requirePermissi
         args: [amtLyd, vaultId],
       });
       batchStmts.push({
-        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
+              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document')`,
         args: [amtLyd, amtLyd, amtUsd, rate, `إلغاء دفعة عميل مستلمة رقم #${paymentId}`],
       });
     }

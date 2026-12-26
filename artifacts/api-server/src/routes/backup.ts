@@ -1,7 +1,7 @@
 import { Router } from "express";
 import fs from "fs";
 import path from "path";
-import { sqliteClient, migrateDatabase, localDbPath } from "@workspace/db";
+import { sqliteClient, packageCostStatements, localDbPath } from "@workspace/db";
 import { runBackup, getBackupStatus } from "../lib/backups.js";
 import { requireAuth, requireAdmin, requireCostAccess, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
@@ -64,33 +64,49 @@ const ALLOWED_TABLES = new Set([
   "daily_finance_summaries",
   "mobile_devices",
   "mobile_print_jobs",
+  "write_receipts",
 ]);
 
-async function insertRows(tableName: string, rows?: any[]) {
-  if (!ALLOWED_TABLES.has(tableName)) {
-    throw new Error(`Unauthorized or unknown table for backup restore: ${tableName}`);
-  }
-  if (!rows || !Array.isArray(rows) || rows.length === 0) return;
+type Statement = { sql: string; args: (string | number | null)[] };
 
-  const info = await query(`PRAGMA table_info("${tableName}")`);
-  const validCols = new Set(info.rows.map((r: any) => String(r.name)));
+function invalidBackup(): never {
+  throw new Error("INVALID_BACKUP");
+}
 
-  for (const row of rows) {
-    if (!row || typeof row !== "object") continue;
-    const keys = Object.keys(row).filter((k) => validCols.has(k));
-    if (keys.length === 0) continue;
-    const placeholders = keys.map(() => "?").join(", ");
-    const colNames = keys.map((k) => `"${k.replace(/"/g, '""')}"`).join(", ");
-    try {
-      await query(
-        `INSERT INTO "${tableName}" (${colNames}) VALUES (${placeholders})`,
-        keys.map((k) => row[k] ?? null)
-      );
-    } catch (err) {
-      console.error(`Error inserting into ${tableName}:`, err, row);
-      throw err;
+// Accept complete 1.0 exports as well as newer backups with a row count manifest.
+async function restorePlan(file: any) {
+  const data = file?.data;
+  if (!data || !["1.0", "1.1"].includes(file.version)) invalidBackup();
+  const statements: Statement[] = [];
+  for (const table of ALLOWED_TABLES) {
+    const key = table.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+    const rows = table === "company_settings" ? [data[key]]
+      : (table === "write_receipts" && file.version === "1.0" ? [] : data[key]);
+    if (!Array.isArray(rows) || (file.version === "1.1" && file.counts?.[key] !== rows.length)) invalidBackup();
+    const { rows: info } = await query(`PRAGMA table_info("${table}")`);
+    const cols = new Set(info.map((c) => String(c.name)));
+    for (const row of rows) {
+      if (!row || typeof row !== "object" || Array.isArray(row)) invalidBackup();
+      if (cols.has("id") && (!Number.isSafeInteger(row.id) || row.id < 1)) invalidBackup();
+      if (table === "write_receipts" && (typeof row.response_json !== "string" || ![200,201].includes(row.status))) invalidBackup();
+      const keys = Object.keys(row);
+      if (keys.length === 0 || keys.some(k => !cols.has(k))) invalidBackup();
+      statements.push({
+        sql: `INSERT INTO "${table}" (${keys.map(k => '"' + k + '"').join(",")}) VALUES (${keys.map(() => "?").join(",")})`,
+        args: keys.map(k => row[k]),
+      });
     }
   }
+  if (!data.customers.some((c: any) => c.is_general === 1) || !data.warehouses.some((w: any) => w.id === 1)
+      || !data.vaults.some((v: any) => v.id === 1) || data.companySettings.id !== 1) invalidBackup();
+  for (const [heads, lines, fk] of [
+    ["invoices","invoiceItems","invoice_id"], ["purchases","purchaseItems","purchase_id"],
+  ]) {
+    const ids = new Set(data[heads].map((h: any) => h.id));
+    const linked = new Set(data[lines].map((l: any) => l[fk]));
+    if ([...ids].some(id => !linked.has(id)) || [...linked].some(id => !ids.has(id))) invalidBackup();
+  }
+  return statements;
 }
 
 // The export holds every cost and profit figure, so it needs cost access as well
@@ -149,6 +165,7 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       dailyFinanceSummaries,
       mobileDevices,
       mobilePrintJobs,
+      writeReceipts,
     ] = await Promise.all([
       query("SELECT * FROM customers ORDER BY id"),
       query("SELECT * FROM products ORDER BY id"),
@@ -202,6 +219,7 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       query("SELECT * FROM daily_finance_summaries ORDER BY id"),
       query("SELECT * FROM mobile_devices ORDER BY id"),
       query("SELECT * FROM mobile_print_jobs ORDER BY id"),
+      query("SELECT * FROM write_receipts"),
     ]);
 
     // Staff with the backups permission get everything except the accounts (password hashes) and
@@ -212,7 +230,7 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
     if (companySettings && !isAdmin) delete companySettings.mobile_tunnel_token;
 
     const backup = {
-      version: "1.0",
+      version: "1.1",
       exportedAt: new Date().toISOString(),
       data: {
         customers: customers.rows,
@@ -267,13 +285,15 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
         dailyFinanceSummaries: dailyFinanceSummaries.rows,
         mobileDevices: mobileDevices.rows,
         mobilePrintJobs: mobilePrintJobs.rows,
+        writeReceipts: writeReceipts.rows,
       },
     };
 
+    const counts = Object.fromEntries(Object.entries(backup.data).map(([key, rows]) => [key, Array.isArray(rows) ? rows.length : Number(!!rows)]));
     const filename = `backup-${new Date().toISOString().slice(0, 10)}.json`;
     res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.json(backup);
+    res.json({ ...backup, counts });
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "فشل إنشاء النسخة الاحتياطية" });
@@ -336,155 +356,40 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
     "company_settings",
   ];
 
+  let inserts: Statement[];
   try {
-    const rawData = req.body?.data || req.body;
-    // Every table is emptied before the file's rows go in, so a file that isn't a backup at all
-    // (missing the core lists) would wipe the shop and still report success. Refuse it up front.
-    if (
-      !rawData ||
-      typeof rawData !== "object" ||
-      Array.isArray(rawData) ||
-      !["products", "customers", "invoices"].every((key) => Array.isArray(rawData[key]))
-    ) {
-      res.status(400).json({ error: "الملف ليس نسخة احتياطية صالحة من النظام", code: "INVALID_BACKUP" });
-      return;
-    }
-
-    // 1. Create emergency pre-restore snapshot before modifying database
-    try {
-      const backupDir = path.join(path.dirname(localDbPath), "backups");
-      fs.mkdirSync(backupDir, { recursive: true });
-      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-      preRestoreSnapshotPath = path.join(backupDir, `pre-restore-${stamp}.sqlite`);
-      await sqliteClient.execute({ sql: "VACUUM INTO ?", args: [preRestoreSnapshotPath] });
-      req.log.info({ preRestoreSnapshotPath }, "Emergency pre-restore snapshot taken successfully");
-    } catch (snapErr) {
-      req.log.warn({ snapErr }, "Could not take pre-restore snapshot; proceeding with import");
-    }
-
-    try {
-      await query("PRAGMA foreign_keys = OFF");
-
-      if (Array.isArray(rawData.users) && rawData.users.length > 0) {
-        tablesToDelete.push("users");
-      }
-
-      for (const tbl of tablesToDelete) {
-        try {
-          await query(`DELETE FROM "${tbl}"`);
-        } catch (e) {
-          console.error(`Error deleting from ${tbl}:`, e);
-        }
-      }
-
-      if (Array.isArray(rawData.users) && rawData.users.length > 0) {
-        await insertRows("users", rawData.users);
-      }
-      if (rawData.companySettings) {
-        const cs = Array.isArray(rawData.companySettings)
-          ? rawData.companySettings
-          : [rawData.companySettings];
-        await insertRows("company_settings", cs);
-      }
-      await insertRows("vaults", rawData.vaults);
-      await insertRows("warehouses", rawData.warehouses);
-      await insertRows("customers", rawData.customers);
-      await insertRows("categories", rawData.categories);
-      await insertRows("products", rawData.products);
-      await insertRows("warehouse_stock", rawData.warehouseStock);
-      await insertRows("suppliers", rawData.suppliers);
-      await insertRows("employees", rawData.employees);
-      await insertRows("requisitions", rawData.requisitions);
-      await insertRows("invoices", rawData.invoices);
-      await insertRows("invoice_items", rawData.invoiceItems);
-      await insertRows("purchases", rawData.purchases);
-      await insertRows("purchase_items", rawData.purchaseItems);
-      await insertRows("requisition_items", rawData.requisitionItems);
-      await insertRows("stock_transfers", rawData.stockTransfers);
-      await insertRows("stock_transfer_items", rawData.stockTransferItems);
-      await insertRows("expenses", rawData.expenses);
-      await insertRows("transactions", rawData.transactions);
-      await insertRows("register_closures", rawData.registerClosures);
-      await insertRows("salary_payments", rawData.salaryPayments);
-      await insertRows("salary_advances", rawData.salaryAdvances);
-      await insertRows("customer_payments", rawData.customerPayments);
-      await insertRows("supplier_payments", rawData.supplierPayments);
-      await insertRows("audit_logs", rawData.auditLogs);
-      await insertRows("invoice_returns", rawData.invoiceReturns);
-      await insertRows("invoice_return_items", rawData.invoiceReturnItems);
-      await insertRows("product_price_tiers", rawData.productPriceTiers);
-      await insertRows("parked_sales", rawData.parkedSales);
-      await insertRows("exchange_rate_history", rawData.exchangeRateHistory);
-      await insertRows("stock_movements", rawData.stockMovements);
-      await insertRows("purchase_returns", rawData.purchaseReturns);
-      await insertRows("purchase_return_items", rawData.purchaseReturnItems);
-      await insertRows("stocktaking_sessions", rawData.stocktakingSessions);
-      await insertRows("stocktaking_items", rawData.stocktakingItems);
-      await insertRows("vault_transfers", rawData.vaultTransfers);
-      await insertRows("budgets", rawData.budgets);
-      await insertRows("pos_sessions", rawData.posSessions);
-      await insertRows("pos_cash_moves", rawData.posCashMoves);
-      await insertRows("invoice_payments", rawData.invoicePayments);
-      await insertRows("product_packagings", rawData.productPackagings);
-      await insertRows("stock_scraps", rawData.stockScraps);
-      await insertRows("purchase_landed_costs", rawData.purchaseLandedCosts);
-      await insertRows("purchase_landed_cost_lines", rawData.purchaseLandedCostLines);
-      await insertRows("salary_rules", rawData.salaryRules);
-      await insertRows("payslip_lines", rawData.payslipLines);
-      await insertRows("invoice_payment_allocations", rawData.invoicePaymentAllocations);
-      await insertRows("purchase_payment_allocations", rawData.purchasePaymentAllocations);
-      await insertRows("daily_finance_summaries", rawData.dailyFinanceSummaries);
-      await insertRows("mobile_devices", rawData.mobileDevices);
-      await insertRows("mobile_print_jobs", rawData.mobilePrintJobs);
-    } finally {
-      await query("PRAGMA foreign_keys = ON");
-    }
-    // Older backups predate newer columns/ledgers: bring the restored data up to date
-    await migrateDatabase();
-
-    void logAudit({
-      userId: req.user?.userId,
-      username: req.user?.username ?? "نظام",
-      action: "backup_imported",
-      entityType: "system",
-      description: "تم استيراد نسخة احتياطية واستعادة النظام بنجاح",
-    });
-
-    res.json({ success: true, message: "تم استيراد النسخة الاحتياطية بنجاح", preRestoreSnapshot: preRestoreSnapshotPath });
-  } catch (err: any) {
-    req.log.error(err, "Backup restore failed");
-
-    // Auto-revert from emergency pre-restore snapshot if available
-    let autoReverted = false;
-    if (preRestoreSnapshotPath && fs.existsSync(preRestoreSnapshotPath)) {
-      try {
-        await query("PRAGMA foreign_keys = OFF");
-        await query(`ATTACH DATABASE '${preRestoreSnapshotPath.replace(/'/g, "''")}' AS pre_restore_db`);
-        for (const tbl of tablesToDelete) {
-          try {
-            await query(`DELETE FROM main."${tbl}"`);
-            await query(`INSERT INTO main."${tbl}" SELECT * FROM pre_restore_db."${tbl}"`);
-          } catch (revertTblErr) {
-            console.error(`Error rolling back table ${tbl}:`, revertTblErr);
-          }
-        }
-        await query("DETACH DATABASE pre_restore_db");
-        await query("PRAGMA foreign_keys = ON");
-        autoReverted = true;
-        req.log.warn({ preRestoreSnapshotPath }, "Auto-reverted database from emergency pre-restore snapshot after import failure");
-      } catch (rollbackErr) {
-        req.log.error(rollbackErr, "Failed automatic rollback from pre-restore snapshot");
-      }
-    }
-
-    res.status(500).json({
-      error: autoReverted
-        ? "فشل استيراد النسخة الاحتياطية — تم التراجع التلقائي واستعادة قاعدة البيانات إلى حالتها السابقة بنجاح"
-        : "فشل استيراد النسخة الاحتياطية",
-      autoReverted,
-      preRestoreSnapshot: preRestoreSnapshotPath,
-      details: err?.message || String(err),
-    });
+    inserts = await restorePlan(req.body);
+    if (req.body.data.users.length) tablesToDelete.push("users");
+    tablesToDelete.push("write_receipts");
+  } catch {
+    res.status(400).json({ code: "INVALID_BACKUP", error: "النسخة ناقصة أو غير صالحة. لم يتم تغيير البيانات." });
+    return;
+  }
+  try {
+    const backupDir = path.join(path.dirname(localDbPath), "backups");
+    fs.mkdirSync(backupDir, { recursive: true });
+    preRestoreSnapshotPath = path.join(backupDir, `pre-restore-${Date.now()}.sqlite`);
+    await query("VACUUM INTO ?", [preRestoreSnapshotPath]);
+    if (!fs.statSync(preRestoreSnapshotPath).size) throw new Error("Empty recovery copy");
+  } catch (err) {
+    req.log.error({ err }, "Restore cancelled before any changes");
+    res.status(503).json({ code: "SNAPSHOT_FAILED", error: "تعذر حفظ نسخة الأمان. لم تتغير البيانات." });
+    return;
+  }
+  try {
+    // Foreign keys are checked at commit. Any failed statement rolls back ALL changes.
+    await sqliteClient.batch([
+      "PRAGMA defer_foreign_keys = ON",
+      ...tablesToDelete.map(table => `DELETE FROM "${table}"`),
+      ...inserts,
+      ...packageCostStatements(),
+    ], "write");
+    void logAudit({userId: req.user?.userId, username: req.user?.username ?? "نظام",
+      action: "backup_imported", entityType: "system", description: "تم استيراد نسخة احتياطية بنجاح"});
+    res.json({ success: true, preRestoreSnapshot: preRestoreSnapshotPath });
+  } catch (err) {
+    req.log.error({ err }, "Atomic import failed");
+    res.status(400).json({ code: "RESTORE_FAILED", error: "فشل استيراد النسخة. تم إلغاء التغييرات.", preRestoreSnapshot: preRestoreSnapshotPath });
   }
 });
 

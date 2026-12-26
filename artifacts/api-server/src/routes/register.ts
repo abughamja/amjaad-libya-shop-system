@@ -1,3 +1,4 @@
+import { independentCash, tenders } from "../lib/tenders.js";
 import { Router } from "express";
 import { db, sqliteClient } from "@workspace/db";
 import { logAudit } from "../audit.js";
@@ -70,13 +71,12 @@ router.get("/register/preview", requireAuth, requirePermission("register"), asyn
     const invRows = await queryDate(
       `
       SELECT payment_method,
-             COALESCE(SUM(total_lyd + returned_lyd), 0) AS total_sales,
-             COALESCE(SUM(case when total_usd > 0 then total_usd + returned_usd when exchange_rate > 0 then (total_lyd + returned_lyd) / exchange_rate else (case when total_lyd > 0 then (total_lyd + returned_lyd) / ${usdRate > 0 ? usdRate : 7.0} else 0 end) end), 0) AS total_sales_usd,
-             COALESCE(SUM(paid_lyd + refunded_lyd), 0) AS paid_lyd,
-             COALESCE(SUM(case when paid_usd > 0 then paid_usd + refunded_usd when exchange_rate > 0 then (paid_lyd + refunded_lyd) / exchange_rate else (case when paid_lyd > 0 then (paid_lyd + refunded_lyd) / ${usdRate > 0 ? usdRate : 7.0} else 0 end) end), 0) AS paid_usd,
-             COUNT(*) AS count
-      FROM invoices
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date AND type != 'Proforma'
+             SUM(paid_lyd + first_line * unpaid) AS total_sales,
+             SUM(paid_usd + first_line * unpaid / COALESCE(NULLIF(exchange_rate,0),7.0)) AS total_sales_usd,
+             SUM(paid_lyd) AS paid_lyd, SUM(paid_usd) AS paid_usd,
+             SUM(first_line) AS count
+      FROM ${tenders}
+      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
       GROUP BY payment_method
     `,
       dateStr,
@@ -96,7 +96,7 @@ router.get("/register/preview", requireAuth, requirePermission("register"), asyn
       `
       SELECT COALESCE(SUM(amount_lyd), 0) AS total_expenses
       FROM expenses
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
     `,
       dateStr,
     );
@@ -105,7 +105,7 @@ router.get("/register/preview", requireAuth, requirePermission("register"), asyn
       `
       SELECT description, amount_lyd, category
       FROM expenses
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
       ORDER BY id ASC
     `,
       dateStr,
@@ -115,7 +115,7 @@ router.get("/register/preview", requireAuth, requirePermission("register"), asyn
       `
       SELECT id, type, COALESCE(NULLIF(amount, 0), amount_lyd, 0) AS amount, currency, COALESCE(exchange_rate, 7.0) AS exchange_rate, description, created_at
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
       ORDER BY id ASC
     `,
       dateStr,
@@ -295,9 +295,9 @@ router.post(
 
       const totalsRes = await queryDate(
         `
-      SELECT payment_method, COALESCE(SUM(total_lyd + returned_lyd), 0) AS total_sales, COALESCE(SUM(paid_lyd + refunded_lyd), 0) AS paid_lyd
-      FROM invoices
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date AND type != 'Proforma'
+      SELECT payment_method, SUM(paid_lyd + first_line * unpaid) AS total_sales, SUM(paid_lyd) AS paid_lyd
+      FROM ${tenders}
+      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
       GROUP BY payment_method
     `,
         date,
@@ -317,16 +317,16 @@ router.post(
         `
       SELECT COALESCE(SUM(amount_lyd), 0) AS total_expenses
       FROM expenses
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
     `,
         date,
       );
 
       const txRes = await queryDate(
         `
-      SELECT type, COALESCE(NULLIF(amount, 0), amount_lyd, 0) AS amount
+      SELECT type, CASE WHEN currency = 'USD' THEN amount * exchange_rate ELSE COALESCE(NULLIF(amount, 0), amount_lyd, 0) END AS amount
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date AND (currency = 'LYD' OR currency IS NULL)
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
     `,
         date,
       );
@@ -537,11 +537,8 @@ export async function getSessionLiveMetrics(sessionId: number) {
   // 1. Sales by tender from invoice_payments
   const payRes = await sqliteClient.execute({
     sql: `
-      SELECT ip.payment_method, COALESCE(SUM(ip.amount_lyd), 0) AS total_amount
-      FROM invoice_payments ip
-      JOIN invoices i ON i.id = ip.invoice_id
-      WHERE i.session_id = ? AND i.type != 'Proforma'
-      GROUP BY ip.payment_method
+      SELECT payment_method, SUM(paid_lyd) AS total_amount FROM ${tenders}
+      WHERE session_id = ? GROUP BY payment_method
     `,
     args: [sessionId],
   });
@@ -560,34 +557,14 @@ export async function getSessionLiveMetrics(sessionId: number) {
       else if (pm === "BANK_TRANSFER") transferSalesLyd += amt;
       else if (pm === "CERTIFIED_CHECK") checkSalesLyd += amt;
     }
-  } else {
-    // Fallback: invoices table directly
-    const invRes = await sqliteClient.execute({
-      sql: `
-        SELECT payment_method, COALESCE(SUM(paid_lyd), 0) AS total_paid
-        FROM invoices
-        WHERE session_id = ? AND type != 'Proforma'
-        GROUP BY payment_method
-      `,
-      args: [sessionId],
-    });
-    for (const r of invRes.rows as any[]) {
-      const pm = normalizePaymentMethod(r.payment_method);
-      const amt = Number(r.total_paid || 0);
-      if (pm === "CASH") cashSalesLyd += amt;
-      else if (pm === "BANK_CARD") cardSalesLyd += amt;
-      else if (pm === "BANK_TRANSFER") transferSalesLyd += amt;
-      else if (pm === "CERTIFIED_CHECK") checkSalesLyd += amt;
-    }
   }
 
-  // 2. Cash refunds on invoices in this session
+  // The shift actually paying a refund may differ from the original sale.
   const refRes = await sqliteClient.execute({
     sql: `
       SELECT COALESCE(SUM(ir.refund_lyd), 0) AS total_refund
       FROM invoice_returns ir
-      JOIN invoices i ON i.id = ir.invoice_id
-      WHERE i.session_id = ?
+      WHERE ir.session_id = ?
     `,
     args: [sessionId],
   });

@@ -8,6 +8,7 @@ import com.amjaad.pos.data.InvoiceSummary
 import com.amjaad.pos.data.ReturnLineRequest
 import com.amjaad.pos.network.AmjaadServices
 import com.amjaad.pos.network.callServer
+import com.amjaad.pos.ui.InvoicePager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,12 +37,12 @@ data class ReturnsUiState(
 ) {
     val shownInvoices: List<InvoiceSummary>
         get() {
-            val q = search.trim().removePrefix("#")
+            val q = search.trim().removePrefix("#").map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
             val sales = invoices.filter { it.type != "Proforma" }
             val hits = if (q.isEmpty()) sales else sales.filter {
                 it.id.toString().contains(q) || (it.customerName ?: "").contains(q, ignoreCase = true)
             }
-            return hits.take(40)
+            return hits
         }
 
     /** Value at the prices frozen on the invoice; the server makes the final calculation. */
@@ -66,15 +67,8 @@ class ReturnsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearError() = _state.update { it.copy(error = null) }
 
-    fun load() {
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-            val list = callServer(::showError) { api.fetchInvoices() }
-            _state.update { it.copy(isLoading = false, invoices = list ?: it.invoices) }
-        }
-    }
-
-    fun setSearch(q: String) = _state.update { it.copy(search = q) }
+    val history = InvoicePager(api, viewModelScope, salesOnly = true)
+    fun load() = history.refresh()
 
     fun openInvoice(id: Int) {
         viewModelScope.launch {
@@ -140,7 +134,8 @@ class ReturnsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startOver() {
-        _state.update { ReturnsUiState(invoices = it.invoices) }
+        history.clear()
+        _state.value = ReturnsUiState()
         load()
     }
 }

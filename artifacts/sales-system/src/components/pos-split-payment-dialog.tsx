@@ -39,12 +39,14 @@ export function POSSplitPaymentDialog({
   onOpenChange,
   totalLyd,
   currentPaidLyd,
+  initialLines,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   totalLyd: number;
   currentPaidLyd: number;
+  initialLines?: PaymentLine[] | null;
   onConfirm: (lines: PaymentLine[]) => void;
 }) {
   const [lines, setLines] = useState<PaymentLine[]>([
@@ -53,11 +55,11 @@ export function POSSplitPaymentDialog({
 
   useEffect(() => {
     if (open) {
-      if (lines.length === 0 || (lines.length === 1 && lines[0].amountLyd === 0)) {
-        setLines([{ paymentMethod: "CASH", amountLyd: totalLyd }]);
-      }
+      setLines(initialLines?.length ? initialLines : [
+        { paymentMethod: "CASH", amountLyd: currentPaidLyd > 0 ? currentPaidLyd : totalLyd },
+      ]);
     }
-  }, [open, totalLyd]);
+  }, [open, totalLyd, currentPaidLyd, initialLines]);
 
   const totalPaid = useMemo(() => {
     return Math.round(lines.reduce((s, l) => s + (l.amountLyd || 0), 0) * 100) / 100;

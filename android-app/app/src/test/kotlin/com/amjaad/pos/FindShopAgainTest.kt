@@ -1,6 +1,5 @@
 package com.amjaad.pos
 
-import android.content.SharedPreferences
 import com.amjaad.pos.data.PreferencesStore
 import com.amjaad.pos.network.AmjaadApi
 import com.amjaad.pos.network.ConnectionMode
@@ -9,7 +8,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.lang.reflect.Proxy
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Base64
@@ -64,25 +62,6 @@ class FindShopAgainTest {
         val sealed = cipher.doFinal("""{"url":"$address","at":1}""".toByteArray())
         val b64 = Base64.getUrlEncoder().withoutPadding()
         return """{"app":"amjaad-link","v":1,"data":"v1.${b64.encodeToString(iv)}.${b64.encodeToString(sealed)}"}"""
-    }
-
-    private fun memoryPrefs(): SharedPreferences {
-        val values = mutableMapOf<String, Any?>()
-        lateinit var editor: SharedPreferences.Editor
-        editor = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences.Editor::class.java)) { _, method, args ->
-            when {
-                method.name.startsWith("put") -> { values[args[0] as String] = args[1]; editor }
-                method.name == "remove" -> { values.remove(args[0] as String); editor }
-                else -> null
-            }
-        } as SharedPreferences.Editor
-        return Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SharedPreferences::class.java)) { _, method, args ->
-            when (method.name) {
-                "edit" -> editor
-                "contains" -> values.containsKey(args[0] as String)
-                else -> values[args[0] as String] ?: args[1]
-            }
-        } as SharedPreferences
     }
 
     private fun pairedPhone(link: Server, hosting: Server) = PreferencesStore(memoryPrefs()).apply {

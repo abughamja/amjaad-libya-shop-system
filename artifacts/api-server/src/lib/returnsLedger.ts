@@ -65,7 +65,8 @@ export async function returnsByDay(
     d.costUsd += Number(r.cost_usd) || 0;
     d.refundLyd += Number(r.refund_lyd) || 0;
     d.refundUsd += Number(r.refund_usd) || 0;
-    const m = normalizeMethod(String(r.payment_method ?? "CASH"));
+    // The refund leaves the cash drawer regardless of the original tender.
+    const m = normalizeMethod("CASH");
     const rm = d.refundByMethod[m] ?? { lyd: 0, usd: 0 };
     rm.lyd += Number(r.refund_lyd) || 0;
     rm.usd += Number(r.refund_usd) || 0;

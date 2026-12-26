@@ -17,6 +17,7 @@ export const expensesTable = sqliteTable("expenses", {
 });
 
 export const transactionsTable = sqliteTable("transactions", {
+  sourceKind: text("source_kind"),
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   createdAt: text("created_at")
     .default(sql`CURRENT_TIMESTAMP`)

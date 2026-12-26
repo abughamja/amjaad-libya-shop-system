@@ -50,6 +50,9 @@ export const invoiceItemsTable = sqliteTable("invoice_items", {
   // Multi-level packaging support
   packagingId: integer("packaging_id"),
   containedUnits: real("contained_units").default(1),
+  // Package rows keep their original frozen per-piece values alongside per-package costs.
+  pieceCostLyd: real("piece_cost_lyd"),
+  pieceCostUsd: real("piece_cost_usd"),
 });
 
 export const invoiceReturnsTable = sqliteTable("invoice_returns", {
@@ -70,6 +73,15 @@ export const invoiceReturnsTable = sqliteTable("invoice_returns", {
   createdByUserId: integer("created_by_user_id"),
   createdBy: text("created_by").notNull().default(""),
   vaultId: integer("vault_id"),
+  sessionId: integer("session_id"),
+});
+
+// Independent of the source documents so cancelling a sale cannot re-enable an old retry.
+export const writeReceiptsTable = sqliteTable("write_receipts", {
+  operationKey: text("operation_key").primaryKey(),
+  requestHash: text("request_hash").notNull(),
+  responseJson: text("response_json").notNull(),
+  status: integer("status").notNull(),
 });
 
 export const invoicePaymentAllocationsTable = sqliteTable("invoice_payment_allocations", {

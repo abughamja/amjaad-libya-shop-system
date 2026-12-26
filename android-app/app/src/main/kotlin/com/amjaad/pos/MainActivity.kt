@@ -226,6 +226,7 @@ private fun AmjaadRootApp(
                     )
                     AppScreen.Reports -> ReportsScreen(vm = reportsVm)
                     AppScreen.Invoices -> InvoicesInventoryScreen(
+                        history = vm.history,
                         state = state,
                         onOpenInvoice = vm::openInvoiceModal,
                         onSearchCatalog = vm::searchCatalog,

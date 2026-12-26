@@ -42,6 +42,7 @@ class AmjaadApi(private val store: PreferencesStore) {
     }
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
+    private val receiptServers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val probeClient = OkHttpClient.Builder()
         .connectTimeout(1200, TimeUnit.MILLISECONDS)
         .readTimeout(1200, TimeUnit.MILLISECONDS)
@@ -52,6 +53,13 @@ class AmjaadApi(private val store: PreferencesStore) {
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    // Retry writes only in our explicit loop, using the same operation id.
+    private val writeClient = apiClient.newBuilder()
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     // The hosting and a fresh link over mobile data need longer than a probe on the shop's Wi-Fi
@@ -82,7 +90,11 @@ class AmjaadApi(private val store: PreferencesStore) {
         if (clean.isBlank()) return@withContext false
         runCatching {
             val req = Request.Builder().url("$clean/api/healthz").get().build()
-            client.newCall(req).execute().use { resp -> resp.isSuccessful }
+            client.newCall(req).execute().use { resp ->
+                if (resp.header("X-Amjaad-Write-Receipts") == "1") receiptServers.add(clean)
+                else receiptServers.remove(clean)
+                resp.isSuccessful
+            }
         }.getOrDefault(false)
     }
 
@@ -162,6 +174,7 @@ class AmjaadApi(private val store: PreferencesStore) {
         method: String = "GET",
         bodyJson: String? = null,
         requireToken: Boolean = true,
+        operationId: String? = null,
     ): String = withContext(Dispatchers.IO) {
         val primaryBase = resolveBestBaseUrl(forceProbe = false)
         val candidates = buildList {
@@ -173,10 +186,18 @@ class AmjaadApi(private val store: PreferencesStore) {
 
         var lastIoError: Exception? = null
 
-        for (base in candidates) {
+        val readOnly = method == "GET"
+        val client = if (readOnly) apiClient else writeClient
+        for (base in if (readOnly || operationId != null) candidates else candidates.take(1)) {
             val reqBuilder = Request.Builder().url("$base/api$path")
             if (requireToken && store.authToken.isNotBlank()) {
                 reqBuilder.header("Authorization", "Bearer ${store.authToken}")
+            }
+            if (operationId != null) {
+                // Never fail over to an older PC which would ignore a receipt id.
+                if (base !in receiptServers && !probeUrl(base, signpostClient)) continue
+                check(base in receiptServers) { "حدّث برنامج الكمبيوتر إلى الإصدار 1.1.6 أو أحدث قبل تسجيل العمليات" }
+                reqBuilder.header("Idempotency-Key", operationId)
             }
             when (method) {
                 "POST" -> reqBuilder.post((bodyJson ?: "{}").toRequestBody(jsonMedia))
@@ -185,7 +206,7 @@ class AmjaadApi(private val store: PreferencesStore) {
             }
 
             try {
-                apiClient.newCall(reqBuilder.build()).execute().use { resp ->
+                client.newCall(reqBuilder.build()).execute().use { resp ->
                     val respText = resp.body?.string().orEmpty()
                     if (Signpost.isDeadLink(resp.code, respText)) {
                         throw IOException("كمبيوتر المحل غير متصل بالإنترنت الآن. تجري إعادة المحاولة تلقائياً.")
@@ -196,6 +217,9 @@ class AmjaadApi(private val store: PreferencesStore) {
                     }
                     if (!resp.isSuccessful) {
                         val msg = extractErrorMessage(respText, "خطأ من الخادم (${resp.code})")
+                        if (operationId != null && resp.code in listOf(400, 403, 404, 409, 422)) {
+                            throw RejectedWrite(msg)
+                        }
                         throw IllegalStateException(msg)
                     }
                     activeBaseUrl = base
@@ -347,18 +371,35 @@ class AmjaadApi(private val store: PreferencesStore) {
         return json.decodeFromString(raw)
     }
 
-    suspend fun createInvoice(req: CreateInvoiceRequest): CreateInvoiceResponse {
-        val raw = executeJson(
-            path = "/invoices",
-            method = "POST",
-            bodyJson = json.encodeToString(req),
-        )
-        return json.decodeFromString(raw)
+    private class RejectedWrite(message: String) : IllegalStateException(message)
+
+    private suspend inline fun <reified T> submitMoney(
+        path: String, body: String, crossinline valid: (T) -> Boolean,
+    ): T = withContext(Dispatchers.IO) {
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+            .digest((path + "\n" + body).toByteArray()).joinToString("") { "%02x".format(it) }
+        val id = store.pendingWrite(fingerprint)
+        try {
+            val raw = executeJson(path, method = "POST", bodyJson = body, operationId = id)
+            val result = json.decodeFromString<T>(raw)
+            if (!valid(result)) throw IOException("لم يصل إيصال العملية")
+            store.confirmWrite(fingerprint, id)
+            result
+        } catch (e: RejectedWrite) {
+            store.confirmWrite(fingerprint, id)
+            throw e
+        } catch (e: IOException) {
+            throw IllegalStateException("لم يصل تأكيد العملية. أعد المحاولة بنفس البيانات لاستلام الإيصال دون تكرار العملية.", e)
+        }
     }
 
-    suspend fun fetchInvoices(): List<InvoiceSummary> {
-        val raw = executeJson("/invoices")
-        return json.decodeFromString<List<InvoiceSummary>>(raw).reversed()
+    suspend fun createInvoice(req: CreateInvoiceRequest): CreateInvoiceResponse =
+        submitMoney<CreateInvoiceResponse>("/invoices", json.encodeToString(req)) { it.id > 0 }
+
+    suspend fun fetchInvoices(offset: Int = 0, query: String = "", salesOnly: Boolean = false): List<InvoiceSummary> {
+        val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+        val raw = executeJson("/mobile/invoices?limit=60&offset=$offset&salesOnly=${if (salesOnly) 1 else 0}&q=$encoded")
+        return json.decodeFromString(raw)
     }
 
     suspend fun fetchInvoiceDetail(id: Int): InvoiceDetail {
@@ -373,25 +414,11 @@ class AmjaadApi(private val store: PreferencesStore) {
 
     // --- Returns ---------------------------------------------------------------
 
-    suspend fun returnInvoiceItems(invoiceId: Int, lines: List<ReturnLineRequest>): ReturnItemsResponse {
-        val raw = executeJson(
-            path = "/invoices/$invoiceId/returns",
-            method = "POST",
-            bodyJson = json.encodeToString(ReturnItemsRequest(lines)),
-        )
-        return json.decodeFromString(raw)
-    }
+    suspend fun returnInvoiceItems(invoiceId: Int, lines: List<ReturnLineRequest>): ReturnItemsResponse =
+        submitMoney<ReturnItemsResponse>("/invoices/$invoiceId/returns", json.encodeToString(ReturnItemsRequest(lines))) { it.success }
 
-    // --- Customer payments -----------------------------------------------------
-
-    suspend fun addCustomerPayment(customerId: Int, req: CustomerPaymentRequest): CustomerPaymentResponse {
-        val raw = executeJson(
-            path = "/customers/$customerId/payments",
-            method = "POST",
-            bodyJson = json.encodeToString(req),
-        )
-        return json.decodeFromString(raw)
-    }
+    suspend fun addCustomerPayment(customerId: Int, req: CustomerPaymentRequest): CustomerPaymentResponse =
+        submitMoney<CustomerPaymentResponse>("/customers/$customerId/payments", json.encodeToString(req)) { it.id > 0 }
 
     // --- Stock count (جرد) -----------------------------------------------------
 

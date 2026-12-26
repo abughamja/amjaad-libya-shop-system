@@ -1677,6 +1677,28 @@ const REGRESSIONS = [
     },
   },
   {
+    route: "sales",
+    name: "parking a split sale leaves the next customer paying in cash",
+    run: async () => {
+      await startSale();
+      for (const action of [/دفع مجزأ/, /مناصفة/, /اعتماد طرق الدفع/]) {
+        if (!(await clickFound(button(action)))) return "missing split control " + action;
+      }
+      if (!(await shows("تعديل التجزئة"))) return "split missing";
+      await pressKey(FN_KEY(4));
+      await settle({ min: 700, quiet: 300, max: 5000 });
+      if ((await cartSize()) !== 0) return "park failed";
+      await startSale();
+      const before = (await testApi("/invoices")).length;
+      await pressKey(FN_KEY(9));
+      await settle({ min: 1100, quiet: 300, max: 5000 });
+      const invoices = await testApi("/invoices");
+      if (invoices.length !== before + 1) return "invoice not created";
+      const inv = await testApi("/invoices/" + Math.max(...invoices.map(x => x.id)));
+      return inv.payments?.length === 1 && inv.paymentMethod === "CASH" ? null : "stale split";
+    },
+  },
+  {
     route: "stocktaking",
     name: "the bin on a stocktake asks before deleting",
     run: async () => {

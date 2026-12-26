@@ -1,3 +1,4 @@
+import { tenders, independentCash } from "../lib/tenders.js";
 import { Router } from "express";
 import { db, sqliteClient } from "@workspace/db";
 import {
@@ -138,8 +139,8 @@ router.post("/finance/expenses", requireAuth, requirePermission("finance", "regi
         args: [amt, chosenVaultId],
       });
       batchStmts.push({
-        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
+              VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document')`,
         args: [amt, amt, amountUsd, currentRate, `مصروف: ${description} (تصنيف: ${cat})`],
       });
     }
@@ -220,8 +221,8 @@ router.delete(
           args: [expAmt, expVaultId],
         });
         batchStmts.push({
-          sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-                VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
+          sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
+                VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document')`,
           args: [expAmt, expAmt, expAmtUsd, rate, `استرداد مصروف ملغي: ${exp.description || `#${id}`}`],
         });
       }
@@ -399,7 +400,9 @@ router.get("/finance/summary", requireAuth, requirePermission("finance"), async 
         SELECT payment_method,
                paid_lyd as amount,
                (case when paid_usd > 0 then paid_usd when exchange_rate > 0 then paid_lyd / exchange_rate else (case when paid_lyd > 0 then paid_lyd / ${usdRate > 0 ? usdRate : 7.0} else 0 end) end) as amount_usd
-        FROM invoices WHERE paid_lyd > 0 AND type != 'Proforma'
+        FROM ${tenders} WHERE paid_lyd > 0
+        UNION ALL
+        SELECT 'CASH', -refund_lyd, -refund_usd FROM invoice_returns WHERE refund_lyd > 0
         UNION ALL
         SELECT payment_method,
                amount_lyd as amount,
@@ -494,19 +497,19 @@ router.get("/finance/summary", requireAuth, requirePermission("finance"), async 
     const [txIn] = await db
       .select({ total: sql<number>`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` })
       .from(transactionsTable)
-      .where(sql`type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND (currency = 'LYD' OR currency IS NULL)`);
+      .where(sql`${sql.raw(independentCash)} AND type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND (currency = 'LYD' OR currency IS NULL)`);
     const [txOut] = await db
       .select({ total: sql<number>`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` })
       .from(transactionsTable)
-      .where(sql`type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND (currency = 'LYD' OR currency IS NULL)`);
+      .where(sql`${sql.raw(independentCash)} AND type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND (currency = 'LYD' OR currency IS NULL)`);
     const [txInUsd] = await db
       .select({ total: sql<number>`coalesce(sum(coalesce(nullif(amount, 0), amount_usd, 0)), 0)` })
       .from(transactionsTable)
-      .where(sql`type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND currency = 'USD'`);
+      .where(sql`${sql.raw(independentCash)} AND type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND currency = 'USD'`);
     const [txOutUsd] = await db
       .select({ total: sql<number>`coalesce(sum(coalesce(nullif(amount, 0), amount_usd, 0)), 0)` })
       .from(transactionsTable)
-      .where(sql`type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND currency = 'USD'`);
+      .where(sql`${sql.raw(independentCash)} AND type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND currency = 'USD'`);
 
     const [stockValRes] = await db
       .select({
@@ -625,10 +628,10 @@ router.get(
 
       const salesByMethod = await query(
         `
-      SELECT payment_method, COUNT(*)::int AS count, COALESCE(SUM(paid_lyd + refunded_lyd),0) AS total_lyd,
-             COALESCE(SUM(paid_usd + refunded_usd),0) AS total_usd
-      FROM invoices
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date AND type != 'Proforma'
+      SELECT payment_method, COUNT(DISTINCT id)::int AS count, COALESCE(SUM(paid_lyd),0) AS total_lyd,
+             COALESCE(SUM(paid_usd),0) AS total_usd
+      FROM ${tenders}
+      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
       GROUP BY payment_method ORDER BY total_lyd DESC
     `,
         [dateStr],
@@ -717,7 +720,7 @@ router.get(
              COALESCE(amount_usd, 0) AS amount_usd,
              COALESCE(exchange_rate, 7.0) AS exchange_rate, description, created_at
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
       ORDER BY id ASC
     `,
         [dateStr],
@@ -878,8 +881,8 @@ router.get(
 
       const grossProfit = totalRevenue - totalCost;
       const grossProfitUsd = totalRevenueUsd - totalCostUsd;
-      const netProfit = totalRevenue - totalCost - totalExpenses + totalTransactionsIn - totalTransactionsOut;
-      const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd + totalTransactionsInUsd - totalTransactionsOutUsd;
+      const netProfit = totalRevenue - totalCost - totalExpenses;
+      const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd;
 
       res.json({
         date: dateStr,
@@ -1131,11 +1134,11 @@ router.get(
 
       const byMethod = await query(
         `
-      SELECT payment_method, COUNT(*)::int AS count,
-             COALESCE(SUM(paid_lyd + refunded_lyd),0) AS total_lyd,
-             COALESCE(SUM(paid_usd + refunded_usd),0) AS total_usd
-      FROM invoices
-      WHERE DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date AND type != 'Proforma'
+      SELECT payment_method, COUNT(DISTINCT id)::int AS count,
+             COALESCE(SUM(paid_lyd),0) AS total_lyd,
+             COALESCE(SUM(paid_usd),0) AS total_usd
+      FROM ${tenders}
+      WHERE DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
       GROUP BY payment_method ORDER BY total_lyd DESC
     `,
         [from, to],
@@ -1201,7 +1204,7 @@ router.get(
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') THEN amount_lyd ELSE 0 END),0) AS total_out,
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') THEN amount_usd ELSE 0 END),0) AS total_out_usd
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
     `,
         [from, to],
       );
@@ -1214,7 +1217,7 @@ router.get(
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') THEN amount_lyd ELSE 0 END),0) AS total_out,
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') THEN amount_usd ELSE 0 END),0) AS total_out_usd
       FROM transactions
-      WHERE DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
+      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') BETWEEN $1::date AND $2::date
       GROUP BY DATE(created_at AT TIME ZONE 'UTC')
     `,
         [from, to],
@@ -1286,8 +1289,8 @@ router.get(
       const totalTransactionsOutUsd = Number(txTotals.rows[0]?.total_out_usd ?? 0);
       const grossProfit = totalRevenue - totalCost;
       const grossProfitUsd = totalRevenueUsd - totalCostUsd;
-      const netProfit = totalRevenue - totalCost - totalExpenses + totalTransactionsIn - totalTransactionsOut;
-      const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd + totalTransactionsInUsd - totalTransactionsOutUsd;
+      const netProfit = totalRevenue - totalCost - totalExpenses;
+      const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd;
 
       const profitMethodMap: Record<
         string,
@@ -1367,8 +1370,8 @@ router.get(
           const txOutUsd = txOutUsdMap[r.date] ?? 0;
           const gp = rev - cost;
           const gpUsd = revUsd - costUsd;
-          const np = rev - cost - exp + txIn - txOut;
-          const npUsd = revUsd - costUsd - expUsd + txInUsd - txOutUsd;
+          const np = rev - cost - exp;
+          const npUsd = revUsd - costUsd - expUsd;
           return {
             date: r.date,
             invoiceCount: Number(r.invoice_count),
@@ -1685,7 +1688,7 @@ router.get(
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') THEN amount_lyd ELSE 0 END),0) AS total_out,
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') THEN amount_usd ELSE 0 END),0) AS total_out_usd
       FROM transactions
-      WHERE EXTRACT(YEAR FROM created_at AT TIME ZONE 'UTC') = $1
+      WHERE ${independentCash} AND EXTRACT(YEAR FROM created_at AT TIME ZONE 'UTC') = $1
       GROUP BY month
     `,
         [year],
@@ -1774,8 +1777,8 @@ router.get(
         const txOutUsd = txOutUsdMap[m] ?? 0;
         const gp = rev - c;
         const gpUsd = revUsd - cUsd;
-        const np = rev - c - exp + txIn - txOut;
-        const npUsd = revUsd - cUsd - expUsd + txInUsd - txOutUsd;
+        const np = rev - c - exp;
+        const npUsd = revUsd - cUsd - expUsd;
         return {
           month: m,
           monthName: MONTHS[i],
@@ -1887,6 +1890,7 @@ router.get(
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') THEN amount_lyd ELSE 0 END),0) AS total_out,
              COALESCE(SUM(CASE WHEN type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') THEN amount_usd ELSE 0 END),0) AS total_out_usd
       FROM transactions
+      WHERE ${independentCash}
       GROUP BY year
     `);
 
@@ -1929,8 +1933,8 @@ router.get(
         const txOutUsd = txOutUsdMap[r.year] ?? 0;
         const gp = rev - c;
         const gpUsd = revUsd - cUsd;
-        const np = rev - c - exp + txIn - txOut;
-        const npUsd = revUsd - cUsd - expUsd + txInUsd - txOutUsd;
+        const np = rev - c - exp;
+        const npUsd = revUsd - cUsd - expUsd;
         return {
           year: r.year,
           invoiceCount: Number(r.invoice_count),
@@ -2817,9 +2821,9 @@ router.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("f
               ROUND(COALESCE(SUM(total_lyd + returned_lyd), 0), 2) as total_sales_lyd,
               ROUND(COALESCE(SUM(total_usd + returned_usd), 0), 2) as total_sales_usd,
               ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CASH' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as cash_sales_lyd,
-              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_CARD' THEN paid_lyd ELSE 0 END), 0), 2) as card_sales_lyd,
-              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_TRANSFER' THEN paid_lyd ELSE 0 END), 0), 2) as transfer_sales_lyd,
-              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CERTIFIED_CHECK' THEN paid_lyd ELSE 0 END), 0), 2) as check_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_CARD' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as card_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'BANK_TRANSFER' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as transfer_sales_lyd,
+              ROUND(COALESCE(SUM(CASE WHEN payment_method = 'CERTIFIED_CHECK' THEN paid_lyd + refunded_lyd ELSE 0 END), 0), 2) as check_sales_lyd,
               COUNT(id) as invoice_count
             FROM invoices 
             WHERE ${localDate("created_at")} = ? AND type != 'Proforma'`,
@@ -2840,7 +2844,7 @@ router.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("f
 
     const [returnsRow] = (await sqliteClient.execute({
       sql: `SELECT 
-              ROUND(COALESCE(SUM(value_lyd), 0), 2) as returns_lyd,
+              ROUND(COALESCE(SUM(value_lyd), 0), 2) as returns_lyd, SUM(cost_lyd) AS returned_cost,
               ROUND(COALESCE(SUM(refund_lyd), 0), 2) as cash_refunds_lyd
             FROM invoice_returns 
             WHERE ${localDate("created_at")} = ?`,
@@ -2886,7 +2890,7 @@ router.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("f
 
     const totalSalesLyd = Number(salesRow?.total_sales_lyd || 0);
     const returnsLyd = Number(returnsRow?.returns_lyd || 0);
-    const cogsLyd = Number(cogsRow?.cogs_lyd || 0);
+    const cogsLyd = round2(Number(cogsRow?.cogs_lyd || 0) - Number(returnsRow?.returned_cost || 0));
     const expensesLyd = Number(expRow?.expenses_lyd || 0);
     const grossProfitLyd = round2(totalSalesLyd - returnsLyd - cogsLyd);
     const netProfitLyd = round2(grossProfitLyd - expensesLyd);

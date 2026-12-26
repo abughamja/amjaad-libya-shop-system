@@ -673,6 +673,20 @@ const MIGRATIONS: string[] = [
   "CREATE INDEX IF NOT EXISTS idx_product_packagings_barcode ON product_packagings(barcode);",
   "ALTER TABLE invoice_items ADD COLUMN packaging_id INTEGER;",
   "ALTER TABLE invoice_items ADD COLUMN contained_units REAL DEFAULT 1;",
+  "ALTER TABLE transactions ADD COLUMN source_kind TEXT;",
+  "ALTER TABLE invoice_items ADD COLUMN piece_cost_lyd REAL;",
+  "ALTER TABLE invoice_items ADD COLUMN piece_cost_usd REAL;",
+  "ALTER TABLE invoice_returns ADD COLUMN session_id INTEGER REFERENCES pos_sessions(id);",
+  "CREATE INDEX IF NOT EXISTS idx_return_session ON invoice_returns(session_id);",
+  "CREATE INDEX IF NOT EXISTS idx_return_line ON invoice_return_items(invoice_item_id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_customer_order ON invoices(customer_id, created_at, id);",
+  "CREATE INDEX IF NOT EXISTS idx_invoice_history ON invoices(created_at DESC, id DESC);",
+  `CREATE TABLE IF NOT EXISTS write_receipts (
+    operation_key TEXT PRIMARY KEY NOT NULL,
+    request_hash TEXT NOT NULL,
+    response_json TEXT NOT NULL,
+    status INTEGER NOT NULL
+  );`,
 
   // Formal Scrap & Damage Register
   `CREATE TABLE IF NOT EXISTS stock_scraps (
@@ -973,6 +987,40 @@ async function backfillLegacyReturns() {
   }
 }
 
+// Pre-1.1.6 orders stored a piece cost next to a carton quantity. Normalize exactly once,
+// using only values frozen at sale time. Updating returns and their totals before marking
+// the source lines, in one batch, also makes an interrupted upgrade safe to repeat.
+export function packageCostStatements(): string[] {
+  const pending = "contained_units > 1 AND piece_cost_lyd IS NULL";
+  return [
+    // Classify only old system-generated audit entries. User-entered cash uses IN/OUT.
+    `UPDATE transactions SET source_kind='document'
+      WHERE source_kind IS NULL AND type IN ('CASH_IN','CASH_OUT') AND
+      (description LIKE 'مصروف: %' OR description LIKE 'استرداد مصروف ملغي: %'
+       OR description LIKE 'إلغاء واسترداد مبيعات فاتورة محذوفة #%'
+       OR description LIKE 'تحصيل ديون من العميل: %' OR description LIKE 'إلغاء دفعة عميل مستلمة رقم #%')`,
+    `UPDATE invoice_return_items AS ri
+        SET unit_cost_lyd = ri.unit_cost_lyd * ii.contained_units,
+            unit_cost_usd = ri.unit_cost_usd * ii.contained_units
+       FROM invoice_items AS ii
+      WHERE ri.invoice_item_id = ii.id AND ${pending}`,
+    `UPDATE invoice_returns AS r
+        SET (cost_lyd,cost_usd) = (
+          SELECT SUM(quantity * unit_cost_lyd), SUM(quantity * unit_cost_usd)
+          FROM invoice_return_items WHERE return_id = r.id
+        )
+      WHERE id IN (SELECT ri.return_id FROM invoice_return_items ri
+        JOIN invoice_items ii ON ii.id = ri.invoice_item_id WHERE ${pending})`,
+    `UPDATE invoice_items SET piece_cost_lyd = unit_cost_lyd, piece_cost_usd = unit_cost_usd,
+        unit_cost_lyd = unit_cost_lyd * contained_units, unit_cost_usd = unit_cost_usd * contained_units
+      WHERE ${pending}`,
+  ];
+}
+
+export async function normalizePackageCosts(): Promise<void> {
+  await sqliteClient.batch(packageCostStatements(), "write");
+}
+
 /** Bring the database schema up to date. Call once at startup before serving requests. */
 export async function migrateDatabase(): Promise<void> {
   for (const stmt of MIGRATIONS) {
@@ -996,6 +1044,15 @@ export async function migrateDatabase(): Promise<void> {
   } catch (err) {
     console.error("Legacy trigger cleanup failed:", err);
   }
+  await normalizePackageCosts();
+  // Older refunds used the original vault. Attribute them to an open shift only
+  // when they were actually issued during that shift. Closed counts remain frozen.
+  await sqliteClient.execute(`UPDATE invoice_returns AS r
+      SET session_id = s.id, vault_id = COALESCE(i.vault_id,1)
+     FROM invoices i JOIN pos_sessions s ON s.id = i.session_id
+    WHERE r.invoice_id = i.id AND r.session_id IS NULL AND r.vault_id IS NULL
+      AND r.refund_lyd > 0 AND s.status = 'opened' AND s.vault_id = COALESCE(i.vault_id,1)
+      AND julianday(r.created_at) >= julianday(s.opened_at)`);
   try {
     await backfillLegacyReturns();
   } catch (err) {
