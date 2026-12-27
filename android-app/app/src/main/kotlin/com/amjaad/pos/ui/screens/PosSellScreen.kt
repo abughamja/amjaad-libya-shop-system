@@ -1,25 +1,34 @@
 package com.amjaad.pos.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.amjaad.pos.data.CartItem
@@ -29,13 +38,17 @@ import com.amjaad.pos.data.ProductPackaging
 import com.amjaad.pos.ui.MainUiState
 import com.amjaad.pos.ui.components.*
 import com.amjaad.pos.ui.formatLyd
+import com.amjaad.pos.ui.quantityInCart
 import com.amjaad.pos.ui.theme.Shop
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun PosSellScreen(
     state: MainUiState,
     onBarcodeScanned: (String) -> Unit,
     onSearchChange: (String) -> Unit,
+    onSelectCategory: (String) -> Unit,
+    onLoadMoreItems: () -> Unit,
     onAddToCart: (CatalogProduct, ProductPackaging?) -> Unit,
     onUpdateQty: (String, Double) -> Unit,
     onUpdatePrice: (String, Double) -> Unit,
@@ -50,8 +63,11 @@ fun PosSellScreen(
     onApplyDiscountPreset: (Int) -> Unit,
     onSetProformaMode: (Boolean) -> Unit,
     onSubmitSale: () -> Unit,
+    startWithInvoice: Boolean = false,
 ) {
-    var cameraOn by rememberSaveable { mutableStateOf(false) }
+    // The items of the shop, or the invoice with its payment once "أكمل البيع" is pressed
+    var invoiceOpen by rememberSaveable { mutableStateOf(startWithInvoice) }
+    val itemList = rememberLazyListState()
     var customerPickerOpen by remember { mutableStateOf(false) }
     var moreOptions by rememberSaveable { mutableStateOf(false) }
     var editingPriceItem by remember { mutableStateOf<CartItem?>(null) }
@@ -63,61 +79,39 @@ fun PosSellScreen(
             ?: state.customers.firstOrNull()
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // 1. Find the product: camera or typing
-        item {
-            SectionCard {
-                BigOutlineButton(
-                    text = if (cameraOn) "أغلق الكاميرا" else "امسح الباركود بالكاميرا",
-                    icon = Icons.Default.QrCodeScanner,
-                    onClick = { cameraOn = !cameraOn },
-                )
-                if (cameraOn) {
-                    CameraBarcodeScanner(
-                        hintText = "وجّه الكاميرا على باركود الصنف",
-                        onCodeScanned = onBarcodeScanned,
-                    )
-                }
-                BigSearchField(
-                    value = state.searchQuery,
-                    onValueChange = onSearchChange,
-                    placeholder = "أو اكتب اسم الصنف هنا",
-                )
-            }
-        }
-
-        // 2. Search results, only while something is typed
-        if (state.searchQuery.isNotBlank()) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("نتائج البحث", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    if (state.isSearchingCatalog) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 3.dp)
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    TextButton(onClick = { onSearchChange("") }) {
-                        Text("مسح البحث", style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-            }
-            if (state.catalogProducts.isEmpty() && !state.isSearchingCatalog) {
-                item { EmptyHint("لا يوجد صنف بهذا الاسم أو الباركود") }
-            }
-            items(state.catalogProducts.take(12), key = { "p${it.id}" }) { prod ->
-                ProductRow(prod = prod, onAdd = onAddToCart)
-            }
-        }
-
-        // 3. The invoice and the payment
+    LaunchedEffect(state.cart.isEmpty()) {
         if (state.cart.isEmpty()) {
-            if (state.searchQuery.isBlank()) {
-                item { EmptyHint("الفاتورة فارغة.\nامسح باركود الصنف أو اكتب اسمه للبدء.") }
+            invoiceOpen = false
+            itemList.scrollToItem(0)
+        }
+    }
+    LaunchedEffect(state.searchQuery, state.catalogCategory) { itemList.scrollToItem(0) }
+    BackHandler(enabled = invoiceOpen) { invoiceOpen = false }
+
+    if (!invoiceOpen || state.cart.isEmpty()) {
+        ShopItems(
+            state = state,
+            listState = itemList,
+            onBarcodeScanned = onBarcodeScanned,
+            onSearchChange = onSearchChange,
+            onSelectCategory = onSelectCategory,
+            onLoadMoreItems = onLoadMoreItems,
+            onAddToCart = onAddToCart,
+            onOpenInvoice = { invoiceOpen = true },
+        )
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                BigOutlineButton(
+                    text = "أضف أصنافاً أخرى",
+                    icon = Icons.Default.Add,
+                    onClick = { invoiceOpen = false },
+                )
             }
-        } else {
             item {
                 CartCard(
                     state = state,
@@ -183,43 +177,248 @@ fun PosSellScreen(
     }
 }
 
+/** Search and categories stay on top, the invoice button at the bottom, the items scroll in between. */
 @Composable
-private fun ProductRow(prod: CatalogProduct, onAdd: (CatalogProduct, ProductPackaging?) -> Unit) {
-    SectionCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(prod.name, style = MaterialTheme.typography.titleMedium)
-                Text(formatLyd(prod.sellPriceLyd), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                StockPill(stock = prod.stock, minStock = prod.minStock, unit = prod.unit)
-            }
-            Spacer(Modifier.width(10.dp))
-            Button(
-                onClick = { onAdd(prod, null) },
-                enabled = prod.stock > 0.0,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.good, contentColor = Color.White),
-                modifier = Modifier.height(60.dp),
+private fun ShopItems(
+    state: MainUiState,
+    listState: LazyListState,
+    onBarcodeScanned: (String) -> Unit,
+    onSearchChange: (String) -> Unit,
+    onSelectCategory: (String) -> Unit,
+    onLoadMoreItems: () -> Unit,
+    onAddToCart: (CatalogProduct, ProductPackaging?) -> Unit,
+    onOpenInvoice: () -> Unit,
+) {
+    var cameraOn by rememberSaveable { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    val searching = state.searchQuery.isNotBlank()
+    val shown = state.catalogProducts.size
+
+    // Scrolling with a finger puts the keyboard away
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) focus.clearFocus() }
+
+    // The next items are fetched a little before the end of the list is reached
+    val loadMore by rememberUpdatedState(onLoadMoreItems)
+    LaunchedEffect(shown, state.catalogHasMore, state.isSearchingCatalog) {
+        if (!state.catalogHasMore || state.isSearchingCatalog) return@LaunchedEffect
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            layout.totalItemsCount > shown && (layout.visibleItemsInfo.lastOrNull()?.index ?: 0) >= shown - 8
+        }.first { it }
+        loadMore()
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.padding(top = 12.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp),
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(26.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("أضف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                BigSearchField(
+                    value = state.searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = "ابحث عن صنف",
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = {
+                        focus.clearFocus()
+                        cameraOn = !cameraOn
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (cameraOn) Shop.tones.bad else Shop.tones.action,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.height(60.dp),
+                ) {
+                    Icon(
+                        if (cameraOn) Icons.Default.Close else Icons.Default.QrCodeScanner,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (cameraOn) "إغلاق" else "باركود", style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            if (cameraOn) {
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    CameraBarcodeScanner(
+                        hintText = "وجّه الكاميرا على باركود الصنف",
+                        onCodeScanned = onBarcodeScanned,
+                    )
+                }
+            }
+            if (!searching && state.catalogCategories.size > 1) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "all") {
+                        CategoryButton("كل الأصناف", selected = state.catalogCategory.isEmpty()) { onSelectCategory("") }
+                    }
+                    items(state.catalogCategories, key = { "c$it" }) { name ->
+                        CategoryButton(name, selected = name == state.catalogCategory) { onSelectCategory(name) }
+                    }
+                }
             }
         }
-        prod.packagings.forEach { pkg ->
-            OutlinedButton(
-                onClick = { onAdd(prod, pkg) },
-                enabled = prod.stock >= pkg.containedUnits,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.5.dp, Shop.tones.warn.copy(alpha = 0.6f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-            ) {
-                Text(
-                    "أضف ${pkg.packageName} (${formatQty(pkg.containedUnits)} ${prod.unit}) — ${formatLyd(pkg.salePriceLyd)}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Always the first row: the list keeps its place by it, so a new search starts at the top
+            item(key = "title") {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(32.dp)) {
+                    Text(
+                        when {
+                            searching -> "نتائج البحث"
+                            state.catalogCategory.isNotEmpty() -> state.catalogCategory
+                            else -> "أصناف المحل"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (state.isSearchingCatalog) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 3.dp)
+                }
+            }
+            items(state.catalogProducts, key = { "p${it.id}" }) { prod ->
+                ProductRow(
+                    prod = prod,
+                    inInvoice = state.quantityInCart(prod.id),
+                    onAdd = { product, packaging ->
+                        focus.clearFocus()
+                        onAddToCart(product, packaging)
+                    },
                 )
+            }
+            if (state.catalogProducts.isEmpty() && !state.isSearchingCatalog) {
+                item(key = "none") {
+                    EmptyHint(if (searching) "لا يوجد صنف بهذا الاسم أو الباركود" else "لا توجد أصناف لعرضها")
+                }
+            }
+            if (state.isLoadingMoreItems) {
+                item(key = "more") { LoadingRow() }
+            } else if (state.catalogHasMore) {
+                item(key = "more") { BigOutlineButton("عرض أصناف أكثر", onClick = onLoadMoreItems) }
+            }
+        }
+
+        if (state.cart.isNotEmpty()) {
+            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp) {
+                BigButton(
+                    text = "أكمل البيع (${state.cart.size}) — ${formatLyd(state.cartNetTotalLyd)}",
+                    icon = Icons.Default.ShoppingCart,
+                    color = Shop.tones.good,
+                    onClick = {
+                        focus.clearFocus()
+                        onOpenInvoice()
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryButton(name: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) Shop.tones.action else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (selected) 0.dp else 1.5.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.height(48.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** One item in the list. Its height does not depend on the invoice, so adding never moves the items below. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProductRow(prod: CatalogProduct, inInvoice: Double, onAdd: (CatalogProduct, ProductPackaging?) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = if (inInvoice > 0.0) BorderStroke(2.dp, Shop.tones.good) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(prod.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        Text(formatLyd(prod.sellPriceLyd), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            when {
+                                prod.stock <= 0.0 -> "نفد"
+                                prod.stock <= prod.minStock -> "قليل: ${formatQty(prod.stock)} ${prod.unit}"
+                                else -> "متوفر: ${formatQty(prod.stock)} ${prod.unit}"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                prod.stock <= 0.0 -> Shop.tones.bad
+                                prod.stock <= prod.minStock -> Shop.tones.warn
+                                else -> Shop.tones.good
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Button(
+                    onClick = { onAdd(prod, null) },
+                    enabled = prod.stock > 0.0,
+                    shape = RoundedCornerShape(16.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.good, contentColor = Color.White),
+                    modifier = Modifier.height(56.dp).widthIn(min = 116.dp),
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        if (inInvoice > 0.0) "أضف (${formatQty(inInvoice)})" else "أضف",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+            prod.packagings.forEach { pkg ->
+                OutlinedButton(
+                    onClick = { onAdd(prod, pkg) },
+                    enabled = prod.stock >= pkg.containedUnits,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.5.dp, Shop.tones.warn.copy(alpha = 0.6f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        "أضف ${pkg.packageName} (${formatQty(pkg.containedUnits)} ${prod.unit}) — ${formatLyd(pkg.salePriceLyd)}",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
     }

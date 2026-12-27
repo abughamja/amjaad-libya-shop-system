@@ -360,9 +360,9 @@ class AmjaadApi(private val store: PreferencesStore) {
         return ov
     }
 
-    suspend fun lookupCatalog(query: String): CatalogLookupResponse {
-        val encoded = withContext(Dispatchers.IO) { URLEncoder.encode(query.trim(), "UTF-8") }
-        val raw = executeJson("/mobile/catalog-lookup?q=$encoded")
+    suspend fun lookupCatalog(query: String, limit: Int = 40, category: String = "", offset: Int = 0): CatalogLookupResponse {
+        fun encode(text: String) = URLEncoder.encode(text.trim(), "UTF-8")
+        val raw = executeJson("/mobile/catalog-lookup?q=${encode(query)}&category=${encode(category)}&limit=$limit&offset=$offset")
         return json.decodeFromString(raw)
     }
 

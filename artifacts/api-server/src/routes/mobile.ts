@@ -19,7 +19,7 @@ import {
   mobileDevicesTable,
   mobilePrintJobsTable,
 } from "@workspace/db";
-import { eq, desc, asc, or, like, sql } from "drizzle-orm";
+import { and, eq, desc, asc, inArray, or, like, sql } from "drizzle-orm";
 import { requireAuth, requireAdmin, requirePermission, signToken } from "../middlewares/auth.js";
 import { getCurrentRate } from "../lib/pricing.js";
 import { localDate, today, daysAgo } from "../lib/sqlDates.js";
@@ -757,21 +757,30 @@ router.get("/mobile/report", requireAuth, async (req, res) => {
 // 3. Fast Camera Barcode & Packaging Lookup + Quick Mobile Customers/Invoices
 // ---------------------------------------------------------------------------
 
+// The phone's item list and search: ?q=&category=&limit=&offset=. Phones before 2.3.0 send no limit and
+// get what they always got: the newest 30 items, or the first 30 results.
 router.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "inventory"), async (req, res) => {
   try {
     const q = String(req.query.q || "").trim();
-    if (!q) {
+    const category = String(req.query.category || "").trim();
+    const paged = req.query.limit !== undefined;
+    const whole = (value: unknown, fallback: number) => (Number.isFinite(Number(value)) ? Math.trunc(Number(value)) : fallback);
+    const limit = paged ? Math.min(500, Math.max(1, whole(req.query.limit, 40))) : 30;
+    const offset = paged ? Math.max(0, whole(req.query.offset, 0)) : 0;
+    if (!q && !paged) {
       const top = await db.select().from(productsTable).orderBy(desc(productsTable.id)).limit(30);
       res.json({ matchedPackaging: null, products: top });
       return;
     }
 
     // 1. Check exact product packaging barcode match first
-    const [pkgMatch] = await db
-      .select()
-      .from(productPackagingsTable)
-      .where(eq(productPackagingsTable.barcode, q))
-      .limit(1);
+    const [pkgMatch] = q
+      ? await db
+          .select()
+          .from(productPackagingsTable)
+          .where(eq(productPackagingsTable.barcode, q))
+          .limit(1)
+      : [];
 
     if (pkgMatch) {
       const [parentProd] = await db
@@ -797,38 +806,55 @@ router.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "in
     }
 
     // 2. Exact product barcode match or fuzzy name/barcode search
-    const exactBarcode = await db
-      .select()
-      .from(productsTable)
-      .where(eq(productsTable.barcode, q))
-      .limit(5);
+    const exactBarcode = q
+      ? await db
+          .select()
+          .from(productsTable)
+          .where(eq(productsTable.barcode, q))
+          .limit(5)
+      : [];
 
-    const rows = exactBarcode.length > 0
+    // One more than asked for tells whether there is another page. What can be sold comes first.
+    const found = exactBarcode.length > 0
       ? exactBarcode
       : await db
           .select()
           .from(productsTable)
           .where(
-            or(
-              like(productsTable.name, `%${q}%`),
-              like(productsTable.barcode, `%${q}%`),
-              like(productsTable.category, `%${q}%`),
+            and(
+              category ? eq(productsTable.category, category) : undefined,
+              q
+                ? or(
+                    like(productsTable.name, `%${q}%`),
+                    like(productsTable.barcode, `%${q}%`),
+                    like(productsTable.category, `%${q}%`),
+                  )
+                : undefined,
             ),
           )
-          .orderBy(asc(productsTable.name))
-          .limit(30);
+          .orderBy(sql`${productsTable.stock} <= 0`, asc(productsTable.name), asc(productsTable.id))
+          .limit(limit + 1)
+          .offset(offset);
+    const rows = found.slice(0, limit);
+    const ids = rows.length > 0 ? rows.map((p) => p.id) : [0];
+    const [packagings, tiers, categories] = await Promise.all([
+      db.select().from(productPackagingsTable).where(inArray(productPackagingsTable.productId, ids)),
+      db.select().from(productPriceTiersTable).where(inArray(productPriceTiersTable.productId, ids)),
+      paged && !q && offset === 0
+        ? db.selectDistinct({ name: productsTable.category }).from(productsTable).where(sql`${productsTable.category} <> ''`).orderBy(asc(productsTable.category))
+        : [],
+    ]);
 
-    const enriched = await Promise.all(
-      rows.map(async (p) => {
-        const [packagings, tiers] = await Promise.all([
-          db.select().from(productPackagingsTable).where(eq(productPackagingsTable.productId, p.id)),
-          db.select().from(productPriceTiersTable).where(eq(productPriceTiersTable.productId, p.id)),
-        ]);
-        return { ...p, packagings, tiers };
-      }),
-    );
-
-    res.json({ matchedPackaging: null, products: enriched });
+    res.json({
+      matchedPackaging: null,
+      products: rows.map((p) => ({
+        ...p,
+        packagings: packagings.filter((x) => x.productId === p.id),
+        tiers: tiers.filter((x) => x.productId === p.id),
+      })),
+      hasMore: found.length > limit,
+      categories: categories.map((c) => c.name),
+    });
   } catch (err) {
     res.status(500).json({ error: "فشل البحث في الأصناف" });
   }

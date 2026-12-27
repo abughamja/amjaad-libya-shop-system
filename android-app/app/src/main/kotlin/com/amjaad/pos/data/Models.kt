@@ -152,6 +152,10 @@ data class CatalogProduct(
 data class CatalogLookupResponse(
     val matchedPackaging: ProductPackaging? = null,
     val products: List<CatalogProduct> = emptyList(),
+    /** Not sent by shop PCs before 1.1.8: those send one list of 30 items. */
+    val hasMore: Boolean = false,
+    /** Sent with the first page of the whole list. */
+    val categories: List<String> = emptyList(),
 )
 
 @Serializable

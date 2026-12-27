@@ -60,40 +60,63 @@ private fun HomePreview() {
     }
 }
 
-@Preview(name = "02 Sell", widthDp = 400, heightDp = 1500, showBackground = true)
-@Composable
-private fun SellPreview() {
-    val state = MainUiState(
-        isPaired = true,
-        customers = sampleCustomers,
-        selectedCustomerId = 1,
-        paymentMethod = "CASH",
-        cashReceived = "50",
-        cart = listOf(
-            CartItem(
-                key = "p_1_base", productId = 1, name = "سكر 1 كيلو", unitLabel = "قطعة", packagingId = null,
-                containedUnits = 1.0, quantity = 2.0, unitPriceLyd = 6.5, minPriceLyd = 0.0, availableBaseStock = 40.0,
-            ),
-            CartItem(
-                key = "p_2_base", productId = 2, name = "زيت ذرة 1 لتر", unitLabel = "قطعة", packagingId = null,
-                containedUnits = 1.0, quantity = 1.0, unitPriceLyd = 14.0, minPriceLyd = 0.0, availableBaseStock = 12.0,
-            ),
-            CartItem(
-                key = "p_3_base", productId = 3, name = "شاي 100 غرام", unitLabel = "قطعة", packagingId = null,
-                containedUnits = 1.0, quantity = 3.0, unitPriceLyd = 4.5, minPriceLyd = 0.0, availableBaseStock = 9.0,
-            ),
+private val sampleSale = MainUiState(
+    isPaired = true,
+    customers = sampleCustomers,
+    selectedCustomerId = 1,
+    paymentMethod = "CASH",
+    cashReceived = "50",
+    cart = listOf(
+        CartItem(
+            key = "p_1_base", productId = 1, name = "سكر 1 كيلو", unitLabel = "قطعة", packagingId = null,
+            containedUnits = 1.0, quantity = 2.0, unitPriceLyd = 6.5, minPriceLyd = 0.0, availableBaseStock = 40.0,
         ),
-    )
+        CartItem(
+            key = "p_2_base", productId = 2, name = "زيت ذرة 1 لتر", unitLabel = "قطعة", packagingId = null,
+            containedUnits = 1.0, quantity = 1.0, unitPriceLyd = 14.0, minPriceLyd = 0.0, availableBaseStock = 12.0,
+        ),
+        CartItem(
+            key = "p_3_base", productId = 3, name = "شاي 100 غرام", unitLabel = "قطعة", packagingId = null,
+            containedUnits = 1.0, quantity = 3.0, unitPriceLyd = 4.5, minPriceLyd = 0.0, availableBaseStock = 9.0,
+        ),
+    ),
+)
+
+private val sampleItems = listOf(
+    CatalogProduct(id = 1, name = "سكر 1 كيلو", category = "مواد غذائية", stock = 40.0, minStock = 5.0, sellPriceLyd = 6.5),
+    CatalogProduct(
+        id = 4, name = "مياه معدنية 1.5 لتر", category = "مشروبات", stock = 96.0, minStock = 12.0, sellPriceLyd = 1.5,
+        packagings = listOf(ProductPackaging(id = 1, productId = 4, packageName = "كرتونة", containedUnits = 12.0, salePriceLyd = 16.0)),
+    ),
+    CatalogProduct(id = 3, name = "شاي 100 غرام", category = "مواد غذائية", stock = 4.0, minStock = 5.0, sellPriceLyd = 4.5),
+    CatalogProduct(id = 5, name = "صابون سائل برائحة الليمون 750 مل للمطبخ", category = "تنظيف", stock = 18.0, minStock = 2.0, sellPriceLyd = 9.25),
+    CatalogProduct(id = 6, name = "قهوة 200 غرام", category = "مواد غذائية", stock = 0.0, minStock = 3.0, sellPriceLyd = 12.0),
+)
+
+@Composable
+private fun SellFrame(state: MainUiState, startWithInvoice: Boolean) {
     PhoneFrame(title = "بيع") {
         PosSellScreen(
-            state = state, onBarcodeScanned = {}, onSearchChange = {}, onAddToCart = { _, _ -> },
+            state = state, onBarcodeScanned = {}, onSearchChange = {}, onSelectCategory = {}, onLoadMoreItems = {},
+            onAddToCart = { _, _ -> },
             onUpdateQty = { _, _ -> }, onUpdatePrice = { _, _ -> }, onRemoveCartItem = {}, onSelectCustomer = {},
             onSelectPaymentMethod = {}, onCustomPaidChange = {}, onCashReceivedChange = {}, onCashExact = {},
             onSetDiscountMode = {}, onSetDiscountInput = {}, onApplyDiscountPreset = {}, onSetProformaMode = {},
-            onSubmitSale = {},
+            onSubmitSale = {}, startWithInvoice = startWithInvoice,
         )
     }
 }
+
+@Preview(name = "02 Sell", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun SellPreview() = SellFrame(
+    sampleSale.copy(catalogProducts = sampleItems, catalogCategories = listOf("تنظيف", "مشروبات", "مواد غذائية")),
+    startWithInvoice = false,
+)
+
+@Preview(name = "02 Sell invoice", widthDp = 400, heightDp = 1500, showBackground = true)
+@Composable
+private fun SellInvoicePreview() = SellFrame(sampleSale, startWithInvoice = true)
 
 @Preview(name = "03 Returns", widthDp = 400, heightDp = 1250, showBackground = true)
 @Composable

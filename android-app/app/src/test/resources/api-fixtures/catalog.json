@@ -1,0 +1,42 @@
+{
+  "matchedPackaging": null,
+  "products": [
+    {
+      "id": 1,
+      "name": "سكر 1 كيلو",
+      "category": "مواد غذائية",
+      "unit": "قطعة",
+      "barcode": "2005705203273",
+      "costCurrency": "LYD",
+      "sellPriceLyd": 20,
+      "sellPriceUsd": 2.857142857142857,
+      "minSellPriceLyd": 0,
+      "minSellPriceUsd": 0,
+      "stock": 48,
+      "minStock": 5,
+      "parentProductId": null,
+      "packageSize": null,
+      "preferredSupplierId": null,
+      "maxStock": null,
+      "reorderMultiple": 1,
+      "packagings": [
+        {
+          "id": 1,
+          "productId": 1,
+          "packageName": "كرتونة",
+          "barcode": "2990000000017",
+          "containedUnits": 12,
+          "salePriceLyd": 220,
+          "salePriceUsd": 0,
+          "isDefaultSale": 0,
+          "createdAt": "2026-12-26 23:33:00"
+        }
+      ],
+      "tiers": []
+    }
+  ],
+  "hasMore": false,
+  "categories": [
+    "مواد غذائية"
+  ]
+}

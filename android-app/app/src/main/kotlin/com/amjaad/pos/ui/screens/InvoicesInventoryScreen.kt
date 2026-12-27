@@ -22,6 +22,7 @@ fun InvoicesInventoryScreen(
     history: InvoicePager,
     onOpenInvoice: (Int) -> Unit,
     onSearchCatalog: (String) -> Unit,
+    onLoadMoreItems: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf("invoices") }
 
@@ -72,7 +73,7 @@ fun InvoicesInventoryScreen(
             else if (page.hasMore) item { BigOutlineButton("عرض فواتير أقدم", onClick = history::more) }
         } else {
             item { BigSearchField(value = state.searchQuery, onValueChange = onSearchCatalog, placeholder = "ابحث باسم الصنف أو الباركود") }
-            if (state.catalogProducts.isEmpty()) item { EmptyHint("لا توجد أصناف مطابقة") }
+            if (state.catalogProducts.isEmpty()) item { if (state.isSearchingCatalog) LoadingRow() else EmptyHint("لا توجد أصناف مطابقة") }
             items(state.catalogProducts, key = { "p${it.id}" }) { prod ->
                 SectionCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -91,6 +92,8 @@ fun InvoicesInventoryScreen(
                     StockPill(stock = prod.stock, minStock = prod.minStock, unit = prod.unit)
                 }
             }
+            if (state.isLoadingMoreItems) item { LoadingRow() }
+            else if (state.catalogHasMore) item { BigOutlineButton("عرض أصناف أكثر", onClick = onLoadMoreItems) }
         }
     }
 }

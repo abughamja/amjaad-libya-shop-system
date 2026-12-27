@@ -14,6 +14,7 @@ import com.amjaad.pos.printing.BluetoothPrinterManager
 import com.amjaad.pos.printing.BtPrinterDevice
 import com.amjaad.pos.printing.ReceiptBitmapRenderer
 import com.amjaad.pos.printing.WhatsAppSharer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -52,7 +53,11 @@ data class MainUiState(
     val overview: MobileOverviewResponse = MobileOverviewResponse(),
     val liveEvents: List<LiveShopEvent> = emptyList(),
     val catalogProducts: List<CatalogProduct> = emptyList(),
-    val matchedPackagingHint: ProductPackaging? = null,
+    /** "" shows every category */
+    val catalogCategory: String = "",
+    val catalogCategories: List<String> = emptyList(),
+    val catalogHasMore: Boolean = false,
+    val isLoadingMoreItems: Boolean = false,
     val customers: List<CustomerItem> = emptyList(),
     val cart: List<CartItem> = emptyList(),
     val selectedCustomerId: Int? = null,
@@ -131,6 +136,9 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     private val snapshotLock = Mutex()
     private var eventSource: EventSource? = null
     private var fastSyncJob: Job? = null
+    private var catalogJob: Job? = null
+    /** An item list is open, so the regular refresh keeps its stock and prices fresh. */
+    private var itemsOnScreen = false
     private var lastSseConnectAttemptMs: Long = 0L
 
     private val _state = MutableStateFlow(
@@ -253,7 +261,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                 try {
                     val ov = api.fetchOverview()
                     val customers = runCatching { api.fetchCustomers() }.getOrDefault(_state.value.customers)
-                    val catalog = runCatching { api.lookupCatalog(_state.value.searchQuery) }.getOrNull()
+                    val withFreshCatalog = reloadCatalog()
                     val defaultCust = customers.firstOrNull { it.isGeneral }?.id ?: customers.firstOrNull()?.id
 
                     _state.update { cur ->
@@ -271,8 +279,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                             liveEvents = mergedEvents,
                             customers = customers,
                             selectedCustomerId = cur.selectedCustomerId ?: defaultCust,
-                            catalogProducts = catalog?.products ?: cur.catalogProducts,
-                        )
+                        ).withFreshCatalog()
                     }
                 } catch (e: UnauthorizedException) {
                     handleRevoked(e.message ?: "تم إلغاء صلاحية هذا الهاتف")
@@ -353,7 +360,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                         t.contains("customer")
                     ) {
                         refreshLiveSnapshot(
-                            includeCatalog = true,
+                            includeCatalog = itemsOnScreen,
                         )
                     }
                 },
@@ -376,7 +383,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
             while (true) {
                 delay(if (_state.value.sseConnected) 30_000L else 10_000L)
                 if (!store.isPaired || !_state.value.isUnlocked) continue
-                refreshLiveSnapshot(includeCatalog = true)
+                refreshLiveSnapshot(includeCatalog = itemsOnScreen)
                 val now = System.currentTimeMillis()
                 if (!_state.value.sseConnected && now - lastSseConnectAttemptMs >= 10_000L) {
                     startLiveStream()
@@ -393,7 +400,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     fun onAppResumed() {
         if (!store.isPaired) return
         if (_state.value.isUnlocked) {
-            refreshLiveSnapshot(includeCatalog = true)
+            refreshLiveSnapshot(includeCatalog = itemsOnScreen)
         }
         if (!_state.value.sseConnected) {
             startLiveStream()
@@ -402,9 +409,23 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onTabSelected(tabIndex: Int) {
         if (!store.isPaired || !_state.value.isUnlocked) return
-        refreshLiveSnapshot(
-            includeCatalog = tabIndex == 0 || tabIndex == 2,
-        )
+        // Selling and the stock list open with every item in the shop, whatever was searched last time
+        itemsOnScreen = tabIndex == 0 || tabIndex == 2
+        if (itemsOnScreen) browseCatalog("", "")
+        refreshLiveSnapshot(includeCatalog = false)
+    }
+
+    /**
+     * Fetches again what the item list shows now, as long as it has become by scrolling, and returns
+     * how to put it on the screen.
+     */
+    private suspend fun reloadCatalog(): MainUiState.() -> MainUiState {
+        val now = _state.value
+        val asked = now.catalogProducts.size.coerceIn(CATALOG_PAGE, CATALOG_MOST)
+        val answer = runCatching {
+            api.lookupCatalog(now.searchQuery, limit = asked, category = now.catalogCategory)
+        }.getOrNull() ?: return { this }
+        return { withRefreshedCatalog(now.searchQuery, now.catalogCategory, asked, answer) }
     }
 
     private fun refreshLiveSnapshot(
@@ -415,9 +436,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
             if (snapshotLock.isLocked) return@launch
             snapshotLock.withLock {
                 val ovDeferred = async { runCatching { api.fetchOverview() } }
-                val catDeferred = if (includeCatalog) {
-                    async { runCatching { api.lookupCatalog(_state.value.searchQuery) }.getOrNull() }
-                } else null
+                val catDeferred = if (includeCatalog) async { reloadCatalog() } else null
                 val ovResult = ovDeferred.await()
                 val err = ovResult.exceptionOrNull()
                 if (err is UnauthorizedException) {
@@ -426,9 +445,9 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 val ov = ovResult.getOrNull()
-                val cat = catDeferred?.await()
+                val withFreshCatalog = catDeferred?.await()
 
-                if (ov != null || cat != null) {
+                if (ov != null || withFreshCatalog != null) {
                     _state.update { cur ->
                         val mergedEvents = if (ov != null) {
                             (ov.recentEvents + cur.liveEvents)
@@ -445,8 +464,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                             deviceRole = if (ov != null) (if (ov.isOwner) "admin" else store.role) else cur.deviceRole,
                             overview = ov ?: cur.overview,
                             liveEvents = mergedEvents,
-                            catalogProducts = cat?.products ?: cur.catalogProducts,
-                        )
+                        ).let { next -> withFreshCatalog?.invoke(next) ?: next }
                     }
                 }
             }
@@ -463,28 +481,28 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
         if (code.isBlank()) return
         beepScan()
         viewModelScope.launch {
-            _state.update { it.copy(isSearchingCatalog = true, searchQuery = code) }
+            _state.update { it.copy(isSearchingCatalog = true) }
             try {
-                val res = api.lookupCatalog(code)
-                _state.update {
-                    it.copy(
-                        isSearchingCatalog = false,
-                        catalogProducts = res.products,
-                        matchedPackagingHint = res.matchedPackaging,
-                    )
-                }
+                val res = api.lookupCatalog(code, limit = CATALOG_PAGE)
+                val found = res.products.firstOrNull()
                 val pkg = res.matchedPackaging
-                if (pkg != null && res.products.isNotEmpty()) {
-                    addProductToCart(res.products.first(), pkg)
-                } else if (res.products.size == 1 && res.products.first().barcode == code) {
-                    val prod = res.products.first()
-                    if (prod.packagings.isEmpty()) {
-                        addProductToCart(prod, null)
-                    } else {
-                        _state.update { it.copy(toastMessage = "تم إيجاد ${prod.name} — اختر قطعة أو عبوة") }
+                // Added straight away or not found: the item list stays as it is. Only a choice replaces it.
+                if (found == null) {
+                    _state.update { it.copy(isSearchingCatalog = false, errorMessage = "لا يوجد صنف بهذا الباركود: $code") }
+                } else if (pkg != null || (res.products.size == 1 && found.barcode == code && found.packagings.isEmpty())) {
+                    _state.update { it.copy(isSearchingCatalog = false) }
+                    putInCart(found, pkg, announce = true)
+                } else {
+                    catalogJob?.cancel()
+                    _state.update {
+                        it.copy(
+                            searchQuery = code,
+                            catalogCategory = "",
+                            isSearchingCatalog = false,
+                            isLoadingMoreItems = false,
+                            toastMessage = if (res.products.size == 1) "تم إيجاد ${found.name} — اختر قطعة أو عبوة" else it.toastMessage,
+                        ).withCatalog(code, "", res)
                     }
-                } else if (res.products.isEmpty()) {
-                    _state.update { it.copy(errorMessage = "لا يوجد صنف بهذا الباركود: $code") }
                 }
             } catch (e: UnauthorizedException) {
                 handleRevoked(e.message ?: "")
@@ -494,28 +512,57 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun searchCatalog(query: String) {
-        _state.update { it.copy(searchQuery = query) }
-        viewModelScope.launch {
-            _state.update { it.copy(isSearchingCatalog = true) }
+    /** Typing searches the whole shop, whatever category was open. */
+    fun searchCatalog(query: String) = browseCatalog(query, if (query.isBlank()) _state.value.catalogCategory else "", typing = true)
+
+    fun selectCatalogCategory(category: String) = browseCatalog("", category)
+
+    private fun browseCatalog(query: String, category: String, typing: Boolean = false) {
+        catalogJob?.cancel()
+        _state.update { it.copy(searchQuery = query, catalogCategory = category, isSearchingCatalog = true, isLoadingMoreItems = false) }
+        catalogJob = viewModelScope.launch {
+            // One request when the typing pauses, not one for every letter
+            if (typing && query.isNotBlank()) delay(250)
             try {
-                val res = api.lookupCatalog(query)
-                _state.update {
-                    it.copy(
-                        isSearchingCatalog = false,
-                        catalogProducts = res.products,
-                        matchedPackagingHint = res.matchedPackaging,
-                    )
-                }
+                val res = api.lookupCatalog(query, limit = CATALOG_PAGE, category = category)
+                _state.update { it.withCatalog(query, category, res).copy(isSearchingCatalog = false) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: UnauthorizedException) {
                 handleRevoked(e.message ?: "")
             } catch (e: Exception) {
-                _state.update { it.copy(isSearchingCatalog = false) }
+                _state.update {
+                    it.copy(isSearchingCatalog = false, errorMessage = if (it.catalogProducts.isEmpty()) e.message else it.errorMessage)
+                }
             }
         }
     }
 
-    fun addProductToCart(product: CatalogProduct, packaging: ProductPackaging?) {
+    fun loadMoreCatalog() {
+        val now = _state.value
+        if (!now.catalogHasMore || now.isLoadingMoreItems || now.isSearchingCatalog) return
+        _state.update { it.copy(isLoadingMoreItems = true) }
+        catalogJob = viewModelScope.launch {
+            try {
+                val res = api.lookupCatalog(now.searchQuery, limit = CATALOG_PAGE, category = now.catalogCategory, offset = now.catalogProducts.size)
+                _state.update { it.withCatalog(now.searchQuery, now.catalogCategory, res, append = true).copy(isLoadingMoreItems = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UnauthorizedException) {
+                handleRevoked(e.message ?: "")
+            } catch (e: Exception) {
+                _state.update { it.copy(isLoadingMoreItems = false, errorMessage = e.message) }
+            }
+        }
+    }
+
+    fun addProductToCart(product: CatalogProduct, packaging: ProductPackaging?) = putInCart(product, packaging, announce = false)
+
+    /**
+     * [announce] is for the camera, where the item is not on the screen. In the list the item and the
+     * invoice button show it, and a message would push the list down under the user's finger.
+     */
+    private fun putInCart(product: CatalogProduct, packaging: ProductPackaging?, announce: Boolean) {
         val key = if (packaging != null) "p_${product.id}_pkg_${packaging.id}" else "p_${product.id}_base"
         val unitLabel = packaging?.packageName ?: product.unit
         val contained = packaging?.containedUnits?.takeIf { it > 0 } ?: 1.0
@@ -558,7 +605,8 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
             }
             cur.copy(
                 cart = updated,
-                toastMessage = "أُضيف: ${product.name} ($unitLabel)",
+                errorMessage = null,
+                toastMessage = if (announce) "أُضيف: ${product.name} ($unitLabel)" else cur.toastMessage,
             )
         }
     }
@@ -933,7 +981,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                         toastMessage = "تم تحديث سعر الدولار إلى ${String.format(Locale.US, "%.2f", appliedRate)} د.ل (${res.updatedCount} صنف)",
                     )
                 }
-                refreshLiveSnapshot(includeCatalog = true)
+                refreshLiveSnapshot(includeCatalog = itemsOnScreen)
             } catch (e: UnauthorizedException) {
                 handleRevoked(e.message ?: "تم إلغاء الجلسة")
             } catch (e: Exception) {

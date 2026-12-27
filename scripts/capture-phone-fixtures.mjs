@@ -124,6 +124,11 @@ async function main() {
       body: { items: [{ itemId: detail.items[0].id, returnQty: 1 }] },
     }));
     save("customers", await call("/api/customers", salesman));
+    await call(`/api/products/${product.id}/packagings`, admin, {
+      method: "POST",
+      body: { packageName: "كرتونة", barcode: "2990000000017", containedUnits: 12, salePriceLyd: 220 },
+    });
+    save("catalog", await call("/api/mobile/catalog-lookup?q=&category=&limit=40&offset=0", salesman));
     save("payment", await call(`/api/customers/${customer.id}/payments`, salesman, {
       method: "POST",
       body: { amountLyd: 50, paymentMethod: "CASH", description: "قبض من الهاتف" },

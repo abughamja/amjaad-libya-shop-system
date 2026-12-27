@@ -201,6 +201,8 @@ private fun AmjaadRootApp(
                         state = state,
                         onBarcodeScanned = vm::onBarcodeScannedAtPos,
                         onSearchChange = vm::searchCatalog,
+                        onSelectCategory = vm::selectCatalogCategory,
+                        onLoadMoreItems = vm::loadMoreCatalog,
                         onAddToCart = vm::addProductToCart,
                         onUpdateQty = vm::updateCartQty,
                         onUpdatePrice = vm::updateCartItemPrice,
@@ -230,6 +232,7 @@ private fun AmjaadRootApp(
                         state = state,
                         onOpenInvoice = vm::openInvoiceModal,
                         onSearchCatalog = vm::searchCatalog,
+                        onLoadMoreItems = vm::loadMoreCatalog,
                     )
                     AppScreen.Live -> LiveMonitorScreen(
                         state = state,

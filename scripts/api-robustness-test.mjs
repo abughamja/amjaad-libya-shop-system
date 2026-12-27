@@ -839,6 +839,10 @@ async function partSweep() {
     console.log("  A3b: view-only access and hidden costs...");
     await accessLevelProbes(A, FIX, routes);
 
+    // ── A3c: the phone's item list ──
+    console.log("  A3c: the phone's item list, page by page...");
+    await phoneItemList(A, FIX);
+
     // ── A4: strict validation probes (money inputs that must be rejected) ──
     console.log("  A4: strict validation probes...");
     await strictProbes(A, FIX);
@@ -958,6 +962,60 @@ async function accessLevelProbes(A, FIX, routes) {
   const phoneRead = await A.req("GET", "/api/mobile/catalog-lookup", { token: phone.token });
   const phoneWrite = await A.req("POST", "/api/customers", { token: phone.token, body: { name: "يجب أن يرفض" } });
   check(phoneRead.status === 200 && phoneWrite.status === 403, G, "a phone signed in as a view-only employee can look but not change", `read ${brief(phoneRead)} / write ${brief(phoneWrite)}`);
+}
+
+// ───────────────────────────── A3c: the phone's item list ─────────────────────────────
+async function phoneItemList(A, FIX) {
+  const G = "phone-items";
+  const category = "أصناف الهاتف";
+  const made = [];
+  for (let i = 1; i <= 9; i++) {
+    made.push(await createProduct(A, FIX.adminToken, {
+      name: `صنف هاتف ${i}`, category, unit: "قطعة", costLyd: 1, sellPriceLyd: 2, stock: i === 1 ? 0 : 5,
+    }));
+  }
+  await must(A.req("POST", `/api/products/${made[8].id}/packagings`, {
+    token: FIX.adminToken, body: { packageName: "كرتونة", barcode: "2990000000024", containedUnits: 4, salePriceLyd: 7 },
+  }), "carton of a phone item");
+  const list = (query) => must(A.req("GET", `/api/mobile/catalog-lookup?${new URLSearchParams(query)}`, { token: FIX.deviceToken }), "phone item list");
+
+  const all = (await must(A.req("GET", "/api/products", { token: FIX.adminToken }), "all products")).map((p) => p.id);
+  const seen = [];
+  let page;
+  let first;
+  for (let offset = 0; offset <= all.length; offset += 4) {
+    page = await list({ q: "", limit: 4, offset });
+    first ??= page;
+    seen.push(...page.products);
+    if (!page.hasMore) break;
+  }
+  check(seen.length === all.length && new Set(seen.map((p) => p.id)).size === all.length, G,
+    "scrolling through the list shows every item of the shop once", `${seen.length} shown, ${all.length} in the shop`);
+  const firstEmpty = seen.findIndex((p) => p.stock <= 0);
+  check(firstEmpty > 0 && seen.slice(firstEmpty).every((p) => p.stock <= 0), G, "what is out of stock comes last", seen.map((p) => p.stock).join(","));
+  check(first.categories.includes(category) && page.categories.length === 0, G, "the categories come with the first page only", JSON.stringify(first.categories));
+
+  const inCategory = await list({ q: "", category, limit: 40 });
+  check(inCategory.products.length === 9 && inCategory.products.every((p) => p.category === category) && inCategory.hasMore === false, G,
+    "a category shows its own items", `${inCategory.products.length} items`);
+  check(inCategory.products.find((p) => p.id === made[8].id)?.packagings[0]?.containedUnits === 4, G, "an item brings its cartons", "no carton in the list");
+  const search = await list({ q: "صنف هاتف", limit: 5 });
+  check(search.products.length === 5 && search.hasMore === true, G, "a search has pages too", `${search.products.length} items, more: ${search.hasMore}`);
+
+  // Phones that were not updated send no limit
+  const old = await list({ q: "" });
+  check(old.products.length === Math.min(30, all.length) && old.products[0].id === Math.max(...all), G, "an older phone still gets the newest 30 items", `${old.products.length} items`);
+  for (const limit of ["0", "-3", "abc", "99999999", "1e400"]) {
+    const res = await A.req("GET", `/api/mobile/catalog-lookup?limit=${limit}&offset=${limit}`, { token: FIX.deviceToken });
+    check(res.status === 200 && Array.isArray(res.json?.products), G, `a strange page size (${limit}) is answered`, brief(res));
+  }
+
+  // The switch in the company settings
+  await must(A.req("PUT", "/api/settings", { token: FIX.adminToken, body: { barcode_direct_cpcl: 1 } }), "switch direct CPCL on");
+  const kept = await must(A.req("PUT", "/api/settings", { token: FIX.adminToken, body: { company_phone: "0910000000" } }), "save another setting");
+  const settings = await must(A.req("GET", "/api/settings", { token: FIX.adminToken }), "settings");
+  check(Number(settings.barcode_direct_cpcl) === 1, "settings", "direct CPCL printing stays on when another setting is saved", `${settings.barcode_direct_cpcl} / ${brief(kept)}`);
+  await must(A.req("PUT", "/api/settings", { token: FIX.adminToken, body: { barcode_direct_cpcl: 0 } }), "switch direct CPCL off");
 }
 
 // ───────────────────────────── A4: strict validation probes ─────────────────────────────

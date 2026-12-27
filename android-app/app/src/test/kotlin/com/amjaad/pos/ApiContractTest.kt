@@ -40,6 +40,18 @@ class ApiContractTest {
     }
 
     @Test
+    fun catalog_listsTheShopsItemsWithCartonsAndCategories() {
+        val res = fixture<CatalogLookupResponse>("catalog")
+        val item = res.products.single()
+        assertEquals("سكر 1 كيلو", item.name)
+        assertEquals(20.0, item.sellPriceLyd, 0.001)
+        assertEquals(12.0, item.packagings.single().containedUnits, 0.001)
+        assertEquals(220.0, item.packagings.single().salePriceLyd, 0.001)
+        assertEquals(listOf("مواد غذائية"), res.categories)
+        assertFalse(res.hasMore)
+    }
+
+    @Test
     fun returnResponse_unpaidInvoiceRefundsNoCash() {
         val res = fixture<ReturnItemsResponse>("return")
         assertTrue(res.success)
