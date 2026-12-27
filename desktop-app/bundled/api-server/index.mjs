@@ -55600,10 +55600,10 @@ var PgEnumColumn = class extends PgColumn {
 // ../../node_modules/.pnpm/drizzle-orm@0.45.2_@libsql+_8de766025df0e12c12bcf52282ca9d5b/node_modules/drizzle-orm/subquery.js
 var Subquery = class {
   static [entityKind] = "Subquery";
-  constructor(sql4, fields, alias, isWith = false, usedTables = []) {
+  constructor(sql3, fields, alias, isWith = false, usedTables = []) {
     this._ = {
       brand: "Subquery",
-      sql: sql4,
+      sql: sql3,
       selectedFields: fields,
       alias,
       isWith,
@@ -60038,8 +60038,8 @@ var NoopCache = class extends Cache {
   async onMutate(_params) {
   }
 };
-async function hashQuery(sql4, params) {
-  const dataToHash = `${sql4}-${JSON.stringify(params)}`;
+async function hashQuery(sql3, params) {
+  const dataToHash = `${sql3}-${JSON.stringify(params)}`;
   const encoder = new TextEncoder();
   const data = encoder.encode(dataToHash);
   const hashBuffer = await crypto.subtle.digest("SHA-256", data);
@@ -60223,8 +60223,8 @@ var SQLiteSession = class {
   values(query4) {
     return this.prepareOneTimeQuery(this.dialect.sqlToQuery(query4), void 0, "run", false).values();
   }
-  async count(sql4) {
-    const result = await this.values(sql4);
+  async count(sql3) {
+    const result = await this.values(sql3);
     return result[0][0];
   }
   /** @internal */
@@ -61396,6 +61396,7 @@ var companySettingsTable = sqliteTable("company_settings", {
   footer_note: text("footer_note").notNull().default(""),
   receipt_printer: text("receipt_printer").notNull().default(""),
   barcode_printer: text("barcode_printer").notNull().default(""),
+  barcode_direct_cpcl: integer2("barcode_direct_cpcl").notNull().default(0),
   a4_printer: text("a4_printer").notNull().default(""),
   auto_cash_drawer: integer2("auto_cash_drawer").notNull().default(1),
   auto_cut_paper: integer2("auto_cut_paper").notNull().default(1),
@@ -62560,6 +62561,7 @@ var MIGRATIONS = [
   "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_enabled INTEGER NOT NULL DEFAULT 0;",
   "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_token TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE company_settings ADD COLUMN mobile_signpost_url TEXT NOT NULL DEFAULT '';",
+  "ALTER TABLE company_settings ADD COLUMN barcode_direct_cpcl INTEGER NOT NULL DEFAULT 0;",
   `CREATE TABLE IF NOT EXISTS mobile_devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     device_name TEXT NOT NULL,
@@ -72469,6 +72471,7 @@ router14.put("/settings", requireAuth, requirePermission("settings"), async (req
       footer_note,
       receipt_printer,
       barcode_printer,
+      barcode_direct_cpcl,
       a4_printer,
       auto_cash_drawer,
       auto_cut_paper,
@@ -72515,6 +72518,7 @@ router14.put("/settings", requireAuth, requirePermission("settings"), async (req
         footer_note: footer_note ?? existing.footer_note ?? "",
         receipt_printer: receipt_printer ?? existing.receipt_printer ?? "",
         barcode_printer: barcode_printer ?? existing.barcode_printer ?? "",
+        barcode_direct_cpcl: barcode_direct_cpcl != null ? Number(barcode_direct_cpcl) ? 1 : 0 : existing.barcode_direct_cpcl,
         a4_printer: a4_printer ?? existing.a4_printer ?? "",
         auto_cash_drawer: auto_cash_drawer != null ? Number(auto_cash_drawer) : existing.auto_cash_drawer,
         auto_cut_paper: auto_cut_paper != null ? Number(auto_cut_paper) : existing.auto_cut_paper,
@@ -73707,8 +73711,22 @@ function getRawPrinterScriptPath() {
   }
   return possiblePaths[0];
 }
+var LABEL_PRINTER = /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|pt260|cpcl|mpt|rongta|goojprt|hm-|comtec/i;
+async function listBluetoothPorts() {
+  try {
+    const { stdout } = await execFileAsync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", getRawPrinterScriptPath(), "-ListBluetooth"],
+      { timeout: 6e3 }
+    );
+    return [].concat(JSON.parse(stdout.trim() || "[]"));
+  } catch {
+    return [];
+  }
+}
 router17.get("/hardware/printers", requireAuth, async (req, res) => {
   try {
+    const bluetooth = listBluetoothPorts();
     const psScript = `Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Select-Object Name, PortName, DriverName, Default, WorkOffline | ConvertTo-Json -Depth 2`;
     const { stdout } = await execFileAsync(
       "powershell.exe",
@@ -73724,6 +73742,7 @@ router17.get("/hardware/printers", requireAuth, async (req, res) => {
         console.error("Failed to parse printers JSON from PowerShell:", e);
       }
     }
+    const ports = await bluetooth;
     const printers = rawList.filter((p) => p && p.Name).map((p) => {
       const name = String(p.Name || "").trim();
       const port2 = String(p.PortName || "").trim();
@@ -73732,15 +73751,15 @@ router17.get("/hardware/printers", requireAuth, async (req, res) => {
       const isVirtual = port2.toUpperCase().includes("PORTPROMPT") || port2.toLowerCase().includes("nul:") || /pdf|onenote|xps/i.test(driver);
       const isOffline = Boolean(p.WorkOffline);
       const nameAndDriver = `${name} ${driver}`.toLowerCase();
-      const isBarcodeCandidate = /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|pt260|cpcl|mpt|rongta|goojprt|hm-|comtec/i.test(
-        nameAndDriver
-      );
+      const device = ports.find((b) => `${b.port}:`.toUpperCase() === port2.toUpperCase());
+      const isBarcodeCandidate = LABEL_PRINTER.test(`${nameAndDriver} ${device?.name ?? ""}`);
       const isReceiptCandidate = /pos|80|receipt|thermal|xp|xprinter|epson|bixolon/i.test(
         nameAndDriver
       );
       return {
         id: name,
         name,
+        label: device && !name.includes(device.name) ? `${name} \u2014 ${device.name}` : name,
         port: port2,
         driver,
         isDefault: Boolean(p.Default),
@@ -73754,6 +73773,25 @@ router17.get("/hardware/printers", requireAuth, async (req, res) => {
         isReceiptCandidate
       };
     });
+    for (const b of ports.filter((x) => !printers.some((p) => `${x.port}:`.toUpperCase() === String(p.port).toUpperCase()))) {
+      printers.push({
+        id: `BT:${b.name}`,
+        name: `BT:${b.name}`,
+        label: `${b.name} (\u0628\u0644\u0648\u062A\u0648\u062B ${b.port})`,
+        port: b.port,
+        driver: "Bluetooth",
+        isDefault: false,
+        isUsb: false,
+        isVirtual: false,
+        isBluetooth: true,
+        connected: true,
+        status: "\u0645\u0642\u062A\u0631\u0646\u0629 \u0639\u0628\u0631 \u0627\u0644\u0628\u0644\u0648\u062A\u0648\u062B",
+        statusCode: "ready",
+        description: `\u0628\u0644\u0648\u062A\u0648\u062B \u0645\u0628\u0627\u0634\u0631 (${b.port})`,
+        isBarcodeCandidate: LABEL_PRINTER.test(b.name),
+        isReceiptCandidate: false
+      });
+    }
     res.json({ printers });
   } catch (err) {
     req.log?.error(err);
@@ -73762,6 +73800,7 @@ router17.get("/hardware/printers", requireAuth, async (req, res) => {
 });
 async function resolvePrinterName(targetName, isBarcode) {
   const cleanTarget = (targetName || "").trim();
+  if (cleanTarget.startsWith("BT:")) return cleanTarget;
   try {
     const psScript = `Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Select-Object Name, PortName, DriverName, Default, WorkOffline | ConvertTo-Json -Depth 2`;
     const { stdout } = await execFileAsync(
@@ -73787,7 +73826,7 @@ async function resolvePrinterName(targetName, isBarcode) {
           `${p.Name} ${p.DriverName || ""}`
         )
       );
-      if (barcodeCandidate) return String(barcodeCandidate.Name).trim();
+      return barcodeCandidate ? String(barcodeCandidate.Name).trim() : "";
     }
     const def = pool.find((p) => p.Default) || allPrinters.find((p) => p.Default);
     if (def) return String(def.Name).trim();
@@ -73813,7 +73852,7 @@ router17.post("/hardware/print-raw", requireAuth, async (req, res) => {
     }
     const printerName = await resolvePrinterName(rawPrinter, isBarcode);
     if (!printerName) {
-      res.status(400).json({ error: "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0637\u0627\u0628\u0639\u0629 \u0645\u0646\u0627\u0633\u0628\u0629" });
+      res.status(400).json({ error: "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0637\u0627\u0628\u0639\u0629 \u0645\u0646\u0627\u0633\u0628\u0629", code: "PRINTER_NOT_FOUND" });
       return;
     }
     const scriptPath = getRawPrinterScriptPath();
@@ -73842,7 +73881,7 @@ router17.post("/hardware/print-raw", requireAuth, async (req, res) => {
     const { stdout, stderr } = await execFileAsync(
       "powershell.exe",
       psArgs,
-      { timeout: 1e4 }
+      { timeout: printerName.startsWith("BT:") ? 4e4 : 1e4 }
     );
     if (stderr && stderr.trim()) {
       console.warn("Raw print stderr:", stderr);
@@ -73853,6 +73892,10 @@ router17.post("/hardware/print-raw", requireAuth, async (req, res) => {
         parsedResult = JSON.parse(stdout.trim());
       }
     } catch (e) {
+    }
+    if (parsedResult.success === false) {
+      res.status(502).json({ error: "\u0644\u0645 \u062A\u0633\u062A\u0642\u0628\u0644 \u0627\u0644\u0637\u0627\u0628\u0639\u0629 \u0623\u0645\u0631 \u0627\u0644\u0637\u0628\u0627\u0639\u0629", code: parsedResult.error || "PRINT_FAILED" });
+      return;
     }
     res.json({ success: true, printer: printerName, result: parsedResult });
   } catch (err) {
@@ -74899,7 +74942,7 @@ var pos_default = router19;
 // src/routes/insights.ts
 var import_express20 = __toESM(require_express2(), 1);
 var router20 = (0, import_express20.Router)();
-var q = async (sql4, args = []) => (await sqliteClient.execute({ sql: sql4, args })).rows;
+var q = async (sql3, args = []) => (await sqliteClient.execute({ sql: sql3, args })).rows;
 var num = (v) => Number(v ?? 0) || 0;
 router20.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "reports", "customers"), async (req, res) => {
   try {
@@ -77892,42 +77935,57 @@ router24.get("/mobile/report", requireAuth, async (req, res) => {
 router24.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "inventory"), async (req, res) => {
   try {
     const q2 = String(req.query.q || "").trim();
-    if (!q2) {
+    const category = String(req.query.category || "").trim();
+    const paged = req.query.limit !== void 0;
+    const whole = (value, fallback) => Number.isFinite(Number(value)) ? Math.trunc(Number(value)) : fallback;
+    const limit = paged ? Math.min(500, Math.max(1, whole(req.query.limit, 40))) : 30;
+    const offset = paged ? Math.max(0, whole(req.query.offset, 0)) : 0;
+    if (!q2 && !paged) {
       const top = await db.select().from(productsTable).orderBy(desc(productsTable.id)).limit(30);
       res.json({ matchedPackaging: null, products: top });
       return;
     }
-    const [pkgMatch] = await db.select().from(productPackagingsTable).where(eq(productPackagingsTable.barcode, q2)).limit(1);
+    const [pkgMatch] = q2 ? await db.select().from(productPackagingsTable).where(eq(productPackagingsTable.barcode, q2)).limit(1) : [];
     if (pkgMatch) {
       const [parentProd] = await db.select().from(productsTable).where(eq(productsTable.id, pkgMatch.productId)).limit(1);
       if (parentProd) {
-        const packagings = await db.select().from(productPackagingsTable).where(eq(productPackagingsTable.productId, parentProd.id));
-        const tiers = await db.select().from(productPriceTiersTable).where(eq(productPriceTiersTable.productId, parentProd.id));
+        const packagings2 = await db.select().from(productPackagingsTable).where(eq(productPackagingsTable.productId, parentProd.id));
+        const tiers2 = await db.select().from(productPriceTiersTable).where(eq(productPriceTiersTable.productId, parentProd.id));
         res.json({
           matchedPackaging: pkgMatch,
-          products: [{ ...parentProd, packagings, tiers }]
+          products: [{ ...parentProd, packagings: packagings2, tiers: tiers2 }]
         });
         return;
       }
     }
-    const exactBarcode = await db.select().from(productsTable).where(eq(productsTable.barcode, q2)).limit(5);
-    const rows = exactBarcode.length > 0 ? exactBarcode : await db.select().from(productsTable).where(
-      or(
-        like(productsTable.name, `%${q2}%`),
-        like(productsTable.barcode, `%${q2}%`),
-        like(productsTable.category, `%${q2}%`)
+    const exactBarcode = q2 ? await db.select().from(productsTable).where(eq(productsTable.barcode, q2)).limit(5) : [];
+    const found = exactBarcode.length > 0 ? exactBarcode : await db.select().from(productsTable).where(
+      and(
+        category ? eq(productsTable.category, category) : void 0,
+        q2 ? or(
+          like(productsTable.name, `%${q2}%`),
+          like(productsTable.barcode, `%${q2}%`),
+          like(productsTable.category, `%${q2}%`)
+        ) : void 0
       )
-    ).orderBy(asc(productsTable.name)).limit(30);
-    const enriched = await Promise.all(
-      rows.map(async (p) => {
-        const [packagings, tiers] = await Promise.all([
-          db.select().from(productPackagingsTable).where(eq(productPackagingsTable.productId, p.id)),
-          db.select().from(productPriceTiersTable).where(eq(productPriceTiersTable.productId, p.id))
-        ]);
-        return { ...p, packagings, tiers };
-      })
-    );
-    res.json({ matchedPackaging: null, products: enriched });
+    ).orderBy(sql`${productsTable.stock} <= 0`, asc(productsTable.name), asc(productsTable.id)).limit(limit + 1).offset(offset);
+    const rows = found.slice(0, limit);
+    const ids = rows.length > 0 ? rows.map((p) => p.id) : [0];
+    const [packagings, tiers, categories] = await Promise.all([
+      db.select().from(productPackagingsTable).where(inArray(productPackagingsTable.productId, ids)),
+      db.select().from(productPriceTiersTable).where(inArray(productPriceTiersTable.productId, ids)),
+      paged && !q2 && offset === 0 ? db.selectDistinct({ name: productsTable.category }).from(productsTable).where(sql`${productsTable.category} <> ''`).orderBy(asc(productsTable.category)) : []
+    ]);
+    res.json({
+      matchedPackaging: null,
+      products: rows.map((p) => ({
+        ...p,
+        packagings: packagings.filter((x) => x.productId === p.id),
+        tiers: tiers.filter((x) => x.productId === p.id)
+      })),
+      hasMore: found.length > limit,
+      categories: categories.map((c) => c.name)
+    });
   } catch (err) {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0627\u0644\u0628\u062D\u062B \u0641\u064A \u0627\u0644\u0623\u0635\u0646\u0627\u0641" });
   }

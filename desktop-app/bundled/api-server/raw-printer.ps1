@@ -3,8 +3,32 @@ param (
     [string]$Base64Data = "",
     [string]$Base64File = "",
     [string]$DocName = "Amjaad Raw Print",
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [switch]$ListBluetooth
 )
+
+# A label printer paired over Bluetooth gets a serial port in Windows, but no printer. These are the
+# paired devices with such a port, by name, read from where Windows keeps them. "BT:<name>" as the
+# printer name then writes straight to that port, whatever its number is today.
+function Get-BluetoothPort {
+    $devices = 'HKLM:\SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters\Devices'
+    Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\BTHENUM' -ErrorAction SilentlyContinue |
+        Where-Object { $_.PSChildName -like '{00001101-*' } |
+        ForEach-Object { Get-ChildItem $_.PSPath -ErrorAction SilentlyContinue } |
+        ForEach-Object {
+            if ($_.PSChildName -notmatch '&([0-9A-Fa-f]{12})_C' -or $Matches[1] -eq '000000000000') { return }
+            $address = $Matches[1]
+            $port = (Get-ItemProperty "$($_.PSPath)\Device Parameters" -ErrorAction SilentlyContinue).PortName
+            $name = (Get-ItemProperty "$devices\$address" -ErrorAction SilentlyContinue).Name
+            if ($port -and $name) { [pscustomobject]@{ name = [Text.Encoding]::UTF8.GetString($name).Trim([char]0); port = $port } }
+        }
+}
+
+if ($ListBluetooth) {
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+    Write-Output (ConvertTo-Json -InputObject @(Get-BluetoothPort) -Compress)
+    exit 0
+}
 
 $code = @"
 using System;
@@ -101,6 +125,31 @@ if ($Base64File -and (Test-Path $Base64File)) {
 if (-not $PrinterName -or -not $Base64Data) {
     Write-Output (ConvertTo-Json @{ success = $false; error = "PrinterName and Base64Data are required" })
     exit 1
+}
+
+if ($PrinterName -like 'BT:*') {
+    # The error is a code; the screens turn it into a sentence
+    $port = (Get-BluetoothPort | Where-Object { $_.name -eq $PrinterName.Substring(3) } | Select-Object -First 1).port
+    if (-not $port) {
+        Write-Output (ConvertTo-Json @{ success = $false; error = 'BT_NOT_PAIRED' })
+        exit 0
+    }
+    $serial = New-Object System.IO.Ports.SerialPort $port, 115200, 'None', 8, 'One'
+    try {
+        $bytes = [System.Convert]::FromBase64String($Base64Data)
+        $serial.WriteTimeout = 15000
+        $serial.Open()
+        $serial.Write($bytes, 0, $bytes.Length)
+        # Closing drops what is still waiting to be sent, which would cut the label off
+        for ($i = 0; $serial.BytesToWrite -gt 0 -and $i -lt 100; $i++) { Start-Sleep -Milliseconds 100 }
+        Start-Sleep -Milliseconds 800
+        Write-Output (ConvertTo-Json @{ success = $true; printer = $PrinterName; port = $port; bytesCount = $bytes.Length })
+    } catch {
+        Write-Output (ConvertTo-Json @{ success = $false; error = 'BT_NO_ANSWER'; port = $port; details = $_.Exception.Message })
+    } finally {
+        $serial.Dispose()
+    }
+    exit 0
 }
 
 try {
