@@ -41,7 +41,8 @@ import {
   testSignpost,
 } from "../lib/signpost.js";
 import { logAudit } from "../audit.js";
-import { checkLoginRateLimit, recordFailedLogin, clearFailedLogins } from "../lib/rateLimit.js";
+import { startSignIn } from "../lib/rateLimit.js";
+import { requestSource } from "../lib/requestSource.js";
 
 const router = Router();
 
@@ -69,9 +70,16 @@ function defaultPermissionsForRole(role: "admin" | "cashier" | "salesman", userP
   return ["sales", "inventory", "customers"];
 }
 
-function isLocalhostRequest(req: Request): boolean {
-  const ip = (req.ip || req.socket?.remoteAddress || "").replace("::ffff:", "");
-  return ip === "127.0.0.1" || ip === "::1" || ip === "localhost";
+/**
+ * The desktop app on this PC, which prints the receipts that phones send. It proves itself with the key it
+ * gave this server when it started it (desktop-app/main.js). Without a key nobody is let in.
+ */
+function isDesktopApp(req: Request): boolean {
+  const key = process.env.AMJAAD_DESKTOP_KEY ?? "";
+  const sent = req.headers["x-desktop-key"];
+  if (key.length < 32 || typeof sent !== "string" || requestSource(req).from !== "pc") return false;
+  const digest = (s: string) => crypto.createHash("sha256").update(s).digest();
+  return crypto.timingSafeEqual(digest(sent), digest(key));
 }
 
 // ---------------------------------------------------------------------------
@@ -302,21 +310,22 @@ router.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, res
 
 router.post("/mobile/pair/redeem", async (req, res) => {
   try {
-    const ipKey = `mobile_pair:${(req.ip || req.socket?.remoteAddress || "local").replace("::ffff:", "")}`;
-    const limit = checkLoginRateLimit(ipKey);
-    if (!limit.allowed) {
-      res.status(429).json({
-        error: `تم تجاوز عدد المحاولات الخاطئة، يرجى الانتظار ${Math.ceil(limit.retryAfterSec / 60)} دقيقة`,
-      });
-      return;
-    }
-
     cleanExpiredTickets();
     const deviceName = String(req.body?.deviceName || "هاتف أندرويد").trim().slice(0, 80) || "هاتف أندرويد";
     const code = String(req.body?.code || "").trim().toUpperCase();
     const secret = String(req.body?.secret || "").trim();
     const username = String(req.body?.username || "").trim();
     const password = String(req.body?.password || "");
+
+    if (!(code && secret) && !(username && password)) {
+      res.status(400).json({ error: "يرجى مسح رمز QR أو إدخال بيانات الدخول" });
+      return;
+    }
+    const attempt = startSignIn(req, "pair", !(code && secret));
+    if (!attempt.allowed) {
+      res.status(429).json({ error: attempt.error });
+      return;
+    }
 
     let targetUserId: number;
     let targetUsername: string;
@@ -326,18 +335,16 @@ router.post("/mobile/pair/redeem", async (req, res) => {
     if (code && secret) {
       const ticket = pairingTickets.get(code);
       if (!ticket || ticket.expiresAt <= Date.now()) {
-        recordFailedLogin(ipKey);
         res.status(401).json({ error: "انتهت صلاحية رمز الربط، أنشئ رمزاً جديداً من الكمبيوتر" });
         return;
       }
       const secBufA = Buffer.from(ticket.secret);
       const secBufB = Buffer.from(secret);
       if (secBufA.length !== secBufB.length || !crypto.timingSafeEqual(secBufA, secBufB)) {
-        recordFailedLogin(ipKey);
         res.status(401).json({ error: "رمز الربط غير صحيح" });
         return;
       }
-      clearFailedLogins(ipKey);
+      attempt.succeeded();
       pairingTickets.delete(code);
 
       const [u] = await db.select().from(usersTable).where(eq(usersTable.id, ticket.userId));
@@ -353,20 +360,18 @@ router.post("/mobile/pair/redeem", async (req, res) => {
       } catch {
         userPerms = [];
       }
-    } else if (username && password) {
+    } else {
       const [u] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
       if (!u) {
-        recordFailedLogin(ipKey);
         res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
         return;
       }
       const valid = await bcrypt.compare(password, u.passwordHash);
       if (!valid) {
-        recordFailedLogin(ipKey);
         res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
         return;
       }
-      clearFailedLogins(ipKey);
+      attempt.succeeded();
       // A phone token lasts a year and survives a later password change, so never hand one out
       // for an account that is still on its default password
       if (u.mustChangePassword) {
@@ -384,9 +389,6 @@ router.post("/mobile/pair/redeem", async (req, res) => {
         userPerms = [];
       }
       deviceRole = u.role === "admin" ? "admin" : userPerms.includes("can_create_proforma") ? "cashier" : "salesman";
-    } else {
-      res.status(400).json({ error: "يرجى مسح رمز QR أو إدخال بيانات الدخول" });
-      return;
     }
 
     const tokenId = crypto.randomBytes(16).toString("hex");
@@ -905,9 +907,8 @@ router.post("/mobile/print-invoice/:id", requireAuth, requirePermission("sales")
 });
 
 router.get("/mobile/print-jobs/pending", async (req, res) => {
-  // Restricted to local shop Desktop Electron host (or authenticated admin)
-  if (!isLocalhostRequest(req)) {
-    res.status(403).json({ error: "متاح فقط من كمبيوتر المحل" });
+  if (!isDesktopApp(req)) {
+    res.status(401).json({ error: "متاح فقط من كمبيوتر المحل" });
     return;
   }
   try {
@@ -979,8 +980,8 @@ router.get("/mobile/print-jobs/pending", async (req, res) => {
 });
 
 router.post("/mobile/print-jobs/:id/complete", async (req, res) => {
-  if (!isLocalhostRequest(req)) {
-    res.status(403).json({ error: "متاح فقط من كمبيوتر المحل" });
+  if (!isDesktopApp(req)) {
+    res.status(401).json({ error: "متاح فقط من كمبيوتر المحل" });
     return;
   }
   const id = parseInt(String(req.params.id), 10);

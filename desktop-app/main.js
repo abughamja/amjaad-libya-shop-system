@@ -6,6 +6,7 @@ const execFileAsync = util.promisify(execFile);
 const http = require("http");
 const fs = require("fs");
 const os = require("os");
+const crypto = require("crypto");
 const { createUpdater } = require("./updater.js");
 
 let mainWindow;
@@ -36,6 +37,25 @@ function getDataDir() {
   const dir = process.env.AMJAAD_DATA_DIR || path.join(app.getPath("appData"), "Amjaad Sales System");
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+// Proves to the local server that a request comes from this app: the phone link brings strangers' requests
+// from the same address. Kept in a file so that a server left over from the last start still knows it.
+let desktopKey;
+function getDesktopKey() {
+  if (desktopKey) return desktopKey;
+  const file = path.join(getDataDir(), "desktop.key");
+  try {
+    const saved = fs.readFileSync(file, "utf8").trim();
+    if (/^[0-9a-f]{64}$/.test(saved)) return (desktopKey = saved);
+  } catch (e) { }
+  desktopKey = crypto.randomBytes(32).toString("hex");
+  try {
+    fs.writeFileSync(file, desktopKey);
+  } catch (e) {
+    logMainError("Desktop key not saved", e);
+  }
+  return desktopKey;
 }
 
 // One-time move of a database left next to the exe by older versions. The old files
@@ -954,13 +974,21 @@ async function handleElectronScaleRead(args) {
   }
 
   let mobilePrintPolling = false;
+  let printQueueRefused = false;
   function startMobilePrintPoller() {
     setInterval(async () => {
       if (mobilePrintPolling) return;
       mobilePrintPolling = true;
       try {
-        const res = await fetch("http://127.0.0.1:38491/api/mobile/print-jobs/pending");
-        if (!res.ok) return;
+        const res = await fetch("http://127.0.0.1:38491/api/mobile/print-jobs/pending", {
+          headers: { "X-Desktop-Key": getDesktopKey() },
+        });
+        if (!res.ok) {
+          if (!printQueueRefused) logMainError("Phone receipts cannot be printed", `the server answered ${res.status}`);
+          printQueueRefused = true;
+          return;
+        }
+        printQueueRefused = false;
         const data = await res.json();
         const jobs = Array.isArray(data?.jobs) ? data.jobs : [];
         for (const job of jobs) {
@@ -973,7 +1001,7 @@ async function handleElectronScaleRead(args) {
           });
           await fetch(`http://127.0.0.1:38491/api/mobile/print-jobs/${job.jobId}/complete`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-Desktop-Key": getDesktopKey() },
             body: JSON.stringify({
               success: Boolean(printRes?.success),
               error: printRes?.errorType || printRes?.error || "",
@@ -1307,6 +1335,7 @@ async function handleElectronScaleRead(args) {
             NODE_ENV: "production",
             PORT: "38491",
             DATABASE_URL: databaseUrl,
+            AMJAAD_DESKTOP_KEY: getDesktopKey(),
             JWT_SECRET: envVars.JWT_SECRET || process.env.JWT_SECRET || "amjaad_sales_system_offline_jwt_secret_key_2026",
             SESSION_SECRET: envVars.SESSION_SECRET || process.env.SESSION_SECRET || "amjaad_sales_system_session_secret_2026",
           },

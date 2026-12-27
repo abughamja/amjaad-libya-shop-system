@@ -150,6 +150,8 @@ async function runTest() {
   const baseUrl = `http://127.0.0.1:${port}`;
   let apiChild = null;
 
+  // The desktop app's own key: it alone may read and close the receipts that phones send to the counter
+  const DESKTOP_KEY = "system-test-desktop-key-".padEnd(64, "0");
   const apiFetch = async (urlPath, token, opts = {}) => {
     const headers = {
       "Content-Type": "application/json",
@@ -182,6 +184,7 @@ async function runTest() {
       DATABASE_URL: `file:${TEST_DB_PATH}`,
       JWT_SECRET: "",
       ADMIN_INITIAL_PASSWORD: "",
+      AMJAAD_DESKTOP_KEY: DESKTOP_KEY,
     };
 
     apiChild = spawn(process.execPath, [API_ENTRY], {
@@ -1011,17 +1014,18 @@ async function runTest() {
     const lookupRes = await apiFetch(`/api/mobile/catalog-lookup?q=${encodeURIComponent(genBc1.data.barcode)}`, mobileToken);
     assert(lookupRes.ok && Array.isArray(lookupRes.data?.products) && lookupRes.data.products.length >= 1, "Mobile catalog lookup matched product barcode");
 
-    // Queue remote counter print job from mobile & complete from localhost Electron host
+    // Queue remote counter print job from mobile & complete from the desktop app
     const anyInv = await apiFetch("/api/invoices", mobileToken);
     const sampleInvId = anyInv.data[0].id;
     const printReq = await apiFetch(`/api/mobile/print-invoice/${sampleInvId}`, mobileToken, { method: "POST" });
     assert(printReq.status === 201 && printReq.data?.jobId, "Mobile counter print job queued");
 
-    const pendingJobs = await apiFetch("/api/mobile/print-jobs/pending", null);
-    assert(pendingJobs.ok && pendingJobs.data?.jobs?.some((j) => j.jobId === printReq.data.jobId), "Localhost Electron host fetched pending print job");
+    const pendingJobs = await apiFetch("/api/mobile/print-jobs/pending", null, { headers: { "X-Desktop-Key": DESKTOP_KEY } });
+    assert(pendingJobs.ok && pendingJobs.data?.jobs?.some((j) => j.jobId === printReq.data.jobId), "The desktop app fetched the pending print job");
 
     const doneJob = await apiFetch(`/api/mobile/print-jobs/${printReq.data.jobId}/complete`, null, {
       method: "POST",
+      headers: { "X-Desktop-Key": DESKTOP_KEY },
       body: { success: true },
     });
     assert(doneJob.ok, "Completed remote counter print job cleanly");

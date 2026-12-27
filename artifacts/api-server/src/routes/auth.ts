@@ -4,7 +4,7 @@ import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { requireAuth, signToken } from "../middlewares/auth.js";
-import { checkLoginRateLimit, recordFailedLogin, clearFailedLogins } from "../lib/rateLimit.js";
+import { startSignIn } from "../lib/rateLimit.js";
 import { LoginBody } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
 import { newPasswordError } from "../lib/passwordPolicy.js";
@@ -12,18 +12,14 @@ import { newPasswordError } from "../lib/passwordPolicy.js";
 const router = Router();
 
 router.post("/auth/login", async (req, res) => {
-  const ipKey = `login:${(req.ip || req.socket?.remoteAddress || "local").replace("::ffff:", "")}`;
-  const limit = checkLoginRateLimit(ipKey);
-  if (!limit.allowed) {
-    res.status(429).json({
-      error: `تم تجاوز عدد المحاولات الخاطئة، يرجى الانتظار ${Math.ceil(limit.retryAfterSec / 60)} دقيقة`,
-    });
-    return;
-  }
-
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });
+    return;
+  }
+  const attempt = startSignIn(req, "login", true);
+  if (!attempt.allowed) {
+    res.status(429).json({ error: attempt.error });
     return;
   }
   const { username, password } = parsed.data;
@@ -34,17 +30,15 @@ router.post("/auth/login", async (req, res) => {
       .where(eq(usersTable.username, username))
       .limit(1);
     if (!user[0]) {
-      recordFailedLogin(ipKey);
       res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
       return;
     }
     const valid = await bcrypt.compare(password, user[0].passwordHash);
     if (!valid) {
-      recordFailedLogin(ipKey);
       res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
       return;
     }
-    clearFailedLogins(ipKey);
+    attempt.succeeded();
     const permissions: string[] = JSON.parse(user[0].permissions || "[]");
     const maxDiscountPct = Number(user[0].maxDiscountPct ?? 0);
     const mustChangePassword = user[0].mustChangePassword === 1;

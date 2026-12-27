@@ -68,6 +68,8 @@ const KEEP = argv.keep === "true";
 const REPORT_PATH = argv.report && argv.report !== "true" ? path.resolve(argv.report) : null;
 const REQUEST_TIMEOUT_MS = Math.max(2000, Number(argv.timeout ?? 20000) || 20000);
 const ADMIN_PASSWORD = "Robust#Admin2026";
+/** What desktop-app/main.js gives the server it starts, and sends with its own requests. */
+const DESKTOP_KEY = crypto.randomBytes(32).toString("hex");
 const USER_PASSWORD = "Robust#User2026";
 
 // ───────────────────────────── results ─────────────────────────────
@@ -322,6 +324,7 @@ class ApiServer {
         JWT_SECRET: "",
         ADMIN_INITIAL_PASSWORD: "",
         LOG_LEVEL: "warn",
+        AMJAAD_DESKTOP_KEY: DESKTOP_KEY,
       },
       stdio: ["ignore", fd, fd],
       windowsHide: true,
@@ -369,7 +372,7 @@ class ApiServer {
 
   async req(method, urlPath, opts = {}) {
     const { token, authHeader, body, raw, timeoutMs = REQUEST_TIMEOUT_MS, stream = false } = opts;
-    const headers = {};
+    const headers = { ...opts.headers };
     if (authHeader !== undefined) headers.Authorization = authHeader;
     else if (token) headers.Authorization = `Bearer ${token}`;
     let payload;
@@ -446,8 +449,8 @@ const materialize = (p, valueFor) => p.replace(/:([A-Za-z_]+)/g, (_, name) => en
 
 // Routes that may be reached without a token on purpose
 const PUBLIC_BY_DESIGN = new Set(["GET /healthz", "POST /auth/login", "POST /mobile/pair/redeem"]);
-// Routes that skip the token because the caller is 127.0.0.1 (checked by SEC-01/02)
-const LOCALHOST_TRUSTED = new Set(["GET /mobile/print-jobs/pending", "POST /mobile/print-jobs/:id/complete"]);
+// Routes for the desktop app itself, which sends its own key instead of a token (checked by SEC-01/02)
+const DESKTOP_KEY_ROUTES = new Set(["GET /mobile/print-jobs/pending", "POST /mobile/print-jobs/:id/complete"]);
 // Never executed with an accepted token: they reach the internet, real printers or wipe the DB
 const NEVER_EXECUTE = new Set([
   "POST /mobile/tunnel/install", // downloads cloudflared from GitHub
@@ -755,7 +758,7 @@ async function partSweep() {
     for (const r of routes) {
       const key = routeKey(r);
       if (!r.auth) {
-        if (!PUBLIC_BY_DESIGN.has(key) && !LOCALHOST_TRUSTED.has(key)) unguarded.push(`${key} (${r.file}:${r.line})`);
+        if (!PUBLIC_BY_DESIGN.has(key) && !DESKTOP_KEY_ROUTES.has(key)) unguarded.push(`${key} (${r.file}:${r.line})`);
         continue;
       }
       for (const m of methodsFor(r)) {
@@ -771,7 +774,7 @@ async function partSweep() {
       }
     }
     authAgg.flush();
-    check(unguarded.length === 0, "auth:401", "every route except login/redeem/health/localhost print queue uses requireAuth", unguarded.join(", "));
+    check(unguarded.length === 0, "auth:401", "every route except login/redeem/health and the desktop app's print queue uses requireAuth", unguarded.join(", "));
 
     // ── fixtures ──
     console.log("  Creating sweep fixtures...");
@@ -1124,16 +1127,20 @@ async function strictProbes(A, FIX) {
 async function securityProbes(A, FIX, routes, adminDefaultToken) {
   const t = FIX.adminToken;
 
-  // SEC-01/02: the counter print queue trusts any request from 127.0.0.1. The phone API is
-  // published through cloudflared, which connects from 127.0.0.1, so "localhost" is the internet.
-  // Accepted risk: the owner declined this fix in the 2026-12-18 review. The probe stays so the
-  // evidence keeps showing in every run, but it reports a warning instead of failing the build.
-  const ACCEPTED_RISK = "accepted risk: owner declined this fix in the 2026-12-18 review";
+  // SEC-01/02: the receipts waiting for the counter printer hold customer names and totals. The phone link
+  // (cloudflared) connects from 127.0.0.1, so coming from this PC proves nothing: only the desktop app's key does.
   const job = await A.req("POST", `/api/mobile/print-invoice/${FIX.invoiceId}`, { token: FIX.deviceToken });
-  const pending = await A.req("GET", "/api/mobile/print-jobs/pending");
-  rec(pending.status === 401 || pending.status === 403 ? "pass" : "warn", "security", `SEC-01 GET /mobile/print-jobs/pending without a token is refused (cloudflared traffic arrives from 127.0.0.1) [${ACCEPTED_RISK}]`, `no token -> ${brief(pending)}${pending.json?.jobs?.length ? ` (leaks ${pending.json.jobs.length} job(s) with customer name, items, totals)` : ""}`);
-  const complete = await A.req("POST", `/api/mobile/print-jobs/${job.json?.jobId ?? 1}/complete`, { body: { success: false, error: "tampered" } });
-  rec(complete.status === 401 || complete.status === 403 ? "pass" : "warn", "security", `SEC-02 POST /mobile/print-jobs/:id/complete without a token is refused [${ACCEPTED_RISK}]`, `no token -> ${brief(complete)}`);
+  const app = { "X-Desktop-Key": DESKTOP_KEY };
+  const queue = (headers, opts) => A.req("GET", "/api/mobile/print-jobs/pending", { headers, ...opts });
+  const finish = (headers, opts) => A.req("POST", `/api/mobile/print-jobs/${job.json?.jobId}/complete`, { headers, body: { success: false, error: "tampered" }, ...opts });
+  const strangers = [["no key", {}], ["a wrong key", { "X-Desktop-Key": "0".repeat(64) }], ["an owner's token instead of the key", {}, { token: t }], ["the right key, but from the internet", { ...app, "CF-Connecting-IP": "203.0.113.5" }], ["the right key through another host name", { ...app, "CF-Ray": "8a0-MXP" }]];
+  const seen = [];
+  for (const [who, headers, opts] of strangers) seen.push([who, await queue(headers, opts), await finish(headers, opts)]);
+  const letIn = seen.filter(([, a, b]) => a.status !== 401 || b.status !== 401 || a.text.includes("jobs"));
+  check(letIn.length === 0, "security", "SEC-01 only the desktop app's own key opens the queue of waiting receipts, also for requests that come from this PC", letIn.map(([who, a, b]) => `${who} -> ${brief(a)} / ${brief(b)}`).join("; "));
+  const mine = await queue(app);
+  const done = await finish(app);
+  check(mine.status === 200 && mine.json?.jobs?.some((j) => j.jobId === job.json?.jobId) && done.status === 200 && (await queue(app)).json?.jobs?.every((j) => j.jobId !== job.json?.jobId), "security", "SEC-02 the desktop app still gets the receipts a phone sends, and nobody else could close them first", `with the key -> ${brief(mine)}; complete -> ${brief(done)}`);
 
   // SEC-03: secrets readable by every logged-in user
   const secret = "eyJhIjoiUk9CVVNULVRVTk5FTC1UT0tFTi1TRUNSRVQtOTk5In0";
@@ -1342,12 +1349,42 @@ async function destructiveProbes(A, FIX) {
   const after = await count();
   check(is4xx(imp) && after === before, "security", "SEC-07 importing a JSON file that contains no backup data is rejected and wipes nothing", `POST /api/backup/import {"version":"1.0","note":"not a backup"} -> ${brief(imp)}; products+invoices+customers ${before} -> ${after}`);
 
-  // Every client behind cloudflared shares 127.0.0.1, so 8 bad passwords lock the shop PC out too
-  for (let i = 0; i < 8; i++) {
-    await A.req("POST", "/api/auth/login", { body: { username: `attacker${i}`, password: "wrong-password" } });
-  }
-  const ownerLogin = await A.req("POST", "/api/auth/login", { body: { username: "admin", password: ADMIN_PASSWORD } });
-  rec(ownerLogin.status === 200 ? "pass" : "warn", "security", "SEC-11 eight failed logins from anywhere (all tunnel traffic is 127.0.0.1) do not lock the owner out", `after 8 failed logins for other usernames, admin with the right password -> ${brief(ownerLogin)}`);
+  // SEC-11: the phone link brings the whole internet in from 127.0.0.1. Wrong passwords from there must not
+  // lock the shop's PC out, and guessing must stay hopeless.
+  const PC = {};
+  const visitor = (ip) => ({ "CF-Connecting-IP": ip, "CF-Ray": "8a0-MXP" });
+  const login = (headers, password = "wrong-password", username = "admin") => A.req("POST", "/api/auth/login", { headers, body: { username, password } });
+  const pair = (headers, body) => A.req("POST", "/api/mobile/pair/redeem", { headers, body: { deviceName: "phone", ...body } });
+  const codes = async (n, fn) => { const out = []; for (let i = 0; i < n; i++) out.push((await fn(i)).status); return out; };
+
+  const guesses = await codes(9, () => login(visitor("203.0.113.10")));
+  const pc = await login(PC, ADMIN_PASSWORD);
+  const neighbour = await login(visitor("203.0.113.11"), ADMIN_PASSWORD);
+  check(guesses.slice(0, 8).every((s) => s === 401) && guesses[8] === 429 && pc.status === 200 && neighbour.status === 200, "security", "SEC-11 wrong passwords from the internet stop that visitor only: the shop's PC and other visitors still sign in", `visitor: ${guesses.join(",")}; PC -> ${pc.status}; another visitor -> ${neighbour.status}`);
+
+  const v6 = await codes(9, (i) => login(visitor(`2001:db8:0:7::${i + 1}`)));
+  const v6Other = await login(visitor("2001:db8:0:8::1"), ADMIN_PASSWORD);
+  check(v6[8] === 429 && v6Other.status === 200, "security", "SEC-11b changing the address inside one IPv6 network does not give more guesses", `${v6.join(",")}; another network -> ${v6Other.status}`);
+
+  const burst = await Promise.all(Array.from({ length: 30 }, () => login(visitor("203.0.113.12"))));
+  const tried = burst.filter((r) => r.status === 401).length;
+  check(tried <= 8, "security", "SEC-11c thirty guesses at the same moment are not thirty guesses", `${tried} of 30 were checked`);
+
+  // Someone with many addresses: a limit for the whole internet together
+  const many = await codes(40, (i) => login(visitor(`198.51.100.${i + 1}`), "wrong-password", `user${i}`));
+  const remote = await login(visitor("192.0.2.1"), ADMIN_PASSWORD);
+  const remotePair = await pair(visitor("192.0.2.2"), { username: "admin", password: ADMIN_PASSWORD });
+  const noMark = await login({ "CF-Ray": "8a0-MXP" }, ADMIN_PASSWORD);
+  const pcAgain = await login(PC, ADMIN_PASSWORD);
+  const phone = await A.req("GET", "/api/mobile/overview", { token: FIX.deviceToken, headers: visitor("192.0.2.3") });
+  const qr = await must(A.req("POST", "/api/mobile/pair/create-qr", { token: pcAgain.json?.token ?? t, body: { role: "salesman" } }), "QR code");
+  const byQr = await pair(visitor("192.0.2.4"), { code: qr.code, secret: qr.secret });
+  check(many.includes(429) && remote.status === 429 && remotePair.status === 429 && noMark.status === 429, "security", "SEC-11d guessing from many addresses closes password sign-in from the internet for a while", `${many.filter((s) => s === 401).length} guesses were checked; then right password -> ${remote.status}, phone by password -> ${remotePair.status}, unknown address -> ${noMark.status}`);
+  check(pcAgain.status === 200 && phone.status === 200 && byQr.status === 200, "security", "SEC-11e meanwhile the shop's PC signs in, a connected phone keeps working, and a new phone can still be added with the QR code", `PC -> ${pcAgain.status}; phone -> ${phone.status}; QR -> ${brief(byQr)}`);
+
+  // The PC itself is still protected against someone standing at it
+  const atPc = await codes(9, () => login(PC));
+  check(atPc.slice(0, 8).every((s) => s === 401) && atPc[8] === 429, "security", "SEC-11f eight wrong passwords at the PC itself still lock it for five minutes", atPc.join(","));
 }
 
 // ═════════════════════════════ PART B — LEDGER SERVER ═════════════════════════════
