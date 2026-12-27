@@ -61229,7 +61229,10 @@ var parkedSalesTable = sqliteTable("parked_sales", {
   createdBy: text("created_by").notNull().default(""),
   label: text("label").notNull().default(""),
   customerId: integer2("customer_id"),
-  cartJson: text("cart_json").notNull().default("[]")
+  cartJson: text("cart_json").notNull().default("[]"),
+  // The whole-invoice discount as the cashier applied it; 0 = none
+  discountMode: text("discount_mode").notNull().default("lyd"),
+  discountValue: real("discount_value").notNull().default(0)
 });
 var insertInvoiceSchema = createInsertSchema(invoicesTable).omit({
   id: true,
@@ -62562,6 +62565,9 @@ var MIGRATIONS = [
   "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_token TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE company_settings ADD COLUMN mobile_signpost_url TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE company_settings ADD COLUMN barcode_direct_cpcl INTEGER NOT NULL DEFAULT 0;",
+  // The whole-invoice discount of a held sale (0 = none)
+  "ALTER TABLE parked_sales ADD COLUMN discount_mode TEXT NOT NULL DEFAULT 'lyd';",
+  "ALTER TABLE parked_sales ADD COLUMN discount_value REAL NOT NULL DEFAULT 0;",
   `CREATE TABLE IF NOT EXISTS mobile_devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     device_name TEXT NOT NULL,
@@ -74872,21 +74878,26 @@ router19.get("/parked-sales", requireAuth, requirePermission("sales"), async (re
       label: parkedSalesTable.label,
       customerId: parkedSalesTable.customerId,
       customerName: customersTable.name,
-      cartJson: parkedSalesTable.cartJson
+      cartJson: parkedSalesTable.cartJson,
+      discountMode: parkedSalesTable.discountMode,
+      discountValue: parkedSalesTable.discountValue
     }).from(parkedSalesTable).leftJoin(customersTable, eq(parkedSalesTable.customerId, customersTable.id)).orderBy(desc(parkedSalesTable.id));
     res.json(
-      rows.map(({ cartJson, ...r }) => {
+      rows.map(({ cartJson, discountMode, discountValue, ...r }) => {
         let cart = [];
         try {
           cart = JSON.parse(cartJson);
         } catch {
           cart = [];
         }
+        const subtotal = round22(cart.reduce((s, i) => s + Number(i.quantity) * Number(i.unitPriceLyd), 0));
+        const discountLyd = round22(discountMode === "pct" ? subtotal * (discountValue / 100) : discountValue);
         return {
           ...r,
           createdAt: safeIsoString(r.createdAt),
           cart,
-          totalLyd: round22(cart.reduce((s, i) => s + Number(i.quantity) * Number(i.unitPriceLyd), 0))
+          discount: discountValue > 0 ? { mode: discountMode, value: discountValue } : null,
+          totalLyd: Math.max(0, round22(subtotal - discountLyd))
         };
       })
     );
@@ -74908,6 +74919,12 @@ router19.post("/parked-sales", requireAuth, requirePermission("sales"), async (r
     res.status(400).json({ error: "\u0627\u0644\u0633\u0644\u0629 \u0641\u0627\u0631\u063A\u0629" });
     return;
   }
+  const discountMode = req.body?.discount?.mode === "pct" ? "pct" : "lyd";
+  const discountValue = Number(req.body?.discount?.value ?? 0);
+  if (!Number.isFinite(discountValue) || discountValue < 0 || discountValue > (discountMode === "pct" ? 100 : MAX_AMOUNT)) {
+    res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u062E\u0635\u0645 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
+    return;
+  }
   try {
     const [row] = await db.insert(parkedSalesTable).values({
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -74915,7 +74932,9 @@ router19.post("/parked-sales", requireAuth, requirePermission("sales"), async (r
       createdBy: req.user?.username ?? "",
       label: String(req.body?.label ?? "").slice(0, 100),
       customerId: Number(req.body?.customerId) > 0 ? Number(req.body.customerId) : null,
-      cartJson: JSON.stringify(clean)
+      cartJson: JSON.stringify(clean),
+      discountMode,
+      discountValue
     }).returning();
     res.status(201).json({ id: row.id });
   } catch (err) {
