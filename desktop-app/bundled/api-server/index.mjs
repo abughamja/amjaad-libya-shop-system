@@ -878,8 +878,8 @@ var require_depd = __commonJS({
       return deprecate;
     }
     function eehaslisteners(emitter, type) {
-      var count = typeof emitter.listenerCount !== "function" ? emitter.listeners(type).length : emitter.listenerCount(type);
-      return count > 0;
+      var count2 = typeof emitter.listenerCount !== "function" ? emitter.listeners(type).length : emitter.listenerCount(type);
+      return count2 > 0;
     }
     function isignored(namespace) {
       if (process.noDeprecation) {
@@ -17692,13 +17692,13 @@ var require_utils2 = __commonJS({
       return max;
     };
     var countElements = function countElements2(arr) {
-      var count = 0;
+      var count2 = 0;
       for (var i = 0; i < arr.length; ++i) {
         if (has.call(arr, i)) {
-          count += 1;
+          count2 += 1;
         }
       }
-      return count;
+      return count2;
     };
     var limitedPair = function limitedPair2(first, second, options) {
       var pair = [first, second];
@@ -19013,14 +19013,14 @@ var require_urlencoded = __commonJS({
       };
     }
     function parameterCount(body, limit) {
-      let count = 0;
+      let count2 = 0;
       let index = -1;
       do {
-        count++;
-        if (count > limit) return void 0;
+        count2++;
+        if (count2 > limit) return void 0;
         index = body.indexOf("&", index + 1);
       } while (index !== -1);
-      return count;
+      return count2;
     }
   }
 });
@@ -22337,13 +22337,13 @@ var require_mediaType = __commonJS({
       return spec.q > 0;
     }
     function quoteCount(string4) {
-      var count = 0;
+      var count2 = 0;
       var index = 0;
       while ((index = string4.indexOf('"', index)) !== -1) {
-        count++;
+        count2++;
         index++;
       }
-      return count;
+      return count2;
     }
     function splitKeyValuePair(str) {
       var index = str.indexOf("=");
@@ -23696,8 +23696,8 @@ var require_send = __commonJS({
       }
     }
     function hasListeners(emitter, type) {
-      var count = typeof emitter.listenerCount !== "function" ? emitter.listeners(type).length : emitter.listenerCount(type);
-      return count > 0;
+      var count2 = typeof emitter.listenerCount !== "function" ? emitter.listeners(type).length : emitter.listenerCount(type);
+      return count2 > 0;
     }
     function normalizeList(val, name) {
       var list = [].concat(val || []);
@@ -36016,14 +36016,14 @@ function codePointLength(str) {
   const units = str.length;
   if (!highSurrogate.test(str))
     return units;
-  let count = units;
+  let count2 = units;
   for (let i = 0; i < units - 1; i++) {
     if ((str.charCodeAt(i) & 64512) === 55296 && (str.charCodeAt(i + 1) & 64512) === 56320) {
-      count--;
+      count2--;
       i++;
     }
   }
-  return count;
+  return count2;
 }
 function getLengthableOrigin(input2) {
   if (Array.isArray(input2))
@@ -40406,8 +40406,8 @@ function az_default() {
 }
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/be.js
-function getBelarusianPlural(count, one, few, many) {
-  const absCount = Math.abs(count);
+function getBelarusianPlural(count2, one, few, many) {
+  const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
   if (lastTwoDigits >= 11 && lastTwoDigits <= 19) {
@@ -43054,8 +43054,8 @@ function hu_default() {
 }
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/hy.js
-function getArmenianPlural(count, one, many) {
-  return Math.abs(count) === 1 ? one : many;
+function getArmenianPlural(count2, one, many) {
+  return Math.abs(count2) === 1 ? one : many;
 }
 function withDefiniteArticle(word) {
   if (!word)
@@ -45793,8 +45793,8 @@ function ro_default() {
 }
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/ru.js
-function getRussianPlural(count, one, few, many) {
-  const absCount = Math.abs(count);
+function getRussianPlural(count2, one, few, many) {
+  const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
   if (lastTwoDigits >= 11 && lastTwoDigits <= 19) {
@@ -62918,41 +62918,71 @@ function requireCostAccess(req, res, next) {
   next();
 }
 
+// src/lib/requestSource.ts
+import net from "node:net";
+var plain = (ip) => String(ip ?? "").trim().replace(/^::ffff:(?=\d+\.)/i, "");
+var isLoopback = (ip) => ip === "::1" || /^127\./.test(ip);
+var isThisPc = (host) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host ?? "");
+function visitorOf(ip) {
+  if (!net.isIPv6(ip)) return ip;
+  const [head, tail] = ip.split("%")[0].split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const all = tail === void 0 ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return `${all.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(":")}::/64`;
+}
+function requestSource(req) {
+  const socketIp = plain(req.socket?.remoteAddress);
+  if (!isLoopback(socketIp)) return { from: "wifi", client: visitorOf(socketIp) };
+  const visitor = plain(req.headers["cf-connecting-ip"]);
+  if (visitor || req.headers["cf-ray"] || req.headers["cdn-loop"] || !isThisPc(req.headers.host)) {
+    return { from: "internet", client: net.isIP(visitor) ? visitorOf(visitor) : "unknown" };
+  }
+  return { from: "pc", client: "pc" };
+}
+
 // src/lib/rateLimit.ts
 var buckets = /* @__PURE__ */ new Map();
 var WINDOW_MS = 5 * 60 * 1e3;
 var LOCK_MS = 5 * 60 * 1e3;
-var MAX_FAILURES = 8;
-function checkLoginRateLimit(key) {
-  const now = Date.now();
-  const entry = buckets.get(key);
-  if (!entry) return { allowed: true, retryAfterSec: 0 };
-  if (entry.lockedUntilMs > now) {
-    return {
-      allowed: false,
-      retryAfterSec: Math.max(1, Math.ceil((entry.lockedUntilMs - now) / 1e3))
-    };
+var MAX_PER_VISITOR = 8;
+var MAX_FROM_INTERNET = 40;
+var isOver = (b, now) => (b.lockedUntilMs || b.windowStartMs + WINDOW_MS) <= now;
+var lockedFor = (key, now) => Math.max(0, (buckets.get(key)?.lockedUntilMs ?? 0) - now);
+function count(key, max, now) {
+  let b = buckets.get(key);
+  if (!b || isOver(b, now)) {
+    if (buckets.size > 2e3) {
+      for (const [k, old] of buckets) if (isOver(old, now)) buckets.delete(k);
+    }
+    b = { attempts: 0, lockedUntilMs: 0, windowStartMs: now };
+    buckets.set(key, b);
   }
-  if (now - entry.windowStartMs > WINDOW_MS) {
-    buckets.delete(key);
-    return { allowed: true, retryAfterSec: 0 };
-  }
-  return { allowed: true, retryAfterSec: 0 };
+  b.attempts += 1;
+  if (b.attempts >= max) b.lockedUntilMs = now + LOCK_MS;
 }
-function recordFailedLogin(key) {
+function startSignIn(req, kind, usesPassword) {
   const now = Date.now();
-  const existing = buckets.get(key);
-  if (!existing || now - existing.windowStartMs > WINDOW_MS) {
-    buckets.set(key, { failures: 1, lockedUntilMs: 0, windowStartMs: now });
-    return;
+  const { from, client } = requestSource(req);
+  const own2 = `${kind}:${from}:${client}`;
+  const shared = from === "internet" && usesPassword ? "internet-passwords" : null;
+  const wait = Math.max(lockedFor(own2, now), shared ? lockedFor(shared, now) : 0);
+  if (wait > 0) {
+    return { allowed: false, error: `\u062A\u0645 \u062A\u062C\u0627\u0648\u0632 \u0639\u062F\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0627\u0644\u062E\u0627\u0637\u0626\u0629\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${Math.ceil(wait / 6e4)} \u062F\u0642\u064A\u0642\u0629` };
   }
-  existing.failures += 1;
-  if (existing.failures >= MAX_FAILURES) {
-    existing.lockedUntilMs = now + LOCK_MS;
-  }
-}
-function clearFailedLogins(key) {
-  buckets.delete(key);
+  count(own2, MAX_PER_VISITOR, now);
+  if (shared) count(shared, MAX_FROM_INTERNET, now);
+  return {
+    allowed: true,
+    succeeded() {
+      buckets.delete(own2);
+      const all = shared ? buckets.get(shared) : void 0;
+      if (all) {
+        all.attempts -= 1;
+        if (all.attempts < MAX_FROM_INTERNET) all.lockedUntilMs = 0;
+      }
+    }
+  };
 }
 
 // src/lib/liveBus.ts
@@ -63042,34 +63072,29 @@ function newPasswordError(password) {
 // src/routes/auth.ts
 var router2 = (0, import_express2.Router)();
 router2.post("/auth/login", async (req, res) => {
-  const ipKey = `login:${(req.ip || req.socket?.remoteAddress || "local").replace("::ffff:", "")}`;
-  const limit = checkLoginRateLimit(ipKey);
-  if (!limit.allowed) {
-    res.status(429).json({
-      error: `\u062A\u0645 \u062A\u062C\u0627\u0648\u0632 \u0639\u062F\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0627\u0644\u062E\u0627\u0637\u0626\u0629\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${Math.ceil(limit.retryAfterSec / 60)} \u062F\u0642\u064A\u0642\u0629`
-    });
-    return;
-  }
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });
+    return;
+  }
+  const attempt = startSignIn(req, "login", true);
+  if (!attempt.allowed) {
+    res.status(429).json({ error: attempt.error });
     return;
   }
   const { username, password } = parsed.data;
   try {
     const user = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
     if (!user[0]) {
-      recordFailedLogin(ipKey);
       res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
       return;
     }
     const valid = await bcryptjs_default.compare(password, user[0].passwordHash);
     if (!valid) {
-      recordFailedLogin(ipKey);
       res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
       return;
     }
-    clearFailedLogins(ipKey);
+    attempt.succeeded();
     const permissions = JSON.parse(user[0].permissions || "[]");
     const maxDiscountPct = Number(user[0].maxDiscountPct ?? 0);
     const mustChangePassword = user[0].mustChangePassword === 1;
@@ -75436,16 +75461,16 @@ router20.get("/reports/sales-by-cashier", requireAuth, requirePermission("financ
       const r = retMap.get(name);
       const sales = num(s?.sales);
       const returns = num(r?.value);
-      const count = num(s?.invoice_count);
+      const count2 = num(s?.invoice_count);
       return {
         cashier: name,
-        invoiceCount: count,
+        invoiceCount: count2,
         salesLyd: round22(sales),
         returnsLyd: round22(returns),
         returnCount: num(r?.cnt),
         netSalesLyd: round22(sales - returns),
         discountLyd: round22(num(s?.discount)),
-        avgTicketLyd: count > 0 ? round22(sales / count) : 0
+        avgTicketLyd: count2 > 0 ? round22(sales / count2) : 0
       };
     }).sort((a, b) => b.netSalesLyd - a.netSalesLyd);
     const hours = await q(
@@ -77388,9 +77413,12 @@ function defaultPermissionsForRole(role, userPerms) {
   if (role === "cashier") return ["sales", "inventory", "customers", "can_create_proforma"];
   return ["sales", "inventory", "customers"];
 }
-function isLocalhostRequest(req) {
-  const ip = (req.ip || req.socket?.remoteAddress || "").replace("::ffff:", "");
-  return ip === "127.0.0.1" || ip === "::1" || ip === "localhost";
+function isDesktopApp(req) {
+  const key = process.env.AMJAAD_DESKTOP_KEY ?? "";
+  const sent = req.headers["x-desktop-key"];
+  if (key.length < 32 || typeof sent !== "string" || requestSource(req).from !== "pc") return false;
+  const digest = (s) => crypto4.createHash("sha256").update(s).digest();
+  return crypto4.timingSafeEqual(digest(sent), digest(key));
 }
 router24.get("/mobile/network-status", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
@@ -77574,20 +77602,21 @@ router24.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, r
 });
 router24.post("/mobile/pair/redeem", async (req, res) => {
   try {
-    const ipKey = `mobile_pair:${(req.ip || req.socket?.remoteAddress || "local").replace("::ffff:", "")}`;
-    const limit = checkLoginRateLimit(ipKey);
-    if (!limit.allowed) {
-      res.status(429).json({
-        error: `\u062A\u0645 \u062A\u062C\u0627\u0648\u0632 \u0639\u062F\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0627\u0644\u062E\u0627\u0637\u0626\u0629\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${Math.ceil(limit.retryAfterSec / 60)} \u062F\u0642\u064A\u0642\u0629`
-      });
-      return;
-    }
     cleanExpiredTickets();
     const deviceName = String(req.body?.deviceName || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F").trim().slice(0, 80) || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F";
     const code = String(req.body?.code || "").trim().toUpperCase();
     const secret = String(req.body?.secret || "").trim();
     const username = String(req.body?.username || "").trim();
     const password = String(req.body?.password || "");
+    if (!(code && secret) && !(username && password)) {
+      res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u0645\u0633\u062D \u0631\u0645\u0632 QR \u0623\u0648 \u0625\u062F\u062E\u0627\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644" });
+      return;
+    }
+    const attempt = startSignIn(req, "pair", !(code && secret));
+    if (!attempt.allowed) {
+      res.status(429).json({ error: attempt.error });
+      return;
+    }
     let targetUserId;
     let targetUsername;
     let deviceRole = "salesman";
@@ -77595,18 +77624,16 @@ router24.post("/mobile/pair/redeem", async (req, res) => {
     if (code && secret) {
       const ticket = pairingTickets.get(code);
       if (!ticket || ticket.expiresAt <= Date.now()) {
-        recordFailedLogin(ipKey);
         res.status(401).json({ error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637\u060C \u0623\u0646\u0634\u0626 \u0631\u0645\u0632\u0627\u064B \u062C\u062F\u064A\u062F\u0627\u064B \u0645\u0646 \u0627\u0644\u0643\u0645\u0628\u064A\u0648\u062A\u0631" });
         return;
       }
       const secBufA = Buffer.from(ticket.secret);
       const secBufB = Buffer.from(secret);
       if (secBufA.length !== secBufB.length || !crypto4.timingSafeEqual(secBufA, secBufB)) {
-        recordFailedLogin(ipKey);
         res.status(401).json({ error: "\u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" });
         return;
       }
-      clearFailedLogins(ipKey);
+      attempt.succeeded();
       pairingTickets.delete(code);
       const [u] = await db.select().from(usersTable).where(eq(usersTable.id, ticket.userId));
       if (!u) {
@@ -77621,20 +77648,18 @@ router24.post("/mobile/pair/redeem", async (req, res) => {
       } catch {
         userPerms = [];
       }
-    } else if (username && password) {
+    } else {
       const [u] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
       if (!u) {
-        recordFailedLogin(ipKey);
         res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
         return;
       }
       const valid = await bcryptjs_default.compare(password, u.passwordHash);
       if (!valid) {
-        recordFailedLogin(ipKey);
         res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
         return;
       }
-      clearFailedLogins(ipKey);
+      attempt.succeeded();
       if (u.mustChangePassword) {
         res.status(403).json({
           error: "\u063A\u064A\u0651\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629 \u0645\u0646 \u0627\u0644\u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0623\u0648\u0644\u0627\u064B\u060C \u062B\u0645 \u0627\u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641",
@@ -77650,9 +77675,6 @@ router24.post("/mobile/pair/redeem", async (req, res) => {
         userPerms = [];
       }
       deviceRole = u.role === "admin" ? "admin" : userPerms.includes("can_create_proforma") ? "cashier" : "salesman";
-    } else {
-      res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u0645\u0633\u062D \u0631\u0645\u0632 QR \u0623\u0648 \u0625\u062F\u062E\u0627\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644" });
-      return;
     }
     const tokenId = crypto4.randomBytes(16).toString("hex");
     const effectivePerms = defaultPermissionsForRole(deviceRole, userPerms);
@@ -78043,8 +78065,8 @@ router24.post("/mobile/print-invoice/:id", requireAuth, requirePermission("sales
   }
 });
 router24.get("/mobile/print-jobs/pending", async (req, res) => {
-  if (!isLocalhostRequest(req)) {
-    res.status(403).json({ error: "\u0645\u062A\u0627\u062D \u0641\u0642\u0637 \u0645\u0646 \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644" });
+  if (!isDesktopApp(req)) {
+    res.status(401).json({ error: "\u0645\u062A\u0627\u062D \u0641\u0642\u0637 \u0645\u0646 \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644" });
     return;
   }
   try {
@@ -78105,8 +78127,8 @@ router24.get("/mobile/print-jobs/pending", async (req, res) => {
   }
 });
 router24.post("/mobile/print-jobs/:id/complete", async (req, res) => {
-  if (!isLocalhostRequest(req)) {
-    res.status(403).json({ error: "\u0645\u062A\u0627\u062D \u0641\u0642\u0637 \u0645\u0646 \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644" });
+  if (!isDesktopApp(req)) {
+    res.status(401).json({ error: "\u0645\u062A\u0627\u062D \u0641\u0642\u0637 \u0645\u0646 \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644" });
     return;
   }
   const id = parseInt(String(req.params.id), 10);
