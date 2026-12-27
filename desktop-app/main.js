@@ -121,7 +121,8 @@ async function sendRawPrint(printerName, base64Data, docName = "Amjaad Raw Print
       psArgs.push("-Base64Data", base64Data);
     }
 
-    const { stdout } = await execFileAsync("powershell.exe", psArgs, { timeout: 10000 });
+    // Connecting to a Bluetooth printer takes a few seconds
+    const { stdout } = await execFileAsync("powershell.exe", psArgs, { timeout: printerName.startsWith("BT:") ? 40000 : 10000 });
     try {
       return JSON.parse(stdout.trim());
     } catch (e) {
@@ -134,6 +135,60 @@ async function sendRawPrint(printerName, base64Data, docName = "Amjaad Raw Print
       try { fs.unlinkSync(tempFilePath); } catch (e) { }
     }
   }
+}
+
+const LABEL_PRINTER = /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|cpcl|mpt|rongta|goojprt|hm-/i;
+
+/** Paired Bluetooth devices with a serial port: [{ name, port }] (see raw-printer.ps1) */
+async function listBluetoothPorts() {
+  try {
+    const { stdout } = await execFileAsync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", getRawPrinterScriptPath(), "-ListBluetooth"],
+      { timeout: 6000 },
+    );
+    return [].concat(JSON.parse(stdout.trim() || "[]"));
+  } catch (e) {
+    console.warn("Bluetooth port list failed:", e.message);
+    return [];
+  }
+}
+
+/**
+ * Adds Bluetooth printers to the Windows printers. A Windows printer on a Bluetooth port is recognised
+ * by the device behind it, because Windows often calls it only "Generic / Text Only".
+ */
+function withBluetoothPrinters(printers, ports) {
+  const onPort = (port) => ports.find((b) => `${b.port}:`.toUpperCase() === String(port).toUpperCase());
+  const list = printers.map((p) => {
+    const device = onPort(p.port);
+    if (!device) return p;
+    return {
+      ...p,
+      label: p.name.includes(device.name) ? p.name : `${p.name} — ${device.name}`,
+      isBarcodeCandidate: p.isBarcodeCandidate || LABEL_PRINTER.test(device.name),
+    };
+  });
+  for (const b of ports.filter((x) => !printers.some((p) => onPort(p.port) === x))) {
+    list.push({
+      id: `BT:${b.name}`,
+      name: `BT:${b.name}`,
+      label: `${b.name} (بلوتوث ${b.port})`,
+      port: b.port,
+      driver: "Bluetooth",
+      isDefault: false,
+      isUsb: false,
+      isVirtual: false,
+      isBluetooth: true,
+      connected: true,
+      status: "مقترنة عبر البلوتوث",
+      statusCode: "ready",
+      description: `بلوتوث مباشر (${b.port})`,
+      isBarcodeCandidate: LABEL_PRINTER.test(b.name),
+      isReceiptCandidate: false,
+    });
+  }
+  return list;
 }
 
 // Convert BGRA buffer from capturePage to 1-bit packed monochrome buffer
@@ -169,6 +224,7 @@ function bgraToMono(bgra, width, height, threshold = 96) {
 // Setup IPC handlers for printer discovery and silent printing
 ipcMain.handle("get-printers", async (event) => {
   try {
+    const bluetooth = listBluetoothPorts();
     // 1. Get native Chromium printers first
     const sender = event?.sender || (mainWindow && mainWindow.webContents);
     let nativePrinters = [];
@@ -259,7 +315,7 @@ ipcMain.handle("get-printers", async (event) => {
       });
     }
 
-    return { success: true, printers: combined };
+    return { success: true, printers: withBluetoothPrinters(combined, await bluetooth) };
   } catch (err) {
     console.error("get-printers handler error:", err);
     return { success: false, printers: [], error: err.message };
@@ -946,8 +1002,9 @@ async function handleElectronScaleRead(args) {
         } catch (e) { }
       }
 
-      let matched = null;
-      if (printerName && typeof printerName === "string") {
+      const bluetooth = typeof printerName === "string" && printerName.startsWith("BT:");
+      let matched = bluetooth ? { name: printerName } : null;
+      if (!matched && printerName && typeof printerName === "string") {
         matched = sysPrinters.find(
           (p) =>
             p.name.toLowerCase() === printerName.toLowerCase() ||
@@ -964,20 +1021,17 @@ async function handleElectronScaleRead(args) {
             sysPrinters.find((p) => p.isDefault) ||
             sysPrinters[0];
         } else {
-          matched =
-            sysPrinters.find((p) =>
-              /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|cpcl|mpt|rongta|goojprt|hm-/i.test(
-                `${p.name} ${p.displayName || ""} ${p.description || ""}`
-              )
-            ) ||
-            sysPrinters.find((p) => p.isDefault) ||
-            sysPrinters[0];
+          // Never the Windows default printer: it is often OneNote or a PDF, which would report success
+          // for a label nobody sees
+          matched = sysPrinters.find((p) => LABEL_PRINTER.test(`${p.name} ${p.displayName || ""} ${p.description || ""}`));
         }
       }
 
-      const targetDevice = matched ? matched.name : (printerName || undefined);
+      // The given name is tried as it is only for receipts, or when Windows returned no list at all
+      const label = format !== "receipt" && isBarcode !== false;
+      const targetDevice = matched ? matched.name : label && sysPrinters.length > 0 ? undefined : printerName || undefined;
       if (!targetDevice) {
-        return { success: false, error: "لم يتم العثور على طابعة متصلة للطباعة المباشرة" };
+        return { success: false, error: "PRINTER_NOT_FOUND" };
       }
 
       const safeDoc = typeof docName === "string" && docName.length < 100 ? docName.trim() : "Amjaad Raw Print";

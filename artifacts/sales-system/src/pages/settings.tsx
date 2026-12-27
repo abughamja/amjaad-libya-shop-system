@@ -54,6 +54,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { bluetoothPrinter } from "@/lib/bluetooth-printer";
+import { isBluetoothPrinter, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
+import { Switch } from "@/components/ui/switch";
 import {
   generateBarcodeSvg,
   renderBarcodeLabelMono,
@@ -308,10 +310,7 @@ export default function Settings() {
           }
 
           if (!updatedBarcode) {
-            const barCand =
-              list.find((p) => /pt-?260/i.test(p.name)) ||
-              list.find((p) => p.isBarcodeCandidate) ||
-              list.find((p) => /tsc|barcode|label/i.test(p.name));
+            const barCand = pickLabelPrinter(list);
             if (barCand) {
               updatedBarcode = barCand.name;
               localStorage.setItem("barcode_printer", barCand.name);
@@ -419,7 +418,37 @@ export default function Settings() {
       setForm((prev) => ({ ...prev, [field]: e.target.value }));
     };
 
+  const directCpcl = Boolean((data as any)?.barcode_direct_cpcl);
+  const directCpclMutation = useMutation({
+    // The other printers of this tab go along, because the reload after saving fills the form again
+    mutationFn: (body: { barcode_direct_cpcl: number; barcode_printer: string }) =>
+      apiFetch("/api/settings", {
+        method: "PUT",
+        body: JSON.stringify({ ...body, receipt_printer: form.receipt_printer, a4_printer: form.a4_printer }),
+        headers: { "Content-Type": "application/json" },
+      }),
+    onSuccess: (_, body) => {
+      localStorage.setItem("barcode_printer", body.barcode_printer);
+      localStorage.setItem("barcode_protocol", "cpcl");
+      queryClient.invalidateQueries({ queryKey: ["company-settings"] });
+      toast(
+        body.barcode_direct_cpcl
+          ? { title: "الطباعة المباشرة CPCL مفعّلة", description: body.barcode_printer ? printerLabel(body.barcode_printer, printersList) : "اختر طابعة الملصقات من القائمة." }
+          : { title: "تم إيقاف الطباعة المباشرة CPCL" },
+      );
+    },
+    onError: (err: any) => toast({ variant: "destructive", title: "تعذر حفظ خيار الطباعة المباشرة", description: err?.error || err?.message }),
+  });
+  /** Turning it on replaces a printer that is missing or prints to a file (OneNote, PDF) with the label printer. */
+  const switchDirectCpcl = (on: boolean) => {
+    const current = printersList.find((p) => p.name === form.barcode_printer);
+    const found = !on || (current && !current.isVirtual) ? undefined : pickLabelPrinter(printersList)?.name;
+    directCpclMutation.mutate({ barcode_direct_cpcl: on ? 1 : 0, barcode_printer: found ?? (on && current?.isVirtual ? "" : form.barcode_printer) });
+  };
+
   const handleCustomPrinterChange = (field: keyof typeof form, value: string) => {
+    // Direct printing reads the saved printer, so a choice made here must not wait for the save button
+    if (field === "barcode_printer" && directCpcl) directCpclMutation.mutate({ barcode_direct_cpcl: 1, barcode_printer: value });
     setForm((prev) => {
       const next = { ...prev, [field]: value };
       if (field === "barcode_printer" && /pt-?260/i.test(value)) {
@@ -448,7 +477,8 @@ export default function Settings() {
       else if (format === "barcode") printerName = form.barcode_printer;
       else if (format === "a4") printerName = form.a4_printer;
 
-      if (format === "barcode" && (printerName === "BLE_BLUETOOTH" || printerName.includes("بلوتوث") || printerName.includes("BLE"))) {
+      const exactPrinter = format === "barcode" && (directCpcl || isBluetoothPrinter(printerName));
+      if (format === "barcode" && !exactPrinter && (printerName === "BLE_BLUETOOTH" || printerName.includes("بلوتوث") || printerName.includes("BLE"))) {
         if (!bluetoothPrinter.isConnected()) {
           await bluetoothPrinter.connect();
         }
@@ -465,8 +495,8 @@ export default function Settings() {
 
       // Direct 203-DPI hardware raster / firmware test print for CPCL, TSPL, ESC/POS
       if (format === "barcode") {
-        const effProtocol = resolveAutoProtocol(form.barcode_protocol || localStorage.getItem("barcode_protocol") || "auto", printerName);
-        if ((form.barcode_protocol || localStorage.getItem("barcode_protocol") || "cpcl") !== "gdi") {
+        const effProtocol = directCpcl ? "cpcl" : resolveAutoProtocol(form.barcode_protocol || localStorage.getItem("barcode_protocol") || "auto", printerName);
+        if (exactPrinter || (form.barcode_protocol || localStorage.getItem("barcode_protocol") || "cpcl") !== "gdi") {
           const monoResult = renderBarcodeLabelMono({
             widthMm: 40,
             heightMm: 30,
@@ -498,6 +528,17 @@ export default function Settings() {
           });
 
           const base64Data = uint8ArrayToBase64(rawPayload);
+
+          if (exactPrinter) {
+            try {
+              const printer = await sendLabel(printerName, base64Data, "Test Barcode Label");
+              toast({ title: "تم إرسال الملصق التجريبي مباشرة", description: `${printer} (${effProtocol.toUpperCase()})` });
+            } catch (err: any) {
+              toast({ variant: "destructive", title: "لم يُطبع الملصق التجريبي", description: err.message });
+            }
+            setTestPrinting(null);
+            return;
+          }
 
           // 1. Try Electron print-raw
           if (getDesktopIpc()) {
@@ -1353,7 +1394,7 @@ export default function Settings() {
                         className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring font-medium"
                       >
                         <option value="">-- بدون طابعة محددة --</option>
-                        {printersList.map((p, idx) => (
+                        {printersList.filter((p) => !p.isBluetooth).map((p, idx) => (
                           <option key={idx} value={p.name}>
                             {p.name} {p.isReceiptCandidate ? "🧾 [طابعة إيصالات]" : ""} {p.isDefault ? "(الافتراضية)" : ""} {p.connected ? "✓" : "(غير متصل)"}
                           </option>
@@ -1442,6 +1483,25 @@ export default function Settings() {
 
                 <CardContent className="pt-5 space-y-4 flex-1 flex flex-col justify-between">
                   <div className="space-y-3">
+                    <label htmlFor="direct-cpcl" className="flex items-start justify-between gap-3 rounded-lg border border-blue-500/30 bg-blue-500/5 p-3 cursor-pointer">
+                      <span className="space-y-0.5">
+                        <span className="block text-sm font-bold text-foreground">طباعة الباركود مباشرة عبر CPCL</span>
+                        <span className="block text-[11px] text-muted-foreground leading-relaxed">
+                          زر «طباعة الباركود» يرسل الملصق مباشرة لهذه الطابعة، دون طابعة Windows الافتراضية. يُحفظ فوراً.
+                        </span>
+                      </span>
+                      <Switch
+                        id="direct-cpcl"
+                        checked={directCpcl}
+                        disabled={!data || directCpclMutation.isPending}
+                        onCheckedChange={switchDirectCpcl}
+                      />
+                    </label>
+                    {directCpcl && !form.barcode_printer && (
+                      <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+                        لم يتم العثور على طابعة ملصقات. اقرن الطابعة من إعدادات البلوتوث في Windows، اضغط «فحص الطابعات المتصلة»، ثم اخترها من القائمة.
+                      </p>
+                    )}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-bold text-foreground">اختر طابعة الباركود:</Label>
                       <select
@@ -1459,14 +1519,14 @@ export default function Settings() {
                               : "";
                           return (
                             <option key={idx} value={p.name}>
-                              {p.name} {badge} {p.isDefault ? "(الافتراضية)" : ""} {p.connected ? "✓" : "(غير متصل)"}
+                              {p.label ?? p.name} {badge} {p.isDefault ? "(الافتراضية)" : ""} {p.connected ? "✓" : "(غير متصل)"}
                             </option>
                           );
                         })}
                       </select>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className={directCpcl ? "hidden" : "space-y-1.5"}>
                       <Label className="text-xs font-bold text-foreground flex items-center justify-between">
                         <span>بروتوكول طباعة الباركود:</span>
                         <span className="text-[11px] text-blue-600 dark:text-blue-400 font-mono">CPCL موصى به</span>
@@ -1576,7 +1636,7 @@ export default function Settings() {
                         className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring font-medium"
                       >
                         <option value="">-- بدون طابعة محددة --</option>
-                        {printersList.map((p, idx) => (
+                        {printersList.filter((p) => !p.isBluetooth).map((p, idx) => (
                           <option key={idx} value={p.name}>
                             {p.name} {p.isDefault ? "(الافتراضية)" : ""} {p.connected ? "✓" : "(غير متصل)"}
                           </option>
@@ -1711,7 +1771,7 @@ export default function Settings() {
                         <tr key={index} className="hover:bg-muted/30 transition-colors">
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold font-mono text-foreground">{printer.name}</span>
+                              <span className="font-bold font-mono text-foreground">{printer.label ?? printer.name}</span>
                               {printer.isDefault && (
                                 <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary border-primary/20">
                                   الافتراضية
@@ -1739,6 +1799,8 @@ export default function Settings() {
                           <td className="py-3 px-4 text-xs">
                             {printer.isVirtual ? (
                               <span className="text-muted-foreground">افتراضية (PDF/Document)</span>
+                            ) : printer.isBluetooth ? (
+                              <span className="text-blue-700 dark:text-blue-300 font-medium">بلوتوث مباشر</span>
                             ) : printer.isUsb ? (
                               <span className="text-emerald-700 dark:text-emerald-400 font-medium">طابعة USB</span>
                             ) : (
@@ -1764,6 +1826,7 @@ export default function Settings() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                hidden={printer.isBluetooth}
                                 onClick={() => {
                                   handleCustomPrinterChange("receipt_printer", printer.name);
                                   toast({ title: "تم التعيين كطابعة إيصالات", description: printer.name });
@@ -1796,6 +1859,7 @@ export default function Settings() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
+                                hidden={printer.isBluetooth}
                                 onClick={() => {
                                   handleCustomPrinterChange("a4_printer", printer.name);
                                   toast({ title: "تم التعيين كطابعة A4", description: printer.name });

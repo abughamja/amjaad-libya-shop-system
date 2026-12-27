@@ -229,7 +229,12 @@ let serverDown = ""; // set when the API or Vite dies mid-run; every loop stops 
 function watchServer(child, name) {
   child.on("exit", (code, signal) => {
     if (stopping) return;
-    serverDown = `${name} exited unexpectedly (code ${code}${signal ? `, signal ${signal}` : ""}); see ${name}.log`;
+    // The log goes away with the temp folder, so its last lines go into the report
+    let last = "";
+    try {
+      last = fs.readFileSync(path.join(TMP, `${name}.log`), "utf8").trim().slice(-600);
+    } catch {}
+    serverDown = `${name} exited unexpectedly (code ${code}${signal ? `, signal ${signal}` : ""}); end of ${name}.log:\n${last}`;
     fail("server-died", serverDown);
   });
 }
@@ -1561,6 +1566,12 @@ async function testApi(p, body) {
   if (!r.ok) throw new Error(`${p} -> HTTP ${r.status}`);
   return r.json();
 }
+/** The label printing choices of a new shop. The crawl clicks the CPCL switch and the printer buttons, which save at once. */
+async function resetLabelPrinting() {
+  const r = await fetch(`${API_BASE}/api/settings`, { method: "PUT", headers: { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ barcode_direct_cpcl: 0, barcode_printer: "" }) });
+  if (!r.ok) throw new Error(`resetting the label printer -> HTTP ${r.status}`);
+  await page.eval("['barcode_printer', 'barcode_protocol'].forEach((k) => localStorage.removeItem(k))");
+}
 /** Put one sugar in the cart and fill in the full payment. */
 async function startSale() {
   if (!(await clickFound("[...document.querySelectorAll('main [class*=cursor-pointer]')].find((e) => /سكر/.test(e.innerText) && e.innerText.length < 200)"))) throw new Error("the sugar tile is missing");
@@ -1844,6 +1855,55 @@ const REGRESSIONS = [
     },
   },
   {
+    route: "settings",
+    name: "direct CPCL: labels go to the paired printer, never to the Windows default, and a silent printer is reported",
+    run: async () => {
+      // A shop PC whose Windows default is OneNote and whose label printer is only paired over Bluetooth
+      await page.eval(`(() => {
+        window.__jobs = []; window.__printerOff = false;
+        const printer = (name, more) => ({ name, connected: true, isVirtual: false, isBarcodeCandidate: false, isReceiptCandidate: false, isDefault: false, ...more });
+        window.amjaadDesktop = { invoke: async (channel, args) => {
+          if (channel === "get-printers") return { success: true, printers: [printer("OneNote (Desktop)", { isVirtual: true, isDefault: true }), printer("XP-80", { isReceiptCandidate: true }), printer("BT:PT-260_6422", { label: "PT-260_6422 (بلوتوث COM6)", isBluetooth: true, isBarcodeCandidate: true })] };
+          window.__jobs.push({ channel, printer: args.printerName, start: atob(args.base64Data || "").slice(0, 5) });
+          return window.__printerOff ? { success: false, error: "BT_NO_ANSWER" } : { success: true, deviceName: args.printerName };
+        } };
+        localStorage.setItem("barcode_printer", "OneNote (Desktop)"); localStorage.setItem("barcode_protocol", "gdi");
+      })()`);
+      const saved = async () => { const s = await testApi("/settings"); return `${s.barcode_direct_cpcl} ${s.barcode_printer}`; };
+      const jobs = () => page.eval("JSON.stringify(window.__jobs.splice(0))");
+      const direct = '[{"channel":"print-raw","printer":"BT:PT-260_6422","start":"! 0 2"}]';
+      try {
+        if (!(await clickFound(button("/^إعدادات الطابعات/")))) return "the printers tab is missing";
+        await clickFound(button("/^فحص الطابعات المتصلة/"));
+        await settle();
+        if (!(await clickFound("document.querySelector('#direct-cpcl')"))) return "the switch is missing";
+        await settle();
+        if ((await saved()) !== "1 BT:PT-260_6422") return `switching it on saved «${await saved()}»`;
+        if (await page.eval("[...document.querySelectorAll('main select')].some((s) => s.innerText.includes('بلوتوث') && !s.innerText.includes('بدون طابعة محددة'))")) return "a Bluetooth label printer is offered for receipts or A4";
+        await clickFound(button("/^تجربة طباعة باركود$/"));
+        const test = await jobs();
+        if (test !== direct) return `the test label went to ${test}`;
+        await page.eval("location.hash = '#/inventory'");
+        await waitReady(20000);
+        await settle();
+        if (!(await clickFound(productRow("/سكر/", LABEL)))) return "could not open the label window";
+        if (!(await shows("CPCL مباشر"))) return "the label window does not say that it prints directly";
+        await clickFound(button("/^طباعة \\(\\d+\\) ملصق/"));
+        const label = await jobs();
+        if (label !== direct) return `the label went to ${label}`;
+        await page.eval("window.__printerOff = true");
+        await clickFound(productRow("/سكر/", LABEL));
+        await clickFound(button("/^طباعة \\(\\d+\\) ملصق/"));
+        if (!(await shows("الطابعة لا تستجيب عبر البلوتوث"))) return "a printer that is off was not reported";
+        const failed = await jobs();
+        return failed === direct ? null : `after the failure it also tried ${failed}`;
+      } finally {
+        await page.eval("delete window.amjaadDesktop");
+        await resetLabelPrinting();
+      }
+    },
+  },
+  {
     route: "inventory",
     name: "the label size and what is printed on it are remembered",
     run: async () => {
@@ -1891,6 +1951,8 @@ const REGRESSIONS = [
 
 async function runRegressions(routes) {
   R = null;
+  await resetLabelPrinting();
+  await recover("the screens keep the settings they loaded");
   for (const c of REGRESSIONS.filter((x) => routes.includes(x.route))) {
     if (serverDown) return;
     currentRoute = `#/${c.route}`;

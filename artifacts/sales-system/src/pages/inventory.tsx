@@ -96,6 +96,7 @@ import {
   buildBarcodeRawPayload,
   uint8ArrayToBase64,
 } from "@/lib/barcode-svg";
+import { isBluetoothPrinter, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
 import { EditOnly, useCanSeeCosts } from "@/lib/auth";
 
 function escapeHtml(s: string) {
@@ -391,6 +392,9 @@ export default function Inventory() {
   });
   const activeWarehouses = warehouses.filter((w) => isWarehouseActive(w));
   const usdRate = Number(companySettings?.usd_exchange_rate || 7.0);
+  // Set in إعدادات الشركة: every label goes to the shop's label printer as CPCL, whatever this PC remembers
+  const directCpcl = Boolean(companySettings?.barcode_direct_cpcl);
+  const labelPrinter: string = directCpcl ? companySettings?.barcode_printer || "" : selectedBarcodePrinter;
   const [tiersProduct, setTiersProduct] = useState<any | null>(null);
   const [movementsProductId, setMovementsProductId] = useState<number | null>(null);
   const [unpackProduct, setUnpackProduct] = useState<any | null>(null);
@@ -425,14 +429,12 @@ export default function Inventory() {
         setAvailablePrinters(list);
 
         if (!saved && list.length > 0) {
+          // Not OneNote or a PDF "printer": a label sent there looks printed and never comes out
+          const real = list.filter((p) => !p.isVirtual);
           const candidate =
-            list.find((p) => /pt-?260/i.test(p.name)) ||
-            list.find((p) => p.isBarcodeCandidate && p.connected) ||
-            list.find((p) => p.isBarcodeCandidate) ||
-            list.find((p) => /tsc|barcode|label/i.test(p.name)) ||
-            list.find((p) => p.isReceiptCandidate && p.connected) ||
-            list.find((p) => p.isReceiptCandidate) ||
-            list[0];
+            pickLabelPrinter(real) ||
+            real.find((p) => p.isReceiptCandidate && p.connected) ||
+            real.find((p) => p.isReceiptCandidate);
           if (candidate) {
             setSelectedBarcodePrinter(candidate.name);
             localStorage.setItem("barcode_printer", candidate.name);
@@ -682,15 +684,20 @@ export default function Inventory() {
     if (!barcodeProduct) return;
     setIsPrintingBarcode(true);
     try {
-      const barcodePrinter =
-        selectedBarcodePrinter ||
-        localStorage.getItem("barcode_printer") ||
-        companySettings?.barcode_printer ||
-        "";
+      const barcodePrinter = directCpcl
+        ? companySettings?.barcode_printer || ""
+        : selectedBarcodePrinter ||
+          localStorage.getItem("barcode_printer") ||
+          companySettings?.barcode_printer ||
+          "";
+      // Straight to this printer or an error message, never a Windows print window instead
+      const exactPrinter = directCpcl || isBluetoothPrinter(barcodePrinter);
+      const protocol = directCpcl ? "cpcl" : barcodeProtocol;
       const qty = printQty !== undefined ? printQty : Math.max(1, barcodeQuantity);
 
       if (
         mode === "label" &&
+        !exactPrinter &&
         (barcodePrinter === "BLE_BLUETOOTH" ||
           barcodePrinter.includes("بلوتوث") ||
           barcodePrinter.includes("BLE"))
@@ -712,8 +719,8 @@ export default function Inventory() {
 
       if (mode === "label") {
         // 1. Direct hardware raster/firmware payload (CPCL, TSPL, ESC/POS)
-        if (barcodeProtocol !== "gdi") {
-          const effProtocol = resolveAutoProtocol(barcodeProtocol, barcodePrinter);
+        if (protocol !== "gdi" || exactPrinter) {
+          const effProtocol = resolveAutoProtocol(protocol, barcodePrinter);
           const monoResult = renderBarcodeLabelMono({
             widthMm: dims.width,
             heightMm: dims.height,
@@ -746,6 +753,13 @@ export default function Inventory() {
           });
 
           const base64Data = uint8ArrayToBase64(rawPayload);
+
+          if (exactPrinter) {
+            const printer = await sendLabel(barcodePrinter, base64Data, `Barcode Label - ${barcodeProduct.barcode}`);
+            toast({ title: `تم إرسال ${qty} ملصق مباشرة`, description: `${printer} (${effProtocol.toUpperCase()})` });
+            if (printQty === undefined) setBarcodeProduct(null);
+            return;
+          }
 
           // In Electron: send directly via hardened print-raw IPC
           if (getDesktopIpc()) {
@@ -1695,8 +1709,11 @@ export default function Inventory() {
                   <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 rounded-md px-1 py-1 text-xs text-muted-foreground hover:text-foreground cursor-pointer">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <Printer className="h-3.5 w-3.5 shrink-0" />
-                      {selectedBarcodePrinter ? (
-                        <span className="truncate font-bold" dir="ltr">{selectedBarcodePrinter}</span>
+                      {labelPrinter ? (
+                        <span className="truncate font-bold" dir="auto">
+                          {printerLabel(labelPrinter, availablePrinters)}
+                          {directCpcl && " • CPCL مباشر"}
+                        </span>
                       ) : (
                         <span className="font-bold text-amber-700 dark:text-amber-400">
                           {isLoadingPrinters ? "جاري البحث عن الطابعات..." : "لم تُحدد طابعة"}
@@ -1743,7 +1760,12 @@ export default function Inventory() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="col-span-2 flex items-end gap-2">
+                      {directCpcl && (
+                        <p className="col-span-2 rounded-md bg-muted/50 p-2 text-[11px] text-muted-foreground">
+                          الطابعة وبروتوكول CPCL محددان من إعدادات الشركة، تبويب الطابعات.
+                        </p>
+                      )}
+                      {!directCpcl && <div className="col-span-2 flex items-end gap-2">
                         <label className="flex-1 space-y-1 min-w-0">
                           <span className="block text-[11px] font-bold text-muted-foreground">الطابعة</span>
                           <select
@@ -1778,7 +1800,7 @@ export default function Inventory() {
                               const offline = !p.connected ? " (غير متصل)" : "";
                               return (
                                 <option key={p.name} value={p.name}>
-                                  {p.name}
+                                  {p.label ?? p.name}
                                   {typeLabel}
                                   {offline}
                                 </option>
@@ -1815,8 +1837,8 @@ export default function Inventory() {
                           <RefreshCw className="h-3 w-3" />
                           تحديث
                         </Button>
-                      </div>
-                      <label className="col-span-2 space-y-1 min-w-0">
+                      </div>}
+                      <label className={directCpcl ? "hidden" : "col-span-2 space-y-1 min-w-0"}>
                         <span className="block text-[11px] font-bold text-muted-foreground">بروتوكول الطباعة</span>
                         <select
                           value={barcodeProtocol}

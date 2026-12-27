@@ -30,8 +30,25 @@ function getRawPrinterScriptPath(): string {
   return possiblePaths[0];
 }
 
+const LABEL_PRINTER = /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|pt260|cpcl|mpt|rongta|goojprt|hm-|comtec/i;
+
+/** Paired Bluetooth devices with a serial port: [{ name, port }] (see desktop-app/raw-printer.ps1) */
+async function listBluetoothPorts(): Promise<{ name: string; port: string }[]> {
+  try {
+    const { stdout } = await execFileAsync(
+      "powershell.exe",
+      ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", getRawPrinterScriptPath(), "-ListBluetooth"],
+      { timeout: 6000 },
+    );
+    return [].concat(JSON.parse(stdout.trim() || "[]"));
+  } catch {
+    return [];
+  }
+}
+
 router.get("/hardware/printers", requireAuth, async (req, res) => {
   try {
+    const bluetooth = listBluetoothPorts();
     const psScript = `Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Select-Object Name, PortName, DriverName, Default, WorkOffline | ConvertTo-Json -Depth 2`;
 
     const { stdout } = await execFileAsync(
@@ -50,7 +67,9 @@ router.get("/hardware/printers", requireAuth, async (req, res) => {
       }
     }
 
-    const printers = rawList
+    // Same rules as withBluetoothPrinters() in desktop-app/main.js
+    const ports = await bluetooth;
+    const printers: Record<string, unknown>[] = rawList
       .filter((p) => p && p.Name)
       .map((p) => {
         const name = String(p.Name || "").trim();
@@ -64,9 +83,8 @@ router.get("/hardware/printers", requireAuth, async (req, res) => {
         const isOffline = Boolean(p.WorkOffline);
         const nameAndDriver = `${name} ${driver}`.toLowerCase();
 
-        const isBarcodeCandidate = /tsc|barcode|label|xprinter|zebra|gprinter|argox|godex|honeywell|pt-?260|pt260|cpcl|mpt|rongta|goojprt|hm-|comtec/i.test(
-          nameAndDriver
-        );
+        const device = ports.find((b) => `${b.port}:`.toUpperCase() === port.toUpperCase());
+        const isBarcodeCandidate = LABEL_PRINTER.test(`${nameAndDriver} ${device?.name ?? ""}`);
         const isReceiptCandidate = /pos|80|receipt|thermal|xp|xprinter|epson|bixolon/i.test(
           nameAndDriver
         );
@@ -74,6 +92,7 @@ router.get("/hardware/printers", requireAuth, async (req, res) => {
         return {
           id: name,
           name,
+          label: device && !name.includes(device.name) ? `${name} — ${device.name}` : name,
           port,
           driver,
           isDefault: Boolean(p.Default),
@@ -90,6 +109,26 @@ router.get("/hardware/printers", requireAuth, async (req, res) => {
         };
       });
 
+    for (const b of ports.filter((x) => !printers.some((p) => `${x.port}:`.toUpperCase() === String(p.port).toUpperCase()))) {
+      printers.push({
+        id: `BT:${b.name}`,
+        name: `BT:${b.name}`,
+        label: `${b.name} (بلوتوث ${b.port})`,
+        port: b.port,
+        driver: "Bluetooth",
+        isDefault: false,
+        isUsb: false,
+        isVirtual: false,
+        isBluetooth: true,
+        connected: true,
+        status: "مقترنة عبر البلوتوث",
+        statusCode: "ready",
+        description: `بلوتوث مباشر (${b.port})`,
+        isBarcodeCandidate: LABEL_PRINTER.test(b.name),
+        isReceiptCandidate: false,
+      });
+    }
+
     res.json({ printers });
   } catch (err: any) {
     req.log?.error(err);
@@ -99,6 +138,7 @@ router.get("/hardware/printers", requireAuth, async (req, res) => {
 
 async function resolvePrinterName(targetName?: string, isBarcode?: boolean): Promise<string> {
   const cleanTarget = (targetName || "").trim();
+  if (cleanTarget.startsWith("BT:")) return cleanTarget;
   try {
     const psScript = `Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Select-Object Name, PortName, DriverName, Default, WorkOffline | ConvertTo-Json -Depth 2`;
     const { stdout } = await execFileAsync(
@@ -128,7 +168,9 @@ async function resolvePrinterName(targetName?: string, isBarcode?: boolean): Pro
           `${p.Name} ${p.DriverName || ""}`
         )
       );
-      if (barcodeCandidate) return String(barcodeCandidate.Name).trim();
+      // Never the Windows default printer: it is often OneNote or a PDF, which would report success
+      // for a label nobody sees
+      return barcodeCandidate ? String(barcodeCandidate.Name).trim() : "";
     }
     // Default printer
     const def = pool.find((p) => p.Default) || allPrinters.find((p) => p.Default);
@@ -159,7 +201,7 @@ router.post("/hardware/print-raw", requireAuth, async (req, res) => {
 
     const printerName = await resolvePrinterName(rawPrinter, isBarcode);
     if (!printerName) {
-      res.status(400).json({ error: "لم يتم العثور على طابعة مناسبة" });
+      res.status(400).json({ error: "لم يتم العثور على طابعة مناسبة", code: "PRINTER_NOT_FOUND" });
       return;
     }
 
@@ -192,14 +234,14 @@ router.post("/hardware/print-raw", requireAuth, async (req, res) => {
     const { stdout, stderr } = await execFileAsync(
       "powershell.exe",
       psArgs,
-      { timeout: 10000 }
+      { timeout: printerName.startsWith("BT:") ? 40000 : 10000 }
     );
 
     if (stderr && stderr.trim()) {
       console.warn("Raw print stderr:", stderr);
     }
 
-    let parsedResult = { success: true };
+    let parsedResult: { success: boolean; error?: string } = { success: true };
     try {
       if (stdout && stdout.trim()) {
         parsedResult = JSON.parse(stdout.trim());
@@ -208,6 +250,10 @@ router.post("/hardware/print-raw", requireAuth, async (req, res) => {
       // ignore
     }
 
+    if (parsedResult.success === false) {
+      res.status(502).json({ error: "لم تستقبل الطابعة أمر الطباعة", code: parsedResult.error || "PRINT_FAILED" });
+      return;
+    }
     res.json({ success: true, printer: printerName, result: parsedResult });
   } catch (err: any) {
     res.status(500).json({ error: "فشل إرسال أمر الطباعة المباشرة", details: err.message });

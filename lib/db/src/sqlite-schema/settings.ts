@@ -16,6 +16,7 @@ export const companySettingsTable = sqliteTable("company_settings", {
   footer_note: text("footer_note").notNull().default(""),
   receipt_printer: text("receipt_printer").notNull().default(""),
   barcode_printer: text("barcode_printer").notNull().default(""),
+  barcode_direct_cpcl: integer("barcode_direct_cpcl").notNull().default(0),
   a4_printer: text("a4_printer").notNull().default(""),
   auto_cash_drawer: integer("auto_cash_drawer").notNull().default(1),
   auto_cut_paper: integer("auto_cut_paper").notNull().default(1),
