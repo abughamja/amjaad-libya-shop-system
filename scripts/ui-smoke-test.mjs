@@ -1580,6 +1580,25 @@ async function startSale() {
   if ((await cartSize()) !== 1) throw new Error("the sale did not start");
 }
 
+/** Plays the desktop app's side of the update card (desktop-app/main.js), which a browser does not have. */
+async function pretendDesktop(status, check) {
+  await page.eval(`window.__update = { calls: [], status: { current: "1.2.0", latest: null, percent: 0, error: null, phase: "idle", ...${JSON.stringify(status)} }, check: ${JSON.stringify(check)} };
+    window.amjaadDesktop = { invoke: async (channel) => {
+      const u = window.__update; u.calls.push(channel);
+      if (channel === "update-status") return { ...u.status };
+      if (channel === "update-check") return u.check;
+      if (channel === "update-download") { u.status = { ...u.status, phase: "downloading", percent: 40, latest: u.check.latest, error: null }; return; }
+      if (channel === "update-install") { u.status = { ...u.status, phase: "installing" }; return; }
+      throw new Error("not in this test");
+    } }; 0`);
+  await gotoRoute("dashboard");
+  await gotoRoute("settings");
+}
+const updateCard = () => page.eval("document.querySelector('[data-testid=app-update]')?.innerText.replace(/\\s+/g, ' ') ?? ''");
+const updateCalls = (channel) => page.eval(`window.__update.calls.filter((c) => c === "${channel}").length`);
+const setUpdate = (status) => page.eval(`Object.assign(window.__update.status, ${JSON.stringify(status)}); 0`);
+const NEW_VERSION = { current: "1.2.0", latest: "1.2.1", available: true, size: 110_000_000, page: "https://github.com/" };
+
 /** The total under the cart, with the discount. */
 const totalBox = () => page.eval("document.querySelector('[data-testid=pos-invoice-total]')?.innerText.replace(/\\s+/g, ' ') ?? ''");
 /** Open the discount window with F3 and type a number in its box, which must already have the focus. */
@@ -1809,6 +1828,51 @@ const REGRESSIONS = [
       await typeDiscount("15");
       return fitsWithButton("/^تطبيق/");
     }),
+  },
+  {
+    route: "settings",
+    name: "the update button finds a version, downloads it and installs it by itself",
+    run: async () => {
+      await pretendDesktop({}, NEW_VERSION);
+      if (!/1\.2\.0/.test(await updateCard())) return `the installed version is not shown: «${await updateCard()}»`;
+      if (!(await clickFound(button("/البحث عن تحديث/")))) return "no button to look for an update";
+      if (!/إصدار جديد: 1\.2\.1/.test(await updateCard())) return `the new version was not shown: «${await updateCard()}»`;
+      if (await updateCalls("update-download")) return "it downloaded before «تحديث الآن» was pressed";
+      if (!(await clickFound(button("/تحديث الآن/")))) return "no button to update";
+      if (!/40%/.test(await updateCard())) return `no progress: «${await updateCard()}»`;
+      await setUpdate({ phase: "ready", percent: 100 });
+      await sleep(1500);
+      return (await updateCalls("update-install")) === 1 ? null : `${await updateCalls("update-install")} installs were started`;
+    },
+  },
+  {
+    route: "settings",
+    name: "a download that ends while someone is selling does not close the app",
+    run: async () => {
+      await pretendDesktop({}, NEW_VERSION);
+      if (!(await clickFound(button("/البحث عن تحديث/"))) || !(await clickFound(button("/تحديث الآن/")))) return "could not start the update";
+      await gotoRoute("sales");
+      await setUpdate({ phase: "ready", percent: 100 });
+      await sleep(1500);
+      await gotoRoute("settings");
+      if (await updateCalls("update-install")) return "the app was closed from another screen";
+      return (await clickFound(button("/تثبيت الآن/"))) && (await updateCalls("update-install")) === 1 ? null : `it cannot be installed after coming back: «${await updateCard()}»`;
+    },
+  },
+  {
+    route: "settings",
+    name: "the update card says when there is nothing new, and why an update failed",
+    run: async () => {
+      await pretendDesktop({}, { ...NEW_VERSION, latest: "1.2.0", available: false });
+      await clickFound(button("/البحث عن تحديث/"));
+      if (!/لديك آخر إصدار/.test(await updateCard())) return `«لديك آخر إصدار» was not shown: «${await updateCard()}»`;
+      await pretendDesktop({}, { error: "OFFLINE" });
+      await clickFound(button("/البحث عن تحديث/"));
+      if (!/الاتصال بالإنترنت/.test(await updateCard())) return `no reason when offline: «${await updateCard()}»`;
+      await pretendDesktop({ phase: "failed", error: "DAMAGED", latest: "1.2.1" }, NEW_VERSION);
+      if (!/تالف/.test(await updateCard())) return `no reason for a damaged file: «${await updateCard()}»`;
+      return (await clickFound(button("/إعادة المحاولة/"))) && (await updateCalls("update-download")) === 1 ? null : "trying again does nothing";
+    },
   },
   {
     route: "stocktaking",

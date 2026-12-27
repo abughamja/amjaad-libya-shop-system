@@ -13,6 +13,7 @@
     "lint": "pnpm --filter @workspace/sales-system run lint",
     "test:system": "node ./scripts/full-system-test.mjs",
     "test:api": "node ./scripts/api-robustness-test.mjs",
+    "test:updater": "node ./scripts/updater-test.mjs",
     "test:installer": "node ./scripts/installer-update-test.mjs",
     "test:ui": "node ./scripts/ui-smoke-test.mjs",
     "build:installer": "node ./desktop-app/build-installer.mjs",

@@ -1,6 +1,6 @@
 /**
  * Clicks through the Windows installer the way the shop does: fresh install, update over an older
- * version while the app is open, repair, other options, silent update.
+ * version while the app is open, repair, other options, the app's own update button, silent update.
  *
  *   node scripts/installer-update-test.mjs [--shots=<dir>] [--keep]
  *
@@ -11,7 +11,7 @@
  * app) hides the new files from Windows Explorer, and the last step, opening the app, then fails.
  * Not covered: an "all users" copy, because Windows asks a person for permission there.
  */
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -21,6 +21,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { installerConfig } from "../desktop-app/installer-config.mjs";
 
+const { INSTALL_ARGS } = createRequire(import.meta.url)("../desktop-app/updater.js");
 const NAME = "Amjaad Update Test";
 const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../desktop-app");
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -72,7 +73,9 @@ const installed = () => {
 };
 const appRunning = () => execFileSync("tasklist.exe", ["/FI", `IMAGENAME eq ${NAME}.exe`, "/FO", "csv"], { encoding: "utf8" }).includes(NAME);
 const closeApp = () => { try { execFileSync("taskkill.exe", ["/f", "/im", `${NAME}.exe`], { stdio: "ignore" }); } catch {} };
-const silent = (setup) => run(setup, ["/S", "/currentuser"]);
+const silent = (setup) => run(setup, ["/S", "/currentuser"]).catch((e) => {
+  throw new Error(`${path.basename(setup)} /S ended with ${e.code}; app open: ${appRunning()}; installed: ${JSON.stringify(installed())}`);
+});
 const uninstall = async () => {
   const command = reg(UNINSTALL, "UninstallString");
   if (!command) return;
@@ -221,6 +224,36 @@ async function main() {
   page = await w.page(has("already installed"), "the update page");
   check(has("not recommended")(page), "an older file warns that it goes back", page.map((c) => c.text).join(" | "));
   await w.cancel();
+
+  // The app's own update button starts the installer like this, and nobody clicks anything
+  await uninstall();
+  await silent(old);
+  await start(path.join(installed().dir, `${NAME}.exe`));
+  for (let i = 0; !appRunning() && i < 40; i++) await sleep(250);
+  const startsBefore = fs.readFileSync(path.join(data, "starts.log"), "utf8").trim().split("\n").length;
+  const saved = fs.readdirSync(path.join(data, "backups")).length;
+  const child = spawn(fresh, INSTALL_ARGS, { detached: true, stdio: "ignore", env: { ...process.env, AMJAAD_TEST_LANG: String(AR) } });
+  const ended = new Promise((resolve) => child.once("exit", resolve));
+  w = new Wizard();
+  w.pid = child.pid;
+  opened.push(child.pid);
+  const shown = new Set();
+  let alive = true;
+  void ended.then(() => (alive = false));
+  for (let i = 0; alive && i < 150; i++) {
+    const c = await w.ui("dump").catch(() => null);
+    c?.forEach((x) => shown.add(x.text));
+    if (c && !shown.has("shot")) shown.add("shot") && (await w.shot("4-in-app-ar"));
+    await sleep(200);
+  }
+  check(!alive, "an update from inside the app ends without a click", [...shown].join(" | "));
+  check(shown.size > 0 && ![...shown].some((t) => /مثبّت على هذا الكمبيوتر|Programs\\/.test(t)), "it shows its progress and asks nothing", [...shown].join(" | "));
+  for (let i = 0; !appRunning() && i < 40; i++) await sleep(250);
+  await sleep(500);
+  const again = fs.readFileSync(path.join(data, "starts.log"), "utf8").trim().split("\n");
+  check(appRunning() && again.length === startsBefore + 1 && again.at(-1) === "1.0.1" && installed().version === "1.0.1", "the open app was replaced, and the new version opened by itself once", `${again.join(", ")}; open now: ${appRunning()}`);
+  check(JSON.stringify(hashes(data)) === JSON.stringify(shopData) && fs.readdirSync(path.join(data, "backups")).length === saved + 1, "with the data untouched and a backup saved");
+  closeApp();
 
   // Without windows, as scripts do it
   await uninstall();

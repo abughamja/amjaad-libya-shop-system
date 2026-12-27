@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, net, shell } = require("electron");
 const path = require("path");
 const { spawn, execFile } = require("child_process");
 const util = require("util");
@@ -6,6 +6,7 @@ const execFileAsync = util.promisify(execFile);
 const http = require("http");
 const fs = require("fs");
 const os = require("os");
+const { createUpdater } = require("./updater.js");
 
 let mainWindow;
 let backendProcess;
@@ -1080,6 +1081,30 @@ async function handleElectronScaleRead(args) {
     }
   });
 
+  // «تحديث البرنامج» in the settings. AMJAAD_UPDATE_TEST replaces GitHub with a server on this PC, for tests.
+  let updater;
+  function getUpdater() {
+    const test = /^http:\/\/127\.0\.0\.1:\d+$/.exec(process.env.AMJAAD_UPDATE_TEST || "")?.[0];
+    updater ??= createUpdater({
+      current: app.getVersion(),
+      dir: path.join(getDataDir(), "updates"),
+      fetch: (url, init) => net.fetch(url, init),
+      quit: () => app.quit(),
+      log: (text) => appendLog(path.join(getDataDir(), "backend-debug.log"), text),
+      ...(test ? { feed: `${test}/latest`, downloads: `${test}/download/` } : {}),
+    });
+    return updater;
+  }
+  ipcMain.handle("update-status", () => getUpdater().status());
+  // An error keeps only its message on the way to the page, so the code is sent as an answer
+  ipcMain.handle("update-check", () => getUpdater().check().catch((e) => {
+    logMainError("Update check", e);
+    return { error: e?.code || "NO_ACCESS" };
+  }));
+  // Not awaited: the page follows it through update-status
+  ipcMain.handle("update-download", () => void getUpdater().download());
+  ipcMain.handle("update-install", () => getUpdater().install());
+
   async function waitForServer(url, timeout = 30000) {
     const start = Date.now();
     return new Promise((resolve, reject) => {
@@ -1340,6 +1365,7 @@ async function handleElectronScaleRead(args) {
     await startBackend();
     createWindow();
     startMobilePrintPoller();
+    setTimeout(() => getUpdater().cleanUp(), 60 * 1000);
   });
 
   app.on("window-all-closed", () => {

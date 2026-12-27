@@ -111,6 +111,8 @@ Var otherRadio
     ${endif}
     StrCpy $updateChosen "0"
     ${if} ${isUpdated}
+      ; Started by the app's own update button. It closes itself; this waits for it, and ends it if it hangs.
+      !insertmacro customCheckAppRunning
       Abort
     ${endif}
     ReadRegStr $installedVersion HKCU "${UNINSTALL_REGISTRY_KEY}" "DisplayVersion"
@@ -172,6 +174,32 @@ Var otherRadio
   FunctionEnd
 !macroend
 
+; The app's own update button starts this file with "--updated --force-run" (updater.js): it shows only the
+; progress, and nobody has to press "Finish" for the new version to open.
+!macro customFinishPage
+  Function StartApp
+    ${if} ${isUpdated}
+      StrCpy $1 "--updated"
+    ${else}
+      StrCpy $1 ""
+    ${endif}
+    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+  FunctionEnd
+
+  Function finishPagePre
+    ${if} ${isForceRun}
+      HideWindow
+      Call StartApp
+      Abort
+    ${endif}
+  FunctionEnd
+
+  !define MUI_FINISHPAGE_RUN
+  !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE finishPagePre
+  !insertmacro MUI_PAGE_FINISH
+!macroend
+
 ; An update stays where the app is: for this user, or for everyone (Windows then asks for permission).
 ; Only a PC that has both copies still gets the question.
 !macro customInstallMode
@@ -180,7 +208,7 @@ Var otherRadio
     GetDlgItem $0 $HWNDPARENT 3
     EnableWindow $0 0
   ${endif}
-  ${if} $updateChosen == "1"
+  ${if} ${isUpdated}
     ${if} $hasPerMachineInstallation == "1"
     ${andIf} $hasPerUserInstallation == "0"
       StrCpy $isForceMachineInstall "1"

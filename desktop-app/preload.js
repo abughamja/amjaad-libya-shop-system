@@ -1,5 +1,5 @@
 // Runs in the sandboxed main window before the UI loads. The UI gets no Node.js access;
-// it can only call the hardware IPC channels listed here.
+// it can only call the IPC channels listed here (hardware and the app's own update).
 const { contextBridge, ipcRenderer } = require("electron");
 
 const ALLOWED_CHANNELS = new Set([
@@ -10,6 +10,10 @@ const ALLOWED_CHANNELS = new Set([
   "read-scale-weight",
   "scale-read-weight",
   "scale-get-ports",
+  "update-status",
+  "update-check",
+  "update-download",
+  "update-install",
 ]);
 
 contextBridge.exposeInMainWorld("amjaadDesktop", {

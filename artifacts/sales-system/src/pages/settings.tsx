@@ -62,6 +62,7 @@ import {
   buildBarcodeRawPayload,
   uint8ArrayToBase64,
 } from "@/lib/barcode-svg";
+import { AppUpdateCard } from "@/components/app-update-card";
 import { AutoBackupCard } from "@/components/auto-backup-card";
 import { MobileCompanionCard } from "@/components/mobile-companion-card";
 
@@ -755,6 +756,7 @@ export default function Settings() {
       {/* TAB 1: Company Settings */}
       {activeTab === "company" && (
         <form onSubmit={handleSubmit} className="space-y-6 animate-in fade-in-50 duration-300">
+          <AppUpdateCard />
           <Card className="shadow-sm border-border/60">
             <CardHeader className="pb-3 border-b border-border/40 bg-muted/20">
               <CardTitle className="text-base font-bold flex items-center gap-2">
