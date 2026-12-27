@@ -119,6 +119,9 @@ export const parkedSalesTable = sqliteTable("parked_sales", {
   label: text("label").notNull().default(""),
   customerId: integer("customer_id"),
   cartJson: text("cart_json").notNull().default("[]"),
+  // The whole-invoice discount as the cashier applied it; 0 = none
+  discountMode: text("discount_mode").notNull().default("lyd"),
+  discountValue: real("discount_value").notNull().default(0),
 });
 
 export const insertInvoiceSchema = createInsertSchema(invoicesTable).omit({

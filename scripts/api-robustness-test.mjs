@@ -1793,6 +1793,79 @@ async function scenarios(B, ctx) {
       check(del.status === 200 && approx(v2 - v0, 0), g, `SCN-19 ${label} sale, 1-unit return refunded in cash, then the invoice deleted: the drawer ends where it started`, `sale+return moved the LYD vaults ${round2(v1 - v0)} (refund ${ret.refundedLyd} from the drawer); DELETE moved them ${round2(v2 - v1)}; net ${round2(v2 - v0)} (expected 0)`);
     }
   }
+
+  // SCN-20: the sell screen warns about a discount while it is typed (lib/discount.ts). Its answer must be the
+  // server's answer, or the cashier is stopped for nothing or only learns at F9
+  {
+    const { discountAmountLyd, discountProblem, lowestTotalLyd, subtotalOf } = await import(pathToFileURL(path.resolve(WORKSPACE_ROOT, "artifacts/sales-system/src/lib/discount.ts")).href);
+    const limited = await createUser(B, t, "ledger_discount7", ["sales", "can_give_discount"], { body: { maxDiscountPct: 7 } });
+    const carton = await fresh("صنف خصم بالكرتون", { stock: 9000, minSellPriceLyd: 8 });
+    const pk = await must(B.req("POST", `/api/products/${carton}/packagings`, { token: t, body: { packageName: "كرتونة 12", barcode: "6299000000338", containedUnits: 12, salePriceLyd: 110 } }), "packaging");
+    const tiered = await fresh("صنف خصم بالكمية", { stock: 9000 });
+    await must(B.req("PUT", `/api/products/${tiered}/tiers`, { token: t, body: { tiers: [{ minQty: 5, priceLyd: 8 }] } }), "tiers");
+    const goods = [
+      { productId: await fresh("صنف خصم بحد أدنى", { stock: 9000, minSellPriceLyd: 8.5 }), list: () => 10, min: 8.5 },
+      { productId: await fresh("صنف خصم بلا حد", { stock: 9000, sellPriceLyd: 33.35 }), list: () => 33.35, min: 0 },
+      { productId: await fresh("صنف خصم بالوزن", { stock: 9000, unit: "كيلو جرام", sellPriceLyd: 6.75, minSellPriceLyd: 6 }), list: () => 6.75, min: 6, metric: true },
+      { productId: tiered, list: (q) => (q >= 5 ? 8 : 10), min: 0 },
+      { productId: carton, packagingId: pk.id, containedUnits: 12, list: () => 110, min: 96 },
+    ];
+    const rng = mulberry32(SEED ^ 0x20d15c);
+    const int = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+    const KIND = { DISCOUNT_NOT_ALLOWED: "limit", MIN_PRICE_EXCEEDED: "min-price" };
+    const wrong = [];
+    const seen = { ok: 0, limit: 0, "min-price": 0, "too-big": 0, lowest: 0 };
+    for (let i = 0; i < 60; i++) {
+      const user = i % 2 ? { token: limited.token, max: 7 } : { token: t, max: Infinity };
+      const cart = goods.filter(() => rng() < 0.5).map((g0) => {
+        const quantity = g0.metric ? int(2, 14) / 4 : int(1, 7);
+        const list = g0.list(quantity);
+        return { ...g0, quantity, listPriceLyd: list, unitPriceLyd: rng() < 0.2 ? round2(list * 0.96) : list };
+      });
+      if (!cart.length) continue;
+      const lines = cart.map((l) => ({ name: String(l.productId), quantity: l.quantity, unitPriceLyd: l.unitPriceLyd, listPriceLyd: l.listPriceLyd, minPriceLyd: l.min }));
+      const subtotal = subtotalOf(lines);
+      const sell = (discount) => B.req("POST", "/api/invoices", { token: user.token, body: {
+        customerId: ctx.walkinId, paidLyd: subtotal,
+        discountMode: discount.mode, discountPct: discount.mode === "pct" ? discount.value : 0, invoiceDiscountLyd: discountAmountLyd(discount, subtotal),
+        items: cart.map(({ productId, quantity, unitPriceLyd, packagingId, containedUnits }) => ({ productId, quantity, unitPriceLyd, packagingId, containedUnits })),
+      } });
+      const compare = async (discount, note) => {
+        const amount = discountAmountLyd(discount, subtotal);
+        const said = discountProblem(lines, amount, user.max)?.kind ?? null;
+        const r = await sell(discount);
+        const did = r.status === 201 ? null : KIND[r.json?.code] ?? "too-big";
+        seen[said ?? "ok"]++;
+        if (said !== did || (r.status === 201 && !approx(r.json.totalLyd, round2(subtotal - amount), 0.001))) {
+          wrong.push(`${note} ${JSON.stringify(discount)} max=${user.max} on ${JSON.stringify(lines)}: screen=${said} server=${brief(r)}`);
+        }
+        return said;
+      };
+      const roll = rng();
+      await compare(roll < 0.55 ? { mode: "pct", value: int(1, 40) / 2 } : { mode: "lyd", value: round2(subtotal * (roll < 0.95 ? rng() * 0.2 : 1.1)) }, "typed");
+      const lowest = lowestTotalLyd(lines, user.max);
+      if (lowest === null || lowest >= subtotal) continue;
+      seen.lowest++;
+      if (await compare({ mode: "lyd", value: round2(subtotal - lowest) }, "lowest total offered")) wrong.push(`the lowest total ${lowest} is refused by the screen itself`);
+      if (lowest > 0 && !(await compare({ mode: "lyd", value: round2(subtotal - lowest * 0.98) }, "2% under the lowest"))) wrong.push(`${lowest} is not the lowest total for ${JSON.stringify(lines)}`);
+    }
+    check(wrong.length === 0 && seen.ok > 10 && seen.limit > 5 && seen["min-price"] > 5 && seen["too-big"] > 0 && seen.lowest > 10, g, "SCN-20 the discount warning on the sell screen agrees with the server for random carts", `${JSON.stringify(seen)}; ${wrong.length} disagreements${wrong.length ? ": " + wrong.slice(0, 3).join(" | ") : ""}`);
+  }
+
+  // SCN-21: a held sale keeps its discount
+  {
+    const pid = await fresh("صنف بيع معلق بخصم", { stock: 10 });
+    const cart = [{ productId: pid, quantity: 2, unitPriceLyd: 10 }];
+    const hold = (discount) => B.req("POST", "/api/parked-sales", { token: t, body: { label: "خصم معلق", cart, discount } });
+    const back = async (r) => (await must(B.req("GET", "/api/parked-sales", { token: t }), "held sales")).find((p) => p.id === r.json?.id);
+    const got = [];
+    for (const [discount, total] of [[{ mode: "pct", value: 10 }, 18], [{ mode: "lyd", value: 1.5 }, 18.5], [null, 20], [undefined, 20]]) {
+      const p = await back(await hold(discount));
+      got.push(JSON.stringify(p?.discount ?? null) === JSON.stringify(discount ?? null) && approx(p?.totalLyd, total, 0.001));
+    }
+    const bad = await Promise.all([{ mode: "pct", value: 101 }, { mode: "lyd", value: -1 }, { mode: "lyd", value: "abc" }].map(hold));
+    check(got.every(Boolean) && bad.every(is4xx), g, "SCN-21 a held sale comes back with its discount and its total after it; a nonsense discount is refused", `kept: ${got.join(", ")}; bad values -> ${bad.map((r) => r.status).join(", ")}`);
+  }
 }
 
 // ───────────────────────────── B2: seeded random sequence ─────────────────────────────

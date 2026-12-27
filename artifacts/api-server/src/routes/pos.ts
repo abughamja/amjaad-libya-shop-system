@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db, productPriceTiersTable, productsTable, parkedSalesTable, customersTable } from "@workspace/db";
 import { eq, desc, asc } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
-import { getCurrentRate, tierPriceLyd, round2 } from "../lib/pricing.js";
+import { getCurrentRate, tierPriceLyd, round2, MAX_AMOUNT } from "../lib/pricing.js";
 import { safeIsoString } from "./customers.js";
 
 const router = Router();
@@ -125,23 +125,28 @@ router.get("/parked-sales", requireAuth, requirePermission("sales"), async (req,
         customerId: parkedSalesTable.customerId,
         customerName: customersTable.name,
         cartJson: parkedSalesTable.cartJson,
+        discountMode: parkedSalesTable.discountMode,
+        discountValue: parkedSalesTable.discountValue,
       })
       .from(parkedSalesTable)
       .leftJoin(customersTable, eq(parkedSalesTable.customerId, customersTable.id))
       .orderBy(desc(parkedSalesTable.id));
     res.json(
-      rows.map(({ cartJson, ...r }) => {
+      rows.map(({ cartJson, discountMode, discountValue, ...r }) => {
         let cart: any[] = [];
         try {
           cart = JSON.parse(cartJson);
         } catch {
           cart = [];
         }
+        const subtotal = round2(cart.reduce((s, i) => s + Number(i.quantity) * Number(i.unitPriceLyd), 0));
+        const discountLyd = round2(discountMode === "pct" ? subtotal * (discountValue / 100) : discountValue);
         return {
           ...r,
           createdAt: safeIsoString(r.createdAt),
           cart,
-          totalLyd: round2(cart.reduce((s, i) => s + Number(i.quantity) * Number(i.unitPriceLyd), 0)),
+          discount: discountValue > 0 ? { mode: discountMode, value: discountValue } : null,
+          totalLyd: Math.max(0, round2(subtotal - discountLyd)),
         };
       }),
     );
@@ -168,6 +173,13 @@ router.post("/parked-sales", requireAuth, requirePermission("sales"), async (req
     res.status(400).json({ error: "السلة فارغة" });
     return;
   }
+  // Only kept for when the sale comes back: limits are checked when it is issued, like any other sale
+  const discountMode = req.body?.discount?.mode === "pct" ? "pct" : "lyd";
+  const discountValue = Number(req.body?.discount?.value ?? 0);
+  if (!Number.isFinite(discountValue) || discountValue < 0 || discountValue > (discountMode === "pct" ? 100 : MAX_AMOUNT)) {
+    res.status(400).json({ error: "قيمة الخصم غير صالحة" });
+    return;
+  }
   try {
     const [row] = await db
       .insert(parkedSalesTable)
@@ -178,6 +190,8 @@ router.post("/parked-sales", requireAuth, requirePermission("sales"), async (req
         label: String(req.body?.label ?? "").slice(0, 100),
         customerId: Number(req.body?.customerId) > 0 ? Number(req.body.customerId) : null,
         cartJson: JSON.stringify(clean),
+        discountMode,
+        discountValue,
       })
       .returning();
     res.status(201).json({ id: row.id });

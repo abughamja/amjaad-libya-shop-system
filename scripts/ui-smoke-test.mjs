@@ -1580,6 +1580,17 @@ async function startSale() {
   if ((await cartSize()) !== 1) throw new Error("the sale did not start");
 }
 
+/** The total under the cart, with the discount. */
+const totalBox = () => page.eval("document.querySelector('[data-testid=pos-invoice-total]')?.innerText.replace(/\\s+/g, ' ') ?? ''");
+/** Open the discount window with F3 and type a number in its box, which must already have the focus. */
+async function typeDiscount(text, tab) {
+  await pressKey(FN_KEY(3));
+  await settle();
+  if (tab && !(await clickFound(button(tab)))) throw new Error("the discount window did not open, or has no " + tab);
+  await page.send("Input.insertText", { text });
+  await settle();
+}
+
 /** The inside of the desktop app's window as it opens (desktop-app/main.js: 1200x800). */
 const inAppWindow = async (run) => {
   const size = (width, height) => page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
@@ -1729,6 +1740,75 @@ const REGRESSIONS = [
       const inv = await testApi("/invoices/" + Math.max(...invoices.map(x => x.id)));
       return inv.payments?.length === 1 && inv.paymentMethod === "CASH" ? null : "stale split";
     },
+  },
+  {
+    route: "sales",
+    name: "an agreed final price becomes the discount, and F9 works right after Enter",
+    run: async () => {
+      await startSale();
+      const before = (await testApi("/invoices")).length;
+      await typeDiscount("6", "/السعر النهائي/");
+      await pressKey(ENTER_KEY);
+      await sleep(60);
+      await pressKey(FN_KEY(9));
+      await settle({ min: 900, quiet: 300, max: 5000 });
+      const invoices = await testApi("/invoices");
+      if (invoices.length !== before + 1) return "no invoice was issued";
+      const inv = await testApi("/invoices/" + Math.max(...invoices.map((x) => x.id)));
+      return inv.totalLyd === 6 && inv.discountLyd === 0.5 ? null : `sold for ${inv.totalLyd} with a discount of ${inv.discountLyd}, not 6 and 0.5`;
+    },
+  },
+  {
+    route: "sales",
+    name: "a discount below the lowest price is refused while typing",
+    run: async () => {
+      await startSale();
+      await typeDiscount("15");
+      const warning = await page.eval("window.__smokeLib.topDialog()?.querySelector('[role=alert]')?.innerText ?? ''");
+      if (!/الحد الأدنى/.test(warning) || !/5\.85/.test(warning)) return `no warning with the lowest total: «${warning}»`;
+      await pressKey(ENTER_KEY);
+      await settle();
+      if (/خصم 15%/.test(await totalBox())) return "Enter applied the refused discount";
+      // Changing the tab keeps the number, and the amount 15 is more than the whole invoice
+      if (!(await clickFound(button("/^مبلغ$/")))) return "the window closed";
+      if (!/أكبر من إجمالي/.test(await page.eval("window.__smokeLib.topDialog()?.querySelector('[role=alert]')?.innerText ?? ''"))) return "the typed number was lost when the tab changed";
+      if (!(await clickFound(button("/نسبة/"))) || !(await clickFound(button("/^10%$/"))) || !(await clickFound(button("/^تطبيق/")))) return "could not apply 10%";
+      return /خصم 10%.*5\.85/.test(await totalBox()) ? null : `10% was not applied: «${await totalBox()}»`;
+    },
+  },
+  {
+    route: "sales",
+    name: "a held sale keeps its discount, and an emptied cart drops it",
+    run: async () => {
+      await startSale();
+      await typeDiscount("10");
+      await pressKey(ENTER_KEY);
+      await settle();
+      await pressKey(FN_KEY(4));
+      await settle({ min: 700, quiet: 300, max: 5000 });
+      if ((await cartSize()) !== 0) return "the sale was not held";
+      await startSale();
+      if (/خصم 10%/.test(await totalBox())) return "the next customer got the held sale's discount";
+      if (!(await clickFound(button("/مسح الكل/")))) return "could not empty the cart";
+      await pressKey(FN_KEY(6));
+      await settle();
+      if (!(await clickFound("[...window.__smokeLib.topDialog().querySelectorAll('button')].find((b) => /استرجاع/.test(b.innerText))"))) return "could not recall the sale";
+      if (!/خصم 10%.*5\.85/.test(await totalBox())) return `the discount did not come back: «${await totalBox()}»`;
+      if (!(await clickFound("document.querySelector('main button[title=\"حذف من السلة\"]')"))) return "could not remove the item";
+      await startSale();
+      return /خصم 10%/.test(await totalBox()) ? "the discount stayed after its cart was emptied" : null;
+    },
+  },
+  {
+    route: "sales",
+    name: "in the app's window the cart keeps its room, and the discount window fits",
+    run: () => inAppWindow(async () => {
+      await startSale();
+      const room = await page.eval("document.querySelector('[data-testid=pos-invoice-total]').previousElementSibling.clientHeight");
+      if (room < 320) return `the cart has only ${room} px (it had 234 when the discount box was always open)`;
+      await typeDiscount("15");
+      return fitsWithButton("/^تطبيق/");
+    }),
   },
   {
     route: "stocktaking",

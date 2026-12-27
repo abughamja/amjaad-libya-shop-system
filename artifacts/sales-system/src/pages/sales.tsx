@@ -60,7 +60,6 @@ import {
   UserCheck,
   CreditCard,
   Scale,
-  Percent,
   Warehouse as WarehouseIcon,
 } from "lucide-react";
 import { openWhatsApp, posInvoiceMessage } from "@/lib/whatsapp";
@@ -120,6 +119,8 @@ import { getGetInvoiceQueryKey as _k } from "@workspace/api-client-react";
 import ReactBarcode from "react-barcode";
 import { NumericInput, normalizeNumerals } from "@/components/numeric-input";
 import { MultiPackagingDialog } from "@/components/multi-packaging-dialog";
+import { PosInvoiceTotal, discountLabel, discountProblemText } from "@/components/pos-invoice-total";
+import { DiscountLine, SaleDiscount, discountAmountLyd, discountProblem, subtotalOf } from "@/lib/discount";
 
 const invoiceSchema = z.object({
   customerId: z.coerce.number<number>().min(1, "اختر العميل"),
@@ -136,6 +137,8 @@ type CartItem = {
   manualPrice?: boolean;
   packagingId?: number;
   packageName?: string;
+  /** The package's own price before any discount; unknown on a recalled sale */
+  packagePriceLyd?: number;
   containedUnits?: number;
 };
 type PriceTier = { id: number; productId: number; minQty: number; priceUsd: number; priceLyd: number };
@@ -147,6 +150,8 @@ type ParkedSale = {
   customerId: number | null;
   customerName: string | null;
   cart: ({ productId: number } & Pick<CartItem, "quantity" | "unitPriceLyd" | "packagingId" | "packageName" | "containedUnits">)[];
+  discount: SaleDiscount | null;
+  /** After the discount */
   totalLyd: number;
 };
 
@@ -631,8 +636,14 @@ export default function Sales() {
     ? 0
     : Number(meProfile?.maxDiscountPct ?? user?.maxDiscountPct ?? 0);
 
-  const [discountMode, setDiscountMode] = useState<"lyd" | "pct">("lyd");
-  const [discountInput, setDiscountInput] = useState<string>("");
+  const [discount, setDiscount] = useState<SaleDiscount | null>(null);
+  const [isDiscountOpen, setIsDiscountOpen] = useState(false);
+  // A discount belongs to one cart: emptying it, issuing it or parking it must not leave it for the next customer
+  useEffect(() => {
+    if (cart.length > 0) return;
+    setDiscount(null);
+    setIsDiscountOpen(false);
+  }, [cart.length]);
 
   const { data: priceTiers } = useQuery<PriceTier[]>({
     queryKey: ["price-tiers"],
@@ -732,17 +743,29 @@ export default function Sales() {
   }, [invoices, invoiceSearch]);
 
   const round2 = (n: number) => Math.round(n * 100) / 100;
-  const subtotalLyd = round2(cart.reduce((s, i) => s + i.quantity * i.unitPriceLyd, 0));
-  const rawDiscountNum = parseFloat(normalizeNumerals(discountInput || "0"));
-  const safeDiscountNum = Number.isFinite(rawDiscountNum) && rawDiscountNum > 0 ? rawDiscountNum : 0;
-  const invoiceExtraDiscountLyd = !canGiveDiscount && !isProForma
-    ? 0
-    : discountMode === "pct"
-      ? round2(subtotalLyd * (Math.min(100, safeDiscountNum) / 100))
-      : round2(Math.min(subtotalLyd, safeDiscountNum));
-  const totalLyd = Math.max(0, round2(subtotalLyd - invoiceExtraDiscountLyd));
+  const subtotalLyd = subtotalOf(cart);
+  const invoiceDiscountLyd = discountAmountLyd(discount, subtotalLyd);
+  const totalLyd = Math.max(0, round2(subtotalLyd - invoiceDiscountLyd));
+  // 0 means "no limit" for users who hold a discount permission, as on the server
+  const maxDiscountPct = cashierMaxDiscountPct > 0 ? cashierMaxDiscountPct : Infinity;
+  // What the server compares each line with once the discount is shared over the lines
+  const discountLines = useMemo<DiscountLine[]>(() => {
+    const unitsOf = (i: CartItem) => i.quantity * (i.packagingId && i.containedUnits ? i.containedUnits : 1);
+    return cart.map((i) => {
+      const units = cart.filter((o) => o.product.id === i.product.id).reduce((s, o) => s + unitsOf(o), 0);
+      const factor = i.packagingId && i.containedUnits ? i.containedUnits : 1;
+      const minPiece = Number((i.product as any).minSellPriceLyd || 0);
+      return {
+        name: i.product.name,
+        quantity: i.quantity,
+        unitPriceLyd: i.unitPriceLyd,
+        listPriceLyd: i.packagingId ? i.packagePriceLyd ?? i.unitPriceLyd : listPriceFor(i.product, units),
+        minPriceLyd: Math.round(minPiece * factor * 100) / 100,
+      };
+    });
+  }, [cart, listPriceFor]);
 
-  // Total discount across both per-item price drops & whole-invoice discount
+  // Price reductions typed on the items themselves
   const itemLevelDiscountLyd = round2(
     cart.reduce((s, i) => {
       if (i.packagingId) return s;
@@ -750,7 +773,6 @@ export default function Sales() {
       return s + Math.max(0, list - i.unitPriceLyd) * i.quantity;
     }, 0),
   );
-  const combinedDiscountLyd = round2(itemLevelDiscountLyd + invoiceExtraDiscountLyd);
 
   // A split belongs to one customer, total and amount received.
   const saleCustomer = form.watch("customerId");
@@ -876,6 +898,7 @@ export default function Sales() {
             unitPriceLyd: Number(pkg.salePriceLyd || 0),
             packagingId: pkg.id,
             packageName: pkg.packageName,
+            packagePriceLyd: Number(pkg.salePriceLyd || 0),
             containedUnits: contained,
           },
         ];
@@ -1135,6 +1158,15 @@ export default function Sales() {
       toast({ variant: "destructive", title: "يجب إضافة منتج واحد على الأقل" });
       return;
     }
+    const discountIssue = discountProblem(discountLines, invoiceDiscountLyd, maxDiscountPct);
+    if (discountIssue?.kind === "too-big") {
+      toast({
+        variant: "destructive",
+        title: "الخصم أكبر من الفاتورة",
+        description: `${discountProblemText(discountIssue, maxDiscountPct, subtotalLyd)}. عدّل الخصم (F3) أو ألغه.`,
+      });
+      return;
+    }
 
     if (!isProformaSubmit) {
       if (!activeSession) {
@@ -1155,20 +1187,13 @@ export default function Sales() {
         });
         return;
       }
-      const scaleFactor = subtotalLyd > 0 && invoiceExtraDiscountLyd > 0 ? totalLyd / subtotalLyd : 1;
-      for (const item of cart) {
-        const factor = item.containedUnits && item.containedUnits > 0 ? item.containedUnits : 1;
-        const baseMin = Number((item.product as any).minSellPriceLyd || 0);
-        const minSell = baseMin > 0 ? Math.round(baseMin * (item.packagingId ? factor : 1) * 100) / 100 : 0;
-        const effectiveUnit = item.unitPriceLyd * scaleFactor;
-        if (minSell > 0 && effectiveUnit < minSell - 0.01) {
-          toast({
-            variant: "destructive",
-            title: "تجاوز الحد الأدنى للبيع",
-            description: `سعر بيع "${item.product.name}" بعد الخصم (${effectiveUnit.toFixed(2)} د.ل) أقل من الحد الأدنى (${minSell.toLocaleString("en-US")} د.ل)`,
-          });
-          return;
-        }
+      if (discountIssue?.kind === "min-price") {
+        toast({
+          variant: "destructive",
+          title: "تجاوز الحد الأدنى للبيع",
+          description: `سعر بيع "${discountIssue.name}" بعد الخصم (${discountIssue.unitPriceLyd.toFixed(2)} د.ل) أقل من الحد الأدنى (${discountIssue.minPriceLyd.toLocaleString("en-US")} د.ل)`,
+        });
+        return;
       }
     }
 
@@ -1190,9 +1215,9 @@ export default function Sales() {
           exchangeRate: activeSaleRate,
           type: isProformaSubmit ? "Proforma" : "Standard",
           overrideCreditLimit,
-          discountMode,
-          discountPct: discountMode === "pct" ? Math.min(100, safeDiscountNum) : 0,
-          invoiceDiscountLyd: invoiceExtraDiscountLyd,
+          discountMode: discount?.mode ?? "lyd",
+          discountPct: discount?.mode === "pct" ? discount.value : 0,
+          invoiceDiscountLyd,
           sessionId: activeSession?.id,
           vaultId: activeSession?.vaultId,
           warehouseId: selectedWarehouseId || 1,
@@ -1220,8 +1245,6 @@ export default function Sales() {
           });
           setLastInvoiceId(inv.id);
           setCart([]);
-          setDiscountInput("");
-          setDiscountMode("lyd");
           setProductSearch("");
           setSplitPaymentLines(null);
           form.reset();
@@ -1282,12 +1305,11 @@ export default function Sales() {
             packageName: i.packageName,
             containedUnits: i.containedUnits,
           })),
+          discount,
         }),
       });
       setCart([]);
       setSplitPaymentLines(null);
-      setDiscountInput("");
-      setDiscountMode("lyd");
       form.reset();
       queryClient.invalidateQueries({ queryKey: ["parked-sales"] });
       toast({ title: "تم تعليق البيع", description: "يمكنك استرجاعه لاحقاً (F6)" });
@@ -1321,8 +1343,7 @@ export default function Sales() {
     }
     setSplitPaymentLines(null);
     setCart(restored);
-    setDiscountInput("");
-    setDiscountMode("lyd");
+    setDiscount(canGiveDiscount && restored.length > 0 ? parked.discount : null);
     form.reset({ customerId: parked.customerId ?? 0, paymentMethod: "CASH", paidLyd: 0 });
     try {
       await apiFetch(`/api/parked-sales/${parked.id}`, { method: "DELETE" });
@@ -1334,6 +1355,13 @@ export default function Sales() {
     setTab("pos");
     if (missing) {
       toast({ variant: "destructive", title: "بعض الأصناف لم تعد موجودة", description: `تم تجاهل ${missing} صنف` });
+    }
+    if (parked.discount && !canGiveDiscount) {
+      toast({
+        variant: "destructive",
+        title: "لم يُطبَّق الخصم المحفوظ",
+        description: `كان على هذا البيع خصم ${discountLabel(parked.discount)}، والخصم متاح لصاحب الصلاحية فقط`,
+      });
     }
     setTimeout(() => searchRef.current?.focus(), 50);
   };
@@ -1436,6 +1464,11 @@ export default function Sales() {
   const shortcutsRef = useRef<{ [k: string]: () => void }>({});
   shortcutsRef.current = {
     F2: () => searchRef.current?.focus(),
+    F3: () => {
+      if (!canGiveDiscount) toast({ variant: "destructive", title: "الخصم متاح لصاحب الصلاحية فقط" });
+      else if (cart.length === 0) toast({ variant: "destructive", title: "السلة فارغة" });
+      else setIsDiscountOpen(true);
+    },
     F4: () => void parkSale(),
     F6: () => setIsParkedOpen(true),
     F7: () => setIsCashMoveOpen(true),
@@ -1450,8 +1483,13 @@ export default function Sales() {
       const fn = shortcutsRef.current[e.key];
       if (fn) {
         e.preventDefault();
-        // With a dialog open the cashier is not looking at the cart: never sell, park or pay it from behind
-        if (["F4", "F8", "F9"].includes(e.key) && document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+        // With a dialog open the cashier is not looking at the cart: never sell, park, pay or discount it from behind.
+        // One that is only fading out no longer counts, or F9 right after Enter would do nothing.
+        if (
+          ["F3", "F4", "F8", "F9"].includes(e.key) &&
+          document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])')
+        )
+          return;
         fn();
       } else if (e.key === "Escape" && document.activeElement === searchRef.current) {
         setProductSearch("");
@@ -2499,6 +2537,9 @@ export default function Sales() {
                   <Keyboard className="h-3.5 w-3.5" />
                   <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F2</kbd> بحث</span>
                 </span>
+                {canGiveDiscount && (
+                  <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F3</kbd> خصم</span>
+                )}
                 <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F4</kbd> تعليق</span>
                 <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F8</kbd> كامل</span>
                 <span><kbd className="font-mono px-1 py-0.5 rounded bg-muted border text-[11px]">F9</kbd> إصدار</span>
@@ -2663,7 +2704,6 @@ export default function Sales() {
                     onClick={() => {
                       setCart([]);
                       setSplitPaymentLines(null);
-                      setDiscountInput("");
                       form.reset();
                     }}
                     className="text-xs text-rose-500 hover:text-rose-600 mr-auto cursor-pointer"
@@ -2870,165 +2910,19 @@ export default function Sales() {
               )}
             </div>
 
-            {/* Whole-Invoice Discount & Total */}
             {cart.length > 0 && (
-              <div className="px-3 py-2.5 bg-primary/5 border-t border-b space-y-2">
-                {canGiveDiscount ? (
-                  <div className="rounded-lg border border-border/80 bg-card/80 p-2 space-y-1.5">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
-                        <Percent className="h-3 w-3 text-emerald-600" />
-                        خصم على إجمالي الفاتورة
-                      </span>
-                      {cashierMaxDiscountPct > 0 && (
-                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono">
-                          حد {cashierMaxDiscountPct}%
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="inline-flex rounded-md border bg-muted/50 p-0.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDiscountMode("lyd");
-                            setDiscountInput("");
-                          }}
-                          className={cn(
-                            "px-2 py-0.5 text-[11px] font-bold rounded transition-colors cursor-pointer",
-                            discountMode === "lyd"
-                              ? "bg-background text-foreground shadow-2xs"
-                              : "text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          د.ل
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDiscountMode("pct");
-                            setDiscountInput("");
-                          }}
-                          className={cn(
-                            "px-2 py-0.5 text-[11px] font-bold rounded transition-colors cursor-pointer",
-                            discountMode === "pct"
-                              ? "bg-background text-foreground shadow-2xs"
-                              : "text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          %
-                        </button>
-                      </div>
-                      <Input
-                        type="text"
-                        inputMode="decimal"
-                        value={discountInput}
-                        onChange={(e) => {
-                          const raw = normalizeNumerals(e.target.value);
-                          let clean = "";
-                          let hasDot = false;
-                          for (let i = 0; i < raw.length; i++) {
-                            const ch = raw[i];
-                            if (ch >= "0" && ch <= "9") clean += ch;
-                            else if (ch === "." && !hasDot) {
-                              clean += ".";
-                              hasDot = true;
-                            }
-                          }
-                          setDiscountInput(clean);
-                        }}
-                        placeholder={discountMode === "pct" ? "0%" : "0.00 د.ل"}
-                        className="h-7 text-xs font-mono font-bold text-center flex-1"
-                        dir="ltr"
-                      />
-                      {invoiceExtraDiscountLyd > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setDiscountInput("")}
-                          title="تصفير الخصم"
-                          className="h-7 px-2 rounded-md border text-[11px] text-rose-600 hover:bg-rose-500/10 cursor-pointer shrink-0"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1">
-                        {[5, 10, 15].map((pct) => {
-                          const active = discountMode === "pct" && Number(discountInput) === pct;
-                          return (
-                            <button
-                              key={pct}
-                              type="button"
-                              onClick={() => {
-                                if (active) {
-                                  setDiscountInput("");
-                                } else {
-                                  setDiscountMode("pct");
-                                  setDiscountInput(String(pct));
-                                }
-                              }}
-                              className={cn(
-                                "px-2 py-0.5 rounded border text-[10px] font-mono font-bold transition-colors cursor-pointer",
-                                active
-                                  ? "bg-emerald-600 text-white border-emerald-600"
-                                  : "bg-background hover:bg-muted text-muted-foreground",
-                              )}
-                            >
-                              {pct}%
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {invoiceExtraDiscountLyd > 0 && (
-                        <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 font-mono">
-                          -{invoiceExtraDiscountLyd.toLocaleString("en-US")} د.ل
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground bg-muted/40 rounded px-2 py-1">
-                    <span>الخصم متاح لصاحب الصلاحية فقط</span>
-                  </div>
-                )}
-
-                {combinedDiscountLyd > 0.005 && (
-                  <div className="space-y-0.5 text-xs border-b border-border/60 pb-1.5">
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>المجموع قبل الخصم</span>
-                      <span className="font-mono">
-                        {round2(totalLyd + combinedDiscountLyd).toLocaleString("en-US")} د.ل
-                      </span>
-                    </div>
-                    <div className="flex justify-between text-rose-600 dark:text-rose-400 font-bold">
-                      <span>إجمالي الخصم</span>
-                      <span className="font-mono">
-                        -{combinedDiscountLyd.toLocaleString("en-US")} د.ل
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex justify-between items-center">
-                  <div className="flex flex-col">
-                    <span className="text-sm font-semibold text-foreground">
-                      الإجمالي النهائي
-                    </span>
-                    {usdRate > 0 && (
-                      <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                        المعادل: ${(totalLyd / usdRate).toFixed(2)} USD
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <span className="text-lg font-black text-primary font-mono">
-                      {totalLyd.toLocaleString("en-US")}{" "}
-                      <span className="text-xs font-normal">د.ل</span>
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <PosInvoiceTotal
+                lines={discountLines}
+                maxPct={maxDiscountPct}
+                discount={discount}
+                onDiscountChange={setDiscount}
+                canGiveDiscount={canGiveDiscount}
+                itemDiscountLyd={itemLevelDiscountLyd}
+                usdRate={usdRate}
+                open={isDiscountOpen}
+                onOpenChange={setIsDiscountOpen}
+                onClosed={() => searchRef.current?.focus()}
+              />
             )}
 
             {/* Invoice Form */}
@@ -3631,6 +3525,7 @@ export default function Sales() {
                     <div className="text-xs text-muted-foreground">
                       {p.cart.length} صنف — {new Date(p.createdAt).toLocaleTimeString("ar-LY", { hour: "2-digit", minute: "2-digit" })}
                       {p.createdBy ? ` — ${p.createdBy}` : ""}
+                      {p.discount && <span className="font-bold text-rose-600 dark:text-rose-400"> — خصم {discountLabel(p.discount)}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">

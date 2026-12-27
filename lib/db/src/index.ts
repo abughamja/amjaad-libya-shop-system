@@ -904,6 +904,9 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE company_settings ADD COLUMN mobile_tunnel_token TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE company_settings ADD COLUMN mobile_signpost_url TEXT NOT NULL DEFAULT '';",
   "ALTER TABLE company_settings ADD COLUMN barcode_direct_cpcl INTEGER NOT NULL DEFAULT 0;",
+  // The whole-invoice discount of a held sale (0 = none)
+  "ALTER TABLE parked_sales ADD COLUMN discount_mode TEXT NOT NULL DEFAULT 'lyd';",
+  "ALTER TABLE parked_sales ADD COLUMN discount_value REAL NOT NULL DEFAULT 0;",
   `CREATE TABLE IF NOT EXISTS mobile_devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     device_name TEXT NOT NULL,
