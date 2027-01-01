@@ -457,12 +457,6 @@
     overflow: visible !important;
     direction: rtl !important;
   }
-  #print-invoice.print-receipt-mode {
-    max-width: 78mm !important;
-    width: 78mm !important;
-    margin: 0 auto !important;
-    padding: 1.5mm !important;
-  }
   .no-print,
   nav,
   header,

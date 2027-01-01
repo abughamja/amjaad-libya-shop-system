@@ -41,6 +41,7 @@ import {
   Receipt,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { RECEIPT_FIT_CSS, RECEIPT_PAGE_CSS } from "@/lib/receipt-page";
 import {
   Dialog,
   DialogContent,
@@ -281,7 +282,7 @@ function CustomerDetail({
         const printerName = localStorage.getItem("receipt_printer") || "";
         const res = await ipcRenderer.invoke("print-silent", {
           printerName,
-          htmlContent: `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>إيصال استلام دفعة</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;margin:0 auto;padding:0;width:70mm;max-width:70mm;overflow:hidden;}table{width:100%;border-collapse:collapse;table-layout:fixed;}th,td{padding:3px 2px;font-size:11px;word-wrap:break-word;overflow-wrap:break-word;}</style></head><body>${printEl.innerHTML}</body></html>`,
+          htmlContent: `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>إيصال استلام دفعة</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;padding:0;overflow:hidden;}${RECEIPT_FIT_CSS}table{width:100%;border-collapse:collapse;table-layout:fixed;}th,td{padding:3px 2px;font-size:11px;word-wrap:break-word;overflow-wrap:break-word;}</style></head><body>${printEl.innerHTML}</body></html>`,
           format: "receipt",
         });
         if (res?.success) {
@@ -833,6 +834,7 @@ function CustomerDetail({
       </div>
 
       {/* ── Print-only payment receipt (80mm) ── */}
+      {receipt && <style>{RECEIPT_PAGE_CSS}</style>}
       {receipt && (
         <div className="print-only" id="print-payment-receipt">
           <div
@@ -841,7 +843,7 @@ function CustomerDetail({
               direction: "rtl",
               padding: "1mm 3mm",
               maxWidth: "70mm",
-              width: "70mm",
+              width: "100%",
               margin: "0 auto",
               color: "#000",
               boxSizing: "border-box",

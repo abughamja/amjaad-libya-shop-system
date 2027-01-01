@@ -61,8 +61,11 @@ import fs from "node:fs";
 import os from "node:os";
 import net from "node:net";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+
+const { buildMobileReceiptHtml } = createRequire(import.meta.url)("../desktop-app/receipts.js");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const API_ENTRY = path.join(ROOT, "artifacts/api-server/dist/index.mjs");
@@ -1566,10 +1569,30 @@ async function testApi(p, body) {
   if (!r.ok) throw new Error(`${p} -> HTTP ${r.status}`);
   return r.json();
 }
+/** Change company settings of the throwaway shop. */
+async function saveSettings(body) {
+  const r = await fetch(`${API_BASE}/api/settings`, { method: "PUT", headers: { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`saving ${Object.keys(body)} -> HTTP ${r.status}`);
+}
+/** Lays a receipt out on paper of this width (mm): where its text and pictures start and end, and any text that is cut. */
+const onPaper = (html, width) => page.eval(`(async () => {
+  const f = document.createElement("iframe");
+  f.style.cssText = "position:fixed;left:0;top:0;border:0;height:4000px;width:${width}mm";
+  f.srcdoc = ${JSON.stringify(html)};
+  const loaded = new Promise((done) => { f.onload = done; });
+  document.body.append(f);
+  await loaded;
+  const d = f.contentDocument, texts = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT), boxes = [...d.querySelectorAll("img, svg")].map((e) => e.getBoundingClientRect());
+  for (let n = texts.nextNode(); n; n = texts.nextNode()) { if (!n.data.trim()) continue; const r = d.createRange(); r.selectNodeContents(n); boxes.push(...r.getClientRects()); }
+  const mm = (px) => Math.round((px * 254) / 96) / 10, drawn = boxes.filter((b) => b.width > 0);
+  const cut = [...d.querySelectorAll("body, body *")].find((e) => getComputedStyle(e).overflowX === "hidden" && e.scrollWidth > e.clientWidth + 1);
+  const out = { left: mm(Math.min(...drawn.map((b) => b.left))), right: mm(Math.max(...drawn.map((b) => b.right))), cut: cut ? cut.innerText.slice(0, 20) : "" };
+  f.remove();
+  return out;
+})()`);
 /** The label printing choices of a new shop. The crawl clicks the CPCL switch and the printer buttons, which save at once. */
 async function resetLabelPrinting() {
-  const r = await fetch(`${API_BASE}/api/settings`, { method: "PUT", headers: { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ barcode_direct_cpcl: 0, barcode_printer: "" }) });
-  if (!r.ok) throw new Error(`resetting the label printer -> HTTP ${r.status}`);
+  await saveSettings({ barcode_direct_cpcl: 0, barcode_printer: "" });
   await page.eval("['barcode_printer', 'barcode_protocol'].forEach((k) => localStorage.removeItem(k))");
 }
 /** Put one sugar in the cart and fill in the full payment. */
@@ -1758,6 +1781,64 @@ const REGRESSIONS = [
       if (invoices.length !== before + 1) return "invoice not created";
       const inv = await testApi("/invoices/" + Math.max(...invoices.map(x => x.id)));
       return inv.payments?.length === 1 && inv.paymentMethod === "CASH" ? null : "stale split";
+    },
+  },
+  {
+    route: "sales",
+    name: "every receipt fits the printer's paper: sale, payment, phone and test print",
+    run: async () => {
+      const receipts = {
+        phone: buildMobileReceiptHtml({
+          invoiceId: 10, customerName: "زبون عام", cashier: "admin", paymentMethod: "CASH", totalLyd: 32.5, paidLyd: 32.5,
+          company: { name: "محل الأمل للمواد الغذائية", phone: "0910000000", address: "طرابلس - شارع الجمهورية" },
+          items: [{ productName: "سكر 1 كيلو", quantity: 1, unitPriceLyd: 6.5 }, { productName: "مفتاح عزم كهربائي 18 فولت مع بطاريتين وشاحن سريع", quantity: 2, unitPriceLyd: 13 }],
+        }),
+      };
+      const sent = async (what, press) => {
+        await page.eval("window.__printed = []; 0");
+        if (!(await clickFound(press))) throw new Error(`no print button for the ${what}`);
+        await settle({ min: 500 });
+        receipts[what] = await page.eval("window.__printed.at(-1) ?? ''");
+        if (!receipts[what]) throw new Error(`the ${what} receipt never reached the printer`);
+      };
+      let printWindow;
+      await saveSettings({ receipt_printer: "XP-80" });
+      await page.eval(`window.amjaadDesktop = { invoke: async (channel, args) => { if (channel === "print-silent") window.__printed.push(args.htmlContent); return { success: true, printers: [] }; } }; 0`);
+      try {
+        await startSale();
+        await pressKey(FN_KEY(9));
+        await settle({ min: 1200 });
+        await sent("sale", button("/إيصال حراري/"));
+        await page.send("Emulation.setEmulatedMedia", { media: "print" });
+        await page.send("Emulation.setDeviceMetricsOverride", { width: 272, height: 1100, deviceScaleFactor: 1, mobile: false });
+        printWindow = await page.eval(`(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('#print-invoice table')); const b = r.getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right) }; })()`);
+        await page.send("Emulation.setEmulatedMedia", { media: "" });
+        await page.send("Emulation.setDeviceMetricsOverride", { width: VIEW_W, height: VIEW_H, deviceScaleFactor: 1, mobile: false });
+        const payer = (await testApi("/customers")).find((c) => c.name === "محل النور للمواد الغذائية");
+        await gotoRoute("customers");
+        if (!payer || !(await clickFound(rowWith(`/${payer?.name}/`)))) return "the customer with a payment is missing";
+        await clickFound(button("/^سجل المدفوعات/"));
+        if (!(await clickFound("document.querySelector('[title=\"إعادة طباعة الإيصال\"]')"))) return "the payment has no receipt button";
+        await sent("payment", button("/^طباعة$/"));
+        await gotoRoute("settings");
+        await clickFound(button("/إعدادات الطابعات/"));
+        await sent("test print", button("/تجربة طباعة إيصال/"));
+      } finally {
+        await page.eval("delete window.amjaadDesktop; localStorage.removeItem('receipt_printer'); 0");
+        await saveSettings({ receipt_printer: "" });
+      }
+      // An "80 mm" driver offers the 72.1 mm of its print head, others a full 80 mm page; 48 mm is 58 mm paper
+      const wrong = printWindow.left < 4 || Math.abs(printWindow.left - (272 - printWindow.right)) > 4 ? [`the print window on 72 mm (272 px): ${printWindow.left} to ${printWindow.right} px`] : [];
+      for (const [what, html] of Object.entries(receipts)) {
+        for (const paper of [72.1, 80, 48, 210]) {
+          const r = await onPaper(html, paper);
+          const inside = r.left >= 1 && r.right <= paper - 1, centred = Math.abs(r.left - (paper - r.right)) <= 1.5;
+          // A driver left on A4 still prints with a 72 mm head, which starts at the left
+          const ok = paper > 100 ? r.left >= 1 && r.right <= 72 : inside && centred;
+          if (!ok || r.cut) wrong.push(`${what} on ${paper} mm: ${r.left} to ${r.right}${r.cut ? `, «${r.cut}» is cut` : ""}`);
+        }
+      }
+      return wrong.length ? wrong.join("; ") : null;
     },
   },
   {

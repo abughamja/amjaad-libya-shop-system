@@ -63,7 +63,7 @@ if (checks) {
 console.log("\n[stage] app files");
 rm(staging);
 fs.mkdirSync(appDir, { recursive: true });
-for (const f of ["main.js", "preload.js", "updater.js", "raw-printer.ps1", "icon.ico", "icon.png"]) {
+for (const f of ["main.js", "preload.js", "updater.js", "receipts.js", "raw-printer.ps1", "icon.ico", "icon.png"]) {
   fs.copyFileSync(path.join(here, f), path.join(appDir, f));
 }
 fs.cpSync(path.join(here, "bundled"), path.join(appDir, "bundled"), {

@@ -80,6 +80,7 @@ import {
   WAREHOUSES_QUERY_KEY,
 } from "@/lib/warehouses";
 import { useUnits } from "@/lib/units";
+import { RECEIPT_FIT_CSS, RECEIPT_PAGE_CSS } from "@/lib/receipt-page";
 import {
   POSShiftOpenDialog,
   POSCashMoveDialog,
@@ -1607,7 +1608,7 @@ export default function Sales() {
           const ipcRenderer = getDesktopIpc()!;
           const printEl = document.getElementById("print-invoice");
           if (printEl) {
-            const htmlContent = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>طباعة فاتورة</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;margin:0 auto;padding:0;${format === "receipt" ? "width:70mm;max-width:70mm;text-align:center;overflow:hidden;" : ""}}hr{border:none;border-top:1px dashed #000;margin:6px 0;}table{width:100%;border-collapse:collapse;table-layout:fixed;}th,td{padding:3px 2px;text-align:right;font-size:11px;word-wrap:break-word;overflow-wrap:break-word;}</style></head><body>${printEl.innerHTML}</body></html>`;
+            const htmlContent = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>طباعة فاتورة</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;margin:0 auto;padding:0;${format === "receipt" ? "text-align:center;overflow:hidden;" : ""}}${format === "receipt" ? RECEIPT_FIT_CSS : ""}hr{border:none;border-top:1px dashed #000;margin:6px 0;}table{width:100%;border-collapse:collapse;table-layout:fixed;}th,td{padding:3px 2px;text-align:right;font-size:11px;word-wrap:break-word;overflow-wrap:break-word;}</style></head><body>${printEl.innerHTML}</body></html>`;
             const copies = Math.max(1, Number(localStorage.getItem("print_copies") || (companySettings as any)?.print_copies || 1));
             const autoCut = localStorage.getItem("auto_cut_paper") !== "0" && (companySettings as any)?.auto_cut_paper !== 0;
 
@@ -1657,6 +1658,7 @@ export default function Sales() {
 
   return (
     <div className="flex flex-col flex-1 min-h-0 rounded-xl border bg-card shadow-xs overflow-hidden">
+      {printInvoiceData && printFormat === "receipt" && <style>{RECEIPT_PAGE_CSS}</style>}
       {/* Print-only invoice — hidden on screen */}
       {printInvoiceData && (
         <div className={`print-only ${printFormat === "receipt" ? "print-receipt-mode" : "print-a4-mode"}`} id="print-invoice">
@@ -1668,7 +1670,7 @@ export default function Sales() {
                 direction: "rtl",
                 padding: "1mm 3mm",
                 maxWidth: "70mm",
-                width: "70mm",
+                width: "100%",
                 margin: "0 auto",
                 color: "#000",
                 boxSizing: "border-box",

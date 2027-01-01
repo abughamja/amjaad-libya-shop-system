@@ -42,6 +42,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { RECEIPT_FIT_CSS } from "@/lib/receipt-page";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -596,7 +597,7 @@ export default function Settings() {
           const ipcRenderer = getDesktopIpc()!;
           let htmlContent = "";
           if (format === "receipt") {
-            htmlContent = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>تجربة 80مم</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;text-align:center;padding:4px;margin:0 auto;width:70mm;max-width:70mm;overflow:hidden;}h2{margin:0 0 5px;font-size:16px;}p{margin:3px 0;font-size:12px;}hr{border:none;border-top:1px dashed #000;margin:6px 0;}</style></head><body><h2>تجربة طابعة 80مم</h2><p>الطابعة: ${printerName}</p><hr/><p>نظام أمجاد للمبيعات — اختبار الاتصال</p></body></html>`;
+            htmlContent = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>تجربة 80مم</title><style>*{box-sizing:border-box;}body{font-family:Cairo,sans-serif;text-align:center;padding:1mm 3mm;overflow:hidden;}${RECEIPT_FIT_CSS}div{border:2px solid #000;padding:6px 4px;}h2{margin:0 0 5px;font-size:16px;}p{margin:3px 0;font-size:12px;}hr{border:none;border-top:1px dashed #000;margin:6px 0;}</style></head><body><div><h2>تجربة طابعة 80مم</h2><p>الطابعة: ${printerName}</p><hr/><p>يجب أن يظهر هذا الإطار كاملاً من اليمين واليسار.</p></div></body></html>`;
           } else if (format === "barcode") {
             const barcodeSvg = generateBarcodeSvg("2004041585104", { symbology: "auto", moduleWidth: 2, bwr: 1, height: 38, showText: true, unit: "px" });
             htmlContent = `<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"/><title>تجربة باركود</title>
