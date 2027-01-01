@@ -21285,27 +21285,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module.exports = Router28;
+    module.exports = Router29;
     module.exports.Route = Route;
-    function Router28(options) {
-      if (!(this instanceof Router28)) {
-        return new Router28(options);
+    function Router29(options) {
+      if (!(this instanceof Router29)) {
+        return new Router29(options);
       }
       const opts = options || {};
-      function router28(req, res, next) {
-        router28.handle(req, res, next);
+      function router29(req, res, next) {
+        router29.handle(req, res, next);
       }
-      Object.setPrototypeOf(router28, this);
-      router28.caseSensitive = opts.caseSensitive;
-      router28.mergeParams = opts.mergeParams;
-      router28.params = {};
-      router28.strict = opts.strict;
-      router28.stack = [];
-      return router28;
+      Object.setPrototypeOf(router29, this);
+      router29.caseSensitive = opts.caseSensitive;
+      router29.mergeParams = opts.mergeParams;
+      router29.params = {};
+      router29.strict = opts.strict;
+      router29.stack = [];
+      return router29;
     }
-    Router28.prototype = function() {
+    Router29.prototype = function() {
     };
-    Router28.prototype.param = function param(name, fn) {
+    Router29.prototype.param = function param(name, fn) {
       if (!name) {
         throw new TypeError("argument name is required");
       }
@@ -21325,7 +21325,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router28.prototype.handle = function handle(req, res, callback) {
+    Router29.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -21452,7 +21452,7 @@ var require_router = __commonJS({
         }
       }
     };
-    Router28.prototype.use = function use(handler) {
+    Router29.prototype.use = function use(handler) {
       let offset = 0;
       let path6 = "/";
       if (typeof handler !== "function") {
@@ -21485,7 +21485,7 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router28.prototype.route = function route(path6) {
+    Router29.prototype.route = function route(path6) {
       const route2 = new Route(path6);
       const layer = new Layer(path6, {
         sensitive: this.caseSensitive,
@@ -21500,7 +21500,7 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router28.prototype[method] = function(path6) {
+      Router29.prototype[method] = function(path6) {
         const route = this.route(path6);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
@@ -21683,13 +21683,13 @@ var require_application = __commonJS({
     var compileTrust = require_utils3().compileTrust;
     var resolve = __require("node:path").resolve;
     var once = require_once();
-    var Router28 = require_router();
+    var Router29 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports = module.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init() {
-      var router28 = null;
+      var router29 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -21698,13 +21698,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router28 === null) {
-            router28 = new Router28({
+          if (router29 === null) {
+            router29 = new Router29({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router28;
+          return router29;
         }
       });
     };
@@ -21775,15 +21775,15 @@ var require_application = __commonJS({
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router28 = this.router;
+      var router29 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router28.use(path6, fn2);
+          return router29.use(path6, fn2);
         }
         debug(".use app under %s", path6);
         fn2.mountpath = path6;
         fn2.parent = this;
-        router28.use(path6, function mounted_app(req, res, next) {
+        router29.use(path6, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -24404,7 +24404,7 @@ var require_express = __commonJS({
     var EventEmitter2 = __require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router28 = require_router();
+    var Router29 = require_router();
     var req = require_request();
     var res = require_response();
     exports = module.exports = createApplication;
@@ -24426,8 +24426,8 @@ var require_express = __commonJS({
     exports.application = proto;
     exports.request = req;
     exports.response = res;
-    exports.Route = Router28.Route;
-    exports.Router = Router28;
+    exports.Route = Router29.Route;
+    exports.Router = Router29;
     exports.json = bodyParser.json;
     exports.raw = bodyParser.raw;
     exports.static = require_serve_static();
@@ -34779,12 +34779,12 @@ var require_jsonwebtoken = __commonJS({
 });
 
 // src/app.ts
-var import_express28 = __toESM(require_express2(), 1);
+var import_express29 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_pino_http = __toESM(require_logger(), 1);
 
 // src/routes/index.ts
-var import_express27 = __toESM(require_express2(), 1);
+var import_express28 = __toESM(require_express2(), 1);
 
 // src/routes/health.ts
 var import_express = __toESM(require_express2(), 1);
@@ -60606,6 +60606,7 @@ __export(sqlite_schema_exports, {
   supplierPaymentsTable: () => supplierPaymentsTable,
   suppliersTable: () => suppliersTable,
   transactionsTable: () => transactionsTable,
+  unitsTable: () => unitsTable,
   usersTable: () => usersTable,
   vaultTransfersTable: () => vaultTransfersTable,
   vaultsTable: () => vaultsTable,
@@ -61455,6 +61456,14 @@ var insertSupplierSchema = createInsertSchema(suppliersTable).omit({
 var insertSupplierPaymentSchema = createInsertSchema(
   supplierPaymentsTable
 ).omit({ id: true, createdAt: true });
+
+// ../../lib/db/src/sqlite-schema/units.ts
+var unitsTable = sqliteTable("units", {
+  id: integer2("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
+  name: text("name").notNull().unique(),
+  /** May be sold and returned in parts, like 2.5 metres */
+  allowsFractions: integer2("allows_fractions", { mode: "boolean" }).notNull().default(false)
+});
 
 // ../../lib/db/src/sqlite-schema/users.ts
 var usersTable = sqliteTable("users", {
@@ -62568,6 +62577,12 @@ var MIGRATIONS = [
   // The whole-invoice discount of a held sale (0 = none)
   "ALTER TABLE parked_sales ADD COLUMN discount_mode TEXT NOT NULL DEFAULT 'lyd';",
   "ALTER TABLE parked_sales ADD COLUMN discount_value REAL NOT NULL DEFAULT 0;",
+  // The shop's own units of measure (filled by unitStatements)
+  `CREATE TABLE IF NOT EXISTS units (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    allows_fractions INTEGER NOT NULL DEFAULT 0
+  );`,
   `CREATE TABLE IF NOT EXISTS mobile_devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     device_name TEXT NOT NULL,
@@ -62643,6 +62658,17 @@ async function backfillLegacyReturns() {
     );
   }
 }
+function unitStatements() {
+  const fractional = "('\u0645\u062A\u0631', '\u0643\u064A\u0644\u0648 \u062C\u0631\u0627\u0645')";
+  return [
+    `INSERT INTO units (name, allows_fractions)
+     SELECT column1, column1 IN ${fractional}
+     FROM (VALUES ('\u0642\u0637\u0639\u0629'), ('\u062D\u0628\u0629'), ('\u0645\u062A\u0631'), ('\u0643\u064A\u0644\u0648 \u062C\u0631\u0627\u0645'), ('\u0644\u062A\u0631'), ('\u0639\u0644\u0628\u0629'), ('\u0643\u0631\u062A\u0648\u0646'), ('\u0643\u064A\u0633'))
+     WHERE NOT EXISTS (SELECT 1 FROM units)`,
+    `INSERT OR IGNORE INTO units (name, allows_fractions)
+     SELECT DISTINCT TRIM(unit), TRIM(unit) IN ${fractional} FROM products WHERE TRIM(unit) <> ''`
+  ];
+}
 function packageCostStatements() {
   const pending = "contained_units > 1 AND piece_cost_lyd IS NULL";
   return [
@@ -62691,6 +62717,11 @@ async function migrateDatabase() {
     }
   } catch (err) {
     console.error("Legacy trigger cleanup failed:", err);
+  }
+  try {
+    await sqliteClient.batch(unitStatements(), "write");
+  } catch (err) {
+    console.error("Units list failed:", err);
   }
   await normalizePackageCosts();
   await sqliteClient.execute(`UPDATE invoice_returns AS r
@@ -64376,6 +64407,44 @@ var dashboard_default = router4;
 
 // src/routes/products.ts
 var import_express5 = __toESM(require_express2(), 1);
+
+// src/lib/units.ts
+function cleanUnitName(value) {
+  const name = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  return name && name.length <= 30 ? name : null;
+}
+var sameUnitName = (a, b) => a.toLowerCase() === b.toLowerCase();
+var KILOGRAM_NAMES = /* @__PURE__ */ new Set([
+  "\u0643\u064A\u0644\u0648",
+  "\u0643\u064A\u0644\u0648\u062C\u0631\u0627\u0645",
+  "\u0643\u064A\u0644\u0648\u063A\u0631\u0627\u0645",
+  "\u0643\u064A\u0644\u0648\u0642\u0631\u0627\u0645",
+  "\u0643\u063A",
+  "\u0643\u063A\u0645",
+  "\u0643\u062C\u0645",
+  "\u0643\u062C",
+  "kg",
+  "kilo",
+  "kilogram"
+]);
+var isKilogramName = (name) => KILOGRAM_NAMES.has(name.toLowerCase().replace(/[\s.]/g, ""));
+var startsFractional = (name) => name === "\u0645\u062A\u0631" || isKilogramName(name);
+async function fractionalUnits() {
+  const units = await db.select().from(unitsTable);
+  return new Set(units.filter((u) => u.allowsFractions).map((u) => u.name));
+}
+async function resolveUnit(value) {
+  const units = await db.select().from(unitsTable).orderBy(asc(unitsTable.id));
+  if (value === void 0 || value === null || value === "") return units[0]?.name ?? "\u0642\u0637\u0639\u0629";
+  const name = cleanUnitName(value);
+  if (!name) return null;
+  const known = units.find((u) => sameUnitName(u.name, name));
+  if (known) return known.name;
+  await db.insert(unitsTable).values({ name, allowsFractions: startsFractional(name) }).onConflictDoNothing();
+  return name;
+}
+
+// src/routes/products.ts
 var router5 = (0, import_express5.Router)();
 var inRange = (n) => n === null || n === void 0 || Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
 function generateBarcode() {
@@ -64499,7 +64568,11 @@ router5.post("/products", requireAuth, requirePermission("inventory", "can_creat
     const minSellPriceUsd = toFiniteNumber(req.body.minSellPriceUsd ?? req.body.min_sell_price_usd, minSellPriceLyd > 0 ? minSellPriceLyd / 7 : 0);
     const stock = toFiniteNumber(req.body.stock ?? req.body.quantity, 0);
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, 5);
-    const unit = String(req.body.unit || "\u0642\u0637\u0639\u0629");
+    const unit = await resolveUnit(req.body.unit);
+    if (!unit) {
+      res.status(400).json({ error: "\u0648\u062D\u062F\u0629 \u0627\u0644\u0642\u064A\u0627\u0633 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+      return;
+    }
     const costCurrency = String(req.body.costCurrency || req.body.cost_currency || (costUsd > 0 ? "USD" : "LYD"));
     const preferredSupplierId = req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null;
     const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, minStock * 3) : null;
@@ -64623,7 +64696,11 @@ router5.put("/products/:id", requireAuth, requirePermission("inventory", "can_ed
     const minSellPriceUsd = toFiniteNumber(req.body.minSellPriceUsd, existing.minSellPriceUsd);
     const stock = toFiniteNumber(req.body.stock ?? req.body.quantity, existing.stock);
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, existing.minStock);
-    const unit = String(req.body.unit ?? existing.unit ?? "\u0642\u0637\u0639\u0629");
+    const unit = req.body.unit === void 0 || req.body.unit === existing.unit ? existing.unit : await resolveUnit(req.body.unit);
+    if (!unit) {
+      res.status(400).json({ error: "\u0648\u062D\u062F\u0629 \u0627\u0644\u0642\u064A\u0627\u0633 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+      return;
+    }
     const costCurrency = String(costBody.costCurrency ?? existing.costCurrency ?? "LYD");
     const preferredSupplierId = req.body.preferredSupplierId !== void 0 ? req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null : existing.preferredSupplierId;
     const maxStock = req.body.maxStock !== void 0 ? toFiniteNumber(req.body.maxStock, null) : existing.maxStock;
@@ -64865,7 +64942,11 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const usdRate = Number(settings?.usd_exchange_rate) || 7;
     const childName = (req.body.childName || `${parent.name} (\u0628\u0627\u0644\u0642\u0637\u0639\u0629)`).trim();
-    const childUnit = (req.body.childUnit || "\u0642\u0637\u0639\u0629").trim();
+    const childUnit = await resolveUnit(req.body.childUnit);
+    if (!childUnit) {
+      res.status(400).json({ error: "\u0648\u062D\u062F\u0629 \u0627\u0644\u0642\u064A\u0627\u0633 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_INPUT" });
+      return;
+    }
     const defaultPieceSellLyd = piecesPerPackage > 0 ? parent.sellPriceLyd / piecesPerPackage : 0;
     const defaultPieceCostLyd = piecesPerPackage > 0 ? parent.costLyd / piecesPerPackage : 0;
     const piecePriceLyd = Math.max(0, toFiniteNumber(req.body.piecePriceLyd, defaultPieceSellLyd));
@@ -65018,9 +65099,173 @@ router5.delete("/categories/:id", requireAuth, requirePermission("inventory"), a
 });
 var products_default = router5;
 
-// src/routes/suppliers.ts
+// src/routes/units.ts
 var import_express6 = __toESM(require_express2(), 1);
 var router6 = (0, import_express6.Router)();
+async function listUnits() {
+  const { rows } = await sqliteClient.execute(`
+    SELECT u.id, u.name, u.allows_fractions, (SELECT COUNT(*) FROM products p WHERE TRIM(p.unit) = u.name) AS products
+    FROM units u ORDER BY u.id`);
+  return rows.map((r) => ({
+    id: Number(r.id),
+    name: String(r.name),
+    allowsFractions: Number(r.allows_fractions) === 1,
+    isKilogram: isKilogramName(String(r.name)),
+    productCount: Number(r.products)
+  }));
+}
+var badInput = { error: "\u0627\u0643\u062A\u0628 \u0627\u0633\u0645 \u0627\u0644\u0648\u062D\u062F\u0629 (30 \u062D\u0631\u0641\u0627\u064B \u0639\u0644\u0649 \u0627\u0644\u0623\u0643\u062B\u0631)", code: "INVALID_INPUT" };
+var exists2 = (name) => ({ error: `\u0627\u0644\u0648\u062D\u062F\u0629 \xAB${name}\xBB \u0645\u0648\u062C\u0648\u062F\u0629 \u0645\u0646 \u0642\u0628\u0644`, code: "UNIT_EXISTS" });
+router6.get("/units", requireAuth, async (req, res) => {
+  try {
+    res.json(await listUnits());
+  } catch (err) {
+    req.log.error({ err }, "List units error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router6.post("/units", requireAuth, requirePermission("inventory"), async (req, res) => {
+  const name = cleanUnitName(req.body?.name);
+  const allowsFractions = req.body?.allowsFractions;
+  if (!name || allowsFractions !== void 0 && typeof allowsFractions !== "boolean") {
+    res.status(400).json(badInput);
+    return;
+  }
+  try {
+    const same = (await listUnits()).find((u) => sameUnitName(u.name, name));
+    if (same) {
+      res.status(409).json(exists2(same.name));
+      return;
+    }
+    const [unit] = await db.insert(unitsTable).values({ name, allowsFractions: allowsFractions ?? startsFractional(name) }).returning();
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: "unit_added",
+      entityType: "unit",
+      entityId: unit.id,
+      description: `\u0625\u0636\u0627\u0641\u0629 \u0648\u062D\u062F\u0629 \u0642\u064A\u0627\u0633: ${name}`
+    });
+    res.status(201).json({ ...unit, isKilogram: isKilogramName(name), productCount: 0 });
+  } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
+    req.log.error({ err }, "Create unit error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router6.put("/units/:id", requireAuth, requirePermission("inventory"), async (req, res) => {
+  const id = Number(req.params.id);
+  const { name: rawName, allowsFractions } = req.body ?? {};
+  const name = rawName === void 0 ? void 0 : cleanUnitName(rawName);
+  if (!Number.isInteger(id) || id <= 0 || name === null || name === void 0 && allowsFractions === void 0 || allowsFractions !== void 0 && typeof allowsFractions !== "boolean") {
+    res.status(400).json(badInput);
+    return;
+  }
+  try {
+    const units = await listUnits();
+    const unit = units.find((u) => u.id === id);
+    if (!unit) {
+      res.status(404).json({ error: "\u0627\u0644\u0648\u062D\u062F\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+      return;
+    }
+    const same = name && units.find((u) => u.id !== id && sameUnitName(u.name, name));
+    if (same) {
+      res.status(409).json(exists2(same.name));
+      return;
+    }
+    if (unit.allowsFractions && allowsFractions === false) {
+      const { rows } = await sqliteClient.execute({
+        sql: "SELECT name, stock FROM products WHERE TRIM(unit) = ? AND ABS(stock - ROUND(stock)) > 1e-6 LIMIT 1",
+        args: [unit.name]
+      });
+      if (rows[0]) {
+        res.status(409).json({
+          error: `\u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u064A\u0642\u0627\u0641 \u0627\u0644\u0643\u0633\u0648\u0631 \u0627\u0644\u0622\u0646: \u0631\u0635\u064A\u062F \xAB${rows[0].name}\xBB \u0647\u0648 ${Number(rows[0].stock)} ${unit.name}`,
+          code: "UNIT_HAS_FRACTIONS"
+        });
+        return;
+      }
+    }
+    const newName = name ?? unit.name;
+    await sqliteClient.batch([
+      {
+        sql: "UPDATE units SET name = ?, allows_fractions = ? WHERE id = ?",
+        args: [newName, allowsFractions ?? unit.allowsFractions ? 1 : 0, id]
+      },
+      ...(newName === unit.name ? [] : ["products", "requisition_items", "stocktaking_items"]).map((table) => ({
+        sql: `UPDATE ${table} SET unit = ? WHERE TRIM(unit) = ?`,
+        args: [newName, unit.name]
+      }))
+    ], "write");
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: "unit_updated",
+      entityType: "unit",
+      entityId: id,
+      description: newName === unit.name ? `\u0648\u062D\u062F\u0629 \u0627\u0644\u0642\u064A\u0627\u0633 ${newName}: ${allowsFractions ? "\u062A\u0628\u0627\u0639 \u0628\u0627\u0644\u0643\u0633\u0648\u0631" : "\u062A\u0628\u0627\u0639 \u0628\u0623\u0639\u062F\u0627\u062F \u0635\u062D\u064A\u062D\u0629"}` : `\u062A\u063A\u064A\u064A\u0631 \u0627\u0633\u0645 \u0648\u062D\u062F\u0629 \u0627\u0644\u0642\u064A\u0627\u0633 \u0645\u0646 ${unit.name} \u0625\u0644\u0649 ${newName}`
+    });
+    res.json((await listUnits()).find((u) => u.id === id));
+  } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
+    req.log.error({ err }, "Update unit error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+router6.delete("/units/:id", requireAuth, requirePermission("inventory"), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  try {
+    const unit = (await listUnits()).find((u) => u.id === id);
+    if (!unit) {
+      res.status(404).json({ error: "\u0627\u0644\u0648\u062D\u062F\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629" });
+      return;
+    }
+    const { rowsAffected } = await sqliteClient.execute({
+      sql: `DELETE FROM units WHERE id = ? AND (SELECT COUNT(*) FROM units) > 1
+              AND NOT EXISTS (SELECT 1 FROM products p WHERE TRIM(p.unit) = units.name)`,
+      args: [id]
+    });
+    if (!rowsAffected) {
+      const count2 = (await listUnits()).find((u) => u.id === id)?.productCount ?? 0;
+      res.status(409).json(count2 > 0 ? { error: `\u0627\u0644\u0648\u062D\u062F\u0629 \xAB${unit.name}\xBB \u0645\u0633\u062A\u062E\u062F\u0645\u0629 (\u0627\u0644\u0645\u0646\u062A\u062C\u0627\u062A: ${count2}). \u063A\u064A\u0651\u0631 \u0648\u062D\u062F\u0629 \u0647\u0630\u0647 \u0627\u0644\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0648\u0644\u0627\u064B\u060C \u0623\u0648 \u063A\u064A\u0651\u0631 \u0627\u0633\u0645 \u0627\u0644\u0648\u062D\u062F\u0629.`, code: "UNIT_IN_USE" } : { error: "\u064A\u062C\u0628 \u0623\u0646 \u062A\u0628\u0642\u0649 \u0648\u062D\u062F\u0629 \u0648\u0627\u062D\u062F\u0629 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644", code: "LAST_UNIT" });
+      return;
+    }
+    void logAudit({
+      userId: req.user?.userId,
+      username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
+      action: "unit_removed",
+      entityType: "unit",
+      entityId: id,
+      description: `\u062D\u0630\u0641 \u0648\u062D\u062F\u0629 \u0627\u0644\u0642\u064A\u0627\u0633: ${unit.name}`
+    });
+    res.json({ success: true });
+  } catch (err) {
+    const ce = clientError(err);
+    if (ce) {
+      res.status(ce.status).json(ce.body);
+      return;
+    }
+    req.log.error({ err }, "Delete unit error");
+    res.status(500).json({ error: "Server error" });
+  }
+});
+var units_default = router6;
+
+// src/routes/suppliers.ts
+var import_express7 = __toESM(require_express2(), 1);
+var router7 = (0, import_express7.Router)();
 function safeIsoString2(val) {
   try {
     if (!val) return (/* @__PURE__ */ new Date()).toISOString();
@@ -65040,7 +65285,7 @@ function safeIsoString2(val) {
     return (/* @__PURE__ */ new Date()).toISOString();
   }
 }
-router6.get("/suppliers", requireAuth, async (req, res) => {
+router7.get("/suppliers", requireAuth, async (req, res) => {
   try {
     const suppliers = await db.select().from(suppliersTable);
     const result = await Promise.all(
@@ -65062,7 +65307,7 @@ router6.get("/suppliers", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.post("/suppliers", requireAuth, requirePermission("suppliers", "purchases", "can_manage_suppliers"), async (req, res) => {
+router7.post("/suppliers", requireAuth, requirePermission("suppliers", "purchases", "can_manage_suppliers"), async (req, res) => {
   const parsed = CreateSupplierBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });
@@ -65079,7 +65324,7 @@ router6.post("/suppliers", requireAuth, requirePermission("suppliers", "purchase
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.put("/suppliers/:id", requireAuth, requirePermission("suppliers", "can_manage_suppliers"), async (req, res) => {
+router7.put("/suppliers/:id", requireAuth, requirePermission("suppliers", "can_manage_suppliers"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -65113,7 +65358,7 @@ router6.put("/suppliers/:id", requireAuth, requirePermission("suppliers", "can_m
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.get("/suppliers/:id", requireAuth, async (req, res) => {
+router7.get("/suppliers/:id", requireAuth, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -65150,7 +65395,7 @@ router6.get("/suppliers/:id", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.get("/suppliers/:id/purchases", requireAuth, async (req, res) => {
+router7.get("/suppliers/:id/purchases", requireAuth, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -65197,7 +65442,7 @@ router6.get("/suppliers/:id/purchases", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.get("/suppliers/:id/payments", requireAuth, async (req, res) => {
+router7.get("/suppliers/:id/payments", requireAuth, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -65213,7 +65458,7 @@ router6.get("/suppliers/:id/payments", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.delete("/suppliers/:id", requireAuth, requirePermission("suppliers", "can_manage_suppliers"), async (req, res) => {
+router7.delete("/suppliers/:id", requireAuth, requirePermission("suppliers", "can_manage_suppliers"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -65235,7 +65480,7 @@ router6.delete("/suppliers/:id", requireAuth, requirePermission("suppliers", "ca
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers", "can_pay_supplier"), async (req, res) => {
+router7.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers", "can_pay_supplier"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -65357,7 +65602,7 @@ router6.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermission("suppliers", "can_pay_supplier"), async (req, res) => {
+router7.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermission("suppliers", "can_pay_supplier"), async (req, res) => {
   const id = parseInt(req.params.id);
   const paymentId = parseInt(req.params.paymentId);
   if (isNaN(id) || isNaN(paymentId)) {
@@ -65454,7 +65699,7 @@ router6.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermiss
     res.status(500).json({ error: "Server error" });
   }
 });
-router6.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
+router7.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -65543,24 +65788,23 @@ router6.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-var suppliers_default = router6;
+var suppliers_default = router7;
 
 // src/routes/invoices.ts
-var import_express7 = __toESM(require_express2(), 1);
+var import_express8 = __toESM(require_express2(), 1);
 var ReturnItemsBody = external_exports.object({
   items: external_exports.array(external_exports.object({
     itemId: external_exports.number().int().positive(),
     returnQty: external_exports.number().positive()
   })).min(1)
 });
-var FRACTIONAL_UNITS = /* @__PURE__ */ new Set(["\u0645\u062A\u0631", "\u0643\u064A\u0644\u0648 \u062C\u0631\u0627\u0645"]);
-var wholeUnitsOk = (unit, baseUnits) => FRACTIONAL_UNITS.has(String(unit ?? "").trim()) || Math.abs(baseUnits - Math.round(baseUnits)) < 1e-9;
+var wholeUnitsOk = (fractional, unit, baseUnits) => fractional.has(String(unit ?? "").trim()) || Math.abs(baseUnits - Math.round(baseUnits)) < 1e-9;
 var isCashMethod = (m) => {
   const u = String(m || "").toUpperCase();
   return u === "CASH" || u.includes("CASH") || u === "\u0646\u0642\u062F\u064A";
 };
-var router7 = (0, import_express7.Router)();
-router7.get("/mobile/invoices", requireAuth, requirePermission("sales", "customers", "reports"), async (req, res) => {
+var router8 = (0, import_express8.Router)();
+router8.get("/mobile/invoices", requireAuth, requirePermission("sales", "customers", "reports"), async (req, res) => {
   const limit = Number(req.query.limit ?? 60);
   const offset = Number(req.query.offset ?? 0);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) {
@@ -65602,7 +65846,7 @@ router7.get("/mobile/invoices", requireAuth, requirePermission("sales", "custome
     status: r.type === "Proforma" ? r.status : Number(r.effective) >= Number(r.total_lyd) ? "PAID" : Number(r.effective) > 0 ? "PARTIAL" : "UNPAID"
   })));
 });
-router7.get("/invoices", requireAuth, async (req, res) => {
+router8.get("/invoices", requireAuth, async (req, res) => {
   try {
     const invoices = await db.select({
       id: invoicesTable.id,
@@ -65710,6 +65954,7 @@ async function checkSaleLines(lines, user, rate, opts) {
   const byId = new Map(products.map((p) => [p.id, p]));
   const pkgById = new Map(packagings.map((p) => [p.id, p]));
   const tiers = await loadTiers(ids);
+  const fractional = await fractionalUnits();
   const maxPct = opts.proforma ? Infinity : await maxDiscountPctFor(user);
   const warehouseStocksMap = !opts.proforma ? (await getAllWarehouseStocksForProducts(ids)).byProduct : /* @__PURE__ */ new Map();
   const factorOf = (l) => {
@@ -65730,7 +65975,7 @@ async function checkSaleLines(lines, user, rate, opts) {
     if (!product) return { error: `\u0627\u0644\u0645\u0646\u062A\u062C \u0631\u0642\u0645 ${line.productId} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0648\u0646` };
     const pkg = line.packagingId ? pkgById.get(line.packagingId) : void 0;
     const factor = factorOf(line) ?? 1;
-    if (!wholeUnitsOk(product.unit, line.quantity * factor)) {
+    if (!wholeUnitsOk(fractional, product.unit, line.quantity * factor)) {
       return { error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0645\u0646 "${product.name}" \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0639\u062F\u062F\u0627\u064B \u0635\u062D\u064A\u062D\u0627\u064B \u0645\u0646 \u0627\u0644\u0648\u062D\u062F\u0627\u062A (${product.unit})`, code: "INVALID_QUANTITY" };
     }
     const unitList = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
@@ -65852,7 +66097,7 @@ async function walkInUnpaidError(customerId, totalLyd, paidLyd) {
   return `\u0627\u0644\u0632\u0628\u0648\u0646 \u0627\u0644\u0639\u0627\u0645 \u064A\u062C\u0628 \u0623\u0646 \u064A\u062F\u0641\u0639 \u0643\u0627\u0645\u0644 \u0627\u0644\u0645\u0628\u0644\u063A (${totalLyd} \u062F.\u0644) \u2014 \u0627\u0644\u0645\u062F\u0641\u0648\u0639 ${paidLyd} \u062F.\u0644. \u0644\u0644\u0628\u064A\u0639 \u0628\u0627\u0644\u0622\u062C\u0644 \u0627\u062E\u062A\u0631 \u0639\u0645\u064A\u0644\u0627\u064B \u0645\u0633\u062C\u0644\u0627\u064B.`;
 }
 var discountOf = (lines) => lines.reduce((s, l) => s + Math.max(0, l.listPriceLyd - l.unitPriceLyd) * l.quantity, 0);
-router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, res) => {
+router8.post("/invoices", requireAuth, requirePermission("sales"), async (req, res) => {
   let op;
   try {
     op = await beginWrite(req, res);
@@ -66152,7 +66397,7 @@ router7.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     res.status(500).json({ error: "Server error" });
   }
 });
-router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "can_create_proforma"), async (req, res) => {
+router8.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "can_create_proforma"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -66309,7 +66554,7 @@ router7.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
     res.status(500).json({ error: "Server error" });
   }
 });
-router7.get("/invoices/:id", requireAuth, async (req, res) => {
+router8.get("/invoices/:id", requireAuth, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -66423,7 +66668,7 @@ router7.get("/invoices/:id", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoice"), async (req, res) => {
+router8.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoice"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -66517,7 +66762,7 @@ router7.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
     res.status(500).json({ error: "Server error" });
   }
 });
-router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "can_delete_invoice"), async (req, res) => {
+router8.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "can_delete_invoice"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -66558,11 +66803,12 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
     }
     const unitRows = await db.select({ id: productsTable.id, name: productsTable.name, unit: productsTable.unit }).from(productsTable).where(inArray(productsTable.id, [...new Set(lines.map((l) => l.item.productId))]));
     const unitById = new Map(unitRows.map((p) => [p.id, p]));
+    const fractional = await fractionalUnits();
     for (const l of lines) {
       const factor = l.item.containedUnits && Number(l.item.containedUnits) > 0 ? Number(l.item.containedUnits) : 1;
       const closesLine = Math.abs(l.qty - (l.item.quantity - l.item.returnedQuantity)) < 1e-9;
       const p = unitById.get(l.item.productId);
-      if (!closesLine && !wholeUnitsOk(p?.unit, l.qty * factor)) {
+      if (!closesLine && !wholeUnitsOk(fractional, p?.unit, l.qty * factor)) {
         res.status(400).json({ error: `\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u0645\u0631\u062A\u062C\u0639\u0629 \u0645\u0646 "${p?.name ?? "\u0627\u0644\u0635\u0646\u0641"}" \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0639\u062F\u062F\u0627\u064B \u0635\u062D\u064A\u062D\u0627\u064B \u0645\u0646 \u0627\u0644\u0648\u062D\u062F\u0627\u062A`, code: "INVALID_QUANTITY" });
         return;
       }
@@ -66668,12 +66914,12 @@ router7.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "c
     res.status(500).json({ error: "Server error" });
   }
 });
-var invoices_default = router7;
+var invoices_default = router8;
 
 // src/routes/purchases.ts
-var import_express8 = __toESM(require_express2(), 1);
-var router8 = (0, import_express8.Router)();
-router8.get("/purchases", requireAuth, requireCostAccess, async (req, res) => {
+var import_express9 = __toESM(require_express2(), 1);
+var router9 = (0, import_express9.Router)();
+router9.get("/purchases", requireAuth, requireCostAccess, async (req, res) => {
   try {
     const purchases = await db.select({
       id: purchasesTable.id,
@@ -66718,7 +66964,7 @@ router8.get("/purchases", requireAuth, requireCostAccess, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router8.post("/purchases", requireAuth, requirePermission("purchases", "can_create_purchase"), async (req, res) => {
+router9.post("/purchases", requireAuth, requirePermission("purchases", "can_create_purchase"), async (req, res) => {
   try {
     let rawItems = Array.isArray(req.body.items) ? req.body.items : Array.isArray(req.body.products) ? req.body.products : [];
     if (rawItems.length === 0 && (req.body.productId || req.body.product_id)) {
@@ -66764,8 +67010,8 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
         res.status(400).json({ error: "\u0643\u0645\u064A\u0629 \u0623\u0648 \u062A\u0643\u0644\u0641\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0623\u062D\u062F \u0627\u0644\u0623\u0635\u0646\u0627\u0641" });
         return;
       }
-      const [exists2] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.id, item.productId));
-      if (!exists2) {
+      const [exists3] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.id, item.productId));
+      if (!exists3) {
         res.status(400).json({ error: `\u0627\u0644\u0645\u0646\u062A\u062C \u0631\u0642\u0645 ${item.productId} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0641\u064A \u0627\u0644\u0645\u062E\u0632\u0648\u0646` });
         return;
       }
@@ -67019,7 +67265,7 @@ router8.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
     res.status(500).json({ error: "Server error" });
   }
 });
-router8.get("/purchases/:id", requireAuth, requireCostAccess, async (req, res) => {
+router9.get("/purchases/:id", requireAuth, requireCostAccess, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -67083,7 +67329,7 @@ router8.get("/purchases/:id", requireAuth, requireCostAccess, async (req, res) =
     res.status(500).json({ error: "Server error" });
   }
 });
-router8.delete("/purchases/:id", requireAuth, requirePermission("purchases", "can_return_purchase"), async (req, res) => {
+router9.delete("/purchases/:id", requireAuth, requirePermission("purchases", "can_return_purchase"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -67177,7 +67423,7 @@ router8.delete("/purchases/:id", requireAuth, requirePermission("purchases", "ca
     res.status(500).json({ error: "Server error" });
   }
 });
-router8.post("/purchases/:id/returns", requireAuth, requirePermission("purchases", "can_return_purchase"), async (req, res) => {
+router9.post("/purchases/:id/returns", requireAuth, requirePermission("purchases", "can_return_purchase"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -67296,7 +67542,7 @@ router8.post("/purchases/:id/returns", requireAuth, requirePermission("purchases
     res.status(500).json({ error: "Server error" });
   }
 });
-var purchases_default = router8;
+var purchases_default = router9;
 
 // src/lib/tenders.ts
 var tenders = `(
@@ -67313,7 +67559,7 @@ var tenders = `(
 var independentCash = `(source_kind IS NULL OR source_kind != 'document')`;
 
 // src/routes/finance.ts
-var import_express9 = __toESM(require_express2(), 1);
+var import_express10 = __toESM(require_express2(), 1);
 
 // src/lib/sqlDates.ts
 var localTs = (col) => `(CASE WHEN typeof(${col}) = 'integer' THEN datetime(CASE WHEN ${col} > 100000000000 THEN ${col} / 1000 ELSE ${col} END, 'unixepoch', 'localtime') ELSE datetime(${col}, 'localtime') END)`;
@@ -67420,7 +67666,7 @@ async function returnedItemsByProduct(from, to) {
 }
 
 // src/routes/finance.ts
-var router9 = (0, import_express9.Router)();
+var router10 = (0, import_express10.Router)();
 var query = async (sqlText, params = []) => {
   let sqliteSql = sqlText.replace(/EXTRACT\(YEAR FROM ([^ ]+)(?: AT TIME ZONE 'UTC')?\)/ig, "cast(strftime('%Y', CASE WHEN typeof($1) = 'integer' THEN CASE WHEN $1 > 100000000000 THEN datetime($1 / 1000, 'unixepoch') ELSE datetime($1, 'unixepoch') END ELSE datetime($1) END) as integer)").replace(/EXTRACT\(MONTH FROM ([^ ]+)(?: AT TIME ZONE 'UTC')?\)/ig, "cast(strftime('%m', CASE WHEN typeof($1) = 'integer' THEN CASE WHEN $1 > 100000000000 THEN datetime($1 / 1000, 'unixepoch') ELSE datetime($1, 'unixepoch') END ELSE datetime($1) END) as integer)").replace(/DATE\(([^ ]+) AT TIME ZONE 'UTC'\)/g, "date(CASE WHEN typeof($1) = 'integer' THEN CASE WHEN $1 > 100000000000 THEN $1 / 1000 ELSE $1 END ELSE $1 END, CASE WHEN typeof($1) = 'integer' THEN 'unixepoch' ELSE 'localtime' END)").replace(/GREATEST\(/g, "MAX(").replace(/::date/gi, "").replace(/::int/gi, "").replace(/::text/gi, "");
   const expandedArgs = [];
@@ -67456,7 +67702,7 @@ function formatExpense(e) {
     createdAt: safeIsoString(e.createdAt)
   };
 }
-router9.get("/finance/expenses", requireAuth, async (req, res) => {
+router10.get("/finance/expenses", requireAuth, async (req, res) => {
   try {
     const expenses = await db.select().from(expensesTable).orderBy(desc(expensesTable.createdAt));
     res.json(expenses.map(formatExpense));
@@ -67465,7 +67711,7 @@ router9.get("/finance/expenses", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.post("/finance/expenses", requireAuth, requirePermission("finance", "register", "can_add_expense"), async (req, res) => {
+router10.post("/finance/expenses", requireAuth, requirePermission("finance", "register", "can_add_expense"), async (req, res) => {
   try {
     const description = String(req.body.description || req.body.title || req.body.name || "").trim();
     if (!description) {
@@ -67533,7 +67779,7 @@ router9.post("/finance/expenses", requireAuth, requirePermission("finance", "reg
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.delete(
+router10.delete(
   "/finance/expenses/:id",
   requireAuth,
   requirePermission("finance"),
@@ -67601,7 +67847,7 @@ router9.delete(
     }
   }
 );
-router9.get("/finance/transactions", requireAuth, async (req, res) => {
+router10.get("/finance/transactions", requireAuth, async (req, res) => {
   try {
     const transactions = await db.select().from(transactionsTable).orderBy(desc(transactionsTable.createdAt));
     res.json(
@@ -67616,7 +67862,7 @@ router9.get("/finance/transactions", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.post("/finance/transactions", requireAuth, requirePermission("finance", "register", "can_add_transaction"), async (req, res) => {
+router10.post("/finance/transactions", requireAuth, requirePermission("finance", "register", "can_add_transaction"), async (req, res) => {
   try {
     const rawType = String(req.body.type || "IN").toUpperCase();
     const type = rawType.includes("OUT") || rawType.includes("EXPENSE") || rawType.includes("WITHDRAW") ? "OUT" : "IN";
@@ -67653,7 +67899,7 @@ router9.post("/finance/transactions", requireAuth, requirePermission("finance", 
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.get(
+router10.get(
   "/finance/register-closures",
   requireAuth,
   requirePermission("finance", "register", "can_view_shift_history"),
@@ -67669,7 +67915,7 @@ router9.get(
     }
   }
 );
-router9.post(
+router10.post(
   "/finance/register-closures",
   requireAuth,
   requirePermission("finance", "register", "can_close_shift"),
@@ -67709,7 +67955,7 @@ router9.post(
     }
   }
 );
-router9.get("/finance/summary", requireAuth, requirePermission("finance"), async (req, res) => {
+router10.get("/finance/summary", requireAuth, requirePermission("finance"), async (req, res) => {
   try {
     const [setting] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const usdRate = Number(setting?.usd_exchange_rate || 7);
@@ -67903,7 +68149,7 @@ router9.get("/finance/summary", requireAuth, requirePermission("finance"), async
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.get(
+router10.get(
   "/finance/daily-report",
   requireAuth,
   requirePermission("finance", "reports"),
@@ -68214,7 +68460,7 @@ router9.get(
     }
   }
 );
-router9.get(
+router10.get(
   "/finance/daily-invoices",
   requireAuth,
   requirePermission("finance", "reports"),
@@ -68328,7 +68574,7 @@ router9.get(
     }
   }
 );
-router9.get(
+router10.get(
   "/finance/profit-report",
   requireAuth,
   requirePermission("finance", "reports"),
@@ -68628,7 +68874,7 @@ router9.get(
     }
   }
 );
-router9.get(
+router10.get(
   "/finance/customer-debts",
   requireAuth,
   requirePermission("finance", "reports"),
@@ -68745,7 +68991,7 @@ router9.get(
     }
   }
 );
-router9.get(
+router10.get(
   "/finance/customer-invoices/:customerId",
   requireAuth,
   requirePermission("finance", "reports"),
@@ -68825,7 +69071,7 @@ router9.get(
     }
   }
 );
-router9.get(
+router10.get(
   "/finance/monthly-report",
   requireAuth,
   requirePermission("finance", "reports"),
@@ -69018,7 +69264,7 @@ router9.get(
     }
   }
 );
-router9.get(
+router10.get(
   "/finance/yearly-report",
   requireAuth,
   requirePermission("finance", "reports"),
@@ -69126,7 +69372,7 @@ router9.get(
     }
   }
 );
-router9.get("/finance/vaults", requireAuth, requirePermission("finance", "can_manage_vaults"), async (req, res) => {
+router10.get("/finance/vaults", requireAuth, requirePermission("finance", "can_manage_vaults"), async (req, res) => {
   try {
     const vaultsRes = await sqliteClient.execute("SELECT * FROM vaults ORDER BY id ASC");
     res.json(vaultsRes.rows);
@@ -69135,7 +69381,7 @@ router9.get("/finance/vaults", requireAuth, requirePermission("finance", "can_ma
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.post("/finance/vaults", requireAuth, requirePermission("finance", "can_manage_vaults"), async (req, res) => {
+router10.post("/finance/vaults", requireAuth, requirePermission("finance", "can_manage_vaults"), async (req, res) => {
   try {
     const name = String(req.body.name || "").trim();
     if (!name) {
@@ -69174,7 +69420,7 @@ router9.post("/finance/vaults", requireAuth, requirePermission("finance", "can_m
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.post("/finance/vaults/transfer", requireAuth, requirePermission("finance", "can_manage_vaults"), async (req, res) => {
+router10.post("/finance/vaults/transfer", requireAuth, requirePermission("finance", "can_manage_vaults"), async (req, res) => {
   try {
     const fromId = Number(req.body.fromVaultId);
     const toId = Number(req.body.toVaultId);
@@ -69251,7 +69497,7 @@ router9.post("/finance/vaults/transfer", requireAuth, requirePermission("finance
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.get("/finance/vault-transfers", requireAuth, requirePermission("finance"), async (req, res) => {
+router10.get("/finance/vault-transfers", requireAuth, requirePermission("finance"), async (req, res) => {
   try {
     const listRes = await sqliteClient.execute(`
       SELECT vt.*,
@@ -69269,7 +69515,7 @@ router9.get("/finance/vault-transfers", requireAuth, requirePermission("finance"
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "reports", "can_view_cash_flow"), async (req, res) => {
+router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "reports", "can_view_cash_flow"), async (req, res) => {
   try {
     const startDate = String(req.query.startDate || req.query.from || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
     const endDate = String(req.query.endDate || req.query.to || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
@@ -69540,7 +69786,7 @@ router9.get("/finance/cash-flow", requireAuth, requirePermission("finance", "rep
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.get("/finance/budget", requireAuth, requirePermission("finance", "can_manage_budget"), async (req, res) => {
+router10.get("/finance/budget", requireAuth, requirePermission("finance", "can_manage_budget"), async (req, res) => {
   try {
     const month = String(req.query.month || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7)).trim();
     const budgets = await db.select().from(budgetsTable).where(eq(budgetsTable.month, month));
@@ -69631,7 +69877,7 @@ router9.get("/finance/budget", requireAuth, requirePermission("finance", "can_ma
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.post("/finance/budget", requireAuth, requirePermission("finance", "can_manage_budget"), async (req, res) => {
+router10.post("/finance/budget", requireAuth, requirePermission("finance", "can_manage_budget"), async (req, res) => {
   try {
     const month = String(req.body.month || "").trim();
     const category = String(req.body.category || "").trim();
@@ -69674,7 +69920,7 @@ router9.post("/finance/budget", requireAuth, requirePermission("finance", "can_m
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.delete("/finance/budget/:id", requireAuth, requirePermission("finance", "can_manage_budget"), async (req, res) => {
+router10.delete("/finance/budget/:id", requireAuth, requirePermission("finance", "can_manage_budget"), async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     if (isNaN(id)) {
@@ -69688,7 +69934,7 @@ router9.delete("/finance/budget/:id", requireAuth, requirePermission("finance", 
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
+router10.get("/finance/partner-ledger", requireAuth, async (req, res) => {
   try {
     const partnerType = String(req.query.type || "customer").toLowerCase();
     const partnerId = Number(req.query.id);
@@ -69849,7 +70095,7 @@ router9.get("/finance/partner-ledger", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.get("/finance/daily-summaries", requireAuth, requirePermission("finance"), async (req, res) => {
+router10.get("/finance/daily-summaries", requireAuth, requirePermission("finance"), async (req, res) => {
   try {
     const from = String(req.query.from || req.query.startDate || "");
     const to = String(req.query.to || req.query.endDate || "");
@@ -69870,7 +70116,7 @@ router9.get("/finance/daily-summaries", requireAuth, requirePermission("finance"
     res.status(500).json({ error: "Server error" });
   }
 });
-router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("finance"), async (req, res) => {
+router10.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("finance"), async (req, res) => {
   try {
     const targetDate = String(req.body.date || today());
     const [salesRow] = (await sqliteClient.execute({
@@ -70011,12 +70257,12 @@ router9.post("/finance/daily-summaries/rollup", requireAuth, requirePermission("
     res.status(500).json({ error: "Server error" });
   }
 });
-var finance_default = router9;
+var finance_default = router10;
 
 // src/routes/users.ts
-var import_express10 = __toESM(require_express2(), 1);
+var import_express11 = __toESM(require_express2(), 1);
 init_bcryptjs();
-var router10 = (0, import_express10.Router)();
+var router11 = (0, import_express11.Router)();
 function shortPasswordError(password) {
   return password !== void 0 && password.length < MIN_PASSWORD_LENGTH ? `\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 ${MIN_PASSWORD_LENGTH} \u0623\u062D\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644` : null;
 }
@@ -70050,7 +70296,7 @@ function parseMaxDiscount(raw) {
   const n = Number(raw);
   return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : void 0;
 }
-router10.get("/users", requireAuth, requirePermission("users"), async (req, res) => {
+router11.get("/users", requireAuth, requirePermission("users"), async (req, res) => {
   try {
     const users = await db.select().from(usersTable);
     res.json(users.map(serialize));
@@ -70059,7 +70305,7 @@ router10.get("/users", requireAuth, requirePermission("users"), async (req, res)
     res.status(500).json({ error: "Server error" });
   }
 });
-router10.post("/users", requireAuth, requirePermission("users"), async (req, res) => {
+router11.post("/users", requireAuth, requirePermission("users"), async (req, res) => {
   const parsed = CreateUserBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Invalid input" });
@@ -70096,7 +70342,7 @@ router10.post("/users", requireAuth, requirePermission("users"), async (req, res
     res.status(500).json({ error: "Server error" });
   }
 });
-router10.put("/users/:id", requireAuth, requirePermission("users"), async (req, res) => {
+router11.put("/users/:id", requireAuth, requirePermission("users"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -70163,7 +70409,7 @@ router10.put("/users/:id", requireAuth, requirePermission("users"), async (req, 
     res.status(500).json({ error: "Server error" });
   }
 });
-router10.delete("/users/:id", requireAuth, requirePermission("users"), async (req, res) => {
+router11.delete("/users/:id", requireAuth, requirePermission("users"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -70198,11 +70444,11 @@ router10.delete("/users/:id", requireAuth, requirePermission("users"), async (re
     res.status(500).json({ error: "Server error" });
   }
 });
-var users_default = router10;
+var users_default = router11;
 
 // src/routes/register.ts
-var import_express11 = __toESM(require_express2(), 1);
-var router11 = (0, import_express11.Router)();
+var import_express12 = __toESM(require_express2(), 1);
+var router12 = (0, import_express12.Router)();
 function normalizePaymentMethod3(method) {
   const m = String(method || "").toUpperCase();
   if (m.includes("CARD") || m.includes("\u0628\u0637\u0627\u0642\u0629")) return "BANK_CARD";
@@ -70210,7 +70456,7 @@ function normalizePaymentMethod3(method) {
   if (m.includes("CHECK") || m.includes("\u0635\u0643")) return "CERTIFIED_CHECK";
   return "CASH";
 }
-router11.get(
+router12.get(
   "/register/closures",
   requireAuth,
   requirePermission("register"),
@@ -70226,7 +70472,7 @@ router11.get(
     }
   }
 );
-router11.get("/register/preview", requireAuth, requirePermission("register"), async (req, res) => {
+router12.get("/register/preview", requireAuth, requirePermission("register"), async (req, res) => {
   try {
     const dateStr = req.query.date || (/* @__PURE__ */ new Date()).toLocaleDateString("en-CA");
     const [setting] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
@@ -70416,7 +70662,7 @@ router11.get("/register/preview", requireAuth, requirePermission("register"), as
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.post(
+router12.post(
   "/register/closures",
   requireAuth,
   requirePermission("register"),
@@ -70580,7 +70826,7 @@ router11.post(
     }
   }
 );
-router11.delete(
+router12.delete(
   "/register/closures/:id",
   requireAuth,
   requirePermission("register"),
@@ -70700,7 +70946,7 @@ async function getSessionLiveMetrics(sessionId) {
     invoiceCount
   };
 }
-router11.get("/register/active-session", requireAuth, async (req, res) => {
+router12.get("/register/active-session", requireAuth, async (req, res) => {
   try {
     let session = null;
     if (req.user?.userId) {
@@ -70734,7 +70980,7 @@ router11.get("/register/active-session", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.post("/register/sessions/open", requireAuth, requirePermission("sales", "register"), async (req, res) => {
+router12.post("/register/sessions/open", requireAuth, requirePermission("sales", "register"), async (req, res) => {
   const floatRaw = Number(req.body?.openingFloatLyd || 0);
   if (!Number.isFinite(floatRaw)) {
     res.status(400).json({ error: "\u0627\u0644\u0639\u0647\u062F\u0629 \u0627\u0644\u0627\u0641\u062A\u062A\u0627\u062D\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629" });
@@ -70808,7 +71054,7 @@ router11.post("/register/sessions/open", requireAuth, requirePermission("sales",
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.post("/register/sessions/:id/cash-move", requireAuth, requirePermission("sales", "register"), async (req, res) => {
+router12.post("/register/sessions/:id/cash-move", requireAuth, requirePermission("sales", "register"), async (req, res) => {
   const sessionId = parseInt(req.params.id);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
@@ -70883,7 +71129,7 @@ router11.post("/register/sessions/:id/cash-move", requireAuth, requirePermission
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.post("/register/sessions/:id/close", requireAuth, requirePermission("sales", "register"), async (req, res) => {
+router12.post("/register/sessions/:id/close", requireAuth, requirePermission("sales", "register"), async (req, res) => {
   const sessionId = parseInt(req.params.id);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u0648\u0631\u062F\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
@@ -71010,7 +71256,7 @@ router11.post("/register/sessions/:id/close", requireAuth, requirePermission("sa
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.get("/register/sessions", requireAuth, async (req, res) => {
+router12.get("/register/sessions", requireAuth, async (req, res) => {
   try {
     const sessions = await db.select().from(posSessionsTable).orderBy(desc(posSessionsTable.id)).limit(100);
     res.json(
@@ -71025,7 +71271,7 @@ router11.get("/register/sessions", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router11.get("/register/sessions/:id", requireAuth, async (req, res) => {
+router12.get("/register/sessions/:id", requireAuth, async (req, res) => {
   const sessionId = parseInt(req.params.id);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
@@ -71056,11 +71302,11 @@ router11.get("/register/sessions/:id", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-var register_default = router11;
+var register_default = router12;
 
 // src/routes/salaries.ts
-var import_express12 = __toESM(require_express2(), 1);
-var router12 = (0, import_express12.Router)();
+var import_express13 = __toESM(require_express2(), 1);
+var router13 = (0, import_express13.Router)();
 var isOptionalText = (v) => v === void 0 || v === null || typeof v === "string";
 var isMonth = (v) => typeof v === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 var isAmount = (n) => Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
@@ -71080,7 +71326,7 @@ var query2 = async (sqlText, params = []) => {
   const finalArgs = expandedArgs.length > 0 ? expandedArgs : params;
   return await sqliteClient.execute({ sql: sqliteSql, args: finalArgs });
 };
-router12.get(
+router13.get(
   "/salaries/employees",
   requireAuth,
   requirePermission("salaries", "can_manage_employees"),
@@ -71121,7 +71367,7 @@ router12.get(
     }
   }
 );
-router12.post(
+router13.post(
   "/salaries/employees",
   requireAuth,
   requirePermission("salaries", "can_manage_employees"),
@@ -71175,7 +71421,7 @@ router12.post(
     }
   }
 );
-router12.put(
+router13.put(
   "/salaries/employees/:id",
   requireAuth,
   requirePermission("salaries", "can_manage_employees"),
@@ -71236,7 +71482,7 @@ router12.put(
     }
   }
 );
-router12.delete(
+router13.delete(
   "/salaries/employees/:id",
   requireAuth,
   requirePermission("salaries", "can_manage_employees"),
@@ -71285,7 +71531,7 @@ router12.delete(
     }
   }
 );
-router12.get(
+router13.get(
   "/salaries/payments",
   requireAuth,
   requirePermission("salaries"),
@@ -71337,7 +71583,7 @@ router12.get(
     }
   }
 );
-router12.post(
+router13.post(
   "/salaries/payments",
   requireAuth,
   requirePermission("salaries"),
@@ -71454,7 +71700,7 @@ router12.post(
     }
   }
 );
-router12.delete(
+router13.delete(
   "/salaries/payments/:id",
   requireAuth,
   requirePermission("salaries"),
@@ -71527,7 +71773,7 @@ router12.delete(
     }
   }
 );
-router12.get("/salaries/summary", requireAuth, requirePermission("salaries"), async (req, res) => {
+router13.get("/salaries/summary", requireAuth, requirePermission("salaries"), async (req, res) => {
   try {
     const currentMonth = (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
     const [employees, thisMonth, allTime, advances] = await Promise.all([
@@ -71564,7 +71810,7 @@ router12.get("/salaries/summary", requireAuth, requirePermission("salaries"), as
     res.status(500).json({ error: "Server error" });
   }
 });
-router12.get(
+router13.get(
   "/salaries/advances",
   requireAuth,
   requirePermission("salaries", "can_disburse_advance", "can_add_deduction_bonus"),
@@ -71630,7 +71876,7 @@ router12.get(
     }
   }
 );
-router12.post(
+router13.post(
   "/salaries/advances",
   requireAuth,
   requirePermission("salaries", "can_disburse_advance", "can_add_deduction_bonus"),
@@ -71745,7 +71991,7 @@ router12.post(
     }
   }
 );
-router12.delete(
+router13.delete(
   "/salaries/advances/:id",
   requireAuth,
   requirePermission("salaries", "can_disburse_advance"),
@@ -71800,7 +72046,7 @@ router12.delete(
     }
   }
 );
-router12.get(
+router13.get(
   "/salaries/payroll-sheet",
   requireAuth,
   requirePermission("salaries"),
@@ -71910,7 +72156,7 @@ router12.get(
     }
   }
 );
-router12.post(
+router13.post(
   "/salaries/pay",
   requireAuth,
   requirePermission("salaries", "can_pay_salary"),
@@ -72127,7 +72373,7 @@ router12.post(
     }
   }
 );
-router12.get(
+router13.get(
   "/salaries/statement/:employeeId",
   requireAuth,
   requirePermission("salaries", "can_view_employee_statement"),
@@ -72199,7 +72445,7 @@ router12.get(
     }
   }
 );
-router12.get(
+router13.get(
   "/salaries/payments/:id/payslip",
   requireAuth,
   requirePermission("salaries"),
@@ -72258,7 +72504,7 @@ router12.get(
     }
   }
 );
-router12.get("/salaries/rules", requireAuth, async (req, res) => {
+router13.get("/salaries/rules", requireAuth, async (req, res) => {
   try {
     const rules = await query2("SELECT * FROM salary_rules ORDER BY category_code ASC, id ASC");
     res.json(rules.rows.map((r) => ({
@@ -72276,7 +72522,7 @@ router12.get("/salaries/rules", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router12.post("/salaries/rules", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+router13.post("/salaries/rules", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
   try {
     const { categoryCode, name, defaultAmountLyd, isPercentage, percentageRate } = req.body;
     if (typeof name !== "string" || !name.trim()) {
@@ -72312,7 +72558,7 @@ router12.post("/salaries/rules", requireAuth, requirePermission("salaries", "can
     res.status(500).json({ error: "Server error" });
   }
 });
-router12.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+router13.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
   try {
     const id = Number(req.params.id);
     const { name, categoryCode, defaultAmountLyd, isPercentage, percentageRate, isActive } = req.body;
@@ -72362,7 +72608,7 @@ router12.put("/salaries/rules/:id", requireAuth, requirePermission("salaries", "
     res.status(500).json({ error: "Server error" });
   }
 });
-router12.delete("/salaries/rules/:id", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
+router13.delete("/salaries/rules/:id", requireAuth, requirePermission("salaries", "can_manage_employees"), async (req, res) => {
   try {
     const id = Number(req.params.id);
     await query2("DELETE FROM salary_rules WHERE id = $1", [id]);
@@ -72377,12 +72623,12 @@ router12.delete("/salaries/rules/:id", requireAuth, requirePermission("salaries"
     res.status(500).json({ error: "Server error" });
   }
 });
-var salaries_default = router12;
+var salaries_default = router13;
 
 // src/routes/audit.ts
-var import_express13 = __toESM(require_express2(), 1);
-var router13 = (0, import_express13.Router)();
-router13.get("/audit-logs", requireAuth, requirePermission("reports"), async (req, res) => {
+var import_express14 = __toESM(require_express2(), 1);
+var router14 = (0, import_express14.Router)();
+router14.get("/audit-logs", requireAuth, requirePermission("reports"), async (req, res) => {
   try {
     const text2 = (v) => typeof v === "string" ? v : void 0;
     const limit = Math.max(1, Math.min(parseInt(text2(req.query.limit) ?? "") || 100, 500));
@@ -72444,11 +72690,11 @@ router13.get("/audit-logs", requireAuth, requirePermission("reports"), async (re
     res.status(500).json({ error: "Server error" });
   }
 });
-var audit_default = router13;
+var audit_default = router14;
 
 // src/routes/settings.ts
-var import_express14 = __toESM(require_express2(), 1);
-var router14 = (0, import_express14.Router)();
+var import_express15 = __toESM(require_express2(), 1);
+var router15 = (0, import_express15.Router)();
 var MAX_USD_RATE = 1e3;
 function publicSettings(row) {
   const { mobile_tunnel_token: _token, ...rest } = row;
@@ -72459,7 +72705,7 @@ function publicSettings(row) {
     usd_exchange_rate: Number(row.usd_exchange_rate || 7)
   };
 }
-router14.get("/settings", requireAuth, async (req, res) => {
+router15.get("/settings", requireAuth, async (req, res) => {
   try {
     const [setting] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     if (!setting) {
@@ -72487,7 +72733,7 @@ router14.get("/settings", requireAuth, async (req, res) => {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0634\u0631\u0643\u0629" });
   }
 });
-router14.put("/settings", requireAuth, requirePermission("settings"), async (req, res) => {
+router15.put("/settings", requireAuth, requirePermission("settings"), async (req, res) => {
   try {
     const {
       name,
@@ -72613,7 +72859,7 @@ router14.put("/settings", requireAuth, requirePermission("settings"), async (req
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062D\u0641\u0638 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0634\u0631\u0643\u0629" });
   }
 });
-router14.post("/settings/sync-usd-prices", requireAuth, requirePermission("settings"), async (req, res) => {
+router15.post("/settings/sync-usd-prices", requireAuth, requirePermission("settings"), async (req, res) => {
   try {
     const [setting] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const rate = Number(setting?.usd_exchange_rate || 7);
@@ -72633,7 +72879,7 @@ router14.post("/settings/sync-usd-prices", requireAuth, requirePermission("setti
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u062F\u064A\u062B \u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0645\u0646\u062A\u062C\u0627\u062A" });
   }
 });
-router14.post("/settings/exchange-rate", requireAuth, requirePermission("settings", "can_change_dollar_rate", "can_change_price"), async (req, res) => {
+router15.post("/settings/exchange-rate", requireAuth, requirePermission("settings", "can_change_dollar_rate", "can_change_price"), async (req, res) => {
   try {
     const rawRate = req.body.rate ?? req.body.usd_exchange_rate;
     const rate = Number(rawRate);
@@ -72690,7 +72936,7 @@ router14.post("/settings/exchange-rate", requireAuth, requirePermission("setting
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062D\u0641\u0638 \u0633\u0639\u0631 \u0635\u0631\u0641 \u0627\u0644\u062F\u0648\u0644\u0627\u0631" });
   }
 });
-router14.get("/settings/exchange-rate-history", requireAuth, async (req, res) => {
+router15.get("/settings/exchange-rate-history", requireAuth, async (req, res) => {
   try {
     const rows = await db.select().from(exchangeRateHistoryTable).orderBy(desc(exchangeRateHistoryTable.id)).limit(100);
     res.json(rows);
@@ -72699,10 +72945,10 @@ router14.get("/settings/exchange-rate-history", requireAuth, async (req, res) =>
     res.status(500).json({ error: "Server error" });
   }
 });
-var settings_default = router14;
+var settings_default = router15;
 
 // src/routes/backup.ts
-var import_express15 = __toESM(require_express2(), 1);
+var import_express16 = __toESM(require_express2(), 1);
 import fs3 from "fs";
 import path3 from "path";
 
@@ -72799,12 +73045,13 @@ async function getBackupStatus() {
 }
 
 // src/routes/backup.ts
-var router15 = (0, import_express15.Router)();
+var router16 = (0, import_express16.Router)();
 var query3 = async (sqlText, args = []) => await sqliteClient.execute({ sql: sqlText, args });
 var ALLOWED_TABLES = /* @__PURE__ */ new Set([
   "customers",
   "products",
   "categories",
+  "units",
   "invoices",
   "invoice_items",
   "purchases",
@@ -72856,6 +73103,7 @@ var ALLOWED_TABLES = /* @__PURE__ */ new Set([
   "mobile_print_jobs",
   "write_receipts"
 ]);
+var ADDED_LATER = /* @__PURE__ */ new Set(["units"]);
 function invalidBackup() {
   throw new Error("INVALID_BACKUP");
 }
@@ -72866,6 +73114,7 @@ async function restorePlan(file2) {
   for (const table of ALLOWED_TABLES) {
     const key = table.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
     const rows = table === "company_settings" ? [data[key]] : table === "write_receipts" && file2.version === "1.0" ? [] : data[key];
+    if (ADDED_LATER.has(table) && rows === void 0 && file2.counts?.[key] === void 0) continue;
     if (!Array.isArray(rows) || file2.version === "1.1" && file2.counts?.[key] !== rows.length) invalidBackup();
     const { rows: info } = await query3(`PRAGMA table_info("${table}")`);
     const cols = new Set(info.map((c) => String(c.name)));
@@ -72892,12 +73141,13 @@ async function restorePlan(file2) {
   }
   return statements;
 }
-router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_backups"), requireCostAccess, async (req, res) => {
+router16.get("/backup", requireAuth, requirePermission("settings", "can_manage_backups"), requireCostAccess, async (req, res) => {
   try {
     const [
       customers,
       products,
       categories,
+      units,
       invoices,
       invoiceItems,
       purchases,
@@ -72952,6 +73202,7 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
       query3("SELECT * FROM customers ORDER BY id"),
       query3("SELECT * FROM products ORDER BY id"),
       query3("SELECT * FROM categories ORDER BY id"),
+      query3("SELECT * FROM units ORDER BY id"),
       query3("SELECT * FROM invoices ORDER BY id"),
       query3("SELECT * FROM invoice_items ORDER BY id"),
       query3("SELECT * FROM purchases ORDER BY id"),
@@ -73013,6 +73264,7 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
         customers: customers.rows,
         products: products.rows,
         categories: categories.rows,
+        units: units.rows,
         invoices: invoices.rows,
         invoiceItems: invoiceItems.rows,
         purchases: purchases.rows,
@@ -73075,7 +73327,7 @@ router15.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" });
   }
 });
-router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
+router16.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
   let preRestoreSnapshotPath = null;
   const tablesToDelete = [
     "mobile_print_jobs",
@@ -73134,6 +73386,7 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
   try {
     inserts = await restorePlan(req.body);
     if (req.body.data.users.length) tablesToDelete.push("users");
+    if (req.body.data.units?.length) tablesToDelete.push("units");
     tablesToDelete.push("write_receipts");
   } catch {
     res.status(400).json({ code: "INVALID_BACKUP", error: "\u0627\u0644\u0646\u0633\u062E\u0629 \u0646\u0627\u0642\u0635\u0629 \u0623\u0648 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629. \u0644\u0645 \u064A\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A." });
@@ -73155,7 +73408,8 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       "PRAGMA defer_foreign_keys = ON",
       ...tablesToDelete.map((table) => `DELETE FROM "${table}"`),
       ...inserts,
-      ...packageCostStatements()
+      ...packageCostStatements(),
+      ...unitStatements()
     ], "write");
     void logAudit({
       userId: req.user?.userId,
@@ -73170,7 +73424,7 @@ router15.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
     res.status(400).json({ code: "RESTORE_FAILED", error: "\u0641\u0634\u0644 \u0627\u0633\u062A\u064A\u0631\u0627\u062F \u0627\u0644\u0646\u0633\u062E\u0629. \u062A\u0645 \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062A\u063A\u064A\u064A\u0631\u0627\u062A.", preRestoreSnapshot: preRestoreSnapshotPath });
   }
 });
-router15.get("/backup/auto", requireAuth, requirePermission("settings", "can_manage_backups"), async (req, res) => {
+router16.get("/backup/auto", requireAuth, requirePermission("settings", "can_manage_backups"), async (req, res) => {
   try {
     res.json(await getBackupStatus());
   } catch (err) {
@@ -73178,7 +73432,7 @@ router15.get("/backup/auto", requireAuth, requirePermission("settings", "can_man
     res.status(500).json({ error: "Server error" });
   }
 });
-router15.post("/backup/auto/run", requireAuth, requirePermission("settings", "can_manage_backups"), async (req, res) => {
+router16.post("/backup/auto/run", requireAuth, requirePermission("settings", "can_manage_backups"), async (req, res) => {
   try {
     const file2 = await runBackup("manual");
     void logAudit({
@@ -73194,11 +73448,11 @@ router15.post("/backup/auto/run", requireAuth, requirePermission("settings", "ca
     res.status(500).json({ error: `\u0641\u0634\u0644 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629: ${err?.message ?? err}` });
   }
 });
-var backup_default = router15;
+var backup_default = router16;
 
 // src/routes/requisitions.ts
-var import_express16 = __toESM(require_express2(), 1);
-var router16 = (0, import_express16.Router)();
+var import_express17 = __toESM(require_express2(), 1);
+var router17 = (0, import_express17.Router)();
 var isText = (v) => v === void 0 || v === null || typeof v === "string";
 function optionalId(raw) {
   if (raw === void 0 || raw === null || raw === "" || raw === 0 || raw === "0") return void 0;
@@ -73216,7 +73470,7 @@ async function missingReference(supplierId, productId) {
   }
   return null;
 }
-router16.get("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router17.get("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
   try {
     const list = await db.select({
       id: requisitionsTable.id,
@@ -73233,7 +73487,7 @@ router16.get("/requisitions", requireAuth, requirePermission("requisitions"), as
     res.status(500).json({ error: "Server error" });
   }
 });
-router16.post(
+router17.post(
   "/requisitions/auto-replenish",
   requireAuth,
   requirePermission("requisitions"),
@@ -73299,7 +73553,7 @@ router16.post(
     }
   }
 );
-router16.post("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router17.post("/requisitions", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const { title, notes, supplierId } = req.body;
   if (typeof title !== "string" || !title.trim() || !isText(notes)) {
     res.status(400).json({ error: "\u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0645\u0637\u0644\u0648\u0628" });
@@ -73333,7 +73587,7 @@ router16.post("/requisitions", requireAuth, requirePermission("requisitions"), a
     res.status(500).json({ error: "Server error" });
   }
 });
-router16.get("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router17.get("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -73352,7 +73606,7 @@ router16.get("/requisitions/:id", requireAuth, requirePermission("requisitions")
     res.status(500).json({ error: "Server error" });
   }
 });
-router16.put("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router17.put("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -73397,7 +73651,7 @@ router16.put("/requisitions/:id", requireAuth, requirePermission("requisitions")
     res.status(500).json({ error: "Server error" });
   }
 });
-router16.post(
+router17.post(
   "/requisitions/:id/convert-to-purchase",
   requireAuth,
   requirePermission("purchases", "can_create_purchase"),
@@ -73470,7 +73724,7 @@ router16.post(
           const [createdProd] = await db.insert(productsTable).values({
             name: item.name,
             category: "\u0639\u0627\u0645",
-            unit: item.unit || "\u0642\u0637\u0639\u0629",
+            unit: await resolveUnit(item.unit) ?? "\u0642\u0637\u0639\u0629",
             costLyd: Number(item.estimatedCostLyd || 0),
             costUsd: usdRate > 0 ? Number(item.estimatedCostLyd || 0) / usdRate : 0,
             sellPriceLyd: Number(item.estimatedCostLyd || 0) * 1.25,
@@ -73587,7 +73841,7 @@ router16.post(
     }
   }
 );
-router16.delete("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router17.delete("/requisitions/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -73602,7 +73856,7 @@ router16.delete("/requisitions/:id", requireAuth, requirePermission("requisition
     res.status(500).json({ error: "Server error" });
   }
 });
-router16.post("/requisitions/:id/items", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router17.post("/requisitions/:id/items", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const requisitionId = parseInt(req.params.id, 10);
   if (isNaN(requisitionId)) {
     res.status(400).json({ error: "Invalid id" });
@@ -73648,7 +73902,7 @@ router16.post("/requisitions/:id/items", requireAuth, requirePermission("requisi
     res.status(500).json({ error: "Server error" });
   }
 });
-router16.put("/requisitions/items/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router17.put("/requisitions/items/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -73698,7 +73952,7 @@ router16.put("/requisitions/items/:id", requireAuth, requirePermission("requisit
     res.status(500).json({ error: "Server error" });
   }
 });
-router16.delete("/requisitions/items/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router17.delete("/requisitions/items/:id", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -73712,17 +73966,17 @@ router16.delete("/requisitions/items/:id", requireAuth, requirePermission("requi
     res.status(500).json({ error: "Server error" });
   }
 });
-var requisitions_default = router16;
+var requisitions_default = router17;
 
 // src/routes/hardware.ts
-var import_express17 = __toESM(require_express2(), 1);
+var import_express18 = __toESM(require_express2(), 1);
 import { execFile } from "child_process";
 import path4 from "path";
 import util from "util";
 import fs4 from "fs";
 import os from "os";
 var execFileAsync = util.promisify(execFile);
-var router17 = (0, import_express17.Router)();
+var router18 = (0, import_express18.Router)();
 function getRawPrinterScriptPath() {
   const possiblePaths = [
     path4.resolve(process.cwd(), "desktop-app/raw-printer.ps1"),
@@ -73755,7 +74009,7 @@ async function listBluetoothPorts() {
     return [];
   }
 }
-router17.get("/hardware/printers", requireAuth, async (req, res) => {
+router18.get("/hardware/printers", requireAuth, async (req, res) => {
   try {
     const bluetooth = listBluetoothPorts();
     const psScript = `Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | Select-Object Name, PortName, DriverName, Default, WorkOffline | ConvertTo-Json -Depth 2`;
@@ -73866,7 +74120,7 @@ async function resolvePrinterName(targetName, isBarcode) {
   }
   return cleanTarget;
 }
-router17.post("/hardware/print-raw", requireAuth, async (req, res) => {
+router18.post("/hardware/print-raw", requireAuth, async (req, res) => {
   let tempFilePath = null;
   try {
     const rawPrinter = req.body.printerName ? String(req.body.printerName).trim() : "";
@@ -73940,7 +74194,7 @@ router17.post("/hardware/print-raw", requireAuth, async (req, res) => {
     }
   }
 });
-router17.post("/hardware/print-test", requireAuth, async (req, res) => {
+router18.post("/hardware/print-test", requireAuth, async (req, res) => {
   let tempFilePath = null;
   try {
     const { printerName: rawPrinter, format, protocol } = req.body;
@@ -74037,7 +74291,7 @@ function parseScaleWeight(rawText) {
   }
   return { weightKg: Math.round(val * 1e3) / 1e3, isStable, raw: clean };
 }
-router17.get("/hardware/scale/ports", requireAuth, async (req, res) => {
+router18.get("/hardware/scale/ports", requireAuth, async (req, res) => {
   try {
     const psScript = `[System.IO.Ports.SerialPort]::GetPortNames() | ConvertTo-Json`;
     const { stdout } = await execFileAsync(
@@ -74059,10 +74313,10 @@ router17.get("/hardware/scale/ports", requireAuth, async (req, res) => {
     res.json({ success: true, ports: [] });
   }
 });
-router17.post("/hardware/scale/read", requireAuth, async (req, res) => {
+router18.post("/hardware/scale/read", requireAuth, async (req, res) => {
   await handleScaleRead(req, res);
 });
-router17.all("/hardware/scale-weight", requireAuth, async (req, res) => {
+router18.all("/hardware/scale-weight", requireAuth, async (req, res) => {
   await handleScaleRead(req, res);
 });
 async function handleScaleRead(req, res) {
@@ -74144,11 +74398,11 @@ async function handleScaleRead(req, res) {
     });
   }
 }
-var hardware_default = router17;
+var hardware_default = router18;
 
 // src/routes/stocktaking.ts
-var import_express18 = __toESM(require_express2(), 1);
-var router18 = (0, import_express18.Router)();
+var import_express19 = __toESM(require_express2(), 1);
+var router19 = (0, import_express19.Router)();
 var isOptionalText2 = (v) => v === void 0 || v === null || typeof v === "string";
 var isCount = (n) => Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
 async function recalculateSessionStats(sessionId) {
@@ -74199,7 +74453,7 @@ async function recalculateSessionStats(sessionId) {
   }).where(eq(stocktakingSessionsTable.id, sessionId)).returning();
   return updatedSession;
 }
-router18.get("/stocktaking", requireAuth, async (req, res) => {
+router19.get("/stocktaking", requireAuth, async (req, res) => {
   try {
     const [sessions, warehouses] = await Promise.all([
       db.select().from(stocktakingSessionsTable).orderBy(desc(stocktakingSessionsTable.createdAt)),
@@ -74220,7 +74474,7 @@ router18.get("/stocktaking", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router18.post("/stocktaking", requireAuth, requirePermission("inventory", "stocktaking"), async (req, res) => {
+router19.post("/stocktaking", requireAuth, requirePermission("inventory", "stocktaking"), async (req, res) => {
   const { title, type = "periodic", category = "all", notes = "", warehouseId } = req.body;
   if (typeof title !== "string" || !title.trim()) {
     res.status(400).json({ error: "\u0639\u0646\u0648\u0627\u0646 \u062C\u0644\u0633\u0629 \u0627\u0644\u062C\u0631\u062F \u0645\u0637\u0644\u0648\u0628" });
@@ -74327,7 +74581,7 @@ router18.post("/stocktaking", requireAuth, requirePermission("inventory", "stock
     res.status(500).json({ error: "Server error" });
   }
 });
-router18.get("/stocktaking/:id", requireAuth, async (req, res) => {
+router19.get("/stocktaking/:id", requireAuth, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74359,7 +74613,7 @@ router18.get("/stocktaking/:id", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router18.put("/stocktaking/:id", requireAuth, requirePermission("inventory"), async (req, res) => {
+router19.put("/stocktaking/:id", requireAuth, requirePermission("inventory"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74408,7 +74662,7 @@ router18.put("/stocktaking/:id", requireAuth, requirePermission("inventory"), as
     res.status(500).json({ error: "Server error" });
   }
 });
-router18.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("inventory"), async (req, res) => {
+router19.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("inventory"), async (req, res) => {
   const sessionId = parseInt(req.params.id);
   const itemId = parseInt(req.params.itemId);
   if (isNaN(sessionId) || isNaN(itemId)) {
@@ -74490,7 +74744,7 @@ router18.put("/stocktaking/:id/items/:itemId", requireAuth, requirePermission("i
     res.status(500).json({ error: "Server error" });
   }
 });
-router18.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory"), async (req, res) => {
+router19.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory"), async (req, res) => {
   const sessionId = parseInt(req.params.id);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74567,7 +74821,7 @@ router18.post("/stocktaking/:id/scan", requireAuth, requirePermission("inventory
     res.status(500).json({ error: "Server error" });
   }
 });
-router18.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("inventory"), async (req, res) => {
+router19.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("inventory"), async (req, res) => {
   const sessionId = parseInt(req.params.id);
   if (isNaN(sessionId)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74669,7 +74923,7 @@ router18.post("/stocktaking/:id/bulk-update", requireAuth, requirePermission("in
     res.status(500).json({ error: "Server error" });
   }
 });
-router18.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventory", "stocktaking"), async (req, res) => {
+router19.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventory", "stocktaking"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74767,7 +75021,7 @@ router18.post("/stocktaking/:id/apply", requireAuth, requirePermission("inventor
     res.status(500).json({ error: "Server error" });
   }
 });
-router18.delete("/stocktaking/:id", requireAuth, requirePermission("inventory"), async (req, res) => {
+router19.delete("/stocktaking/:id", requireAuth, requirePermission("inventory"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74803,11 +75057,11 @@ router18.delete("/stocktaking/:id", requireAuth, requirePermission("inventory"),
     res.status(500).json({ error: "Server error" });
   }
 });
-var stocktaking_default = router18;
+var stocktaking_default = router19;
 
 // src/routes/pos.ts
-var import_express19 = __toESM(require_express2(), 1);
-var router19 = (0, import_express19.Router)();
+var import_express20 = __toESM(require_express2(), 1);
+var router20 = (0, import_express20.Router)();
 var serializeTier = (t, rate) => ({
   id: t.id,
   productId: t.productId,
@@ -74815,7 +75069,7 @@ var serializeTier = (t, rate) => ({
   priceUsd: Number(t.priceUsd),
   priceLyd: tierPriceLyd(t, rate)
 });
-router19.get("/price-tiers", requireAuth, async (req, res) => {
+router20.get("/price-tiers", requireAuth, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const rows = await db.select().from(productPriceTiersTable).orderBy(asc(productPriceTiersTable.minQty));
@@ -74825,7 +75079,7 @@ router19.get("/price-tiers", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router19.get("/products/:id/tiers", requireAuth, async (req, res) => {
+router20.get("/products/:id/tiers", requireAuth, async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74840,7 +75094,7 @@ router19.get("/products/:id/tiers", requireAuth, async (req, res) => {
     res.status(500).json({ error: "Server error" });
   }
 });
-router19.put("/products/:id/tiers", requireAuth, requirePermission("inventory"), async (req, res) => {
+router20.put("/products/:id/tiers", requireAuth, requirePermission("inventory"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74894,7 +75148,7 @@ router19.put("/products/:id/tiers", requireAuth, requirePermission("inventory"),
     res.status(500).json({ error: "Server error" });
   }
 });
-router19.get("/parked-sales", requireAuth, requirePermission("sales"), async (req, res) => {
+router20.get("/parked-sales", requireAuth, requirePermission("sales"), async (req, res) => {
   try {
     const rows = await db.select({
       id: parkedSalesTable.id,
@@ -74931,7 +75185,7 @@ router19.get("/parked-sales", requireAuth, requirePermission("sales"), async (re
     res.status(500).json({ error: "Server error" });
   }
 });
-router19.post("/parked-sales", requireAuth, requirePermission("sales"), async (req, res) => {
+router20.post("/parked-sales", requireAuth, requirePermission("sales"), async (req, res) => {
   const cart = Array.isArray(req.body?.cart) ? req.body.cart : [];
   const clean = cart.map((i) => ({
     productId: Number(i.productId),
@@ -74967,7 +75221,7 @@ router19.post("/parked-sales", requireAuth, requirePermission("sales"), async (r
     res.status(500).json({ error: "Server error" });
   }
 });
-router19.delete("/parked-sales/:id", requireAuth, requirePermission("sales"), async (req, res) => {
+router20.delete("/parked-sales/:id", requireAuth, requirePermission("sales"), async (req, res) => {
   const id = parseInt(req.params.id);
   if (isNaN(id)) {
     res.status(400).json({ error: "Invalid id" });
@@ -74981,14 +75235,14 @@ router19.delete("/parked-sales/:id", requireAuth, requirePermission("sales"), as
     res.status(500).json({ error: "Server error" });
   }
 });
-var pos_default = router19;
+var pos_default = router20;
 
 // src/routes/insights.ts
-var import_express20 = __toESM(require_express2(), 1);
-var router20 = (0, import_express20.Router)();
+var import_express21 = __toESM(require_express2(), 1);
+var router21 = (0, import_express21.Router)();
 var q = async (sql3, args = []) => (await sqliteClient.execute({ sql: sql3, args })).rows;
 var num = (v) => Number(v ?? 0) || 0;
-router20.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "reports", "customers"), async (req, res) => {
+router21.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "reports", "customers"), async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const invoices = await q(`
@@ -75088,7 +75342,7 @@ router20.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/supplier-ageing", requireAuth, requirePermission("finance", "reports", "suppliers"), async (req, res) => {
+router21.get("/reports/supplier-ageing", requireAuth, requirePermission("finance", "reports", "suppliers"), async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const rows = await q(`
@@ -75157,7 +75411,7 @@ router20.get("/reports/supplier-ageing", requireAuth, requirePermission("finance
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/reorder", requireAuth, requirePermission("inventory", "purchases", "reports"), async (req, res) => {
+router21.get("/reports/reorder", requireAuth, requirePermission("inventory", "purchases", "reports"), async (req, res) => {
   try {
     const days = Math.min(365, Math.max(7, parseInt(String(req.query.days ?? "30")) || 30));
     const leadDays = Math.min(120, Math.max(0, parseInt(String(req.query.leadDays ?? "7")) || 7));
@@ -75238,7 +75492,7 @@ router20.get("/reports/reorder", requireAuth, requirePermission("inventory", "pu
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.post("/reports/reorder/requisition", requireAuth, requirePermission("requisitions"), async (req, res) => {
+router21.post("/reports/reorder/requisition", requireAuth, requirePermission("requisitions"), async (req, res) => {
   const items = Array.isArray(req.body?.items) ? req.body.items : [];
   const clean = items.map((i) => ({ productId: Number(i?.productId), quantity: Number(i?.quantity) })).filter((i) => Number.isInteger(i.productId) && i.productId > 0 && Number.isFinite(i.quantity) && i.quantity > 0 && i.quantity <= MAX_AMOUNT);
   if (clean.length === 0) {
@@ -75283,7 +75537,7 @@ router20.post("/reports/reorder/requisition", requireAuth, requirePermission("re
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/dead-stock", requireAuth, requirePermission("inventory", "reports"), async (req, res) => {
+router21.get("/reports/dead-stock", requireAuth, requirePermission("inventory", "reports"), async (req, res) => {
   try {
     const days = Math.min(730, Math.max(7, parseInt(String(req.query.days ?? "60")) || 60));
     const cutoff = daysAgo(days);
@@ -75323,7 +75577,7 @@ router20.get("/reports/dead-stock", requireAuth, requirePermission("inventory", 
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/profit-by-item", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
+router21.get("/reports/profit-by-item", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
   try {
     const to = dateParam(req.query.to, today());
     const from = dateParam(req.query.from, daysAgo(29));
@@ -75433,7 +75687,7 @@ router20.get("/reports/profit-by-item", requireAuth, requirePermission("finance"
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/sales-by-cashier", requireAuth, requirePermission("finance", "reports"), async (req, res) => {
+router21.get("/reports/sales-by-cashier", requireAuth, requirePermission("finance", "reports"), async (req, res) => {
   try {
     const to = dateParam(req.query.to, today());
     const from = dateParam(req.query.from, daysAgo(29));
@@ -75611,7 +75865,7 @@ async function buildDailySummary(date5, { withProfit = true } = {}) {
   ].filter(Boolean).join("\n");
   return { ...summary, message };
 }
-router20.get("/reports/daily-summary", requireAuth, requirePermission("dashboard", "reports", "finance"), async (req, res) => {
+router21.get("/reports/daily-summary", requireAuth, requirePermission("dashboard", "reports", "finance"), async (req, res) => {
   try {
     const date5 = dateParam(req.query.date, today());
     const summary = await buildDailySummary(date5, { withProfit: canSeeCosts(req.user) });
@@ -75622,7 +75876,7 @@ router20.get("/reports/daily-summary", requireAuth, requirePermission("dashboard
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
+router21.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const now = /* @__PURE__ */ new Date();
@@ -75768,7 +76022,7 @@ router20.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/customer-profitability", requireAuth, requirePermission("finance", "reports", "customers"), requireCostAccess, async (req, res) => {
+router21.get("/reports/customer-profitability", requireAuth, requirePermission("finance", "reports", "customers"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const startDate = dateParam(req.query.from || req.query.startDate, daysAgo(29));
@@ -75892,7 +76146,7 @@ router20.get("/reports/customer-profitability", requireAuth, requirePermission("
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/category-profitability", requireAuth, requirePermission("finance", "reports", "inventory"), requireCostAccess, async (req, res) => {
+router21.get("/reports/category-profitability", requireAuth, requirePermission("finance", "reports", "inventory"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const startDate = dateParam(req.query.from || req.query.startDate, daysAgo(29));
@@ -76018,7 +76272,7 @@ router20.get("/reports/category-profitability", requireAuth, requirePermission("
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/tax-register", requireAuth, requirePermission("finance", "reports"), async (req, res) => {
+router21.get("/reports/tax-register", requireAuth, requirePermission("finance", "reports"), async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const startDate = dateParam(req.query.startDate ?? req.query.from, daysAgo(30));
@@ -76139,7 +76393,7 @@ router20.get("/reports/tax-register", requireAuth, requirePermission("finance", 
     res.status(500).json({ error: "Server error" });
   }
 });
-router20.get("/reports/inventory-valuation", requireAuth, requirePermission("inventory", "reports"), requireCostAccess, async (req, res) => {
+router21.get("/reports/inventory-valuation", requireAuth, requirePermission("inventory", "reports"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const rows = await q(`
@@ -76217,12 +76471,12 @@ router20.get("/reports/inventory-valuation", requireAuth, requirePermission("inv
     res.status(500).json({ error: "Server error" });
   }
 });
-var insights_default = router20;
+var insights_default = router21;
 
 // src/routes/packagings.ts
-var import_express21 = __toESM(require_express2(), 1);
-var router21 = (0, import_express21.Router)();
-router21.get(
+var import_express22 = __toESM(require_express2(), 1);
+var router22 = (0, import_express22.Router)();
+router22.get(
   "/products/:productId/packagings",
   requireAuth,
   async (req, res) => {
@@ -76240,7 +76494,7 @@ router21.get(
     }
   }
 );
-router21.post(
+router22.post(
   "/products/:productId/packagings",
   requireAuth,
   requirePermission("inventory"),
@@ -76321,7 +76575,7 @@ router21.post(
     }
   }
 );
-router21.put(
+router22.put(
   "/packagings/:id",
   requireAuth,
   requirePermission("inventory"),
@@ -76411,7 +76665,7 @@ router21.put(
     }
   }
 );
-router21.delete(
+router22.delete(
   "/packagings/:id",
   requireAuth,
   requirePermission("inventory"),
@@ -76439,7 +76693,7 @@ router21.delete(
     }
   }
 );
-router21.get(
+router22.get(
   "/packagings/by-barcode/:barcode",
   requireAuth,
   async (req, res) => {
@@ -76467,12 +76721,12 @@ router21.get(
     }
   }
 );
-var packagings_default = router21;
+var packagings_default = router22;
 
 // src/routes/scraps.ts
-var import_express22 = __toESM(require_express2(), 1);
-var router22 = (0, import_express22.Router)();
-router22.get("/scraps", requireAuth, requirePermission("inventory"), async (req, res) => {
+var import_express23 = __toESM(require_express2(), 1);
+var router23 = (0, import_express23.Router)();
+router23.get("/scraps", requireAuth, requirePermission("inventory"), async (req, res) => {
   try {
     const { search, reason, startDate, endDate } = req.query;
     const conditions = [];
@@ -76515,7 +76769,7 @@ router22.get("/scraps", requireAuth, requirePermission("inventory"), async (req,
     res.status(500).json({ error: "Server error" });
   }
 });
-router22.get(
+router23.get(
   "/scraps/summary",
   requireAuth,
   requirePermission("inventory"),
@@ -76547,7 +76801,7 @@ router22.get(
     }
   }
 );
-router22.post(
+router23.post(
   "/scraps",
   requireAuth,
   requirePermission("inventory"),
@@ -76652,15 +76906,15 @@ router22.post(
     }
   }
 );
-var scraps_default = router22;
+var scraps_default = router23;
 
 // src/routes/landed_costs.ts
-var import_express23 = __toESM(require_express2(), 1);
-var router23 = (0, import_express23.Router)();
+var import_express24 = __toESM(require_express2(), 1);
+var router24 = (0, import_express24.Router)();
 function round24(val) {
   return Math.round((val + Number.EPSILON) * 100) / 100;
 }
-router23.get(
+router24.get(
   "/purchases/:purchaseId/landed-costs",
   requireAuth,
   requirePermission("purchases"),
@@ -76694,7 +76948,7 @@ router23.get(
     }
   }
 );
-router23.post(
+router24.post(
   "/purchases/:purchaseId/landed-costs",
   requireAuth,
   requirePermission("purchases"),
@@ -76848,10 +77102,10 @@ router23.post(
     }
   }
 );
-var landed_costs_default = router23;
+var landed_costs_default = router24;
 
 // src/routes/mobile.ts
-var import_express24 = __toESM(require_express2(), 1);
+var import_express25 = __toESM(require_express2(), 1);
 init_bcryptjs();
 import crypto4 from "crypto";
 
@@ -77400,7 +77654,7 @@ function getCompanionNetworkSnapshot() {
 }
 
 // src/routes/mobile.ts
-var router24 = (0, import_express24.Router)();
+var router25 = (0, import_express25.Router)();
 var pairingTickets = /* @__PURE__ */ new Map();
 function cleanExpiredTickets() {
   const now = Date.now();
@@ -77420,7 +77674,7 @@ function isDesktopApp(req) {
   const digest = (s) => crypto4.createHash("sha256").update(s).digest();
   return crypto4.timingSafeEqual(digest(sent), digest(key));
 }
-router24.get("/mobile/network-status", requireAuth, requirePermission("settings"), async (_req, res) => {
+router25.get("/mobile/network-status", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const snap = getCompanionNetworkSnapshot();
@@ -77445,7 +77699,7 @@ router24.get("/mobile/network-status", requireAuth, requirePermission("settings"
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u062D\u0627\u0644\u0629 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0647\u0627\u062A\u0641" });
   }
 });
-router24.put("/mobile/network-config", requireAuth, requirePermission("settings"), async (req, res) => {
+router25.put("/mobile/network-config", requireAuth, requirePermission("settings"), async (req, res) => {
   try {
     const {
       mobile_lan_enabled,
@@ -77510,14 +77764,14 @@ router24.put("/mobile/network-config", requireAuth, requirePermission("settings"
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062D\u0641\u0638 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0634\u0628\u0643\u0629 \u0627\u0644\u0647\u0627\u062A\u0641" });
   }
 });
-router24.post("/mobile/signpost/file", requireAuth, requireAdmin, async (_req, res) => {
+router25.post("/mobile/signpost/file", requireAuth, requireAdmin, async (_req, res) => {
   try {
     res.json({ fileName: "index.php", content: await buildHostingFile() });
   } catch (err) {
     res.status(500).json({ error: "\u062A\u0639\u0630\u0631 \u0625\u0646\u0634\u0627\u0621 \u0645\u0644\u0641 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629" });
   }
 });
-router24.post("/mobile/signpost/test", requireAuth, requirePermission("settings"), async (_req, res) => {
+router25.post("/mobile/signpost/test", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
     await testSignpost();
     res.json({ ok: true, signpost: getSignpostStatus() });
@@ -77529,7 +77783,7 @@ router24.post("/mobile/signpost/test", requireAuth, requirePermission("settings"
     res.status(500).json({ error: "\u062A\u0639\u0630\u0631 \u0627\u062E\u062A\u0628\u0627\u0631 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0627\u0633\u062A\u0636\u0627\u0641\u0629" });
   }
 });
-router24.post("/mobile/tunnel/install", requireAuth, requireAdmin, async (_req, res) => {
+router25.post("/mobile/tunnel/install", requireAuth, requireAdmin, async (_req, res) => {
   const result = await installCloudflaredBinary();
   if (!result.installed) {
     res.status(400).json({ error: result.error || "\u0641\u0634\u0644 \u062A\u062B\u0628\u064A\u062A \u0623\u062F\u0627\u0629 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0639\u0646 \u0628\u064F\u0639\u062F" });
@@ -77537,7 +77791,7 @@ router24.post("/mobile/tunnel/install", requireAuth, requireAdmin, async (_req, 
   }
   res.json({ installed: true, cloudflaredInstalled: true });
 });
-router24.post("/mobile/tunnel/start", requireAuth, requirePermission("settings"), async (_req, res) => {
+router25.post("/mobile/tunnel/start", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     await db.update(companySettingsTable).set({ mobile_tunnel_enabled: 1, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq(companySettingsTable.id, 1));
@@ -77553,12 +77807,12 @@ router24.post("/mobile/tunnel/start", requireAuth, requirePermission("settings")
     res.status(500).json({ error: err?.message || "\u062A\u0639\u0630\u0631 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0646\u0641\u0642 \u0627\u0644\u062E\u0627\u0631\u062C\u064A" });
   }
 });
-router24.post("/mobile/tunnel/stop", requireAuth, requirePermission("settings"), async (_req, res) => {
+router25.post("/mobile/tunnel/stop", requireAuth, requirePermission("settings"), async (_req, res) => {
   stopCloudflareTunnel();
   await db.update(companySettingsTable).set({ mobile_tunnel_enabled: 0, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq(companySettingsTable.id, 1));
   res.json({ tunnelStatus: "stopped", tunnelUrl: "" });
 });
-router24.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, res) => {
+router25.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, res) => {
   try {
     cleanExpiredTickets();
     const rawRole = String(req.body?.role || "admin");
@@ -77600,7 +77854,7 @@ router24.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, r
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0646\u0634\u0627\u0621 \u0631\u0645\u0632 \u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641" });
   }
 });
-router24.post("/mobile/pair/redeem", async (req, res) => {
+router25.post("/mobile/pair/redeem", async (req, res) => {
   try {
     cleanExpiredTickets();
     const deviceName = String(req.body?.deviceName || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F").trim().slice(0, 80) || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F";
@@ -77737,7 +77991,7 @@ router24.post("/mobile/pair/redeem", async (req, res) => {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641" });
   }
 });
-router24.get("/mobile/devices", requireAuth, requirePermission("settings"), async (_req, res) => {
+router25.get("/mobile/devices", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
     const rows = await db.select().from(mobileDevicesTable).orderBy(desc(mobileDevicesTable.id));
     res.json({ devices: rows });
@@ -77745,7 +77999,7 @@ router24.get("/mobile/devices", requireAuth, requirePermission("settings"), asyn
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0623\u062C\u0647\u0632\u0629 \u0627\u0644\u0645\u0631\u062A\u0628\u0637\u0629" });
   }
 });
-router24.post("/mobile/devices/:id/revoke", requireAuth, requireAdmin, async (req, res) => {
+router25.post("/mobile/devices/:id/revoke", requireAuth, requireAdmin, async (req, res) => {
   const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u0627\u0644\u062C\u0647\u0627\u0632 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
@@ -77770,7 +78024,7 @@ router24.post("/mobile/devices/:id/revoke", requireAuth, requireAdmin, async (re
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0644\u063A\u0627\u0621 \u0635\u0644\u0627\u062D\u064A\u0629 \u0627\u0644\u062C\u0647\u0627\u0632" });
   }
 });
-router24.get("/mobile/stream", requireAuth, (req, res) => {
+router25.get("/mobile/stream", requireAuth, (req, res) => {
   const isOwner = req.user?.role === "admin";
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
@@ -77814,7 +78068,7 @@ data: ${JSON.stringify(evt)}
     }
   });
 });
-router24.get("/mobile/overview", requireAuth, async (req, res) => {
+router25.get("/mobile/overview", requireAuth, async (req, res) => {
   try {
     const isOwner = req.user?.role === "admin";
     const dayStr = today();
@@ -77923,7 +78177,7 @@ router24.get("/mobile/overview", requireAuth, async (req, res) => {
   }
 });
 var REPORT_PERIODS = /* @__PURE__ */ new Set(["today", "week", "month"]);
-router24.get("/mobile/report", requireAuth, async (req, res) => {
+router25.get("/mobile/report", requireAuth, async (req, res) => {
   try {
     const period = REPORT_PERIODS.has(String(req.query.period)) ? String(req.query.period) : "today";
     const to = today();
@@ -77973,7 +78227,7 @@ router24.get("/mobile/report", requireAuth, async (req, res) => {
     res.status(500).json({ error: "\u062A\u0639\u0630\u0631 \u062A\u062D\u0645\u064A\u0644 \u0627\u0644\u062A\u0642\u0631\u064A\u0631" });
   }
 });
-router24.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "inventory"), async (req, res) => {
+router25.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "inventory"), async (req, res) => {
   try {
     const q2 = String(req.query.q || "").trim();
     const category = String(req.query.category || "").trim();
@@ -78031,7 +78285,7 @@ router24.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0627\u0644\u0628\u062D\u062B \u0641\u064A \u0627\u0644\u0623\u0635\u0646\u0627\u0641" });
   }
 });
-router24.post("/mobile/print-invoice/:id", requireAuth, requirePermission("sales"), async (req, res) => {
+router25.post("/mobile/print-invoice/:id", requireAuth, requirePermission("sales"), async (req, res) => {
   const invoiceId = parseInt(String(req.params.id), 10);
   if (isNaN(invoiceId)) {
     res.status(400).json({ error: "\u0631\u0642\u0645 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
@@ -78064,7 +78318,7 @@ router24.post("/mobile/print-invoice/:id", requireAuth, requirePermission("sales
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0631\u0633\u0627\u0644 \u0623\u0645\u0631 \u0627\u0644\u0637\u0628\u0627\u0639\u0629 \u0644\u0637\u0627\u0628\u0639\u0629 \u0627\u0644\u0643\u0627\u0634\u064A\u0631" });
   }
 });
-router24.get("/mobile/print-jobs/pending", async (req, res) => {
+router25.get("/mobile/print-jobs/pending", async (req, res) => {
   if (!isDesktopApp(req)) {
     res.status(401).json({ error: "\u0645\u062A\u0627\u062D \u0641\u0642\u0637 \u0645\u0646 \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644" });
     return;
@@ -78126,7 +78380,7 @@ router24.get("/mobile/print-jobs/pending", async (req, res) => {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0642\u0631\u0627\u0621\u0629 \u0645\u0647\u0627\u0645 \u0627\u0644\u0637\u0628\u0627\u0639\u0629" });
   }
 });
-router24.post("/mobile/print-jobs/:id/complete", async (req, res) => {
+router25.post("/mobile/print-jobs/:id/complete", async (req, res) => {
   if (!isDesktopApp(req)) {
     res.status(401).json({ error: "\u0645\u062A\u0627\u062D \u0641\u0642\u0637 \u0645\u0646 \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644" });
     return;
@@ -78145,7 +78399,7 @@ router24.post("/mobile/print-jobs/:id/complete", async (req, res) => {
   }).where(eq(mobilePrintJobsTable.id, id));
   res.json({ ok: true });
 });
-router24.get("/mobile/print-jobs/:id", requireAuth, async (req, res) => {
+router25.get("/mobile/print-jobs/:id", requireAuth, async (req, res) => {
   const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) {
     res.status(400).json({ error: "\u0645\u0639\u0631\u0641 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
@@ -78158,11 +78412,11 @@ router24.get("/mobile/print-jobs/:id", requireAuth, async (req, res) => {
   }
   res.json(job);
 });
-var mobile_default = router24;
+var mobile_default = router25;
 
 // src/routes/warehouses.ts
-var import_express25 = __toESM(require_express2(), 1);
-var router25 = (0, import_express25.Router)();
+var import_express26 = __toESM(require_express2(), 1);
+var router26 = (0, import_express26.Router)();
 async function generateUniqueWarehouseCode() {
   const existing = await db.select({ code: warehousesTable.code }).from(warehousesTable);
   const used = new Set(existing.map((w) => String(w.code).toUpperCase()));
@@ -78180,8 +78434,8 @@ async function generateUniqueTransferNumber() {
   while (true) {
     const seq = `${Date.now().toString().slice(-5)}${Math.floor(10 + Math.random() * 90)}`;
     const candidate = `TR-${year}-${seq}`;
-    const [exists2] = await db.select({ id: stockTransfersTable.id }).from(stockTransfersTable).where(eq(stockTransfersTable.transferNumber, candidate)).limit(1);
-    if (!exists2) return candidate;
+    const [exists3] = await db.select({ id: stockTransfersTable.id }).from(stockTransfersTable).where(eq(stockTransfersTable.transferNumber, candidate)).limit(1);
+    if (!exists3) return candidate;
   }
 }
 async function loadWarehouseSummaries() {
@@ -78216,7 +78470,7 @@ async function loadWarehouseSummaries() {
     };
   });
 }
-router25.get("/warehouses", requireAuth, async (req, res) => {
+router26.get("/warehouses", requireAuth, async (req, res) => {
   try {
     const list = await loadWarehouseSummaries();
     res.json(list);
@@ -78225,7 +78479,7 @@ router25.get("/warehouses", requireAuth, async (req, res) => {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u062E\u0627\u0632\u0646" });
   }
 });
-router25.post(
+router26.post(
   "/warehouses",
   requireAuth,
   requirePermission("inventory"),
@@ -78286,7 +78540,7 @@ router25.post(
     }
   }
 );
-router25.get("/warehouses/stock-matrix", requireAuth, async (req, res) => {
+router26.get("/warehouses/stock-matrix", requireAuth, async (req, res) => {
   try {
     const search = typeof req.query.search === "string" ? req.query.search.trim().toLowerCase() : "";
     const category = typeof req.query.category === "string" ? req.query.category.trim() : "";
@@ -78364,7 +78618,7 @@ router25.get("/warehouses/stock-matrix", requireAuth, async (req, res) => {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0645\u0635\u0641\u0648\u0641\u0629 \u0627\u0644\u0645\u062E\u0632\u0648\u0646" });
   }
 });
-router25.get(
+router26.get(
   "/warehouses/transfers",
   requireAuth,
   requirePermission("inventory"),
@@ -78424,7 +78678,7 @@ router25.get(
     }
   }
 );
-router25.post(
+router26.post(
   "/warehouses/transfers",
   requireAuth,
   requirePermission("inventory"),
@@ -78617,7 +78871,7 @@ router25.post(
     }
   }
 );
-router25.put(
+router26.put(
   "/warehouses/:id",
   requireAuth,
   requirePermission("inventory"),
@@ -78700,7 +78954,7 @@ router25.put(
     }
   }
 );
-router25.put(
+router26.put(
   "/warehouses/:id/rack",
   requireAuth,
   requirePermission("inventory"),
@@ -78763,12 +79017,12 @@ router25.put(
     }
   }
 );
-var warehouses_default = router25;
+var warehouses_default = router26;
 
 // src/routes/vaults.ts
-var import_express26 = __toESM(require_express2(), 1);
-var router26 = (0, import_express26.Router)();
-router26.get("/vaults", requireAuth, requirePermission("finance", "can_manage_vaults", "salaries", "purchases"), async (req, res) => {
+var import_express27 = __toESM(require_express2(), 1);
+var router27 = (0, import_express27.Router)();
+router27.get("/vaults", requireAuth, requirePermission("finance", "can_manage_vaults", "salaries", "purchases"), async (req, res) => {
   try {
     const vaultsRes = await sqliteClient.execute("SELECT * FROM vaults ORDER BY id ASC");
     res.json(vaultsRes.rows);
@@ -78777,40 +79031,41 @@ router26.get("/vaults", requireAuth, requirePermission("finance", "can_manage_va
     res.status(500).json({ error: "Server error" });
   }
 });
-var vaults_default = router26;
+var vaults_default = router27;
 
 // src/routes/index.ts
-var router27 = (0, import_express27.Router)();
-router27.use(health_default);
-router27.use(auth_default);
-router27.use(dashboard_default);
-router27.use(products_default);
-router27.use(customers_default);
-router27.use(suppliers_default);
-router27.use(invoices_default);
-router27.use(purchases_default);
-router27.use(finance_default);
-router27.use(users_default);
-router27.use(register_default);
-router27.use(salaries_default);
-router27.use(audit_default);
-router27.use(settings_default);
-router27.use(backup_default);
-router27.use(requisitions_default);
-router27.use(hardware_default);
-router27.use(stocktaking_default);
-router27.use(pos_default);
-router27.use(insights_default);
-router27.use(packagings_default);
-router27.use(scraps_default);
-router27.use(landed_costs_default);
-router27.use(mobile_default);
-router27.use(warehouses_default);
-router27.use(vaults_default);
-var routes_default = router27;
+var router28 = (0, import_express28.Router)();
+router28.use(health_default);
+router28.use(auth_default);
+router28.use(dashboard_default);
+router28.use(products_default);
+router28.use(units_default);
+router28.use(customers_default);
+router28.use(suppliers_default);
+router28.use(invoices_default);
+router28.use(purchases_default);
+router28.use(finance_default);
+router28.use(users_default);
+router28.use(register_default);
+router28.use(salaries_default);
+router28.use(audit_default);
+router28.use(settings_default);
+router28.use(backup_default);
+router28.use(requisitions_default);
+router28.use(hardware_default);
+router28.use(stocktaking_default);
+router28.use(pos_default);
+router28.use(insights_default);
+router28.use(packagings_default);
+router28.use(scraps_default);
+router28.use(landed_costs_default);
+router28.use(mobile_default);
+router28.use(warehouses_default);
+router28.use(vaults_default);
+var routes_default = router28;
 
 // src/app.ts
-var app = (0, import_express28.default)();
+var app = (0, import_express29.default)();
 app.set("query parser", (qs) => Object.fromEntries(new URLSearchParams(qs)));
 app.use(
   (0, import_pino_http.default)({
@@ -78851,8 +79106,8 @@ app.use(
     credentials: true
   })
 );
-app.use(import_express28.default.json({ limit: "10mb" }));
-app.use(import_express28.default.urlencoded({ extended: true, limit: "10mb" }));
+app.use(import_express29.default.json({ limit: "10mb" }));
+app.use(import_express29.default.urlencoded({ extended: true, limit: "10mb" }));
 app.use("/api", routes_default);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "\u0627\u0644\u0645\u0633\u0627\u0631 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F", code: "NOT_FOUND" });
