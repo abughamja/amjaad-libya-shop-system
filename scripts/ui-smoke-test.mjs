@@ -1651,6 +1651,42 @@ const fitsWithButton = (re) => page.eval(`(() => {
   if (!b || b.bottom > Math.min(w.bottom, innerHeight) || b.top < w.top) return 'the button is not in view';
   return d.scrollHeight > d.clientHeight + 2 ? 'the window has to be scrolled' : null;
 })()`);
+/**
+ * What the print window puts on paper of this width with these page margins (mm), without a printer: the number of
+ * sheets, the text, its edges (px), and the first thing that is cut off, covered or outside the page.
+ */
+const printedOn = async (paper, margin) => {
+  const px = (mm) => Math.floor((mm * 96) / 25.4), height = 297;
+  const show = async (media, w, h) => {
+    await page.send("Emulation.setEmulatedMedia", { media });
+    await page.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+    await sleep(400); // hidden things fade out and an open dialog can slide in again: until then, measuring and clicking miss
+  };
+  const pdf = await page.send("Page.printToPDF", { paperWidth: paper / 25.4, paperHeight: height / 25.4 }, 60000);
+  const sheets = Buffer.from(pdf.data, "base64").toString("latin1").match(/\/Type\s*\/Page\b/g)?.length ?? 0;
+  await show("print", px(paper - 2 * margin), px(height - margin));
+  try {
+    const seen = await page.eval(`(() => {
+      const shown = (e) => getComputedStyle(e).visibility === "visible", texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), boxes = [];
+      let text = "", cut = "";
+      for (let n = texts.nextNode(); n; n = texts.nextNode()) {
+        const e = n.parentElement, r = document.createRange(); r.selectNodeContents(n);
+        const own = [...r.getClientRects()].filter((b) => b.width > 0);
+        if (!n.data.trim() || !own.length || !shown(e)) continue;
+        // Both ends of a text must be there: another element in that place means it is cut off or covered
+        if (!own.every((b) => [b.left + 1, b.right - 1].every((x) => e.contains(document.elementFromPoint(x, (b.top + b.bottom) / 2))))) cut ||= n.data.trim();
+        text += n.data.replace(/\\s+/g, "");
+        boxes.push(...own);
+      }
+      const wide = [...document.body.querySelectorAll("*")].filter(shown).find((e) => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.left < -1 || b.right > innerWidth + 1); });
+      const edge = (side, pick) => Math.round(Math[pick](...boxes.map((b) => b[side])));
+      return { text, cut: cut || (wide ? wide.outerHTML.slice(0, 80) : ""), left: edge("left", "min"), right: edge("right", "max"), top: edge("top", "min"), width: innerWidth };
+    })()`);
+    return { sheets, ...seen };
+  } finally {
+    await show("", VIEW_W, VIEW_H);
+  }
+};
 const productRow = (re, icon) => `[...document.querySelectorAll('main tbody tr')].find((r) => ${re}.test(r.innerText))?.querySelector('${icon}')?.closest('button')`;
 const PEN = ".lucide-pencil", LABEL = ".lucide-barcode";
 
@@ -2228,6 +2264,26 @@ const REGRESSIONS = [
       interceptApi = (_method, p) => ((asked ||= p === "/api/mobile/signpost/file"), null);
       if (!(await clickFound(button("/تنزيل ملف الاستضافة/"))) || !asked) return "the file was not requested";
       return (await shows("تم تنزيل ملف الاستضافة")) ? null : "the download was not confirmed";
+    },
+  },
+  {
+    route: "salaries",
+    name: "a payslip prints whole, alone and in the middle of the page, on A4 and on 80 mm paper",
+    run: async () => {
+      if (!(await clickFound(button("/^قسيمة$/")))) return "the paid employee has no payslip button";
+      const preview = (what) => page.eval(`[...window.__smokeLib.topDialog().children].find((c) => c.innerText.includes("رقم القسيمة")).${what}`);
+      const a4Width = await preview("offsetWidth"), wrong = [];
+      // An "80 mm" printer offers the 72.1 mm of its print head (272 px), and the A4 form can be sent to it by mistake
+      for (const [what, paper, margin] of [["A4", 210, 6], ["A4 form on 80 mm paper", 72.1, 6], ["80 mm", 72.1, 0]]) {
+        if (what === "80 mm" && !((await clickFound(button("/إيصال حراري/"))) && (await preview("offsetWidth")) < a4Width)) return "the 80 mm button does nothing";
+        const slip = (await preview("innerText")).replace(/\s+/g, ""), p = await printedOn(paper, margin);
+        if (!p.text) wrong.push(`${what}: the page is empty`);
+        else if (p.text !== slip) wrong.push(`${what}: ${p.text.includes(slip) ? "something else prints with it" : "a part is missing"}`);
+        else if (p.cut) wrong.push(`${what}: «${p.cut}» is cut off`);
+        else if (Math.abs(p.left - (p.width - p.right)) > 4 || p.left > 50 || p.top > 50) wrong.push(`${what}: it stands at ${p.left} to ${p.right} of ${p.width} px, ${p.top} px down`);
+        else if (p.sheets !== 1) wrong.push(`${what}: ${p.sheets} sheets`);
+      }
+      return wrong.length ? wrong.join("; ") : null;
     },
   },
 ];
