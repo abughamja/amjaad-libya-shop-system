@@ -16,6 +16,7 @@ import { canSeeCosts, requireAuth, requirePermission } from "../middlewares/auth
 import { safeIsoString } from "./customers.js";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
+import { resolveUnit } from "../lib/units.js";
 
 const router = Router();
 
@@ -374,7 +375,7 @@ router.post(
             .values({
               name: item.name,
               category: "عام",
-              unit: item.unit || "قطعة",
+              unit: (await resolveUnit(item.unit)) ?? "قطعة",
               costLyd: Number(item.estimatedCostLyd || 0),
               costUsd: usdRate > 0 ? Number(item.estimatedCostLyd || 0) / usdRate : 0,
               sellPriceLyd: Number(item.estimatedCostLyd || 0) * 1.25,

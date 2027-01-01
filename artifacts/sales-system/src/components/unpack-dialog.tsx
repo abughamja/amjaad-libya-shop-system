@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { WarehouseBadge } from "@/components/warehouse-badge";
+import { unitChoices, useUnits } from "@/lib/units";
 import {
   apiFetch,
   getProductWarehouseStock,
@@ -85,7 +86,10 @@ export function UnpackDialog({ product, initialWarehouseId = 1, onClose, onSucce
   const [piecePriceLyd, setPiecePriceLyd] = useState<string>("");
   const [userEditedPrice, setUserEditedPrice] = useState<boolean>(false);
   const [childName, setChildName] = useState<string>("");
-  const [childUnit, setChildUnit] = useState<string>("قطعة");
+  const { units, defaultUnit } = useUnits();
+  // Empty = the first unit of the shop's list
+  const [chosenUnit, setChildUnit] = useState<string>("");
+  const childUnit = chosenUnit || defaultUnit;
   const [childBarcode, setChildBarcode] = useState<string>("");
 
   const { toast } = useToast();
@@ -109,14 +113,14 @@ export function UnpackDialog({ product, initialWarehouseId = 1, onClose, onSucce
 
         if (data.child) {
           setChildName(data.child.name);
-          setChildUnit(data.child.unit || "قطعة");
+          setChildUnit(data.child.unit || "");
           if (Number(data.child.sell_price_lyd) > 0) {
             setPiecePriceLyd(Number(data.child.sell_price_lyd).toFixed(2));
             setUserEditedPrice(true);
           }
         } else {
           setChildName(`${parent.name} (بالقطعة)`);
-          setChildUnit("قطعة");
+          setChildUnit("");
         }
 
         const barcode = data.child?.barcode || data.suggestedBarcode || "";
@@ -398,12 +402,16 @@ export function UnpackDialog({ product, initialWarehouseId = 1, onClose, onSucce
                   />
                 </div>
                 <div>
-                  <Input
-                    value={childUnit}
-                    onChange={(e) => setChildUnit(e.target.value)}
-                    placeholder="الوحدة (قطعة / متر)"
-                    className="text-sm text-center"
-                  />
+                  <Select value={childUnit} onValueChange={(unit) => unit && setChildUnit(unit)}>
+                    <SelectTrigger aria-label="وحدة صنف التجزئة">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {unitChoices(units, childUnit).map((unit) => (
+                        <SelectItem key={unit} value={unit}>{unit}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 

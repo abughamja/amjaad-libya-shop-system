@@ -1903,6 +1903,59 @@ async function scenarios(B, ctx) {
     const bad = await Promise.all([{ mode: "pct", value: 101 }, { mode: "lyd", value: -1 }, { mode: "lyd", value: "abc" }].map(hold));
     check(got.every(Boolean) && bad.every(is4xx), g, "SCN-21 a held sale comes back with its discount and its total after it; a nonsense discount is refused", `kept: ${got.join(", ")}; bad values -> ${bad.map((r) => r.status).join(", ")}`);
   }
+
+  // SCN-22: the shop's own units of measure (rule 13)
+  {
+    const list = async () => await must(B.req("GET", "/api/units", { token: t }), "units");
+    const unit = async (name) => (await list()).find((u) => u.name === name);
+    const add = (name, allowsFractions) => B.req("POST", "/api/units", { token: t, body: { name, allowsFractions } });
+    const put = (id, body) => B.req("PUT", `/api/units/${id}`, { token: t, body });
+    const sell = (productId, quantity) => B.req("POST", "/api/invoices", { token: t, body: { customerId: ctx.walkinId, paidLyd: round2(quantity * 10), items: [{ productId, quantity, unitPriceLyd: 10 }] } });
+    const answer = (r) => `${r.status} ${r.json?.code ?? ""}`;
+
+    const made = await must(add("  متر   مربع ", true), "add a unit");
+    const same = await Promise.all([add("متر مربع"), add("كيلو جرام")]);
+    const bad = await Promise.all([add(""), add("   "), add("س".repeat(31)), add(5), add(null), add("طن", "yes"), put(made.id, {}), put(made.id, { name: "" }), put(made.id, { allowsFractions: 1 })]);
+    check(made.name === "متر مربع" && made.allowsFractions === true && same.every((r) => r.status === 409 && r.json?.code === "UNIT_EXISTS") && bad.every((r) => r.status === 400), g, "SCN-22a a unit is added once, without stray spaces; an empty, long or nonsense one is refused", `${JSON.stringify(made)}; same: ${same.map(answer).join(", ")}; bad: ${bad.map(answer).join(", ")}`);
+
+    const carpet = await fresh("سجاد", { unit: "متر مربع", stock: 10 });
+    const half = await sell(carpet, 0.5);
+    const tooEarly = await put(made.id, { allowsFractions: false }); // 9.5 left
+    const rest = await sell(carpet, 0.5);
+    const off = await put(made.id, { allowsFractions: false });
+    const refused = await sell(carpet, 0.5);
+    const whole = await sell(carpet, 2);
+    check(half.status === 201 && tooEarly.status === 409 && tooEarly.json?.code === "UNIT_HAS_FRACTIONS" && rest.status === 201 && off.status === 200 && refused.status === 400 && refused.json?.code === "INVALID_QUANTITY" && whole.status === 201 && approx(await stockOf(carpet), 7), g, "SCN-22b a unit is sold in parts only while the shop allows it, and not switched off with half a unit in stock", [half, tooEarly, rest, off, refused, whole].map(answer).join(", "));
+
+    // Renaming: items, purchase requests and stock counts follow, and the rule and the scale stay with it
+    const nails = await fresh("مسامير بالوزن", { unit: "كيلو جرام", stock: 4 });
+    const rq = await must(B.req("POST", "/api/requisitions", { token: t, body: { title: "طلب وحدات" } }), "requisition");
+    await must(B.req("POST", `/api/requisitions/${rq.id}/items`, { token: t, body: { name: "مسامير", quantity: 2, unit: "كيلو جرام" } }), "request line");
+    const count = await must(B.req("POST", "/api/stocktaking", { token: t, body: { title: "جرد وحدات", warehouseId: 1 } }), "stocktake");
+    const kilo = await unit("كيلو جرام");
+    const taken = await put(kilo.id, { name: "متر" });
+    const renamed = await put(kilo.id, { name: "كيلو" });
+    const left = [];
+    for (const table of ["products", "requisition_items", "stocktaking_items"]) left.push(Number((await B.q(`SELECT COUNT(*) AS n FROM ${table} WHERE unit = 'كيلو جرام'`))[0].n));
+    const quarter = await sell(nails, 0.25);
+    const now = (await must(B.req("GET", `/api/products/${nails}`, { token: t }), "product")).unit;
+    check(taken.status === 409 && renamed.json?.name === "كيلو" && renamed.json?.isKilogram === true && renamed.json?.allowsFractions === true && now === "كيلو" && left.every((n) => n === 0) && quarter.status === 201, g, "SCN-22c renaming a unit renames it on products, requests and counts, and keeps its rule", `taken: ${answer(taken)}; ${JSON.stringify(renamed.json)}; product: ${now}; left: ${left.join()}; sale of 0.25: ${answer(quarter)}`);
+
+    const inUse = await B.req("DELETE", `/api/units/${kilo.id}`, { token: t });
+    const spare = await must(add("رول"), "spare unit");
+    const gone = await B.req("DELETE", `/api/units/${spare.id}`, { token: t });
+    const again = await B.req("DELETE", `/api/units/${spare.id}`, { token: t });
+    check(inUse.status === 409 && inUse.json?.code === "UNIT_IN_USE" && gone.status === 200 && again.status === 404 && !(await unit("رول")), g, "SCN-22d a unit in use is not deleted, an unused one is", [inUse, gone, again].map(answer).join(", "));
+
+    // A product saved with a unit the list lacks (another program) brings it along; spelling and default come from the list
+    const odd = await fresh("صنف بوحدة جديدة", { unit: " لفة " }), spelled = await fresh("صنف بوحدة مكتوبة", { unit: "متر  مربع" }), none = await fresh("صنف بلا وحدة", { unit: undefined });
+    const units = (await Promise.all([odd, spelled, none].map((id) => B.req("GET", `/api/products/${id}`, { token: t })))).map((r) => r.json?.unit);
+    const wrong = await B.req("POST", "/api/products", { token: t, body: { name: "صنف بوحدة خاطئة", unit: { a: 1 } } });
+    check(units.join() === "لفة,متر مربع,قطعة" && Boolean(await unit("لفة")) && wrong.status === 400, g, "SCN-22e every unit in use is on the list", `${units.join()}; nonsense unit: ${answer(wrong)}`);
+
+    await must(put(kilo.id, { name: "كيلو جرام" }), "the usual name back");
+    await B.req("DELETE", `/api/stocktaking/${count.id}`, { token: t });
+  }
 }
 
 // ───────────────────────────── B2: seeded random sequence ─────────────────────────────

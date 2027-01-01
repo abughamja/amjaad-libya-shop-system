@@ -1,7 +1,7 @@
 import { Router } from "express";
 import fs from "fs";
 import path from "path";
-import { sqliteClient, packageCostStatements, localDbPath } from "@workspace/db";
+import { sqliteClient, packageCostStatements, unitStatements, localDbPath } from "@workspace/db";
 import { runBackup, getBackupStatus } from "../lib/backups.js";
 import { requireAuth, requireAdmin, requireCostAccess, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
@@ -15,6 +15,7 @@ const ALLOWED_TABLES = new Set([
   "customers",
   "products",
   "categories",
+  "units",
   "invoices",
   "invoice_items",
   "purchases",
@@ -67,6 +68,9 @@ const ALLOWED_TABLES = new Set([
   "write_receipts",
 ]);
 
+/** Tables that backups of older versions do not know. Such a file neither holds nor counts them. */
+const ADDED_LATER = new Set(["units"]);
+
 type Statement = { sql: string; args: (string | number | null)[] };
 
 function invalidBackup(): never {
@@ -82,6 +86,7 @@ async function restorePlan(file: any) {
     const key = table.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
     const rows = table === "company_settings" ? [data[key]]
       : (table === "write_receipts" && file.version === "1.0" ? [] : data[key]);
+    if (ADDED_LATER.has(table) && rows === undefined && file.counts?.[key] === undefined) continue;
     if (!Array.isArray(rows) || (file.version === "1.1" && file.counts?.[key] !== rows.length)) invalidBackup();
     const { rows: info } = await query(`PRAGMA table_info("${table}")`);
     const cols = new Set(info.map((c) => String(c.name)));
@@ -116,6 +121,7 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       customers,
       products,
       categories,
+      units,
       invoices,
       invoiceItems,
       purchases,
@@ -170,6 +176,7 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
       query("SELECT * FROM customers ORDER BY id"),
       query("SELECT * FROM products ORDER BY id"),
       query("SELECT * FROM categories ORDER BY id"),
+      query("SELECT * FROM units ORDER BY id"),
       query("SELECT * FROM invoices ORDER BY id"),
       query("SELECT * FROM invoice_items ORDER BY id"),
       query("SELECT * FROM purchases ORDER BY id"),
@@ -236,6 +243,7 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
         customers: customers.rows,
         products: products.rows,
         categories: categories.rows,
+        units: units.rows,
         invoices: invoices.rows,
         invoiceItems: invoiceItems.rows,
         purchases: purchases.rows,
@@ -360,6 +368,8 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
   try {
     inserts = await restorePlan(req.body);
     if (req.body.data.users.length) tablesToDelete.push("users");
+    // An older backup has no units list: the present one stays, and gets the units its products use
+    if (req.body.data.units?.length) tablesToDelete.push("units");
     tablesToDelete.push("write_receipts");
   } catch {
     res.status(400).json({ code: "INVALID_BACKUP", error: "النسخة ناقصة أو غير صالحة. لم يتم تغيير البيانات." });
@@ -383,6 +393,7 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       ...tablesToDelete.map(table => `DELETE FROM "${table}"`),
       ...inserts,
       ...packageCostStatements(),
+      ...unitStatements(),
     ], "write");
     void logAudit({userId: req.user?.userId, username: req.user?.username ?? "نظام",
       action: "backup_imported", entityType: "system", description: "تم استيراد نسخة احتياطية بنجاح"});

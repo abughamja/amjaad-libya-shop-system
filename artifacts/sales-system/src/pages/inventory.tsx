@@ -79,6 +79,9 @@ import {
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ProductFormFields, productSchema, type ProductFormValues } from "@/components/product-form-fields";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UnitsEditor } from "@/components/units-editor";
+import { useUnits } from "@/lib/units";
 import {
   Select,
   SelectContent,
@@ -175,118 +178,129 @@ function CategoriesDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-[400px]">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader className="pr-8">
           <DialogTitle className="flex items-center gap-2">
             <Tag className="h-5 w-5 text-primary" />
-            إدارة التصنيفات
+            التصنيفات ووحدات القياس
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex gap-2">
-          <Input
-            placeholder="اسم التصنيف الجديد"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleCreate()}
-          />
-          <Button
-            onClick={handleCreate}
-            disabled={createMutation.isPending || !newName.trim()}
-            className="gap-1 shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            إضافة
-          </Button>
-        </div>
+        <Tabs defaultValue="categories" dir="rtl">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="categories">التصنيفات</TabsTrigger>
+            <TabsTrigger value="units">وحدات القياس</TabsTrigger>
+          </TabsList>
+          <TabsContent value="units" className="mt-3">
+            <UnitsEditor />
+          </TabsContent>
+          <TabsContent value="categories" className="mt-3 space-y-3">
+            <div className="flex gap-2">
+              <Input
+                placeholder="اسم التصنيف الجديد"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && handleCreate()}
+              />
+              <Button
+                onClick={handleCreate}
+                disabled={createMutation.isPending || !newName.trim()}
+                className="gap-1 shrink-0"
+              >
+                <Plus className="h-4 w-4" />
+                إضافة
+              </Button>
+            </div>
 
-        <div className="border rounded-lg overflow-hidden max-h-72 overflow-y-auto">
-          {isLoading ? (
-            <div className="py-6 text-center text-muted-foreground text-sm">
-              جاري التحميل...
-            </div>
-          ) : !categories?.length ? (
-            <div className="py-6 text-center text-muted-foreground text-sm">
-              لا توجد تصنيفات
-            </div>
-          ) : (
-            <ul className="divide-y">
-              {(Array.isArray(categories) ? categories : []).map((cat) => (
-                <li
-                  key={cat.id}
-                  className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/50"
-                >
-                  <span className="text-sm font-medium">{cat.name}</span>
-                  {confirmId === cat.id ? (
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="sm"
-                        className="h-7 text-xs px-2"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          deleteMutation.mutate(
-                            { id: cat.id },
-                            {
-                              onSuccess: () => {
-                                toast({ title: "تم الحذف بنجاح" });
-                                setConfirmId(null);
-                                queryClient.invalidateQueries({
-                                  queryKey: getListCategoriesQueryKey(),
-                                });
-                              },
-                              onError: (err) => {
-                                console.error(err);
-                                toast({
-                                  variant: "destructive",
-                                  title: "خطأ",
-                                  description: "تعذر الحذف",
-                                });
-                              },
-                            },
-                          );
-                        }}
-                        disabled={deleteMutation.isPending}
-                      >
-                        تأكيد
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-xs px-2"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          setConfirmId(null);
-                        }}
-                      >
-                        إلغاء
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        setConfirmId(cat.id);
-                      }}
-                      disabled={deleteMutation.isPending}
+            <div className="border rounded-lg overflow-hidden max-h-72 overflow-y-auto">
+              {isLoading ? (
+                <div className="py-6 text-center text-muted-foreground text-sm">
+                  جاري التحميل...
+                </div>
+              ) : !categories?.length ? (
+                <div className="py-6 text-center text-muted-foreground text-sm">
+                  لا توجد تصنيفات
+                </div>
+              ) : (
+                <ul className="divide-y">
+                  {(Array.isArray(categories) ? categories : []).map((cat) => (
+                    <li
+                      key={cat.id}
+                      className="flex items-center justify-between px-4 py-2.5 hover:bg-muted/50"
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+                      <span className="text-sm font-medium">{cat.name}</span>
+                      {confirmId === cat.id ? (
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            className="h-7 text-xs px-2"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              e.preventDefault();
+                              deleteMutation.mutate(
+                                { id: cat.id },
+                                {
+                                  onSuccess: () => {
+                                    toast({ title: "تم الحذف بنجاح" });
+                                    setConfirmId(null);
+                                    queryClient.invalidateQueries({
+                                      queryKey: getListCategoriesQueryKey(),
+                                    });
+                                  },
+                                  onError: (err) => {
+                                    console.error(err);
+                                    toast({
+                                      variant: "destructive",
+                                      title: "خطأ",
+                                      description: "تعذر الحذف",
+                                    });
+                                  },
+                                },
+                              );
+                            }}
+                            disabled={deleteMutation.isPending}
+                          >
+                            تأكيد
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs px-2"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              e.preventDefault();
+                              setConfirmId(null);
+                            }}
+                          >
+                            إلغاء
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            setConfirmId(cat.id);
+                          }}
+                          disabled={deleteMutation.isPending}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );
@@ -471,6 +485,12 @@ export default function Inventory() {
       minStock: 5,
     },
   });
+
+  const { units, ready: unitsReady, defaultUnit, shortUnit } = useUnits();
+  // «قطعة» may have been renamed or deleted: a new product then starts with the first unit of the list
+  useEffect(() => {
+    if (isAddOpen && unitsReady && !units.some((u) => u.name === form.getValues("unit"))) form.setValue("unit", defaultUnit);
+  }, [isAddOpen, unitsReady]);
 
   const editForm = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
@@ -1208,7 +1228,7 @@ export default function Inventory() {
                               }`}
                             >
                               {curStk.toLocaleString("en-US")}{" "}
-                              {(product as any).unit === "كيلو جرام" ? "كغ" : (product as any).unit === "متر" ? "م" : ""}
+                              {shortUnit((product as any).unit)}
                             </span>
                             {(product as any).minStock !== undefined && (
                               <span className="text-xs text-muted-foreground">

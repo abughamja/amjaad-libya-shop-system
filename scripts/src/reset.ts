@@ -4,6 +4,7 @@ import {
   sqliteClient,
   localDbPath,
   migrateDatabase,
+  unitStatements,
   usersTable,
   customersTable,
   companySettingsTable,
@@ -73,6 +74,7 @@ async function reset() {
     "product_price_tiers",
     "products",
     "categories",
+    "units",
     "customer_payments",
     "customers",
     "requisition_items",
@@ -100,6 +102,7 @@ async function reset() {
   }
 
   console.log("Database cleared. Seeding clean Day-1 shop defaults...");
+  await sqliteClient.batch(unitStatements(), "write");
 
   // 1. Seed Default Admin Account (id = 1)
   const initialPassword = process.env.ADMIN_INITIAL_PASSWORD || "admin123";

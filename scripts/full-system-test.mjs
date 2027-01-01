@@ -200,8 +200,8 @@ async function runTest() {
     );
     const tableNames = tableRows.map((r) => String(r.name));
     assert(
-      tableNames.length === 55,
-      `Expected all 55 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
+      tableNames.length === 56,
+      `Expected all 56 SQLite tables on fresh DB, got ${tableNames.length}: ${tableNames.join(", ")}`,
     );
     const vaultsInit = dbQuery("SELECT COUNT(*) as c FROM vaults");
     assert(Number(vaultsInit[0].c) === 5, "5 default vaults seeded automatically");
@@ -254,6 +254,17 @@ async function runTest() {
       body: { username: "admin", password: "admin123" },
     });
     assert(oldPwLogin.status === 401, "admin123 no longer logs in");
+
+    // Units of measure: an empty shop may drop all but one; step 5 then brings «متر» back with its product
+    const unitNames = () => dbQuery("SELECT name, allows_fractions AS f FROM units ORDER BY id").map((u) => u.name + (Number(u.f) ? "*" : "")).join();
+    const USUAL_UNITS = "قطعة,حبة,متر*,كيلو جرام*,لتر,علبة,كرتون,كيس";
+    assert(unitNames() === USUAL_UNITS, `A new shop starts with the usual units (got ${unitNames()})`);
+    const [firstUnit, ...otherUnits] = (await apiFetch("/api/units", token)).data;
+    for (const u of otherUnits) {
+      assert((await apiFetch(`/api/units/${u.id}`, token, { method: "DELETE" })).ok, `Unused unit ${u.name} deleted`);
+    }
+    const lastUnit = await apiFetch(`/api/units/${firstUnit.id}`, token, { method: "DELETE" });
+    assert(lastUnit.status === 409 && lastUnit.data?.code === "LAST_UNIT" && unitNames() === "قطعة", "The last unit cannot be deleted");
 
     const settingsUpdate = await apiFetch("/api/settings", token, {
       method: "PUT",
@@ -1548,15 +1559,18 @@ async function runTest() {
         Array.isArray(backupExport.data?.data?.dailyFinanceSummaries) &&
         Array.isArray(backupExport.data?.data?.mobileDevices) &&
         Array.isArray(backupExport.data?.data?.mobilePrintJobs),
-      "Full 55-table JSON backup exported (including warehouses, warehouseStock, stockTransfers & mobile tables)",
+      "Full 56-table JSON backup exported (including warehouses, warehouseStock, stockTransfers & mobile tables)",
     );
     const restore = body => apiFetch("/api/backup/import", token, { method: "POST", body });
     const rowsBefore = () => JSON.stringify(dbQuery("SELECT id,invoice_id,quantity FROM invoice_items ORDER BY id"));
     const preserved = rowsBefore();
+    const unitsKept = unitNames();
+    assert(unitsKept.split(",").includes("متر*") && !unitsKept.includes("كيس"), `A product brought its unit back with its rule (got ${unitsKept})`);
     for (const change of [
       data => { delete data.invoiceItems; },
       data => { data.invoiceItems.pop(); },
       data => { delete data.users; },
+      data => { delete data.units; },
       data => { data.products[0].id = data.products[1].id; }, // fail during INSERT after deletes
     ]) {
       const damaged = structuredClone(backupExport.data);
@@ -1579,7 +1593,12 @@ async function runTest() {
       method: "POST",
       body: backupExport.data,
     });
-    assert(backupImport.ok && backupImport.data?.success, "JSON backup imported cleanly with FK integrity");
+    assert(backupImport.ok && backupImport.data?.success && unitNames() === unitsKept, "JSON backup imported cleanly with FK integrity");
+    const older = structuredClone(backupExport.data);
+    delete older.data.units;
+    delete older.counts.units;
+    const olderImport = await restore(older);
+    assert(olderImport.ok && unitNames() === unitsKept, `A backup from before the units list is accepted and the list stays (got ${olderImport.status}, ${unitNames()})`);
 
     // Stop child API server completely before running reset.ts
     await stopChild(apiChild);
@@ -1640,8 +1659,9 @@ async function runTest() {
       vaultsAfterReset === 5 && adminAfterReset === 1 && custAfterReset === 1 && whAfterReset === 1,
       "reset.ts re-seeded admin, walk-in customer, 5 default vaults & default warehouse #1",
     );
+    assert(unitNames() === USUAL_UNITS, `reset.ts brought the usual units back (got ${unitNames()})`);
     passedSteps++;
-    console.log("  ✅ Step 21 Passed: JSON backup roundtrip, clean 55-table reset & safety guard verified.\n");
+    console.log("  ✅ Step 21 Passed: JSON backup roundtrip, clean 56-table reset & safety guard verified.\n");
 
     console.log("=================================================");
     console.log(`🎉 ALL ${passedSteps} INTEGRATION TEST STEPS PASSED (${passedSteps}/21)`);

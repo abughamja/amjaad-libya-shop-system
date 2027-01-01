@@ -907,6 +907,12 @@ const MIGRATIONS: string[] = [
   // The whole-invoice discount of a held sale (0 = none)
   "ALTER TABLE parked_sales ADD COLUMN discount_mode TEXT NOT NULL DEFAULT 'lyd';",
   "ALTER TABLE parked_sales ADD COLUMN discount_value REAL NOT NULL DEFAULT 0;",
+  // The shop's own units of measure (filled by unitStatements)
+  `CREATE TABLE IF NOT EXISTS units (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    allows_fractions INTEGER NOT NULL DEFAULT 0
+  );`,
   `CREATE TABLE IF NOT EXISTS mobile_devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     device_name TEXT NOT NULL,
@@ -994,6 +1000,22 @@ async function backfillLegacyReturns() {
 // Pre-1.1.6 orders stored a piece cost next to a carton quantity. Normalize exactly once,
 // using only values frozen at sale time. Updating returns and their totals before marking
 // the source lines, in one batch, also makes an interrupted upgrade safe to repeat.
+/**
+ * Fills an empty units list, and adds units that products use but the list lacks (an older database or
+ * backup). A unit the shop deleted stays deleted, because no product uses it.
+ */
+export function unitStatements(): string[] {
+  const fractional = "('متر', 'كيلو جرام')";
+  return [
+    `INSERT INTO units (name, allows_fractions)
+     SELECT column1, column1 IN ${fractional}
+     FROM (VALUES ('قطعة'), ('حبة'), ('متر'), ('كيلو جرام'), ('لتر'), ('علبة'), ('كرتون'), ('كيس'))
+     WHERE NOT EXISTS (SELECT 1 FROM units)`,
+    `INSERT OR IGNORE INTO units (name, allows_fractions)
+     SELECT DISTINCT TRIM(unit), TRIM(unit) IN ${fractional} FROM products WHERE TRIM(unit) <> ''`,
+  ];
+}
+
 export function packageCostStatements(): string[] {
   const pending = "contained_units > 1 AND piece_cost_lyd IS NULL";
   return [
@@ -1047,6 +1069,11 @@ export async function migrateDatabase(): Promise<void> {
     }
   } catch (err) {
     console.error("Legacy trigger cleanup failed:", err);
+  }
+  try {
+    await sqliteClient.batch(unitStatements(), "write");
+  } catch (err) {
+    console.error("Units list failed:", err);
   }
   await normalizePackageCosts();
   // Older refunds used the original vault. Attribute them to an open shift only

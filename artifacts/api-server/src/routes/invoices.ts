@@ -46,12 +46,12 @@ const ReturnItemsBody = z.object({
 });
 
 import { safeIsoString, reconcileCustomerInvoices } from "./customers.js";
+import { fractionalUnits } from "../lib/units.js";
 
-// Rule 13: only these units are sold and returned in fractions (the POS uses the same list).
+// Rule 13: only units the shop marked for it are sold and returned in fractions (the POS uses the same list).
 // Everything else must move whole base units (a 12-piece carton may still be split into whole pieces).
-const FRACTIONAL_UNITS = new Set(["متر", "كيلو جرام"]);
-const wholeUnitsOk = (unit: string | null | undefined, baseUnits: number) =>
-  FRACTIONAL_UNITS.has(String(unit ?? "").trim()) || Math.abs(baseUnits - Math.round(baseUnits)) < 1e-9;
+const wholeUnitsOk = (fractional: Set<string>, unit: string | null | undefined, baseUnits: number) =>
+  fractional.has(String(unit ?? "").trim()) || Math.abs(baseUnits - Math.round(baseUnits)) < 1e-9;
 
 const isCashMethod = (m?: string | null) => {
   const u = String(m || "").toUpperCase();
@@ -257,6 +257,7 @@ async function checkSaleLines(
   const byId = new Map(products.map((p) => [p.id, p]));
   const pkgById = new Map(packagings.map((p) => [p.id, p]));
   const tiers = await loadTiers(ids);
+  const fractional = await fractionalUnits();
   const maxPct = opts.proforma ? Infinity : await maxDiscountPctFor(user);
   const warehouseStocksMap = !opts.proforma
     ? (await getAllWarehouseStocksForProducts(ids)).byProduct
@@ -287,7 +288,7 @@ async function checkSaleLines(
 
     const pkg = line.packagingId ? pkgById.get(line.packagingId) : undefined;
     const factor = factorOf(line) ?? 1;
-    if (!wholeUnitsOk(product.unit, line.quantity * factor)) {
+    if (!wholeUnitsOk(fractional, product.unit, line.quantity * factor)) {
       return { error: `الكمية من "${product.name}" يجب أن تكون عدداً صحيحاً من الوحدات (${product.unit})`, code: "INVALID_QUANTITY" };
     }
     const unitList = listPriceLyd(product, tiers.get(product.id) ?? [], qtyByProduct.get(product.id) ?? line.quantity, rate);
@@ -1310,11 +1311,12 @@ router.post("/invoices/:id/returns", requireAuth, requirePermission("sales", "ca
       .from(productsTable)
       .where(inArray(productsTable.id, [...new Set(lines.map((l) => l.item.productId))]));
     const unitById = new Map(unitRows.map((p) => [p.id, p]));
+    const fractional = await fractionalUnits();
     for (const l of lines) {
       const factor = l.item.containedUnits && Number(l.item.containedUnits) > 0 ? Number(l.item.containedUnits) : 1;
       const closesLine = Math.abs(l.qty - (l.item.quantity - l.item.returnedQuantity)) < 1e-9;
       const p = unitById.get(l.item.productId);
-      if (!closesLine && !wholeUnitsOk(p?.unit, l.qty * factor)) {
+      if (!closesLine && !wholeUnitsOk(fractional, p?.unit, l.qty * factor)) {
         res.status(400).json({ error: `الكمية المرتجعة من "${p?.name ?? "الصنف"}" يجب أن تكون عدداً صحيحاً من الوحدات`, code: "INVALID_QUANTITY" });
         return;
       }

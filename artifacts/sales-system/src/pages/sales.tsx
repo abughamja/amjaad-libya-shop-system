@@ -79,6 +79,7 @@ import {
   Warehouse,
   WAREHOUSES_QUERY_KEY,
 } from "@/lib/warehouses";
+import { useUnits } from "@/lib/units";
 import {
   POSShiftOpenDialog,
   POSCashMoveDialog,
@@ -302,8 +303,7 @@ function CartQtyInput({
   item: CartItem;
   onUpdateQty: (id: number, qty: number, packagingId?: number) => void;
 }) {
-  const isDecimal =
-    (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر";
+  const isDecimal = useUnits().allowsFractions((item.product as any).unit);
 
   const [val, setVal] = useState<string>(() => String(item.quantity));
 
@@ -555,6 +555,7 @@ export default function Sales() {
 
   const searchRef = useRef<HTMLInputElement>(null);
   const [scanFlash, setScanFlash] = useState<string | null>(null);
+  const { allowsFractions, isKilogram, shortUnit, defaultUnit } = useUnits();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -1092,7 +1093,7 @@ export default function Sales() {
       if (weightKg > 0) {
         const candidateItem =
           targetItem ||
-          [...cart].reverse().find((i) => (i.product as any).unit === "كيلو جرام");
+          [...cart].reverse().find((i) => isKilogram((i.product as any).unit));
 
         if (candidateItem) {
           updateQty(candidateItem.product.id, weightKg, candidateItem.packagingId);
@@ -2631,7 +2632,8 @@ export default function Sales() {
                             }`}
                           />
                           {Number(available).toLocaleString("en-US")}
-                          {(product as any).unit === "كيلو جرام" ? " كغ" : (product as any).unit === "متر" ? " م" : ""}
+                          {" "}
+                          {shortUnit((product as any).unit)}
                         </span>
                       </div>
 
@@ -2640,7 +2642,7 @@ export default function Sales() {
                           <span className="text-xs text-muted-foreground truncate max-w-full">
                             {product.category}
                           </span>
-                          {(product as any).unit && (product as any).unit !== "قطعة" && (
+                          {(product as any).unit && (product as any).unit !== defaultUnit && (
                             <span className="text-xs font-medium text-sky-700 dark:text-sky-400">
                               {(product as any).unit}
                             </span>
@@ -2791,10 +2793,7 @@ export default function Sales() {
                           type="button"
                           className="h-9 w-9 flex items-center justify-center bg-muted/60 hover:bg-muted active:scale-95 text-foreground transition-all cursor-pointer"
                           onClick={() => {
-                            const step =
-                              (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر"
-                                ? 0.1
-                                : 1;
+                            const step = allowsFractions((item.product as any).unit) ? 0.1 : 1;
                             const newQty = Math.round((item.quantity - step) * 1000) / 1000;
                             if (newQty <= 0) {
                               removeFromCart(item.product.id, item.packagingId);
@@ -2810,10 +2809,7 @@ export default function Sales() {
                           type="button"
                           className="h-9 w-9 flex items-center justify-center bg-muted/60 hover:bg-muted active:scale-95 text-foreground transition-all cursor-pointer"
                           onClick={() => {
-                            const step =
-                              (item.product as any).unit === "كيلو جرام" || (item.product as any).unit === "متر"
-                                ? 0.1
-                                : 1;
+                            const step = allowsFractions((item.product as any).unit) ? 0.1 : 1;
                             updateQty(
                               item.product.id,
                               Math.round((item.quantity + step) * 1000) / 1000,
@@ -2824,7 +2820,7 @@ export default function Sales() {
                           <Plus className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      {(item.product as any).unit === "كيلو جرام" && (
+                      {isKilogram((item.product as any).unit) && (
                         <button
                           type="button"
                           onClick={() => void handleReadSerialScale(item)}
@@ -2837,11 +2833,7 @@ export default function Sales() {
                         </button>
                       )}
                       <span className="text-xs text-muted-foreground">
-                        {(item.product as any).unit === "كيلو جرام"
-                          ? "كغ ×"
-                          : (item.product as any).unit === "متر"
-                          ? "م ×"
-                          : "×"}
+                        {shortUnit((item.product as any).unit)} ×
                       </span>
                       <CartPriceInput
                         item={item}
@@ -3915,7 +3907,7 @@ export default function Sales() {
                           {Number(item.price).toLocaleString("en-US")} د.ل
                         </TableCell>
                         <TableCell className="text-orange-600 font-medium text-sm">
-                          {item.max} {item.unit === "كيلو جرام" ? "كغ" : item.unit === "متر" ? "متر" : ""}
+                          {item.max} {isKilogram(item.unit) ? "كغ" : allowsFractions(item.unit) ? item.unit : ""}
                         </TableCell>
                         <TableCell>
                           <NumericInput

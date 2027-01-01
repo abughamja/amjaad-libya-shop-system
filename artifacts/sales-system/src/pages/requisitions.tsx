@@ -55,6 +55,7 @@ import {
   WAREHOUSES_QUERY_KEY,
 } from "@/lib/warehouses";
 import { EditOnly } from "@/lib/auth";
+import { unitChoices, useUnits } from "@/lib/units";
 
 type Requisition = {
   id: number;
@@ -74,17 +75,6 @@ type RequisitionItem = {
   notes: string;
 };
 type RequisitionFull = Requisition & { items: RequisitionItem[] };
-
-const UNITS = [
-  "قطعة",
-  "كيلو جرام",
-  "علبة",
-  "لتر",
-  "حبة",
-  "كرتون",
-  "كيس",
-  "متر",
-];
 
 function PrintView({ req }: { req: RequisitionFull }) {
   return (
@@ -327,7 +317,10 @@ export default function Requisitions() {
 
   const [newItemName, setNewItemName] = useState("");
   const [newItemQty, setNewItemQty] = useState<number>(1);
-  const [newItemUnit, setNewItemUnit] = useState("قطعة");
+  const { units, defaultUnit } = useUnits();
+  // Empty = the first unit of the shop's list
+  const [chosenUnit, setNewItemUnit] = useState("");
+  const newItemUnit = chosenUnit || defaultUnit;
   const [newItemNotes, setNewItemNotes] = useState("");
   const [editingItem, setEditingItem] = useState<RequisitionItem | null>(null);
 
@@ -486,7 +479,7 @@ export default function Requisitions() {
       });
       setNewItemName("");
       setNewItemQty(1);
-      setNewItemUnit("قطعة");
+      setNewItemUnit("");
       setNewItemNotes("");
       nameRef.current?.focus();
       invalidate();
@@ -911,7 +904,7 @@ export default function Requisitions() {
                     onChange={(e) => setNewItemUnit(e.target.value)}
                     className="border rounded-md px-2 py-1.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
                   >
-                    {UNITS.map((u) => (
+                    {unitChoices(units, newItemUnit).map((u) => (
                       <option key={u} value={u}>
                         {u}
                       </option>
@@ -1000,7 +993,7 @@ export default function Requisitions() {
                                   }
                                   className="border rounded px-1 py-0.5 text-xs bg-background w-full"
                                 >
-                                  {UNITS.map((u) => (
+                                  {unitChoices(units, editingItem.unit).map((u) => (
                                     <option key={u} value={u}>
                                       {u}
                                     </option>

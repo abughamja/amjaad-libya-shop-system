@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import { useState, type ReactNode } from "react";
+import { useWatch, type UseFormReturn } from "react-hook-form";
 import * as z from "zod";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { NumericInput } from "@/components/numeric-input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { UnitsDialog } from "@/components/units-editor";
+import { useUnits } from "@/lib/units";
 
 export const productSchema = z.object({
   name: z.string().min(1, "اسم المنتج مطلوب"),
@@ -24,7 +26,8 @@ export const productSchema = z.object({
 
 export type ProductFormValues = z.infer<typeof productSchema>;
 
-const UNITS = ["قطعة", "متر", "كيلو جرام", "علبة", "كرتون", "لتر"];
+/** The last line of the units list opens the window that changes the list */
+const EDIT_UNITS = "__edit_units__";
 
 interface ProductFormFieldsProps {
   form: UseFormReturn<ProductFormValues>;
@@ -38,6 +41,10 @@ interface ProductFormFieldsProps {
 
 /** The add and edit windows share these fields. They must fit the app's 1200x800 window without scrolling. */
 export function ProductFormFields({ form, categories, usdRate, canSeeCosts, barcodePlaceholder, children }: ProductFormFieldsProps) {
+  const { units } = useUnits();
+  const [unitsOpen, setUnitsOpen] = useState(false);
+  const chosenUnit = useWatch({ control: form.control, name: "unit" });
+
   const textField = (name: "name" | "barcode", label: string, props?: { dir: "ltr"; placeholder?: string }) => (
     <FormField
       control={form.control}
@@ -61,7 +68,14 @@ export function ProductFormFields({ form, categories, usdRate, canSeeCosts, barc
       render={({ field }) => (
         <FormItem className="space-y-1 min-w-0">
           <FormLabel className="text-xs">{label}</FormLabel>
-          <Select onValueChange={field.onChange} value={field.value}>
+          <Select
+            value={field.value}
+            onValueChange={(value) => {
+              if (value === EDIT_UNITS) setUnitsOpen(true);
+              // "" is never chosen: the hidden native select reports it when a new unit's option comes a moment late
+              else if (value) field.onChange(value);
+            }}
+          >
             <FormControl>
               <SelectTrigger>
                 <SelectValue placeholder="اختر" />
@@ -74,6 +88,14 @@ export function ProductFormFields({ form, categories, usdRate, canSeeCosts, barc
                   {option}
                 </SelectItem>
               ))}
+              {name === "unit" && (
+                <>
+                  <SelectSeparator />
+                  <SelectItem value={EDIT_UNITS} className="font-medium text-primary">
+                    إضافة أو تعديل الوحدات…
+                  </SelectItem>
+                </>
+              )}
             </SelectContent>
           </Select>
           <FormMessage />
@@ -145,7 +167,7 @@ export function ProductFormFields({ form, categories, usdRate, canSeeCosts, barc
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {selectField("category", "التصنيف", categories?.length ? categories.map((c) => c.name) : ["عام"])}
-        {selectField("unit", "وحدة القياس", UNITS)}
+        {selectField("unit", "وحدة القياس", units.map((u) => u.name))}
         {quantityField("stock", "الكمية الحالية")}
         {quantityField("minStock", "تنبيه عند")}
       </div>
@@ -160,6 +182,13 @@ export function ProductFormFields({ form, categories, usdRate, canSeeCosts, barc
         {canSeeCosts && priceRow("التكلفة", "costLyd", "costUsd")}
         {priceRow("أقل سعر بيع", "minSellPriceLyd", "minSellPriceUsd")}
       </div>
+
+      <UnitsDialog
+        open={unitsOpen}
+        onOpenChange={setUnitsOpen}
+        selected={chosenUnit}
+        onSelect={(unit) => form.setValue("unit", unit, { shouldValidate: true })}
+      />
     </>
   );
 }

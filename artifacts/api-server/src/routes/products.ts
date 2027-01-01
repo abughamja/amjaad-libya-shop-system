@@ -29,6 +29,7 @@ import { CreateProductBody, ListProductsQueryParams } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
 import { MAX_AMOUNT } from "../lib/pricing.js";
+import { resolveUnit } from "../lib/units.js";
 
 const router = Router();
 
@@ -176,7 +177,11 @@ router.post("/products", requireAuth, requirePermission("inventory", "can_create
     const minSellPriceUsd = toFiniteNumber(req.body.minSellPriceUsd ?? req.body.min_sell_price_usd, minSellPriceLyd > 0 ? minSellPriceLyd / 7.0 : 0);
     const stock = toFiniteNumber(req.body.stock ?? req.body.quantity, 0);
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, 5);
-    const unit = String(req.body.unit || "قطعة");
+    const unit = await resolveUnit(req.body.unit);
+    if (!unit) {
+      res.status(400).json({ error: "وحدة القياس غير صالحة", code: "INVALID_INPUT" });
+      return;
+    }
     const costCurrency = String(req.body.costCurrency || req.body.cost_currency || (costUsd > 0 ? "USD" : "LYD"));
     const preferredSupplierId = req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null;
     const maxStock = req.body.maxStock !== undefined ? toFiniteNumber(req.body.maxStock, minStock * 3) : null;
@@ -322,7 +327,11 @@ router.put("/products/:id", requireAuth, requirePermission("inventory", "can_edi
     const minSellPriceUsd = toFiniteNumber(req.body.minSellPriceUsd, existing.minSellPriceUsd);
     const stock = toFiniteNumber(req.body.stock ?? req.body.quantity, existing.stock);
     const minStock = toFiniteNumber(req.body.minStock ?? req.body.min_stock, existing.minStock);
-    const unit = String(req.body.unit ?? existing.unit ?? "قطعة");
+    const unit = req.body.unit === undefined || req.body.unit === existing.unit ? existing.unit : await resolveUnit(req.body.unit);
+    if (!unit) {
+      res.status(400).json({ error: "وحدة القياس غير صالحة", code: "INVALID_INPUT" });
+      return;
+    }
     const costCurrency = String(costBody.costCurrency ?? existing.costCurrency ?? "LYD");
     const preferredSupplierId = req.body.preferredSupplierId !== undefined
       ? (req.body.preferredSupplierId ? Number(req.body.preferredSupplierId) : null)
@@ -607,7 +616,11 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
     const usdRate = Number(settings?.usd_exchange_rate) || 7.0;
 
     const childName = (req.body.childName || `${parent.name} (بالقطعة)`).trim();
-    const childUnit = (req.body.childUnit || "قطعة").trim();
+    const childUnit = await resolveUnit(req.body.childUnit);
+    if (!childUnit) {
+      res.status(400).json({ error: "وحدة القياس غير صالحة", code: "INVALID_INPUT" });
+      return;
+    }
 
     // Default calculated prices:
     const defaultPieceSellLyd = piecesPerPackage > 0 ? parent.sellPriceLyd / piecesPerPackage : 0;

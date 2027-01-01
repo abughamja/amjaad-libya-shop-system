@@ -1985,6 +1985,64 @@ const REGRESSIONS = [
   },
   {
     route: "inventory",
+    name: "a new unit is added from the add window, chosen by itself, and its item is sold in parts",
+    run: async () => {
+      const unitBox = "window.__smokeLib.topDialog().querySelectorAll('[role=combobox]')[1]", option = (re) => `[...document.querySelectorAll('[role=option]')].find((o) => ${re}.test(o.innerText))`;
+      const write = async (find, text) => { await page.eval(`${find}.focus()`); await page.send("Input.insertText", { text }); };
+      if (!(await clickFound(button("/منتج جديد/")))) return "could not open the new product window";
+      await write("window.__smokeLib.topDialog().querySelector('input[name=name]')", "سجاد مفروشات");
+      const openUnits = async () => (await clickFound(unitBox)) && (await clickFound(option("/تعديل الوحدات/")));
+      const form = () => page.eval(`(() => { const d = window.__smokeLib.topDialog(); return d.querySelector('input[name=name]')?.value + ' | ' + d.querySelectorAll('[role=combobox]')[1]?.innerText.trim(); })()`);
+      if (!(await openUnits())) return "the units list has no line to change it";
+      await write("window.__smokeLib.topDialog().querySelector('input[aria-label=\"اسم الوحدة الجديدة\"]')", "متر مربع");
+      if (!(await clickFound(button("/^إضافة$/")))) return "the unit could not be added";
+      if (!(await clickFound(button("/^تم$/")))) return "the units window does not close";
+      if ((await form()) !== "سجاد مفروشات | متر مربع") return `after adding a unit, the add window shows «${await form()}»`;
+      if (!(await openUnits()) || !(await clickFound("window.__smokeLib.topDialog().querySelector('[role=switch][aria-label*=\"متر مربع\"]')"))) return "the new unit has no switch for parts";
+      if (!(await clickFound(button("/^تم$/"))) || (await form()) !== "سجاد مفروشات | متر مربع") return `after the switch, the add window shows «${await form()}»`;
+      if (!(await clickFound("window.__smokeLib.topDialog().querySelector('[role=combobox]')")) || !(await clickFound("document.querySelector('[role=option]')"))) return "could not choose a category";
+      const stock = "window.__smokeLib.topDialog().querySelectorAll('input[inputmode=decimal]')[0]";
+      await page.eval(`(() => { const i = ${stock}; i.focus(); i.select(); })()`);
+      await page.send("Input.insertText", { text: "20" });
+      await write("window.__smokeLib.topDialog().querySelector('input[aria-label=\"سعر البيع (دينار)\"]')", "12");
+      if (!(await clickFound(button("/^حفظ المنتج$/")))) return "the product could not be saved";
+      await settle();
+      const made = (await testApi("/products")).find((p) => p.name === "سجاد مفروشات"), unit = (await testApi("/units")).find((u) => u.name === "متر مربع");
+      if (made?.unit !== "متر مربع" || unit?.allowsFractions !== true) return `saved with the unit ${made?.unit}, parts: ${unit?.allowsFractions}`;
+      await gotoRoute("sales");
+      if (!(await clickFound("[...document.querySelectorAll('main [class*=cursor-pointer]')].find((e) => /سجاد مفروشات/.test(e.innerText) && e.innerText.length < 200)"))) return "the product is not on the sell screen";
+      const qty = "[...document.querySelectorAll('main input[inputmode=decimal]')].find((i) => i.className.includes('w-14'))";
+      await page.eval(`(() => { const i = ${qty}; i.focus(); i.select(); })()`);
+      await page.send("Input.insertText", { text: "1.5" });
+      await settle();
+      const box = await page.eval(`${qty}.value`);
+      return box === "1.5" ? null : `typing 1.5 on the sell screen gave ${box}`;
+    },
+  },
+  {
+    route: "inventory",
+    name: "a unit is renamed on its items, and a unit in use says why it cannot be deleted",
+    run: async () => {
+      const open = async () => (await clickFound(button("/^التصنيفات$/"))) && (await clickFound("[...window.__smokeLib.topDialog().querySelectorAll('[role=tab]')].find((b) => /وحدات القياس/.test(b.innerText))"));
+      const icon = (label) => `window.__smokeLib.topDialog().querySelector('button[aria-label="${label}"]')`;
+      const metre = (await testApi("/products")).find((p) => p.unit === "متر");
+      if (!(await open())) return "could not open the units list";
+      if (!(await clickFound(icon("حذف متر")))) return "the unit has no bin";
+      if (!(await shows("«متر» مستخدمة"))) return "the bin of a unit in use says nothing";
+      if (!(await clickFound(icon("تغيير اسم متر")))) return "the unit has no pen";
+      await page.eval("window.__smokeLib.topDialog().querySelector('input[aria-label^=\"الاسم الجديد\"]').select()");
+      await page.send("Input.insertText", { text: "متر طولي" });
+      if (!(await clickFound(button("/^حفظ الاسم$/")))) return "the new name could not be saved";
+      await settle();
+      const now = (await testApi("/products")).find((p) => p.id === metre.id).unit;
+      if (now !== "متر طولي") return `the item still says ${now}`;
+      await pressEscape();
+      await settle();
+      return (await page.eval("document.querySelector('main tbody').innerText")).includes("متر طولي") ? null : "the stock list still shows the old name";
+    },
+  },
+  {
+    route: "inventory",
     name: "a new product can be saved and its label printed straight away",
     run: async () => {
       if (!(await clickFound(button("/منتج جديد/")))) return "could not open the new product window";

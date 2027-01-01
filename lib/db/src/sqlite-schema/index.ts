@@ -9,6 +9,7 @@ export * from "./purchases";
 export * from "./requisitions";
 export * from "./settings";
 export * from "./suppliers";
+export * from "./units";
 export * from "./users";
 export * from "./stocktaking";
 export * from "./product_packagings";
