@@ -9,6 +9,7 @@ const os = require("os");
 const crypto = require("crypto");
 const { createUpdater } = require("./updater.js");
 const { RECEIPT_PAGE, buildMobileReceiptHtml } = require("./receipts.js");
+const { createLabelLink } = require("./label-link.js");
 
 let mainWindow;
 let backendProcess;
@@ -117,6 +118,9 @@ function getRawPrinterScriptPath() {
   }
   return path.join(__dirname, "raw-printer.ps1");
 }
+
+// Keeps the Bluetooth label printer connected between labels
+const labelLink = createLabelLink({ script: getRawPrinterScriptPath });
 
 async function sendRawPrint(printerName, base64Data, docName = "Amjaad Raw Print") {
   if (!printerName || !base64Data) return { success: false, error: "Printer name and data required" };
@@ -246,6 +250,7 @@ function bgraToMono(bgra, width, height, threshold = 96) {
 // Setup IPC handlers for printer discovery and silent printing
 ipcMain.handle("get-printers", async (event) => {
   try {
+    labelLink.forget();
     const bluetooth = listBluetoothPorts();
     // 1. Get native Chromium printers first
     const sender = event?.sender || (mainWindow && mainWindow.webContents);
@@ -472,6 +477,8 @@ async function handleElectronScaleRead(args) {
       bwr,
       autoCut,
     } = args || {};
+    // Windows cannot reach a Bluetooth printer while the label connection holds its port
+    labelLink.close();
     return new Promise(async (resolve) => {
       let win = null;
       const restoreMainFocus = () => {
@@ -952,6 +959,13 @@ async function handleElectronScaleRead(args) {
         return { success: false, error: "بيانات الطباعة مطلوبة" };
       }
 
+      // A label printer behind Bluetooth, also as a Windows printer: straight over the open connection
+      if (format !== "receipt" && isBarcode !== false && typeof printerName === "string" && printerName) {
+        const res = await labelLink.send(printerName, base64Data.trim());
+        if (res.success || res.sent || printerName.startsWith("BT:")) return { ...res, deviceName: printerName };
+        // Not on Bluetooth, or not reachable: Windows takes it below and prints when the printer is back
+      }
+
       const sender = event?.sender || (mainWindow && mainWindow.webContents);
       let sysPrinters = [];
       if (sender && typeof sender.getPrintersAsync === "function") {
@@ -1004,6 +1018,12 @@ async function handleElectronScaleRead(args) {
     } catch (err) {
       return { success: false, error: err.message };
     }
+  });
+
+  // The label window is open: connect now, so that the label comes out at once
+  ipcMain.handle("prepare-label-printer", (_event, args = {}) => {
+    if (typeof args?.printerName === "string") labelLink.prepare(args.printerName).catch(() => {});
+    return { success: true };
   });
 
   ipcMain.handle("kick-cash-drawer", async (event, args = {}) => {
@@ -1334,6 +1354,7 @@ async function handleElectronScaleRead(args) {
 
   app.on("before-quit", () => {
     isQuitting = true;
+    labelLink.close();
   });
 
   app.on("quit", () => {

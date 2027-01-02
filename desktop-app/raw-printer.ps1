@@ -4,7 +4,8 @@ param (
     [string]$Base64File = "",
     [string]$DocName = "Amjaad Raw Print",
     [switch]$CheckOnly,
-    [switch]$ListBluetooth
+    [switch]$ListBluetooth,
+    [switch]$Serve
 )
 
 # A label printer paired over Bluetooth gets a serial port in Windows, but no printer. These are the
@@ -22,6 +23,67 @@ function Get-BluetoothPort {
             $name = (Get-ItemProperty "$devices\$address" -ErrorAction SilentlyContinue).Name
             if ($port -and $name) { [pscustomobject]@{ name = [Text.Encoding]::UTF8.GetString($name).Trim([char]0); port = $port } }
         }
+}
+
+# The port behind a Windows printer, like "COM6:"
+function Get-WindowsPort([string]$Name) {
+    (Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\Print\Printers\$($Name.Replace('\', ','))" -ErrorAction SilentlyContinue).Port
+}
+
+function Open-LabelPort([string]$Port) {
+    $serial = New-Object System.IO.Ports.SerialPort $Port, 115200, 'None', 8, 'One'
+    $serial.WriteTimeout = 15000
+    # The same lines a Windows printer raises; some printers listen only then
+    $serial.DtrEnable = $true
+    $serial.RtsEnable = $true
+    $serial.Open()
+    $serial
+}
+
+function Send-Label($Serial, [byte[]]$Bytes) {
+    $Serial.Write($Bytes, 0, $Bytes.Length)
+    for ($i = 0; $Serial.BytesToWrite -gt 0 -and $i -lt 400; $i++) { Start-Sleep -Milliseconds 25 }
+}
+
+# Keeps the connection of one Bluetooth label printer open (desktop-app/label-link.js). Answers one line of
+# JSON when it is connected and one for every label; each line it reads is a label in base64. The errors are
+# codes; the screens turn them into sentences.
+if ($Serve) {
+    function Write-Answer($Answer) {
+        [Console]::Out.WriteLine((ConvertTo-Json $Answer -Compress))
+        [Console]::Out.Flush()
+    }
+    $paired = @(Get-BluetoothPort)
+    if ($PrinterName -like 'BT:*') {
+        $port = ($paired | Where-Object { $_.name -eq $PrinterName.Substring(3) } | Select-Object -First 1).port
+        $missing = 'BT_NOT_PAIRED'
+    } else {
+        $windowsPort = Get-WindowsPort $PrinterName
+        $port = ($paired | Where-Object { "$($_.port):" -eq $windowsPort } | Select-Object -First 1).port
+        $missing = 'NOT_BLUETOOTH'
+    }
+    if (-not $port) { Write-Answer @{ ready = $false; error = $missing }; exit 0 }
+    try { $serial = Open-LabelPort $port } catch {
+        Write-Answer @{ ready = $false; error = 'BT_NO_ANSWER'; details = $_.Exception.Message }
+        exit 0
+    }
+    try {
+        Write-Answer @{ ready = $true; port = $port }
+        while ($null -ne ($line = [Console]::In.ReadLine())) {
+            try {
+                Send-Label $serial ([System.Convert]::FromBase64String($line))
+                Write-Answer @{ success = $true }
+            } catch {
+                Write-Answer @{ success = $false; error = 'BT_NO_ANSWER'; details = $_.Exception.Message }
+                break
+            }
+        }
+        # Closing drops what is still waiting to be sent, which would cut the label off
+        Start-Sleep -Milliseconds 800
+    } finally {
+        $serial.Dispose()
+    }
+    exit 0
 }
 
 if ($ListBluetooth) {
@@ -134,20 +196,18 @@ if ($PrinterName -like 'BT:*') {
         Write-Output (ConvertTo-Json @{ success = $false; error = 'BT_NOT_PAIRED' })
         exit 0
     }
-    $serial = New-Object System.IO.Ports.SerialPort $port, 115200, 'None', 8, 'One'
+    $serial = $null
     try {
         $bytes = [System.Convert]::FromBase64String($Base64Data)
-        $serial.WriteTimeout = 15000
-        $serial.Open()
-        $serial.Write($bytes, 0, $bytes.Length)
+        $serial = Open-LabelPort $port
+        Send-Label $serial $bytes
         # Closing drops what is still waiting to be sent, which would cut the label off
-        for ($i = 0; $serial.BytesToWrite -gt 0 -and $i -lt 100; $i++) { Start-Sleep -Milliseconds 100 }
         Start-Sleep -Milliseconds 800
         Write-Output (ConvertTo-Json @{ success = $true; printer = $PrinterName; port = $port; bytesCount = $bytes.Length })
     } catch {
         Write-Output (ConvertTo-Json @{ success = $false; error = 'BT_NO_ANSWER'; port = $port; details = $_.Exception.Message })
     } finally {
-        $serial.Dispose()
+        if ($serial) { $serial.Dispose() }
     }
     exit 0
 }

@@ -55,7 +55,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { bluetoothPrinter } from "@/lib/bluetooth-printer";
-import { isBluetoothPrinter, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
+import { isBluetoothPrinter, labelSpeed, listPrinters, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
 import { Switch } from "@/components/ui/switch";
 import {
   generateBarcodeSvg,
@@ -265,31 +265,7 @@ export default function Settings() {
   const scanHardwarePrinters = async (showToast = false) => {
     setIsScanning(true);
     try {
-      let list: any[] = [];
-
-      if (getDesktopIpc()) {
-        try {
-          const ipcRenderer = getDesktopIpc()!;
-          const res = await ipcRenderer.invoke("get-printers");
-          if (res && res.success && Array.isArray(res.printers)) {
-            list = res.printers;
-          }
-        } catch (e) {
-          console.warn("Electron get-printers failed, trying backend API", e);
-        }
-      }
-
-      if (list.length === 0) {
-        try {
-          const apiRes = await apiFetch<{ printers: any[] }>("/api/hardware/printers");
-          if (apiRes && Array.isArray(apiRes.printers)) {
-            list = apiRes.printers;
-          }
-        } catch (e) {
-          console.warn("API get-printers failed", e);
-        }
-      }
-
+      const list: any[] = await listPrinters();
       setPrintersList(list);
 
       // Auto-assign smart defaults if not yet selected
@@ -423,10 +399,10 @@ export default function Settings() {
   const directCpcl = Boolean((data as any)?.barcode_direct_cpcl);
   const directCpclMutation = useMutation({
     // The other printers of this tab go along, because the reload after saving fills the form again
-    mutationFn: (body: { barcode_direct_cpcl: number; barcode_printer: string }) =>
+    mutationFn: (body: { barcode_direct_cpcl: number; barcode_printer: string; receipt_printer: string; a4_printer: string }) =>
       apiFetch("/api/settings", {
         method: "PUT",
-        body: JSON.stringify({ ...body, receipt_printer: form.receipt_printer, a4_printer: form.a4_printer }),
+        body: JSON.stringify(body),
         headers: { "Content-Type": "application/json" },
       }),
     onSuccess: (_, body) => {
@@ -435,22 +411,36 @@ export default function Settings() {
       queryClient.invalidateQueries({ queryKey: ["company-settings"] });
       toast(
         body.barcode_direct_cpcl
-          ? { title: "الطباعة المباشرة CPCL مفعّلة", description: body.barcode_printer ? printerLabel(body.barcode_printer, printersList) : "اختر طابعة الملصقات من القائمة." }
+          ? { title: "الطباعة المباشرة CPCL مفعّلة", description: body.barcode_printer ? printerLabel(body.barcode_printer, printersList) : isScanning ? "جاري البحث عن طابعة الملصقات..." : "اختر طابعة الملصقات من القائمة." }
           : { title: "تم إيقاف الطباعة المباشرة CPCL" },
       );
     },
     onError: (err: any) => toast({ variant: "destructive", title: "تعذر حفظ خيار الطباعة المباشرة", description: err?.error || err?.message }),
   });
+  const otherPrinters = { receipt_printer: form.receipt_printer, a4_printer: form.a4_printer };
   /** Turning it on replaces a printer that is missing or prints to a file (OneNote, PDF) with the label printer. */
   const switchDirectCpcl = (on: boolean) => {
     const current = printersList.find((p) => p.name === form.barcode_printer);
     const found = !on || (current && !current.isVirtual) ? undefined : pickLabelPrinter(printersList)?.name;
-    directCpclMutation.mutate({ barcode_direct_cpcl: on ? 1 : 0, barcode_printer: found ?? (on && current?.isVirtual ? "" : form.barcode_printer) });
+    directCpclMutation.mutate({ barcode_direct_cpcl: on ? 1 : 0, barcode_printer: found ?? (on && current?.isVirtual ? "" : form.barcode_printer), ...otherPrinters });
   };
+  // Printing reads the saved printer, not the one shown here. The switch can be pressed before Windows has
+  // listed its printers, so a label printer that is found later is saved as soon as it is found.
+  const savedLabelPrinter = data?.barcode_printer;
+  useEffect(() => {
+    const found = directCpcl && !savedLabelPrinter ? pickLabelPrinter(printersList)?.name : undefined;
+    if (!found) return;
+    directCpclMutation.mutate({
+      barcode_direct_cpcl: 1,
+      barcode_printer: found,
+      receipt_printer: data?.receipt_printer || form.receipt_printer,
+      a4_printer: data?.a4_printer || form.a4_printer,
+    });
+  }, [directCpcl, savedLabelPrinter, printersList]);
 
   const handleCustomPrinterChange = (field: keyof typeof form, value: string) => {
     // Direct printing reads the saved printer, so a choice made here must not wait for the save button
-    if (field === "barcode_printer" && directCpcl) directCpclMutation.mutate({ barcode_direct_cpcl: 1, barcode_printer: value });
+    if (field === "barcode_printer" && directCpcl) directCpclMutation.mutate({ barcode_direct_cpcl: 1, barcode_printer: value, ...otherPrinters });
     setForm((prev) => {
       const next = { ...prev, [field]: value };
       if (field === "barcode_printer" && /pt-?260/i.test(value)) {
@@ -517,6 +507,7 @@ export default function Settings() {
             labelHeightMm: 30,
             copies: 1,
             thermalHeat: "normal",
+            speed: labelSpeed(),
             printMode: "graphics",
             paperAlignment: "center",
             monoBytes: monoResult.monoBytes,
@@ -1500,7 +1491,7 @@ export default function Settings() {
                         onCheckedChange={switchDirectCpcl}
                       />
                     </label>
-                    {directCpcl && !form.barcode_printer && (
+                    {directCpcl && !form.barcode_printer && !isScanning && !directCpclMutation.isPending && (
                       <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
                         لم يتم العثور على طابعة ملصقات. اقرن الطابعة من إعدادات البلوتوث في Windows، اضغط «فحص الطابعات المتصلة»، ثم اخترها من القائمة.
                       </p>

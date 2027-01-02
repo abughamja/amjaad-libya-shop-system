@@ -49,6 +49,7 @@
  *   --artifacts=<dir>         keep failure screenshots, report.json and server logs in <dir>
  *   --screenshots             with --artifacts: also save a picture of every dialog opened
  *   --regressions-only        skip the crawl, only replay the REGRESSIONS (about 1 minute)
+ *   --only=<text>             of the REGRESSIONS, only those with this text in their name
  *   --no-cashier              skip the cashier and view-only passes
  *   --headed                  show the browser window
  *   --browser=<exe>           Chrome / Edge executable to use      (env UI_SMOKE_BROWSER)
@@ -90,6 +91,7 @@ const OPTS = {
   screenshots: hasFlag("screenshots") || process.env.UI_SMOKE_SCREENSHOTS === "1",
   cashier: !hasFlag("no-cashier") && process.env.UI_SMOKE_NO_CASHIER !== "1",
   regressionsOnly: hasFlag("regressions-only"),
+  only: optValue("only", "UI_SMOKE_ONLY"),
   maxMinutes: Number(optValue("max-minutes", "UI_SMOKE_MAX_MINUTES") || 30),
 };
 
@@ -2099,7 +2101,7 @@ const REGRESSIONS = [
       return page.eval(`(async () => {
         const d = window.__smokeLib.topDialog(); const w = d.getBoundingClientRect();
         if (w.top < 0 || w.bottom > innerHeight) return 'with the options open the window is cut off';
-        const controls = [...d.querySelectorAll('select, input, button')]; if (d.querySelectorAll('select').length !== 8) return d.querySelectorAll('select').length + ' lists instead of 8';
+        const controls = [...d.querySelectorAll('select, input, button')]; if (d.querySelectorAll('select').length !== 9) return d.querySelectorAll('select').length + ' lists instead of 9';
         for (const c of controls) { c.scrollIntoView({ block: 'nearest' }); const r = c.getBoundingClientRect(); if (r.top < w.top - 1 || r.bottom > w.bottom + 1) return 'cannot reach ' + (c.innerText || c.value); }
         return ['طباعة تجربة', 'ورقة A4', 'بلوتوث', 'تحديث'].find((t) => !controls.some((c) => c.innerText?.trim() === t)) ?? null;
       })()`);
@@ -2225,6 +2227,7 @@ const REGRESSIONS = [
         const printer = (name, more) => ({ name, connected: true, isVirtual: false, isBarcodeCandidate: false, isReceiptCandidate: false, isDefault: false, ...more });
         window.amjaadDesktop = { invoke: async (channel, args) => {
           if (channel === "get-printers") return { success: true, printers: [printer("OneNote (Desktop)", { isVirtual: true, isDefault: true }), printer("XP-80", { isReceiptCandidate: true }), printer("BT:PT-260_6422", { label: "PT-260_6422 (بلوتوث COM6)", isBluetooth: true, isBarcodeCandidate: true })] };
+          if (channel === "prepare-label-printer") return void (window.__prepared = args.printerName);
           window.__jobs.push({ channel, printer: args.printerName, start: atob(args.base64Data || "").slice(0, 5) });
           return window.__printerOff ? { success: false, error: "BT_NO_ANSWER" } : { success: true, deviceName: args.printerName };
         } };
@@ -2249,6 +2252,7 @@ const REGRESSIONS = [
         await settle();
         if (!(await clickFound(productRow("/سكر/", LABEL)))) return "could not open the label window";
         if (!(await shows("CPCL مباشر"))) return "the label window does not say that it prints directly";
+        if ((await page.eval("window.__prepared")) !== "BT:PT-260_6422") return "the printer was not connected ahead, so the first label waits for it";
         await clickFound(button("/^طباعة \\(\\d+\\) ملصق/"));
         const label = await jobs();
         if (label !== direct) return `the label went to ${label}`;
@@ -2261,6 +2265,70 @@ const REGRESSIONS = [
       } finally {
         await page.eval("delete window.amjaadDesktop");
         await resetLabelPrinting();
+      }
+    },
+  },
+  {
+    route: "settings",
+    name: "direct CPCL switched on before the printers are listed: the printer is found, saved and printed on",
+    run: async () => {
+      // Windows needs a moment for its printers, longer than an owner needs to press the switch
+      let script = "";
+      /** Starts the app on a PC with these printers, on this page */
+      const pc = async (names, route) => {
+        if (script) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: script });
+        script = names && (await page.send("Page.addScriptToEvaluateOnNewDocument", { source: shop(names) })).identifier;
+        await page.eval(`(location.hash = '#/${route}', setTimeout(() => location.reload(), 50), 0)`);
+        await sleep(600);
+        await waitReady(20000);
+      };
+      const shop = (names) => `(() => {
+        window.__jobs = [];
+        const printer = (name, more) => ({ name, connected: true, isVirtual: false, isBarcodeCandidate: false, isReceiptCandidate: false, isDefault: false, ...more });
+        const all = [printer("OneNote (Desktop)", { isVirtual: true, isDefault: true }), printer("XP-80", { isReceiptCandidate: true }), printer("PT-260", { isBarcodeCandidate: true }), printer("BT:PT-260_6422", { label: "PT-260_6422 (بلوتوث COM6)", isBluetooth: true, isBarcodeCandidate: true })].filter((p) => ${JSON.stringify(names)}.includes(p.name));
+        window.amjaadDesktop = { invoke: async (channel, args) => {
+          if (channel === "get-printers") { await new Promise((r) => setTimeout(r, 4000)); return { success: true, printers: all }; }
+          if (channel === "prepare-label-printer") return;
+          window.__jobs.push(args.printerName);
+          return all.some((p) => p.name === args.printerName) ? { success: true, deviceName: args.printerName } : { success: false, error: "PRINTER_NOT_FOUND" };
+        } };
+      })()`;
+      const saved = async () => { const s = await testApi("/settings"); return `${s.barcode_direct_cpcl} ${s.barcode_printer}`; };
+      const printLabel = async () => {
+        await settle();
+        if (!(await clickFound(productRow("/سكر/", LABEL)))) throw new Error("could not open the label window");
+        await clickFound(button("/^طباعة \\(\\d+\\) ملصق/"));
+        // A printer that is not there is looked for, which takes another listing
+        await sleep(5500);
+        return page.eval("window.__jobs.splice(0).join(' then ')");
+      };
+      const everyday = ["OneNote (Desktop)", "XP-80", "PT-260"];
+      try {
+        await pc(everyday, "settings");
+        await clickFound(button("/^إعدادات الطابعات/"));
+        if (!(await clickFound("document.querySelector('#direct-cpcl')"))) return "the switch is missing";
+        if (await shows("لم يتم العثور على طابعة ملصقات")) return "it says that there is no printer while it is still looking";
+        await sleep(5000);
+        if ((await saved()) !== "1 PT-260") return `after the printers were listed the shop has «${await saved()}»`;
+        if (await page.eval("document.querySelector('main').innerText.includes('لم يتم العثور على طابعة ملصقات')")) return "the printer is there and the page says it is not";
+        // A shop that an older version left switched on without a printer
+        await saveSettings({ barcode_direct_cpcl: 1, barcode_printer: "" });
+        await pc(everyday, "inventory");
+        const first = await printLabel();
+        if (first !== "PT-260") return `without a saved printer the label went to «${first}»`;
+        // The Windows printer was removed, the same printer is still paired
+        await saveSettings({ barcode_direct_cpcl: 1, barcode_printer: "PT-260" });
+        await pc(["OneNote (Desktop)", "XP-80", "BT:PT-260_6422"], "inventory");
+        const second = await printLabel();
+        if (second !== "PT-260 then BT:PT-260_6422") return `with the Windows printer gone the label went to «${second}»`;
+        // No label printer at all: nothing may come out of the receipt printer or OneNote
+        await pc(["OneNote (Desktop)", "XP-80"], "inventory");
+        const none = await printLabel();
+        if (none !== "PT-260") return `without a label printer it tried «${none}»`;
+        return (await shows("لم يتم العثور على طابعة الملصقات")) ? null : "a missing printer was not reported";
+      } finally {
+        await resetLabelPrinting();
+        await pc(null, "settings");
       }
     },
   },
@@ -2379,7 +2447,7 @@ async function runRegressions(routes) {
   R = null;
   await resetLabelPrinting();
   await recover("the screens keep the settings they loaded");
-  for (const c of REGRESSIONS.filter((x) => routes.includes(x.route))) {
+  for (const c of REGRESSIONS.filter((x) => routes.includes(x.route) && x.name.includes(OPTS.only))) {
     if (serverDown) return;
     currentRoute = `#/${c.route}`;
     setAction(`regression check: ${c.name}`);

@@ -6,6 +6,7 @@ const ALLOWED_CHANNELS = new Set([
   "get-printers",
   "print-silent",
   "print-raw",
+  "prepare-label-printer",
   "kick-cash-drawer",
   "read-scale-weight",
   "scale-read-weight",

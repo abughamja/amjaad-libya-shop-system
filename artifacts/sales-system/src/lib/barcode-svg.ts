@@ -552,6 +552,36 @@ export interface BuildBarcodePayloadOptions {
 }
 
 /**
+ * The printed parts of a picture as EG commands: bands of lines with ink, without the white around them. White
+ * was half of every label, and the printer's Bluetooth is slow.
+ */
+function inkBands(bytes: Uint8Array, widthBytes: number, rows: number, xOffset: number): string {
+  let out = "";
+  let band: { top: number; from: number; to: number } | null = null;
+  for (let y = 0; y <= rows; y++) {
+    let from = widthBytes;
+    let to = -1;
+    for (let x = 0; y < rows && x < widthBytes; x++) {
+      if (bytes[y * widthBytes + x]) {
+        from = Math.min(from, x);
+        to = x;
+      }
+    }
+    if (to >= 0) {
+      band = band ? { top: band.top, from: Math.min(band.from, from), to: Math.max(band.to, to) } : { top: y, from, to };
+    } else if (band) {
+      let hex = "";
+      for (let r = band.top; r < y; r++) {
+        for (let x = band.from; x <= band.to; x++) hex += bytes[r * widthBytes + x].toString(16).padStart(2, "0").toUpperCase();
+      }
+      out += `EG ${band.to - band.from + 1} ${y - band.top} ${xOffset + band.from * 8} ${band.top} ${hex}\r\n`;
+      band = null;
+    }
+  }
+  return out;
+}
+
+/**
  * Builds the exact raw hardware command payload for thermal label printers.
  * Supports CPCL Expanded Graphics (EG) with printhead centering, TSPL BITMAP
  * (with TSPL2 mode 0 bit inversion), ESC/POS raster bit image (GS v 0), and firmware commands.
@@ -582,6 +612,8 @@ export function buildBarcodeRawPayload(options: BuildBarcodePayloadOptions): Uin
       : heat === "low"
       ? 6
       : 9; // default "normal" -> 9
+  // CPCL speeds go from 0 to 5. The printer itself slows down when its battery is low.
+  const speed = options.speed ?? 4;
   const encoder = new TextEncoder();
 
   if (protocol === "cpcl") {
@@ -620,7 +652,7 @@ export function buildBarcodeRawPayload(options: BuildBarcodePayloadOptions): Uin
         `PAGE-WIDTH ${pageWidth}\r\n` +
         `PW ${pageWidth}\r\n` +
         `TONE ${toneVal}\r\n` +
-        `SPEED 2\r\n` +
+        `SPEED ${speed}\r\n` +
         `BARCODE-TEXT 7 0 5\r\n` +
         `BARCODE ${bType} ${bWidth} 1 ${bHeight} ${bX} ${bY} ${bData}\r\n` +
         `FORM\r\n` +
@@ -628,18 +660,13 @@ export function buildBarcodeRawPayload(options: BuildBarcodePayloadOptions): Uin
       return encoder.encode(cpcl);
     } else {
       // Graphics mode: Expanded Graphics (EG) with horizontal printhead centering
-      let hexData = "";
-      const bytes = options.monoBytes;
-      for (let i = 0; i < bytes.length; i++) {
-        hexData += bytes[i].toString(16).padStart(2, "0").toUpperCase();
-      }
       const cpcl =
         `! 0 200 200 ${hDots} ${copies}\r\n` +
         `PAGE-WIDTH ${pageWidth}\r\n` +
         `PW ${pageWidth}\r\n` +
         `TONE ${toneVal}\r\n` +
-        `SPEED 2\r\n` +
-        `EG ${widthBytes} ${hDots} ${xOffset} 0 ${hexData}\r\n` +
+        `SPEED ${speed}\r\n` +
+        inkBands(options.monoBytes, widthBytes, hDots, xOffset) +
         `FORM\r\n` +
         `PRINT\r\n`;
       return encoder.encode(cpcl);

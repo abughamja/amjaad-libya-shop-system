@@ -99,7 +99,7 @@ import {
   buildBarcodeRawPayload,
   uint8ArrayToBase64,
 } from "@/lib/barcode-svg";
-import { isBluetoothPrinter, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
+import { isBluetoothPrinter, labelSpeed, listPrinters, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
 import { EditOnly, useCanSeeCosts } from "@/lib/auth";
 
 function escapeHtml(s: string) {
@@ -335,6 +335,7 @@ export default function Inventory() {
   const [barcodeBwr, setBarcodeBwr] = useState<boolean>(() => {
     return localStorage.getItem("barcode_bwr") !== "false";
   });
+  const [barcodeSpeed, setBarcodeSpeed] = useState(() => localStorage.getItem("barcode_speed") || "fast");
   const [barcodeThermalHeat, setBarcodeThermalHeat] = useState<"low" | "normal" | "high">(() => {
     return (localStorage.getItem("barcode_thermal_heat") as any) || "normal";
   });
@@ -408,7 +409,11 @@ export default function Inventory() {
   const usdRate = Number(companySettings?.usd_exchange_rate || 7.0);
   // Set in إعدادات الشركة: every label goes to the shop's label printer as CPCL, whatever this PC remembers
   const directCpcl = Boolean(companySettings?.barcode_direct_cpcl);
-  const labelPrinter: string = directCpcl ? companySettings?.barcode_printer || "" : selectedBarcodePrinter;
+  const labelPrinter: string = directCpcl ? companySettings?.barcode_printer || pickLabelPrinter(availablePrinters)?.name || "" : selectedBarcodePrinter;
+  // Connecting to a Bluetooth printer takes seconds: start while the label is still being looked at
+  React.useEffect(() => {
+    if (barcodeProduct && labelPrinter) getDesktopIpc()?.invoke("prepare-label-printer", { printerName: labelPrinter }).catch(() => {});
+  }, [barcodeProduct, labelPrinter]);
   const [tiersProduct, setTiersProduct] = useState<any | null>(null);
   const [movementsProductId, setMovementsProductId] = useState<number | null>(null);
   const [unpackProduct, setUnpackProduct] = useState<any | null>(null);
@@ -422,24 +427,7 @@ export default function Inventory() {
 
       const fetchPrinters = async () => {
         setIsLoadingPrinters(true);
-        let list: any[] = [];
-        if (getDesktopIpc()) {
-          try {
-            const ipcRenderer = getDesktopIpc()!;
-            const res = await ipcRenderer.invoke("get-printers");
-            if (res && res.success && Array.isArray(res.printers)) {
-              list = res.printers;
-            }
-          } catch (e) { }
-        }
-        if (list.length === 0) {
-          try {
-            const res = await apiFetch<{ printers: any[] }>("/api/hardware/printers");
-            if (res && Array.isArray(res.printers)) {
-              list = res.printers;
-            }
-          } catch (e) { }
-        }
+        const list: any[] = await listPrinters();
         setAvailablePrinters(list);
 
         if (!saved && list.length > 0) {
@@ -675,6 +663,7 @@ export default function Inventory() {
         labelHeightMm: dims.height,
         copies: qty,
         thermalHeat: barcodeThermalHeat,
+        speed: labelSpeed(),
         printMode: barcodePrintMode,
         paperAlignment: barcodePaperAlignment,
         offsetMm: barcodeOffsetMm,
@@ -705,7 +694,7 @@ export default function Inventory() {
     setIsPrintingBarcode(true);
     try {
       const barcodePrinter = directCpcl
-        ? companySettings?.barcode_printer || ""
+        ? labelPrinter
         : selectedBarcodePrinter ||
           localStorage.getItem("barcode_printer") ||
           companySettings?.barcode_printer ||
@@ -759,6 +748,7 @@ export default function Inventory() {
             labelHeightMm: dims.height,
             copies: qty,
             thermalHeat: barcodeThermalHeat,
+            speed: labelSpeed(),
             printMode: barcodePrintMode,
             paperAlignment: barcodePaperAlignment,
             offsetMm: barcodeOffsetMm,
@@ -1833,26 +1823,7 @@ export default function Inventory() {
                           variant="outline"
                           size="sm"
                           className="h-8 gap-1 text-xs"
-                          onClick={async () => {
-                            if (getDesktopIpc()) {
-                              try {
-                                const ipcRenderer = getDesktopIpc()!;
-                                const r = await ipcRenderer.invoke("get-printers");
-                                if (r?.printers) {
-                                  setAvailablePrinters(r.printers);
-                                  return;
-                                }
-                              } catch (e) {
-                                console.warn("Electron get-printers failed:", e);
-                              }
-                            }
-                            try {
-                              const r: any = await apiFetch("/api/hardware/printers");
-                              if (r?.printers) setAvailablePrinters(r.printers);
-                            } catch (e) {
-                              console.warn("API hardware/printers failed:", e);
-                            }
-                          }}
+                          onClick={async () => setAvailablePrinters(await listPrinters())}
                         >
                           <RefreshCw className="h-3 w-3" />
                           تحديث
@@ -1938,9 +1909,24 @@ export default function Inventory() {
                           }}
                           className={PRINTER_SELECT}
                         >
-                          <option value="normal">عادية قياسية (Tone +8 / Speed 2 - تباين داكن وقراءة ممتازة - موصى به)</option>
+                          <option value="normal">عادية قياسية (Tone +8 - تباين داكن وقراءة ممتازة - موصى به)</option>
                           <option value="low">منخفضة (Tone -5)</option>
                           <option value="high">داكنة جداً (Tone +18)</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1 min-w-0">
+                        <span className="block text-[11px] font-bold text-muted-foreground">سرعة الطباعة</span>
+                        <select
+                          id="barcode-speed"
+                          value={barcodeSpeed}
+                          onChange={(e) => {
+                            setBarcodeSpeed(e.target.value);
+                            localStorage.setItem("barcode_speed", e.target.value);
+                          }}
+                          className={PRINTER_SELECT}
+                        >
+                          <option value="fast">سريعة (Speed 4)</option>
+                          <option value="slow">بطيئة وأغمق (Speed 2)</option>
                         </select>
                       </label>
                       <label className="space-y-1 min-w-0">

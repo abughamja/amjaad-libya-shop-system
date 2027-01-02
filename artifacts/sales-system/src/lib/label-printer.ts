@@ -30,28 +30,48 @@ export const pickLabelPrinter = (printers: PrinterInfo[]) => {
   );
 };
 
+/** The printers of this PC: from the desktop app, or from the server when the shop works in a browser. */
+export async function listPrinters(): Promise<PrinterInfo[]> {
+  const res = await getDesktopIpc()?.invoke("get-printers").catch(() => null);
+  if (res?.success && res.printers?.length) return res.printers;
+  return apiFetch<{ printers?: PrinterInfo[] }>("/api/hardware/printers").then((r) => r?.printers ?? [], () => []);
+}
+
+/** How fast the paper moves, chosen in the label window: CPCL speeds from 0 to 5. */
+export const labelSpeed = () => (localStorage.getItem("barcode_speed") === "slow" ? 2 : 4);
+
 const PROBLEMS: Record<string, string> = {
   BT_NOT_PAIRED: "الطابعة غير مقترنة بهذا الكمبيوتر. أضفها من إعدادات البلوتوث في Windows، ثم اختر الطابعة من جديد في إعدادات الطابعات.",
   BT_NO_ANSWER: "الطابعة لا تستجيب عبر البلوتوث. تأكد أنها مشغّلة وقريبة وغير متصلة بهاتف، ثم أعد المحاولة.",
   PRINTER_NOT_FOUND: "لم يتم العثور على طابعة الملصقات. اخترها من إعدادات الطابعات.",
 };
 
-/**
- * Sends a finished label to exactly this printer. Unlike the normal path it never falls back to Windows
- * printing: it returns the printer's name, or throws a sentence for the user.
- */
-export async function sendLabel(printerName: string, base64Data: string, docName: string): Promise<string> {
-  if (!printerName) throw new Error(PROBLEMS.PRINTER_NOT_FOUND);
-  const job = { printerName, base64Data, docName, isBarcode: true };
-  const failed = (code?: string) => new Error(PROBLEMS[code ?? ""] ?? "لم تستقبل الطابعة الملصق. تأكد أنها مشغّلة ومتصلة، ثم أعد المحاولة.");
+/** One attempt: the name of the printer that took the label, or the code of the problem. */
+async function trySend(job: { printerName: string; base64Data: string; docName: string; isBarcode: boolean }): Promise<{ printer?: string; problem?: string }> {
+  if (!job.printerName) return { problem: "PRINTER_NOT_FOUND" };
   const desktop = getDesktopIpc();
   if (desktop) {
     const res = await desktop.invoke("print-raw", job);
-    if (!res?.success) throw failed(res?.error);
-    return printerLabel(res.deviceName || printerName);
+    return res?.success ? { printer: res.deviceName || job.printerName } : { problem: res?.error || "PRINT_FAILED" };
   }
-  const res = await apiFetch<{ printer?: string }>("/api/hardware/print-raw", { method: "POST", body: JSON.stringify(job) }).catch((err) => {
-    throw failed(err?.code);
-  });
-  return printerLabel(res?.printer || printerName);
+  return apiFetch<{ printer?: string }>("/api/hardware/print-raw", { method: "POST", body: JSON.stringify(job) }).then(
+    (res) => ({ printer: res?.printer || job.printerName }),
+    (err) => ({ problem: err?.code || "PRINT_FAILED" }),
+  );
+}
+
+/**
+ * Sends a finished label to exactly this printer. Unlike the normal path it never falls back to Windows
+ * printing: it returns the printer's name, or throws a sentence for the user. Only when no printer is saved,
+ * or this PC no longer has it, the label printer it has now is used: nothing was sent before that.
+ */
+export async function sendLabel(printerName: string, base64Data: string, docName: string): Promise<string> {
+  const job = { printerName, base64Data, docName, isBarcode: true };
+  let sent = await trySend(job);
+  if (sent.problem === "PRINTER_NOT_FOUND" || sent.problem === "BT_NOT_PAIRED") {
+    const found = pickLabelPrinter(await listPrinters())?.name;
+    if (found && found !== printerName) sent = await trySend({ ...job, printerName: found });
+  }
+  if (sent.printer) return printerLabel(sent.printer);
+  throw new Error(PROBLEMS[sent.problem ?? ""] ?? "لم تستقبل الطابعة الملصق. تأكد أنها مشغّلة ومتصلة، ثم أعد المحاولة.");
 }

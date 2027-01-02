@@ -205,8 +205,8 @@ export class BluetoothPrinter {
     for (let i = 0; i < data.length; i += chunkSize) {
       const chunk = data.slice(i, i + chunkSize);
       await this.writeCharacteristic.writeValue(chunk);
-      // Small delay between chunks to prevent overwhelming the printer buffer
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      // A printer that confirms every chunk sets the pace itself; one that does not gets time to take it in
+      if (!this.writeCharacteristic.properties.write) await new Promise((resolve) => setTimeout(resolve, 50));
     }
   }
 }

@@ -15,6 +15,7 @@
     "test:api": "node ./scripts/api-robustness-test.mjs",
     "test:phone": "node ./scripts/phone-e2e-test.mjs",
     "test:updater": "node ./scripts/updater-test.mjs",
+    "test:labels": "node --no-warnings ./scripts/label-test.mjs",
     "test:installer": "node ./scripts/installer-update-test.mjs",
     "test:ui": "node ./scripts/ui-smoke-test.mjs",
     "build:installer": "node ./desktop-app/build-installer.mjs",
