@@ -15791,11 +15791,11 @@ var require_json = __commonJS({
     var debug = require_src()("body-parser:json");
     var read = require_read();
     var { normalizeOptions } = require_utils();
-    module.exports = json2;
+    module.exports = json3;
     var FIRST_NON_WHITESPACE_REGEXP = /^[\x20\x09\x0a\x0d]*([^\x20\x09\x0a\x0d]|$)/;
     var JSON_SYNTAX_CHAR = "#";
     var JSON_SYNTAX_REGEXP = /#+/g;
-    function json2(options) {
+    function json3(options) {
       const normalizedOptions = normalizeOptions(options, "application/json");
       const parse3 = createJsonParser(options);
       const readOptions = {
@@ -15978,14 +15978,14 @@ var require_object_inspect = __commonJS({
     var gPO = (typeof Reflect === "function" ? Reflect.getPrototypeOf : Object.getPrototypeOf) || ([].__proto__ === Array.prototype ? function(O) {
       return O.__proto__;
     } : null);
-    function addNumericSeparator(num2, str) {
-      if (num2 === Infinity || num2 === -Infinity || num2 !== num2 || num2 && num2 > -1e3 && num2 < 1e3 || $test.call(/e/, str)) {
+    function addNumericSeparator(num4, str) {
+      if (num4 === Infinity || num4 === -Infinity || num4 !== num4 || num4 && num4 > -1e3 && num4 < 1e3 || $test.call(/e/, str)) {
         return str;
       }
       var sepRegex = /[0-9](?=(?:[0-9]{3})+(?![0-9]))/g;
-      if (typeof num2 === "number") {
-        var int2 = num2 < 0 ? -$floor(-num2) : $floor(num2);
-        if (int2 !== num2) {
+      if (typeof num4 === "number") {
+        var int2 = num4 < 0 ? -$floor(-num4) : $floor(num4);
+        if (int2 !== num4) {
           var intStr = String(int2);
           var dec = $slice.call(str, intStr.length + 1);
           return $replace.call(intStr, sepRegex, "$&_") + "." + $replace.call($replace.call(dec, /([0-9]{3})/g, "$&_"), /_$/, "");
@@ -17684,9 +17684,9 @@ var require_utils2 = __commonJS({
       var max = min;
       var keys = Object.keys(obj);
       for (var i = 0; i < keys.length; ++i) {
-        var num2 = parseInt(keys[i], 10);
-        if (String(num2) === keys[i] && num2 > max) {
-          max = num2;
+        var num4 = parseInt(keys[i], 10);
+        if (String(num4) === keys[i] && num4 > max) {
+          max = num4;
         }
       }
       return max;
@@ -23946,7 +23946,7 @@ var require_response = __commonJS({
       }
       return this;
     };
-    res.json = function json2(obj) {
+    res.json = function json3(obj) {
       var app2 = this.app;
       var escape2 = app2.get("json escape");
       var replacer = app2.get("json replacer");
@@ -24271,9 +24271,9 @@ var require_response = __commonJS({
       file2.pipe(res2);
     }
     function stringify(value, replacer, spaces, escape2) {
-      var json2 = replacer || spaces ? JSON.stringify(value, replacer, spaces) : JSON.stringify(value);
-      if (escape2 && typeof json2 === "string") {
-        json2 = json2.replace(/[<>&]/g, function(c) {
+      var json3 = replacer || spaces ? JSON.stringify(value, replacer, spaces) : JSON.stringify(value);
+      if (escape2 && typeof json3 === "string") {
+        json3 = json3.replace(/[<>&]/g, function(c) {
           switch (c.charCodeAt(0)) {
             case 60:
               return "\\u003c";
@@ -24287,7 +24287,7 @@ var require_response = __commonJS({
           }
         });
       }
-      return json2;
+      return json3;
     }
   }
 });
@@ -27363,14 +27363,14 @@ var require_tools = __commonJS({
       }
       return point < 32 ? JSON.stringify(str) : '"' + result + '"';
     }
-    function asJson(obj, msg, num2, time3) {
+    function asJson(obj, msg, num4, time3) {
       if (asJsonChan.hasSubscribers === false) {
-        return _asJson.call(this, obj, msg, num2, time3);
+        return _asJson.call(this, obj, msg, num4, time3);
       }
       const store = { instance: this, arguments };
-      return asJsonChan.traceSync(_asJson, store, this, obj, msg, num2, time3);
+      return asJsonChan.traceSync(_asJson, store, this, obj, msg, num4, time3);
     }
-    function _asJson(obj, msg, num2, time3) {
+    function _asJson(obj, msg, num4, time3) {
       const stringify2 = this[stringifySym];
       const stringifySafe = this[stringifySafeSym];
       const stringifiers = this[stringifiersSym];
@@ -27380,7 +27380,7 @@ var require_tools = __commonJS({
       const formatters = this[formattersSym];
       const messageKey = this[messageKeySym];
       const errorKey = this[errorKeySym];
-      let data = this[lsCacheSym][num2] + time3;
+      let data = this[lsCacheSym][num4] + time3;
       data = data + chindings;
       let value;
       if (formatters.log) {
@@ -28006,7 +28006,7 @@ var require_proto = __commonJS({
     function defaultMixinMergeStrategy(mergeObject, mixinObject) {
       return Object.assign(mixinObject, mergeObject);
     }
-    function write(_obj, msg, num2) {
+    function write(_obj, msg, num4) {
       const t = this[timeSym]();
       const mixin = this[mixinSym];
       const errorKey = this[errorKeySym];
@@ -28028,12 +28028,12 @@ var require_proto = __commonJS({
         }
       }
       if (mixin) {
-        obj = mixinMergeStrategy(obj, mixin(obj, num2, this));
+        obj = mixinMergeStrategy(obj, mixin(obj, num4, this));
       }
-      const s = this[asJsonSym](obj, msg, num2, t);
+      const s = this[asJsonSym](obj, msg, num4, t);
       const stream = this[streamSym];
       if (stream[needsMetadataGsym] === true) {
-        stream.lastLevel = num2;
+        stream.lastLevel = num4;
         stream.lastObj = obj;
         stream.lastMsg = msg;
         stream.lastTime = t.slice(this[timeSliceIndexSym]);
@@ -32121,9 +32121,9 @@ var require_semver = __commonJS({
         } else {
           this.prerelease = m[4].split(".").map((id) => {
             if (/^[0-9]+$/.test(id)) {
-              const num2 = +id;
-              if (num2 >= 0 && num2 < MAX_SAFE_INTEGER) {
-                return num2;
+              const num4 = +id;
+              if (num4 >= 0 && num4 < MAX_SAFE_INTEGER) {
+                return num4;
               }
             }
             return id;
@@ -40406,7 +40406,7 @@ function az_default() {
 }
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/be.js
-function getBelarusianPlural(count2, one, few, many) {
+function getBelarusianPlural(count2, one2, few, many) {
   const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
@@ -40414,7 +40414,7 @@ function getBelarusianPlural(count2, one, few, many) {
     return many;
   }
   if (lastDigit === 1) {
-    return one;
+    return one2;
   }
   if (lastDigit >= 2 && lastDigit <= 4) {
     return few;
@@ -43054,8 +43054,8 @@ function hu_default() {
 }
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/hy.js
-function getArmenianPlural(count2, one, many) {
-  return Math.abs(count2) === 1 ? one : many;
+function getArmenianPlural(count2, one2, many) {
+  return Math.abs(count2) === 1 ? one2 : many;
 }
 function withDefiniteArticle(word) {
   if (!word)
@@ -45793,7 +45793,7 @@ function ro_default() {
 }
 
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/locales/ru.js
-function getRussianPlural(count2, one, few, many) {
+function getRussianPlural(count2, one2, few, many) {
   const absCount = Math.abs(count2);
   const lastDigit = absCount % 10;
   const lastTwoDigits = absCount % 100;
@@ -45801,7 +45801,7 @@ function getRussianPlural(count2, one, few, many) {
     return many;
   }
   if (lastDigit === 1) {
-    return one;
+    return one2;
   }
   if (lastDigit >= 2 && lastDigit <= 4) {
     return few;
@@ -50436,13 +50436,13 @@ function initializeContext(params) {
     external: params?.external ?? void 0
   };
 }
-function handleUnrepresentable(schema, ctx, json2, params, message) {
+function handleUnrepresentable(schema, ctx, json3, params, message) {
   const result = typeof ctx.unrepresentable === "function" ? ctx.unrepresentable({ zodSchema: schema, path: params.path, message }) : ctx.unrepresentable;
   if (result === "any")
     return false;
   if (result === void 0 || result === "throw")
     throw new Error(message);
-  Object.assign(json2, result);
+  Object.assign(json3, result);
   return true;
 }
 function processSchema(schema, ctx, _params = { path: [], schemaPath: [] }) {
@@ -50678,12 +50678,12 @@ function foldObjects(members2) {
   }
   return folded;
 }
-function foldIntersection(json2) {
-  const allOf = json2.allOf;
+function foldIntersection(json3) {
+  const allOf = json3.allOf;
   if (!Array.isArray(allOf) || allOf.length < 2)
     return;
   for (const key of FOLDABLE_KEYS)
-    if (key in json2)
+    if (key in json3)
       return;
   const unions = allOf.filter((m) => UNION_KEYS.some((k) => Array.isArray(m[k])));
   let folded = null;
@@ -50702,8 +50702,8 @@ function foldIntersection(json2) {
   }
   if (!folded)
     return;
-  delete json2.allOf;
-  assignProps(json2, folded);
+  delete json3.allOf;
+  assignProps(json3, folded);
 }
 function finalize(ctx, schema) {
   const root = ctx.seen.get(schema);
@@ -50785,20 +50785,20 @@ function finalize(ctx, schema) {
     if (ctx.intersections.length) {
       const carriers = /* @__PURE__ */ new Map();
       for (const seen of ctx.seen.values()) {
-        for (const json2 of [seen.schema, seen.def]) {
-          const allOf = json2?.allOf;
+        for (const json3 of [seen.schema, seen.def]) {
+          const allOf = json3?.allOf;
           if (!Array.isArray(allOf))
             continue;
           const existing = carriers.get(allOf);
           if (existing)
-            existing.push(json2);
+            existing.push(json3);
           else
-            carriers.set(allOf, [json2]);
+            carriers.set(allOf, [json3]);
         }
       }
       for (const allOf of ctx.intersections) {
-        for (const json2 of carriers.get(allOf) ?? [])
-          foldIntersection(json2);
+        for (const json3 of carriers.get(allOf) ?? [])
+          foldIntersection(json3);
       }
     }
   }
@@ -51033,29 +51033,29 @@ var exactPatterns = /* @__PURE__ */ new Map([
 ]);
 var exactPattern = (p) => exactPatterns.get(p) ?? p;
 var stringProcessor = (schema, ctx, _json, _params) => {
-  const json2 = _json;
-  json2.type = "string";
+  const json3 = _json;
+  json3.type = "string";
   const { minimum, maximum, format, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json2.minLength = minimum;
+    json3.minLength = minimum;
   if (typeof maximum === "number")
-    json2.maxLength = maximum;
+    json3.maxLength = maximum;
   if (format) {
-    json2.format = formatMap[format] ?? format;
-    if (json2.format === "")
-      delete json2.format;
+    json3.format = formatMap[format] ?? format;
+    if (json3.format === "")
+      delete json3.format;
     if (format === "time" || laxFormat) {
-      delete json2.format;
+      delete json3.format;
     }
   }
   if (contentEncoding)
-    json2.contentEncoding = contentEncoding;
+    json3.contentEncoding = contentEncoding;
   if (patterns && patterns.size > 0) {
     const patternList = [...patterns].map(exactPattern);
     if (patternList.length === 1)
-      json2.pattern = patternList[0].source;
+      json3.pattern = patternList[0].source;
     else if (patternList.length > 1) {
-      json2.allOf = [
+      json3.allOf = [
         ...patternList.map((regex) => ({
           ...ctx.target === "draft-07" || ctx.target === "draft-04" || ctx.target === "openapi-3.0" ? { type: "string" } : {},
           pattern: regex.source
@@ -51065,31 +51065,31 @@ var stringProcessor = (schema, ctx, _json, _params) => {
   }
 };
 var numberProcessor = (schema, ctx, _json, params) => {
-  const json2 = _json;
+  const json3 = _json;
   const { minimum, maximum, multipleOf, exclusiveMaximum, exclusiveMinimum, isInt } = aggregateChecks(schema);
-  json2.type = isInt ? "integer" : "number";
+  json3.type = isInt ? "integer" : "number";
   const exMin = typeof exclusiveMinimum === "number" && exclusiveMinimum >= (minimum ?? Number.NEGATIVE_INFINITY);
   const exMax = typeof exclusiveMaximum === "number" && exclusiveMaximum <= (maximum ?? Number.POSITIVE_INFINITY);
   const legacy = ctx.target === "draft-04" || ctx.target === "openapi-3.0";
   if (exMin) {
     if (legacy) {
-      json2.minimum = exclusiveMinimum;
-      json2.exclusiveMinimum = true;
+      json3.minimum = exclusiveMinimum;
+      json3.exclusiveMinimum = true;
     } else {
-      json2.exclusiveMinimum = exclusiveMinimum;
+      json3.exclusiveMinimum = exclusiveMinimum;
     }
   } else if (typeof minimum === "number") {
-    json2.minimum = minimum;
+    json3.minimum = minimum;
   }
   if (exMax) {
     if (legacy) {
-      json2.maximum = exclusiveMaximum;
-      json2.exclusiveMaximum = true;
+      json3.maximum = exclusiveMaximum;
+      json3.exclusiveMaximum = true;
     } else {
-      json2.exclusiveMaximum = exclusiveMaximum;
+      json3.exclusiveMaximum = exclusiveMaximum;
     }
   } else if (typeof maximum === "number") {
-    json2.maximum = maximum;
+    json3.maximum = maximum;
   }
   if (multipleOf) {
     const divisors = /* @__PURE__ */ new Set();
@@ -51097,75 +51097,75 @@ var numberProcessor = (schema, ctx, _json, params) => {
       if (Number.isFinite(divisor) && divisor !== 0)
         divisors.add(Math.abs(divisor));
       else
-        handleUnrepresentable(schema, ctx, json2, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
+        handleUnrepresentable(schema, ctx, json3, params, `A multipleOf divisor of ${divisor} cannot be represented in JSON Schema`);
     }
     const [first, ...rest] = divisors;
     if (first !== void 0)
-      json2.multipleOf = first;
+      json3.multipleOf = first;
     if (rest.length)
-      json2.allOf = [...json2.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
+      json3.allOf = [...json3.allOf ?? [], ...rest.map((m) => ({ multipleOf: m }))];
   }
 };
-var booleanProcessor = (_schema, _ctx, json2, _params) => {
-  json2.type = "boolean";
+var booleanProcessor = (_schema, _ctx, json3, _params) => {
+  json3.type = "boolean";
 };
-var bigintProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "BigInt cannot be represented in JSON Schema");
+var bigintProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "BigInt cannot be represented in JSON Schema");
 };
-var symbolProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Symbols cannot be represented in JSON Schema");
+var symbolProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Symbols cannot be represented in JSON Schema");
 };
-var nullProcessor = (_schema, ctx, json2, _params) => {
+var nullProcessor = (_schema, ctx, json3, _params) => {
   if (ctx.target === "openapi-3.0") {
-    json2.type = "string";
-    json2.nullable = true;
-    json2.enum = [null];
+    json3.type = "string";
+    json3.nullable = true;
+    json3.enum = [null];
   } else {
-    json2.type = "null";
+    json3.type = "null";
   }
 };
-var undefinedProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Undefined cannot be represented in JSON Schema");
+var undefinedProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Undefined cannot be represented in JSON Schema");
 };
-var voidProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Void cannot be represented in JSON Schema");
+var voidProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Void cannot be represented in JSON Schema");
 };
-var neverProcessor = (_schema, _ctx, json2, _params) => {
-  json2.not = {};
+var neverProcessor = (_schema, _ctx, json3, _params) => {
+  json3.not = {};
 };
 var anyProcessor = (_schema, _ctx, _json, _params) => {
 };
 var unknownProcessor = (_schema, _ctx, _json, _params) => {
 };
-var dateProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Date cannot be represented in JSON Schema");
+var dateProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Date cannot be represented in JSON Schema");
 };
-var enumProcessor = (schema, _ctx, json2, _params) => {
+var enumProcessor = (schema, _ctx, json3, _params) => {
   const def = schema._zod.def;
   const values = getEnumValues(def.entries);
   if (values.length === 0) {
-    json2.not = {};
+    json3.not = {};
     return;
   }
   if (values.every((v) => typeof v === "number"))
-    json2.type = "number";
+    json3.type = "number";
   if (values.every((v) => typeof v === "string"))
-    json2.type = "string";
-  json2.enum = values;
+    json3.type = "string";
+  json3.enum = values;
 };
-var literalProcessor = (schema, ctx, json2, params) => {
+var literalProcessor = (schema, ctx, json3, params) => {
   const def = schema._zod.def;
   if (def.values.length === 0) {
-    json2.not = {};
+    json3.not = {};
     return;
   }
   const vals = [];
   for (const val of def.values) {
     if (val === void 0) {
-      if (handleUnrepresentable(schema, ctx, json2, params, "Literal `undefined` cannot be represented in JSON Schema"))
+      if (handleUnrepresentable(schema, ctx, json3, params, "Literal `undefined` cannot be represented in JSON Schema"))
         return;
     } else if (typeof val === "bigint") {
-      if (handleUnrepresentable(schema, ctx, json2, params, "BigInt literals cannot be represented in JSON Schema"))
+      if (handleUnrepresentable(schema, ctx, json3, params, "BigInt literals cannot be represented in JSON Schema"))
         return;
       vals.push(Number(val));
     } else {
@@ -51175,37 +51175,37 @@ var literalProcessor = (schema, ctx, json2, params) => {
   if (vals.length === 0) {
   } else if (vals.length === 1) {
     const val = vals[0];
-    json2.type = val === null ? "null" : typeof val;
+    json3.type = val === null ? "null" : typeof val;
     if (ctx.target === "draft-04" || ctx.target === "openapi-3.0") {
-      json2.enum = [val];
+      json3.enum = [val];
     } else {
-      json2.const = val;
+      json3.const = val;
     }
   } else {
     if (vals.every((v) => typeof v === "number"))
-      json2.type = "number";
+      json3.type = "number";
     if (vals.every((v) => typeof v === "string"))
-      json2.type = "string";
+      json3.type = "string";
     if (vals.every((v) => typeof v === "boolean"))
-      json2.type = "boolean";
+      json3.type = "boolean";
     if (vals.every((v) => v === null))
-      json2.type = "null";
-    json2.enum = vals;
+      json3.type = "null";
+    json3.enum = vals;
   }
 };
-var nanProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "NaN cannot be represented in JSON Schema");
+var nanProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "NaN cannot be represented in JSON Schema");
 };
-var templateLiteralProcessor = (schema, _ctx, json2, _params) => {
-  const _json = json2;
+var templateLiteralProcessor = (schema, _ctx, json3, _params) => {
+  const _json = json3;
   const pattern = schema._zod.pattern;
   if (!pattern)
     throw new Error("Pattern not found in template literal");
   _json.type = "string";
   _json.pattern = pattern.source;
 };
-var fileProcessor = (schema, _ctx, json2, _params) => {
-  const _json = json2;
+var fileProcessor = (schema, _ctx, json3, _params) => {
+  const _json = json3;
   _json.type = "string";
   _json.format = "binary";
   _json.contentEncoding = "binary";
@@ -51223,34 +51223,34 @@ var fileProcessor = (schema, _ctx, json2, _params) => {
   else
     _json.anyOf = mime.map((m) => ({ contentMediaType: m }));
 };
-var successProcessor = (_schema, _ctx, json2, _params) => {
-  json2.type = "boolean";
+var successProcessor = (_schema, _ctx, json3, _params) => {
+  json3.type = "boolean";
 };
-var customProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Custom types cannot be represented in JSON Schema");
+var customProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Custom types cannot be represented in JSON Schema");
 };
-var functionProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Function types cannot be represented in JSON Schema");
+var functionProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Function types cannot be represented in JSON Schema");
 };
-var transformProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Transforms cannot be represented in JSON Schema");
+var transformProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Transforms cannot be represented in JSON Schema");
 };
-var mapProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Map cannot be represented in JSON Schema");
+var mapProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Map cannot be represented in JSON Schema");
 };
-var setProcessor = (schema, ctx, json2, params) => {
-  handleUnrepresentable(schema, ctx, json2, params, "Set cannot be represented in JSON Schema");
+var setProcessor = (schema, ctx, json3, params) => {
+  handleUnrepresentable(schema, ctx, json3, params, "Set cannot be represented in JSON Schema");
 };
 var arrayProcessor = (schema, ctx, _json, params) => {
-  const json2 = _json;
+  const json3 = _json;
   const def = schema._zod.def;
   const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json2.minItems = minimum;
+    json3.minItems = minimum;
   if (typeof maximum === "number")
-    json2.maxItems = maximum;
-  json2.type = "array";
-  json2.items = processSchema(def.element, ctx, {
+    json3.maxItems = maximum;
+  json3.type = "array";
+  json3.items = processSchema(def.element, ctx, {
     ...params,
     path: [...params.path, "items"]
   });
@@ -51266,17 +51266,17 @@ function inputOptin(schema) {
   return schema._zod.optin;
 }
 var objectProcessor = (schema, ctx, _json, params) => {
-  const json2 = _json;
+  const json3 = _json;
   const def = schema._zod.def;
   const shape = def.shape;
   const symbolKeys = Object.getOwnPropertySymbols(shape);
-  if (symbolKeys.length && handleUnrepresentable(schema, ctx, json2, params, "Symbol keys cannot be represented in JSON Schema")) {
+  if (symbolKeys.length && handleUnrepresentable(schema, ctx, json3, params, "Symbol keys cannot be represented in JSON Schema")) {
     return;
   }
-  json2.type = "object";
-  json2.properties = {};
+  json3.type = "object";
+  json3.properties = {};
   for (const key in shape) {
-    assignProp(json2.properties, key, processSchema(shape[key], ctx, {
+    assignProp(json3.properties, key, processSchema(shape[key], ctx, {
       ...params,
       path: [...params.path, "properties", key]
     }));
@@ -51289,21 +51289,21 @@ var objectProcessor = (schema, ctx, _json, params) => {
     }
   }
   if (requiredKeys.length > 0) {
-    json2.required = requiredKeys;
+    json3.required = requiredKeys;
   }
   if (def.catchall?._zod.def.type === "never") {
-    json2.additionalProperties = false;
+    json3.additionalProperties = false;
   } else if (!def.catchall) {
     if (ctx.io === "output")
-      json2.additionalProperties = false;
+      json3.additionalProperties = false;
   } else if (def.catchall) {
-    json2.additionalProperties = processSchema(def.catchall, ctx, {
+    json3.additionalProperties = processSchema(def.catchall, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
   }
 };
-var unionProcessor = (schema, ctx, json2, params) => {
+var unionProcessor = (schema, ctx, json3, params) => {
   const def = schema._zod.def;
   const isExclusive = def.inclusive === false;
   const options = def.options.map((x, i) => processSchema(x, ctx, {
@@ -51311,12 +51311,12 @@ var unionProcessor = (schema, ctx, json2, params) => {
     path: [...params.path, isExclusive ? "oneOf" : "anyOf", i]
   }));
   if (isExclusive) {
-    json2.oneOf = options;
+    json3.oneOf = options;
   } else {
-    json2.anyOf = options;
+    json3.anyOf = options;
   }
 };
-var intersectionProcessor = (schema, ctx, json2, params) => {
+var intersectionProcessor = (schema, ctx, json3, params) => {
   const def = schema._zod.def;
   const a = processSchema(def.left, ctx, {
     ...params,
@@ -51331,13 +51331,13 @@ var intersectionProcessor = (schema, ctx, json2, params) => {
     ...isSimpleIntersection(a) ? a.allOf : [a],
     ...isSimpleIntersection(b) ? b.allOf : [b]
   ];
-  json2.allOf = allOf;
+  json3.allOf = allOf;
   ctx.intersections.push(allOf);
 };
 var tupleProcessor = (schema, ctx, _json, params) => {
-  const json2 = _json;
+  const json3 = _json;
   const def = schema._zod.def;
-  json2.type = "array";
+  json3.type = "array";
   const prefixPath = ctx.target === "draft-2020-12" ? "prefixItems" : "items";
   const restPath = ctx.target === "draft-2020-12" ? "items" : ctx.target === "openapi-3.0" ? "items" : "additionalItems";
   const prefixItems = def.items.map((x, i) => processSchema(x, ctx, {
@@ -51359,70 +51359,70 @@ var tupleProcessor = (schema, ctx, _json, params) => {
   const maxItems = def.items.length;
   const isClosed = !def.rest;
   if (ctx.target === "draft-2020-12") {
-    json2.prefixItems = prefixItems;
+    json3.prefixItems = prefixItems;
     if (isClosed) {
-      json2.items = false;
+      json3.items = false;
     } else if (rest) {
-      json2.items = rest;
+      json3.items = rest;
     }
     if (minItems > 0)
-      json2.minItems = minItems;
+      json3.minItems = minItems;
     if (isClosed)
-      json2.maxItems = maxItems;
+      json3.maxItems = maxItems;
   } else if (ctx.target === "openapi-3.0") {
-    json2.items = {
+    json3.items = {
       anyOf: prefixItems
     };
     if (rest) {
-      json2.items.anyOf.push(rest);
+      json3.items.anyOf.push(rest);
     }
     if (minItems > 0)
-      json2.minItems = minItems;
+      json3.minItems = minItems;
     if (isClosed)
-      json2.maxItems = maxItems;
+      json3.maxItems = maxItems;
   } else {
-    json2.items = prefixItems;
+    json3.items = prefixItems;
     if (isClosed) {
-      json2.additionalItems = false;
+      json3.additionalItems = false;
     } else if (rest) {
-      json2.additionalItems = rest;
+      json3.additionalItems = rest;
     }
     if (minItems > 0)
-      json2.minItems = minItems;
+      json3.minItems = minItems;
     if (isClosed)
-      json2.maxItems = maxItems;
+      json3.maxItems = maxItems;
   }
   const { minimum, maximum } = aggregateChecks(schema);
   if (typeof minimum === "number")
-    json2.minItems = minimum;
+    json3.minItems = minimum;
   if (typeof maximum === "number")
-    json2.maxItems = maximum;
+    json3.maxItems = maximum;
 };
-function stringifyKeyNames(bySchema, json2, visited) {
-  if (json2.$ref) {
-    if (visited.has(json2))
-      return json2;
-    visited.add(json2);
-    const def = bySchema.get(json2)?.def;
+function stringifyKeyNames(bySchema, json3, visited) {
+  if (json3.$ref) {
+    if (visited.has(json3))
+      return json3;
+    visited.add(json3);
+    const def = bySchema.get(json3)?.def;
     if (!def)
-      return json2;
+      return json3;
     const inlined = stringifyKeyNames(bySchema, def, visited);
-    return inlined === def ? json2 : inlined;
+    return inlined === def ? json3 : inlined;
   }
   for (const keyword of ["anyOf", "oneOf"]) {
-    const branches = json2[keyword];
+    const branches = json3[keyword];
     if (!Array.isArray(branches))
       continue;
     const mapped = branches.map((branch) => stringifyKeyNames(bySchema, branch, visited));
     if (mapped.some((branch, i) => branch !== branches[i]))
-      json2 = { ...json2, [keyword]: mapped };
+      json3 = { ...json3, [keyword]: mapped };
   }
-  const types = Array.isArray(json2.type) ? json2.type : [json2.type];
+  const types = Array.isArray(json3.type) ? json3.type : [json3.type];
   const numericType = !types.includes("string") && types.some((t) => t === "number" || t === "integer");
-  const values = json2.enum ?? (json2.const !== void 0 ? [json2.const] : void 0);
+  const values = json3.enum ?? (json3.const !== void 0 ? [json3.const] : void 0);
   if (!numericType && !values?.some((v) => typeof v === "number"))
-    return json2;
-  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json2;
+    return json3;
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum, multipleOf, format, id, ...rest } = json3;
   if (rest.enum)
     rest.enum = rest.enum.map((v) => typeof v === "number" ? String(v) : v);
   else if (typeof rest.const === "number")
@@ -51462,9 +51462,9 @@ function rewriteKeyNames(ctx) {
   }
 }
 var recordProcessor = (schema, ctx, _json, params) => {
-  const json2 = _json;
+  const json3 = _json;
   const def = schema._zod.def;
-  json2.type = "object";
+  json3.type = "object";
   const keyType = def.keyType;
   const patterns = aggregateChecks(keyType).patterns;
   if (def.mode === "loose" && patterns && patterns.size > 0) {
@@ -51472,13 +51472,13 @@ var recordProcessor = (schema, ctx, _json, params) => {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
-    json2.patternProperties = {};
+    json3.patternProperties = {};
     for (const pattern of patterns) {
-      assignProp(json2.patternProperties, exactPattern(pattern).source, valueSchema);
+      assignProp(json3.patternProperties, exactPattern(pattern).source, valueSchema);
     }
   } else {
     if (ctx.target === "draft-07" || ctx.target === "draft-2020-12") {
-      json2.propertyNames = processSchema(def.keyType, ctx, {
+      json3.propertyNames = processSchema(def.keyType, ctx, {
         ...params,
         path: [...params.path, "propertyNames"]
       });
@@ -51490,7 +51490,7 @@ var recordProcessor = (schema, ctx, _json, params) => {
       }
       pending.push(schema);
     }
-    json2.additionalProperties = processSchema(def.valueType, ctx, {
+    json3.additionalProperties = processSchema(def.valueType, ctx, {
       ...params,
       path: [...params.path, "additionalProperties"]
     });
@@ -51500,19 +51500,19 @@ var recordProcessor = (schema, ctx, _json, params) => {
   if (keyValues && !def.partial && !omittableOnInput) {
     const validKeyValues = [...keyValues].filter((v) => typeof v === "string" || typeof v === "number");
     if (validKeyValues.length > 0) {
-      json2.required = validKeyValues.map(String);
+      json3.required = validKeyValues.map(String);
     }
   }
 };
-var nullableProcessor = (schema, ctx, json2, params) => {
+var nullableProcessor = (schema, ctx, json3, params) => {
   const def = schema._zod.def;
   const inner = processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   if (ctx.target === "openapi-3.0") {
     seen.ref = def.innerType;
-    json2.nullable = true;
+    json3.nullable = true;
   } else {
-    json2.anyOf = [inner, { type: "null" }];
+    json3.anyOf = [inner, { type: "null" }];
   }
 };
 var nonoptionalProcessor = (schema, ctx, _json, params) => {
@@ -51522,7 +51522,7 @@ var nonoptionalProcessor = (schema, ctx, _json, params) => {
   seen.ref = def.innerType;
 };
 var UNREPRESENTABLE_DEFAULT = /* @__PURE__ */ Symbol();
-function serializeDefaultValue(value, schema, ctx, json2, params) {
+function serializeDefaultValue(value, schema, ctx, json3, params) {
   let unrepresentable = false;
   const serialized = JSON.stringify(value, (_, val) => {
     if (typeof val !== "bigint")
@@ -51532,30 +51532,30 @@ function serializeDefaultValue(value, schema, ctx, json2, params) {
   });
   if (!unrepresentable)
     return JSON.parse(serialized);
-  handleUnrepresentable(schema, ctx, json2, params, "BigInt defaults cannot be represented in JSON Schema");
+  handleUnrepresentable(schema, ctx, json3, params, "BigInt defaults cannot be represented in JSON Schema");
   return UNREPRESENTABLE_DEFAULT;
 }
-var defaultProcessor = (schema, ctx, json2, params) => {
+var defaultProcessor = (schema, ctx, json3, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
-  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json2, params);
+  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json3, params);
   if (value !== UNREPRESENTABLE_DEFAULT)
-    json2.default = value;
+    json3.default = value;
 };
-var prefaultProcessor = (schema, ctx, json2, params) => {
+var prefaultProcessor = (schema, ctx, json3, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
   if (ctx.io !== "input")
     return;
-  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json2, params);
+  const value = serializeDefaultValue(def.defaultValue, schema, ctx, json3, params);
   if (value !== UNREPRESENTABLE_DEFAULT)
-    json2._prefault = value;
+    json3._prefault = value;
 };
-var catchProcessor = (schema, ctx, json2, params) => {
+var catchProcessor = (schema, ctx, json3, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
@@ -51564,10 +51564,10 @@ var catchProcessor = (schema, ctx, json2, params) => {
   try {
     catchValue = def.catchValue(void 0);
   } catch {
-    handleUnrepresentable(schema, ctx, json2, params, "Dynamic catch values are not supported in JSON Schema");
+    handleUnrepresentable(schema, ctx, json3, params, "Dynamic catch values are not supported in JSON Schema");
     return;
   }
-  json2.default = catchValue;
+  json3.default = catchValue;
 };
 var pipeProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
@@ -51577,12 +51577,12 @@ var pipeProcessor = (schema, ctx, _json, params) => {
   const seen = ctx.seen.get(schema);
   seen.ref = innerType;
 };
-var readonlyProcessor = (schema, ctx, json2, params) => {
+var readonlyProcessor = (schema, ctx, json3, params) => {
   const def = schema._zod.def;
   processSchema(def.innerType, ctx, params);
   const seen = ctx.seen.get(schema);
   seen.ref = def.innerType;
-  json2.readOnly = true;
+  json3.readOnly = true;
 };
 var promiseProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
@@ -52224,7 +52224,7 @@ var _ZodString = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodString.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json2, params) => stringProcessor(inst, ctx, json2, params);
+    inst._zod.processJSONSchema = (ctx, json3, params) => stringProcessor(inst, ctx, json3, params);
   },
   /* @__PURE__ */ util_exports.derived({
     format: (inst) => aggregateChecks(inst).format ?? null,
@@ -52583,7 +52583,7 @@ var ZodNumber = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodNumber.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json2, params) => numberProcessor(inst, ctx, json2, params);
+    inst._zod.processJSONSchema = (ctx, json3, params) => numberProcessor(inst, ctx, json3, params);
     inst.isFinite = true;
   },
   /* @__PURE__ */ util_exports.derived({
@@ -52673,7 +52673,7 @@ function uint32(params) {
 var ZodBoolean = /* @__PURE__ */ $constructor("ZodBoolean", (inst, def) => {
   $ZodBoolean.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => booleanProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => booleanProcessor(inst, ctx, json3, params);
 });
 function boolean2(params) {
   return _boolean(ZodBoolean, params);
@@ -52683,7 +52683,7 @@ var ZodBigInt = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodBigInt.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json2, params) => bigintProcessor(inst, ctx, json2, params);
+    inst._zod.processJSONSchema = (ctx, json3, params) => bigintProcessor(inst, ctx, json3, params);
   },
   /* @__PURE__ */ util_exports.derived({
     minValue: (inst) => aggregateChecks(inst).minimum ?? null,
@@ -52741,7 +52741,7 @@ function uint64(params) {
 var ZodSymbol = /* @__PURE__ */ $constructor("ZodSymbol", (inst, def) => {
   $ZodSymbol.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => symbolProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => symbolProcessor(inst, ctx, json3, params);
 });
 function symbol(params) {
   return _symbol(ZodSymbol, params);
@@ -52749,7 +52749,7 @@ function symbol(params) {
 var ZodUndefined = /* @__PURE__ */ $constructor("ZodUndefined", (inst, def) => {
   $ZodUndefined.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => undefinedProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => undefinedProcessor(inst, ctx, json3, params);
 });
 function _undefined3(params) {
   return _undefined2(ZodUndefined, params);
@@ -52757,7 +52757,7 @@ function _undefined3(params) {
 var ZodNull = /* @__PURE__ */ $constructor("ZodNull", (inst, def) => {
   $ZodNull.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => nullProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => nullProcessor(inst, ctx, json3, params);
 });
 function _null3(params) {
   return _null2(ZodNull, params);
@@ -52765,7 +52765,7 @@ function _null3(params) {
 var ZodAny = /* @__PURE__ */ $constructor("ZodAny", (inst, def) => {
   $ZodAny.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => anyProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => anyProcessor(inst, ctx, json3, params);
 });
 function any() {
   return _any(ZodAny);
@@ -52773,7 +52773,7 @@ function any() {
 var ZodUnknown = /* @__PURE__ */ $constructor("ZodUnknown", (inst, def) => {
   $ZodUnknown.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => unknownProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => unknownProcessor(inst, ctx, json3, params);
 });
 function unknown() {
   return _unknown(ZodUnknown);
@@ -52781,7 +52781,7 @@ function unknown() {
 var ZodNever = /* @__PURE__ */ $constructor("ZodNever", (inst, def) => {
   $ZodNever.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => neverProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => neverProcessor(inst, ctx, json3, params);
 });
 function never(params) {
   return _never(ZodNever, params);
@@ -52789,7 +52789,7 @@ function never(params) {
 var ZodVoid = /* @__PURE__ */ $constructor("ZodVoid", (inst, def) => {
   $ZodVoid.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => voidProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => voidProcessor(inst, ctx, json3, params);
 });
 function _void2(params) {
   return _void(ZodVoid, params);
@@ -52799,7 +52799,7 @@ var ZodDate = /* @__PURE__ */ $constructor(
   (inst, def) => {
     $ZodDate.init(inst, def);
     ZodType.init(inst, def);
-    inst._zod.processJSONSchema = (ctx, json2, params) => dateProcessor(inst, ctx, json2, params);
+    inst._zod.processJSONSchema = (ctx, json3, params) => dateProcessor(inst, ctx, json3, params);
     inst.min = (value, params) => inst.check(_gte(value, params));
     inst.max = (value, params) => inst.check(_lte(value, params));
   },
@@ -52821,7 +52821,7 @@ var ZodArray = /* @__PURE__ */ $constructor("ZodArray", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodArray.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => arrayProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => arrayProcessor(inst, ctx, json3, params);
   inst.element = def.element;
 }, {
   min(n, params) {
@@ -52851,7 +52851,7 @@ var ZodObject = /* @__PURE__ */ $constructor("ZodObject", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodObjectJIT.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => objectProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => objectProcessor(inst, ctx, json3, params);
   util_exports.installLazyProp(inst, "shape", (self) => self._zod.def.shape, false);
 }, {
   keyof() {
@@ -52924,7 +52924,7 @@ function looseObject(shape, params) {
 var ZodUnion = /* @__PURE__ */ $constructor("ZodUnion", (inst, def) => {
   $ZodUnion.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => unionProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => unionProcessor(inst, ctx, json3, params);
   inst.options = def.options;
 });
 function union(options, params) {
@@ -52937,7 +52937,7 @@ function union(options, params) {
 var ZodXor = /* @__PURE__ */ $constructor("ZodXor", (inst, def) => {
   ZodUnion.init(inst, def);
   $ZodXor.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => unionProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => unionProcessor(inst, ctx, json3, params);
   inst.options = def.options;
 });
 function xor(options, params) {
@@ -52963,7 +52963,7 @@ function discriminatedUnion(discriminator, options, params) {
 var ZodIntersection = /* @__PURE__ */ $constructor("ZodIntersection", (inst, def) => {
   $ZodIntersection.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => intersectionProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => intersectionProcessor(inst, ctx, json3, params);
 });
 function intersection(left, right) {
   return new ZodIntersection({
@@ -52976,7 +52976,7 @@ var ZodTuple = /* @__PURE__ */ $constructor("ZodTuple", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodTuple.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => tupleProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => tupleProcessor(inst, ctx, json3, params);
 }, {
   rest(rest) {
     return this.clone({
@@ -53009,7 +53009,7 @@ var ZodRecord = /* @__PURE__ */ $constructor("ZodRecord", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodRecord.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => recordProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => recordProcessor(inst, ctx, json3, params);
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
 });
@@ -53051,7 +53051,7 @@ var ZodMap = /* @__PURE__ */ $constructor("ZodMap", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodMap.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => mapProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => mapProcessor(inst, ctx, json3, params);
   inst.keyType = def.keyType;
   inst.valueType = def.valueType;
   inst.min = (...args) => inst.check(_minSize(...args));
@@ -53071,7 +53071,7 @@ var ZodSet = /* @__PURE__ */ $constructor("ZodSet", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodSet.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => setProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => setProcessor(inst, ctx, json3, params);
   inst.min = (...args) => inst.check(_minSize(...args));
   inst.nonempty = (params) => inst.check(_minSize(1, params));
   inst.max = (...args) => inst.check(_maxSize(...args));
@@ -53087,7 +53087,7 @@ function set(valueType, params) {
 var ZodEnum = /* @__PURE__ */ $constructor("ZodEnum", (inst, def) => {
   $ZodEnum.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => enumProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => enumProcessor(inst, ctx, json3, params);
   inst.enum = def.entries;
   inst.options = [...inst._zod.values];
   const keys = new Set(Object.keys(def.entries));
@@ -53140,7 +53140,7 @@ function nativeEnum(entries, params) {
 var ZodLiteral = /* @__PURE__ */ $constructor("ZodLiteral", (inst, def) => {
   $ZodLiteral.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => literalProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => literalProcessor(inst, ctx, json3, params);
   inst.values = new Set(def.values);
   Object.defineProperty(inst, "value", {
     get() {
@@ -53161,7 +53161,7 @@ function literal(value, params) {
 var ZodFile = /* @__PURE__ */ $constructor("ZodFile", (inst, def) => {
   $ZodFile.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => fileProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => fileProcessor(inst, ctx, json3, params);
   inst.min = (size, params) => inst.check(_minSize(size, params));
   inst.max = (size, params) => inst.check(_maxSize(size, params));
   inst.mime = (types, params) => inst.check(_mime(Array.isArray(types) ? types : [types], params));
@@ -53173,7 +53173,7 @@ var ZodTransform = /* @__PURE__ */ $constructor("ZodTransform", (inst, def) => {
   _ensureDefaultMemoizer();
   $ZodTransform.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => transformProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => transformProcessor(inst, ctx, json3, params);
   inst._zod.parse = (payload, _ctx) => {
     if (_ctx.direction === "backward") {
       throw new $ZodEncodeError(inst.constructor.name);
@@ -53212,7 +53212,7 @@ function transform(fn) {
 var ZodOptional = /* @__PURE__ */ $constructor("ZodOptional", (inst, def) => {
   $ZodOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => optionalProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => optionalProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function optional(innerType) {
@@ -53224,7 +53224,7 @@ function optional(innerType) {
 var ZodExactOptional = /* @__PURE__ */ $constructor("ZodExactOptional", (inst, def) => {
   $ZodExactOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => optionalProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => optionalProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function exactOptional(innerType) {
@@ -53236,7 +53236,7 @@ function exactOptional(innerType) {
 var ZodNullable = /* @__PURE__ */ $constructor("ZodNullable", (inst, def) => {
   $ZodNullable.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => nullableProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => nullableProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function nullable(innerType) {
@@ -53251,7 +53251,7 @@ function nullish2(innerType) {
 var ZodDefault = /* @__PURE__ */ $constructor("ZodDefault", (inst, def) => {
   $ZodDefault.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => defaultProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => defaultProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
   inst.removeDefault = inst.unwrap;
 });
@@ -53267,7 +53267,7 @@ function _default2(innerType, defaultValue) {
 var ZodPrefault = /* @__PURE__ */ $constructor("ZodPrefault", (inst, def) => {
   $ZodPrefault.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => prefaultProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => prefaultProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function prefault(innerType, defaultValue) {
@@ -53282,7 +53282,7 @@ function prefault(innerType, defaultValue) {
 var ZodNonOptional = /* @__PURE__ */ $constructor("ZodNonOptional", (inst, def) => {
   $ZodNonOptional.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => nonoptionalProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => nonoptionalProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function nonoptional(innerType, params) {
@@ -53295,7 +53295,7 @@ function nonoptional(innerType, params) {
 var ZodSuccess = /* @__PURE__ */ $constructor("ZodSuccess", (inst, def) => {
   $ZodSuccess.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => successProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => successProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function success(innerType) {
@@ -53307,7 +53307,7 @@ function success(innerType) {
 var ZodCatch = /* @__PURE__ */ $constructor("ZodCatch", (inst, def) => {
   $ZodCatch.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => catchProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => catchProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
   inst.removeCatch = inst.unwrap;
 });
@@ -53321,7 +53321,7 @@ function _catch2(innerType, catchValue) {
 var ZodNaN = /* @__PURE__ */ $constructor("ZodNaN", (inst, def) => {
   $ZodNaN.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => nanProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => nanProcessor(inst, ctx, json3, params);
 });
 function nan(params) {
   return _nan(ZodNaN, params);
@@ -53329,7 +53329,7 @@ function nan(params) {
 var ZodPipe = /* @__PURE__ */ $constructor("ZodPipe", (inst, def) => {
   $ZodPipe.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => pipeProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => pipeProcessor(inst, ctx, json3, params);
   inst.in = def.in;
   inst.out = def.out;
 });
@@ -53371,7 +53371,7 @@ var ZodPreprocess = /* @__PURE__ */ $constructor("ZodPreprocess", (inst, def) =>
 var ZodReadonly = /* @__PURE__ */ $constructor("ZodReadonly", (inst, def) => {
   $ZodReadonly.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => readonlyProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => readonlyProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function readonly(innerType) {
@@ -53383,7 +53383,7 @@ function readonly(innerType) {
 var ZodTemplateLiteral = /* @__PURE__ */ $constructor("ZodTemplateLiteral", (inst, def) => {
   $ZodTemplateLiteral.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => templateLiteralProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => templateLiteralProcessor(inst, ctx, json3, params);
 });
 function templateLiteral(parts, params) {
   return new ZodTemplateLiteral({
@@ -53395,7 +53395,7 @@ function templateLiteral(parts, params) {
 var ZodLazy = /* @__PURE__ */ $constructor("ZodLazy", (inst, def) => {
   $ZodLazy.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => lazyProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => lazyProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.getter();
 });
 function lazy(getter) {
@@ -53407,7 +53407,7 @@ function lazy(getter) {
 var ZodPromise = /* @__PURE__ */ $constructor("ZodPromise", (inst, def) => {
   $ZodPromise.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => promiseProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => promiseProcessor(inst, ctx, json3, params);
   inst.unwrap = () => inst._zod.def.innerType;
 });
 function promise(innerType) {
@@ -53419,7 +53419,7 @@ function promise(innerType) {
 var ZodFunction = /* @__PURE__ */ $constructor("ZodFunction", (inst, def) => {
   $ZodFunction.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => functionProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => functionProcessor(inst, ctx, json3, params);
 });
 function _function(params) {
   return new ZodFunction({
@@ -53431,7 +53431,7 @@ function _function(params) {
 var ZodCustom = /* @__PURE__ */ $constructor("ZodCustom", (inst, def) => {
   $ZodCustom.init(inst, def);
   ZodType.init(inst, def);
-  inst._zod.processJSONSchema = (ctx, json2, params) => customProcessor(inst, ctx, json2, params);
+  inst._zod.processJSONSchema = (ctx, json3, params) => customProcessor(inst, ctx, json3, params);
 });
 function check(fn) {
   const ch = new $ZodCheck({
@@ -56629,7 +56629,7 @@ function extractTablesRelationalConfig(schema, configHelpers) {
   return { tables: tablesConfig, tableNamesMap };
 }
 function createOne(sourceTable) {
-  return function one(table, config2) {
+  return function one2(table, config2) {
     return new One(
       sourceTable,
       table,
@@ -60958,6 +60958,8 @@ var salaryAdvancesTable = sqliteTable("salary_advances", {
   status: text("status").notNull().default("pending"),
   // "pending" | "settled" | "cancelled"
   settledInPaymentId: integer2("settled_in_payment_id"),
+  linkedExpenseId: integer2("linked_expense_id"),
+  // the cash of an advance is a salary expense of its day
   notes: text("notes"),
   createdBy: text("created_by").notNull().default(""),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
@@ -61006,7 +61008,9 @@ var transactionsTable = sqliteTable("transactions", {
   amountLyd: real("amount_lyd").notNull().default(0),
   amountUsd: real("amount_usd").notNull().default(0),
   exchangeRate: real("exchange_rate").notNull().default(7),
-  description: text("description")
+  description: text("description"),
+  vaultId: integer2("vault_id")
+  // the vault this cash went into or came out of
 });
 var registerClosuresTable = sqliteTable("register_closures", {
   id: integer2("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -61446,6 +61450,8 @@ var supplierPaymentsTable = sqliteTable("supplier_payments", {
   supplierId: integer2("supplier_id").notNull(),
   amountLyd: real("amount_lyd").notNull().default(0),
   amountUsd: real("amount_usd").notNull().default(0),
+  exchangeRate: real("exchange_rate").notNull().default(0),
+  // the dollar of that day; 0 = not known yet, see moneyRepairStatements
   paymentMethod: text("payment_method").notNull().default("Cash"),
   description: text("description"),
   vaultId: integer2("vault_id")
@@ -61626,7 +61632,9 @@ var posCashMovesTable = sqliteTable("pos_cash_moves", {
   amountLyd: real("amount_lyd").notNull(),
   reason: text("reason").notNull(),
   userId: integer2("user_id").references(() => usersTable.id),
-  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull()
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  // "document": cash another document moved (expense, cancelled sale, transfer...). The shift counts it, reports count the document
+  sourceKind: text("source_kind")
 });
 var invoicePaymentsTable = sqliteTable("invoice_payments", {
   id: integer2("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -62621,7 +62629,12 @@ var MIGRATIONS = [
   `INSERT OR IGNORE INTO warehouse_stock (warehouse_id, product_id, stock, min_stock, max_stock)
    SELECT 1, p.id, p.stock, p.min_stock, COALESCE(p.max_stock, 100)
    FROM products p
-   WHERE NOT EXISTS (SELECT 1 FROM warehouse_stock ws WHERE ws.product_id = p.id);`
+   WHERE NOT EXISTS (SELECT 1 FROM warehouse_stock ws WHERE ws.product_id = p.id);`,
+  // Cash movements know their vault, a shift knows the cash other documents moved, and every payment its dollar
+  "ALTER TABLE transactions ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE pos_cash_moves ADD COLUMN source_kind TEXT;",
+  "ALTER TABLE supplier_payments ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE salary_advances ADD COLUMN linked_expense_id INTEGER;"
 ];
 async function backfillLegacyReturns() {
   const legacy = await sqliteClient.execute(`
@@ -62695,8 +62708,51 @@ function packageCostStatements() {
       WHERE ${pending}`
   ];
 }
+var rateAtSql = (col) => `COALESCE((SELECT h.rate FROM exchange_rate_history h WHERE h.rate > 0 AND datetime(h.created_at) <= datetime(${col}) ORDER BY datetime(h.created_at) DESC, h.id DESC LIMIT 1), 7.0)`;
+function moneyRepairStatements() {
+  const rate = "COALESCE((SELECT NULLIF(usd_exchange_rate, 0) FROM company_settings WHERE id = 1), 7.0)";
+  const exactDollars = (table, lyd, usd) => `UPDATE ${table} SET ${usd} = ROUND(${lyd} / ${rate}, 6)
+      WHERE ${usd} > 0 AND ${lyd} > 0 AND ABS(${lyd} - ROUND(${usd} * ${rate} + 1e-9, 2)) > 0.004 AND ABS(${usd} - ${lyd} / ${rate}) <= 0.00501`;
+  const advance = "a.type = 'advance' AND a.vault_id IS NOT NULL AND a.amount_lyd > 0 AND a.linked_expense_id IS NULL";
+  return [
+    // A carton price follows the dollar from today's dinar price on
+    `UPDATE product_packagings
+        SET sale_price_usd = sale_price_lyd / ${rate}
+      WHERE sale_price_usd <= 0 AND sale_price_lyd > 0`,
+    // So does a quantity price typed in dinars, when its item has a dollar price
+    `UPDATE product_price_tiers SET price_usd = price_lyd / ${rate}
+      WHERE price_usd <= 0 AND price_lyd > 0 AND product_id IN (SELECT id FROM products WHERE sell_price_usd > 0)`,
+    exactDollars("products", "sell_price_lyd", "sell_price_usd"),
+    exactDollars("products", "cost_lyd", "cost_usd"),
+    exactDollars("products", "min_sell_price_lyd", "min_sell_price_usd"),
+    exactDollars("product_price_tiers", "price_lyd", "price_usd"),
+    // Payments to importers were stored without their dollar, scrapped goods with "1 dinar = 1 dollar"
+    `UPDATE supplier_payments SET exchange_rate = ${rateAtSql("supplier_payments.created_at")} WHERE exchange_rate <= 0`,
+    `UPDATE supplier_payments SET amount_usd = ROUND(amount_lyd / exchange_rate, 2) WHERE amount_usd <= 0 AND amount_lyd > 0`,
+    `UPDATE transactions SET exchange_rate = ${rateAtSql("transactions.created_at")},
+        amount_usd = ROUND(amount_lyd / ${rateAtSql("transactions.created_at")}, 2)
+      WHERE amount_usd <= 0 AND amount_lyd > 0 AND COALESCE(currency, 'LYD') = 'LYD'`,
+    `UPDATE expenses SET exchange_rate = ${rateAtSql("expenses.created_at")},
+        amount_usd = ROUND(amount_lyd / ${rateAtSql("expenses.created_at")}, 2)
+      WHERE category = '\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641' AND exchange_rate = 1 AND amount_lyd > 0`,
+    // Purchases are totalled in whole piastres, so a paid purchase leaves no debt of a part of one
+    `UPDATE purchases SET total_lyd = ROUND(total_lyd, 2), paid_lyd = ROUND(paid_lyd, 2)
+      WHERE ABS(total_lyd - ROUND(total_lyd, 2)) > 1e-7 OR ABS(paid_lyd - ROUND(paid_lyd, 2)) > 1e-7`,
+    // The cash of a salary advance is a salary expense of the day it was handed over
+    `INSERT INTO expenses (created_at, description, amount_lyd, amount_usd, exchange_rate, category, vault_id)
+      SELECT a.created_at, '\u0633\u0644\u0641\u0629 \u0646\u0642\u062F\u064A\u0629 \u0644\u0644\u0645\u0648\u0638\u0641: ' || COALESCE(e.name, '') || ' (\u0633\u0644\u0641\u0629 #' || a.id || ')', a.amount_lyd,
+             ROUND(a.amount_lyd / ${rateAtSql("a.created_at")}, 2), ${rateAtSql("a.created_at")}, '\u0631\u0648\u0627\u062A\u0628', a.vault_id
+        FROM salary_advances a LEFT JOIN employees e ON e.id = a.employee_id WHERE ${advance}`,
+    `UPDATE salary_advances AS a SET linked_expense_id =
+        (SELECT MAX(x.id) FROM expenses x WHERE x.category = '\u0631\u0648\u0627\u062A\u0628' AND x.description LIKE '% (\u0633\u0644\u0641\u0629 #' || a.id || ')')
+      WHERE ${advance}`,
+    `UPDATE transactions SET source_kind = 'document'
+      WHERE source_kind IS NULL AND type IN ('CASH_IN', 'CASH_OUT')
+        AND (description LIKE '\u0633\u0644\u0641\u0629 \u0646\u0642\u062F\u064A\u0629 \u0644\u0644\u0645\u0648\u0638\u0641: %' OR description LIKE '\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0633\u0644\u0641\u0629 \u0645\u0644\u063A\u0627\u0629 \u0644\u0644\u0645\u0648\u0638\u0641 \u0631\u0642\u0645: %')`
+  ];
+}
 async function normalizePackageCosts() {
-  await sqliteClient.batch(packageCostStatements(), "write");
+  await sqliteClient.batch([...packageCostStatements(), ...moneyRepairStatements()], "write");
 }
 async function migrateDatabase() {
   for (const stmt of MIGRATIONS) {
@@ -63224,71 +63280,30 @@ var auth_default = router2;
 // src/routes/dashboard.ts
 var import_express4 = __toESM(require_express2(), 1);
 
-// src/lib/writeReceipts.ts
-import { createHash } from "node:crypto";
-async function replayWrite(op, res) {
-  if (!op) return false;
-  const [row] = (await sqliteClient.execute({
-    sql: "SELECT request_hash, response_json, status FROM write_receipts WHERE operation_key = ?",
-    args: [op.operationKey]
-  })).rows;
-  if (!row) return false;
-  if (row.request_hash !== op.requestHash) {
-    res.status(409).json({ code: "OPERATION_CONFLICT", error: "\u0647\u0630\u0627 \u0627\u0644\u0631\u0642\u0645 \u064A\u062E\u0635 \u0639\u0645\u0644\u064A\u0629 \u0623\u062E\u0631\u0649. \u0631\u0627\u062C\u0639 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629." });
-  } else {
-    res.status(Number(row.status)).json(JSON.parse(String(row.response_json)));
-  }
-  return true;
-}
-async function beginWrite(req, res) {
-  const key = req.get("Idempotency-Key");
-  if (key === void 0) return void 0;
-  if (!/^[a-zA-Z0-9_-]{16,100}$/.test(key)) {
-    res.status(400).json({ code: "INVALID_OPERATION", error: "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
-    return null;
-  }
-  const op = {
-    operationKey: [req.user.userId, req.user.deviceId ?? "desktop", key].join(":"),
-    requestHash: createHash("sha256").update(JSON.stringify([req.path, req.body])).digest("hex")
-  };
-  return await replayWrite(op, res) ? null : op;
-}
-function recordWrite(op, status2, responseJson) {
-  return op ? [db.insert(writeReceiptsTable).values({ ...op, status: status2, responseJson })] : [];
-}
+// src/lib/tenders.ts
+var tenders = `(
+  SELECT i.id, i.created_at, i.session_id, i.exchange_rate,
+    COALESCE(p.payment_method, i.payment_method) AS payment_method,
+    COALESCE(p.amount_lyd, i.paid_lyd+i.refunded_lyd) AS paid_lyd,
+    COALESCE(p.amount_lyd, i.paid_lyd+i.refunded_lyd) / COALESCE(NULLIF(i.exchange_rate,0),7.0) AS paid_usd,
+    CASE WHEN p.id IS NULL OR p.id=(SELECT MIN(id) FROM invoice_payments WHERE invoice_id=i.id)
+      THEN 1 ELSE 0 END AS first_line,
+    (i.total_lyd+i.returned_lyd-i.paid_lyd-i.refunded_lyd) AS unpaid
+  FROM invoices i LEFT JOIN invoice_payments p ON p.invoice_id=i.id
+  WHERE i.type != 'Proforma'
+)`;
+var independentCash = `(source_kind IS NULL OR source_kind != 'document')`;
 
-// src/routes/customers.ts
-var import_express3 = __toESM(require_express2(), 1);
-
-// src/lib/clientErrors.ts
-function errorTexts(err) {
-  const parts = [];
-  let cur = err;
-  for (let depth = 0; cur && depth < 5; depth++) {
-    parts.push(String(cur.code ?? ""), String(cur.message ?? cur));
-    cur = cur.cause;
-  }
-  return parts.join(" ");
+// src/lib/sqlDates.ts
+var localTs = (col) => `(CASE WHEN typeof(${col}) = 'integer' THEN datetime(CASE WHEN ${col} > 100000000000 THEN ${col} / 1000 ELSE ${col} END, 'unixepoch', 'localtime') ELSE datetime(${col}, 'localtime') END)`;
+var localDate = (col) => `date(${localTs(col)})`;
+var localHour = (col) => `CAST(strftime('%H', ${localTs(col)}) AS INTEGER)`;
+var today = () => (/* @__PURE__ */ new Date()).toLocaleDateString("en-CA");
+var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function dateParam(value, fallback) {
+  return typeof value === "string" && DATE_RE.test(value) ? value : fallback;
 }
-function clientError(err) {
-  const text2 = errorTexts(err);
-  if (/SQLITE_CONSTRAINT_UNIQUE|SQLITE_CONSTRAINT_PRIMARYKEY|UNIQUE constraint failed/i.test(text2)) {
-    return { status: 409, body: { error: "\u0647\u0630\u0627 \u0627\u0644\u0633\u062C\u0644 \u0645\u0648\u062C\u0648\u062F \u0645\u0633\u0628\u0642\u0627\u064B", code: "DUPLICATE" } };
-  }
-  if (/SQLITE_CONSTRAINT_FOREIGNKEY|FOREIGN KEY constraint failed/i.test(text2)) {
-    return {
-      status: 409,
-      body: { error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0646\u0641\u064A\u0630 \u0627\u0644\u0639\u0645\u0644\u064A\u0629: \u0627\u0644\u0633\u062C\u0644 \u064A\u0634\u064A\u0631 \u0625\u0644\u0649 \u0633\u062C\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0623\u0648 \u0645\u0633\u062A\u062E\u062F\u0645 \u0641\u064A \u0633\u062C\u0644\u0627\u062A \u0623\u062E\u0631\u0649", code: "INVALID_REFERENCE" }
-    };
-  }
-  if (/finite numbers|Unsupported type of value|can only bind/i.test(text2)) {
-    return { status: 400, body: { error: "\u0642\u064A\u0645\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0631\u0633\u0644\u0629", code: "INVALID_INPUT" } };
-  }
-  if (/No values to set/i.test(text2)) {
-    return { status: 400, body: { error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A \u0644\u0644\u062A\u0639\u062F\u064A\u0644", code: "NOTHING_TO_UPDATE" } };
-  }
-  return null;
-}
+var daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString("en-CA");
 
 // src/lib/settlements.ts
 function normalizePaymentMethod(method) {
@@ -63355,6 +63370,213 @@ async function settlementsByInvoice(customerIds) {
   return result;
 }
 
+// src/lib/vaults.ts
+var num = (v) => Number(v ?? 0) || 0;
+async function bankVaultFor(method) {
+  const kind = normalizePaymentMethod(String(method ?? ""));
+  if (kind === "CASH") return null;
+  const { rows } = await sqliteClient.execute("SELECT id, name FROM vaults WHERE type = 'BANK' ORDER BY id");
+  const wanted = kind === "BANK_CARD" ? /بطاق|card/i : /حوال|transfer/i;
+  const match = rows.find((v) => wanted.test(String(v.name))) ?? rows[0];
+  return match ? num(match.id) : null;
+}
+async function isBankVault(id) {
+  if (!num(id)) return false;
+  const { rows } = await sqliteClient.execute({ sql: "SELECT 1 FROM vaults WHERE id = ? AND type = 'BANK'", args: [num(id)] });
+  return rows.length > 0;
+}
+async function defaultVaultFor(method) {
+  const bank = await bankVaultFor(method);
+  if (bank) return bank;
+  const { rows } = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
+  return rows.length ? num(rows[0].id) : 1;
+}
+async function openShiftOn(vaultId, userId) {
+  const { rows } = await sqliteClient.execute({
+    sql: "SELECT id FROM pos_sessions WHERE status = 'opened' AND vault_id = ? ORDER BY cashier_user_id = ? DESC, id DESC LIMIT 1",
+    args: [num(vaultId), num(userId)]
+  });
+  return rows.length ? num(rows[0].id) : null;
+}
+async function shiftMoves(vaultId, deltaLyd, reason, userId) {
+  if (Math.abs(deltaLyd) < 5e-3) return [];
+  const sessionId = await openShiftOn(vaultId, userId);
+  if (!sessionId) return [];
+  return [
+    db.insert(posCashMovesTable).values({
+      sessionId,
+      type: deltaLyd > 0 ? "IN" : "OUT",
+      amountLyd: Math.round(Math.abs(deltaLyd) * 100) / 100,
+      reason,
+      userId: userId ?? null,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      sourceKind: "document"
+    })
+  ];
+}
+async function shiftMovesSql(vaultId, deltaLyd, reason, userId) {
+  return (await shiftMoves(vaultId, deltaLyd, reason, userId)).map((q2) => {
+    const { sql: sql3, params } = q2.toSQL();
+    return { sql: sql3, args: params };
+  });
+}
+async function cashierVaults(date5, localDateSql) {
+  const { rows } = await sqliteClient.execute({
+    sql: `SELECT DISTINCT v.id, v.type FROM invoice_payments p JOIN invoices i ON i.id = p.invoice_id JOIN vaults v ON v.id = p.vault_id
+          WHERE i.type != 'Proforma' AND v.type != 'BANK' AND ${localDateSql("i.created_at")} = ?`,
+    args: [date5]
+  });
+  const tills = rows.filter((v) => v.type === "CASH_TILL");
+  const used = tills.length ? tills : rows;
+  if (used.length) return used.map((v) => num(v.id));
+  return (await sqliteClient.execute("SELECT id FROM vaults WHERE type = 'CASH_TILL'")).rows.map((v) => num(v.id));
+}
+
+// src/lib/moneySums.ts
+var num2 = (v) => Number(v ?? 0) || 0;
+var one = async (sql3, args = []) => (await sqliteClient.execute({ sql: sql3, args })).rows[0];
+var cashExpense = "NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id = expenses.id) AND COALESCE(category, '') != '\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641'";
+async function customerDebtsUsd() {
+  const { rows } = await sqliteClient.execute(`
+    SELECT customer_id, SUM(MAX(0, MIN(unpaid, until_here - pool)) / rate) AS usd
+    FROM (
+      SELECT i.customer_id, MAX(0, i.total_lyd - i.paid_lyd) AS unpaid, COALESCE(NULLIF(i.exchange_rate, 0), 7.0) AS rate,
+             SUM(MAX(0, i.total_lyd - i.paid_lyd)) OVER (PARTITION BY i.customer_id ORDER BY i.created_at, i.id ROWS UNBOUNDED PRECEDING) AS until_here,
+             COALESCE(p.pool, 0) AS pool
+      FROM invoices i LEFT JOIN (SELECT customer_id, SUM(amount_lyd) AS pool FROM customer_payments GROUP BY customer_id) p ON p.customer_id = i.customer_id
+      WHERE i.type != 'Proforma' AND i.total_lyd - i.paid_lyd > 0.005
+    ) GROUP BY customer_id`);
+  return new Map(rows.map((r) => [num2(r.customer_id), num2(r.usd)]));
+}
+async function supplierDebtsUsd() {
+  const { rows } = await sqliteClient.execute(`
+    SELECT supplier_id, SUM((total_lyd - paid_lyd) / COALESCE(NULLIF(exchange_rate, 0), 7.0)) AS usd
+    FROM purchases WHERE total_lyd - paid_lyd > 0.005 GROUP BY supplier_id`);
+  return new Map(rows.map((r) => [num2(r.supplier_id), num2(r.usd)]));
+}
+async function netCashPosition() {
+  const sales = await one(`SELECT SUM(paid_lyd) AS v FROM ${tenders}`);
+  const row = await one(`SELECT
+    (SELECT COALESCE(SUM(amount_lyd), 0) FROM customer_payments)
+    - (SELECT COALESCE(SUM(refund_lyd), 0) FROM invoice_returns)
+    - (SELECT COALESCE(SUM(amount_lyd), 0) FROM expenses WHERE ${cashExpense})
+    + (SELECT COALESCE(SUM(CASE WHEN type IN ('IN', 'CASH_IN', '\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631', 'INCOME') THEN amount_lyd
+                                WHEN type IN ('OUT', 'CASH_OUT', '\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631', 'EXPENSE') THEN -amount_lyd ELSE 0 END), 0)
+         FROM transactions WHERE ${independentCash} AND COALESCE(currency, 'LYD') = 'LYD') AS v`);
+  return num2(sales?.v) + num2(row?.v);
+}
+async function drawerDay(date5) {
+  const ids = await cashierVaults(date5, localDate);
+  const inDrawer = (vault) => `(${vault} IS NULL OR ${vault} IN (${ids.length ? ids.join(",") : "0"}))`;
+  const expenseVault = "COALESCE(vault_id, (SELECT sp.vault_id FROM salary_payments sp WHERE sp.linked_expense_id = expenses.id))";
+  const expenses = (await sqliteClient.execute({
+    sql: `SELECT description, amount_lyd, amount_usd, exchange_rate, category, ${inDrawer(expenseVault)} AS mine
+          FROM expenses WHERE ${cashExpense} AND ${localDate("created_at")} = ? ORDER BY id`,
+    args: [date5]
+  })).rows;
+  const moves = (await sqliteClient.execute({
+    sql: `SELECT id, type, COALESCE(NULLIF(amount, 0), amount_lyd, 0) AS amount, COALESCE(currency, 'LYD') AS currency,
+                 COALESCE(exchange_rate, 7.0) AS exchange_rate, description, created_at, ${inDrawer("vault_id")} AS mine
+          FROM transactions WHERE ${independentCash} AND ${localDate("created_at")} = ? ORDER BY id`,
+    args: [date5]
+  })).rows;
+  const IN = /* @__PURE__ */ new Set(["IN", "CASH_IN", "\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631", "INCOME"]), OUT = /* @__PURE__ */ new Set(["OUT", "CASH_OUT", "\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631", "EXPENSE"]);
+  const lyd = (m) => m.currency === "USD" ? num2(m.amount) * num2(m.exchange_rate) : num2(m.amount);
+  const usd = (m) => m.currency === "USD" ? num2(m.amount) : num2(m.amount) / (num2(m.exchange_rate) || 7);
+  const expUsd = (e) => num2(e.amount_usd) > 0 ? num2(e.amount_usd) : num2(e.amount_lyd) / (num2(e.exchange_rate) || 7);
+  const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
+  const mine = (list) => list.filter((x) => num2(x.mine) === 1), others = (list) => list.filter((x) => num2(x.mine) !== 1);
+  const moved = mine(moves);
+  return {
+    expenses: mine(expenses).map((e) => ({ description: e.description, amountLyd: num2(e.amount_lyd), amountUsd: expUsd(e), category: e.category })),
+    expensesLyd: sum(mine(expenses), (e) => num2(e.amount_lyd)),
+    expensesUsd: sum(mine(expenses), expUsd),
+    moves: moved.map((m) => ({
+      id: m.id,
+      type: m.type,
+      amount: num2(m.amount),
+      currency: m.currency,
+      exchangeRate: num2(m.exchange_rate) || 7,
+      amountLyd: lyd(m),
+      amountUsd: usd(m),
+      description: m.description || (m.type === "IN" ? "\u0642\u0628\u0636 \u062F\u062E\u0648\u0644" : "\u0635\u0631\u0641 \u062E\u0631\u0648\u062C"),
+      createdAt: m.created_at
+    })),
+    inLyd: sum(moved.filter((m) => IN.has(m.type)), lyd),
+    inUsd: sum(moved.filter((m) => IN.has(m.type)), usd),
+    outLyd: sum(moved.filter((m) => OUT.has(m.type)), lyd),
+    outUsd: sum(moved.filter((m) => OUT.has(m.type)), usd),
+    /** Paid out of another vault that day: shown, but not expected from the cashier */
+    paidElsewhereLyd: sum(others(expenses), (e) => num2(e.amount_lyd)) + sum(others(moves).filter((m) => OUT.has(m.type)), lyd)
+  };
+}
+
+// src/lib/writeReceipts.ts
+import { createHash } from "node:crypto";
+async function replayWrite(op, res) {
+  if (!op) return false;
+  const [row] = (await sqliteClient.execute({
+    sql: "SELECT request_hash, response_json, status FROM write_receipts WHERE operation_key = ?",
+    args: [op.operationKey]
+  })).rows;
+  if (!row) return false;
+  if (row.request_hash !== op.requestHash) {
+    res.status(409).json({ code: "OPERATION_CONFLICT", error: "\u0647\u0630\u0627 \u0627\u0644\u0631\u0642\u0645 \u064A\u062E\u0635 \u0639\u0645\u0644\u064A\u0629 \u0623\u062E\u0631\u0649. \u0631\u0627\u062C\u0639 \u0627\u0644\u0639\u0645\u0644\u064A\u0627\u062A \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629." });
+  } else {
+    res.status(Number(row.status)).json(JSON.parse(String(row.response_json)));
+  }
+  return true;
+}
+async function beginWrite(req, res) {
+  const key = req.get("Idempotency-Key");
+  if (key === void 0) return void 0;
+  if (!/^[a-zA-Z0-9_-]{16,100}$/.test(key)) {
+    res.status(400).json({ code: "INVALID_OPERATION", error: "\u0631\u0642\u0645 \u0627\u0644\u0639\u0645\u0644\u064A\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
+    return null;
+  }
+  const op = {
+    operationKey: [req.user.userId, req.user.deviceId ?? "desktop", key].join(":"),
+    requestHash: createHash("sha256").update(JSON.stringify([req.path, req.body])).digest("hex")
+  };
+  return await replayWrite(op, res) ? null : op;
+}
+function recordWrite(op, status2, responseJson) {
+  return op ? [db.insert(writeReceiptsTable).values({ ...op, status: status2, responseJson })] : [];
+}
+
+// src/routes/customers.ts
+var import_express3 = __toESM(require_express2(), 1);
+
+// src/lib/clientErrors.ts
+function errorTexts(err) {
+  const parts = [];
+  let cur = err;
+  for (let depth = 0; cur && depth < 5; depth++) {
+    parts.push(String(cur.code ?? ""), String(cur.message ?? cur));
+    cur = cur.cause;
+  }
+  return parts.join(" ");
+}
+function clientError(err) {
+  const text2 = errorTexts(err);
+  if (/SQLITE_CONSTRAINT_UNIQUE|SQLITE_CONSTRAINT_PRIMARYKEY|UNIQUE constraint failed/i.test(text2)) {
+    return { status: 409, body: { error: "\u0647\u0630\u0627 \u0627\u0644\u0633\u062C\u0644 \u0645\u0648\u062C\u0648\u062F \u0645\u0633\u0628\u0642\u0627\u064B", code: "DUPLICATE" } };
+  }
+  if (/SQLITE_CONSTRAINT_FOREIGNKEY|FOREIGN KEY constraint failed/i.test(text2)) {
+    return {
+      status: 409,
+      body: { error: "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0646\u0641\u064A\u0630 \u0627\u0644\u0639\u0645\u0644\u064A\u0629: \u0627\u0644\u0633\u062C\u0644 \u064A\u0634\u064A\u0631 \u0625\u0644\u0649 \u0633\u062C\u0644 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F \u0623\u0648 \u0645\u0633\u062A\u062E\u062F\u0645 \u0641\u064A \u0633\u062C\u0644\u0627\u062A \u0623\u062E\u0631\u0649", code: "INVALID_REFERENCE" }
+    };
+  }
+  if (/finite numbers|Unsupported type of value|can only bind/i.test(text2)) {
+    return { status: 400, body: { error: "\u0642\u064A\u0645\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0631\u0633\u0644\u0629", code: "INVALID_INPUT" } };
+  }
+  if (/No values to set/i.test(text2)) {
+    return { status: 400, body: { error: "\u0644\u0627 \u062A\u0648\u062C\u062F \u0628\u064A\u0627\u0646\u0627\u062A \u0644\u0644\u062A\u0639\u062F\u064A\u0644", code: "NOTHING_TO_UPDATE" } };
+  }
+  return null;
+}
+
 // src/lib/pricing.ts
 var round22 = (n) => Math.round(n * 100) / 100;
 var MAX_AMOUNT = 1e9;
@@ -63364,7 +63586,7 @@ async function getCurrentRate() {
   return rate > 0 ? rate : 7;
 }
 function tierPriceLyd(tier, rate) {
-  return Number(tier.priceUsd) > 0 ? round22(Number(tier.priceUsd) * rate) : Number(tier.priceLyd);
+  return Number(tier.priceUsd) > 0 ? lydFromUsd(Number(tier.priceUsd), rate) : Number(tier.priceLyd);
 }
 function listPriceLyd(product, tiers, qty, rate) {
   let price = Number(product.sellPriceLyd) || 0;
@@ -63416,27 +63638,36 @@ async function maxDiscountPctFor(user) {
   const max = Number(row?.max ?? 0);
   return max > 0 ? max : Infinity;
 }
+var lydFromUsd = (usd, rate) => round22(usd * rate + 1e-9);
+function repriceStatements(rate) {
+  const lyd = (usd, current) => sql`CASE WHEN ${usd} > 0 THEN ROUND(${usd} * ${rate} + 1e-9, 2) ELSE ${current} END`;
+  const p = productsTable;
+  return [
+    db.update(p).set({
+      sellPriceLyd: lyd(p.sellPriceUsd, p.sellPriceLyd),
+      costLyd: lyd(p.costUsd, p.costLyd),
+      minSellPriceLyd: lyd(p.minSellPriceUsd, p.minSellPriceLyd)
+    }).where(sql`${p.sellPriceUsd} > 0 OR ${p.costUsd} > 0 OR ${p.minSellPriceUsd} > 0`),
+    db.update(productPriceTiersTable).set({ priceLyd: lyd(productPriceTiersTable.priceUsd, productPriceTiersTable.priceLyd) }).where(sql`${productPriceTiersTable.priceUsd} > 0`),
+    db.update(productPackagingsTable).set({ salePriceLyd: lyd(productPackagingsTable.salePriceUsd, productPackagingsTable.salePriceLyd) }).where(sql`${productPackagingsTable.salePriceUsd} > 0`)
+  ];
+}
 async function repriceProductsForRate(rate) {
   if (!(rate > 0)) return 0;
-  const products = await db.select().from(productsTable);
-  const updates = [];
-  for (const p of products) {
-    const set2 = {};
-    if (Number(p.sellPriceUsd || 0) > 0) set2.sellPriceLyd = round22(Number(p.sellPriceUsd) * rate);
-    if (Number(p.costUsd || 0) > 0) set2.costLyd = round22(Number(p.costUsd) * rate);
-    if (Number(p.minSellPriceUsd || 0) > 0) set2.minSellPriceLyd = round22(Number(p.minSellPriceUsd) * rate);
-    if (Object.keys(set2).length > 0) {
-      updates.push(db.update(productsTable).set(set2).where(eq(productsTable.id, p.id)));
-    }
-  }
-  const tierUpdate = db.update(productPriceTiersTable).set({ priceLyd: sql`ROUND(${productPriceTiersTable.priceUsd} * ${rate}, 2)` }).where(sql`${productPriceTiersTable.priceUsd} > 0`);
-  await db.batch([tierUpdate, ...updates]);
-  return updates.length;
+  const [products] = await db.batch(repriceStatements(rate));
+  return Number(products?.rowsAffected ?? 0);
 }
-async function recordRateChange(rate, changedBy) {
-  const [last] = await db.select({ rate: exchangeRateHistoryTable.rate }).from(exchangeRateHistoryTable).orderBy(desc(exchangeRateHistoryTable.id)).limit(1);
-  if (last && Number(last.rate) === rate) return;
-  await db.insert(exchangeRateHistoryTable).values({ rate, changedBy, createdAt: (/* @__PURE__ */ new Date()).toISOString() });
+async function changeDollarRate(rate, changedBy, { syncProducts = true } = {}) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const [, , products] = await db.batch([
+    db.update(companySettingsTable).set({ usd_exchange_rate: rate, updatedAt: now }).where(eq(companySettingsTable.id, 1)),
+    // Keep a history of the changes, so past pricing can be explained; saving the same rate again adds nothing
+    db.run(sql`INSERT INTO exchange_rate_history (rate, changed_by, created_at)
+      SELECT ${rate}, ${changedBy}, ${now}
+      WHERE COALESCE((SELECT rate FROM exchange_rate_history ORDER BY id DESC LIMIT 1), 0) <> ${rate}`),
+    ...syncProducts ? repriceStatements(rate) : []
+  ]);
+  return Number(products?.rowsAffected ?? 0);
 }
 
 // src/routes/customers.ts
@@ -63448,9 +63679,9 @@ function safeIsoString(val) {
     if (str.includes(" ") && !str.includes("T")) {
       str = str.replace(" ", "T") + (str.endsWith("Z") ? "" : "Z");
     }
-    let num2 = typeof val === "number" ? val : !isNaN(Number(val)) && str !== "" && !str.includes("-") && !str.includes(":") ? Number(val) : null;
-    if (num2 !== null) {
-      const d2 = new Date(num2 > 1e11 ? num2 : num2 * 1e3);
+    let num4 = typeof val === "number" ? val : !isNaN(Number(val)) && str !== "" && !str.includes("-") && !str.includes(":") ? Number(val) : null;
+    if (num4 !== null) {
+      const d2 = new Date(num4 > 1e11 ? num4 : num4 * 1e3);
       return isNaN(d2.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : d2.toISOString();
     }
     const d = new Date(str);
@@ -63460,33 +63691,24 @@ function safeIsoString(val) {
   }
 }
 async function reconcileCustomerInvoices(customerId) {
-  const invoices = await db.select({
-    id: invoicesTable.id,
-    totalLyd: invoicesTable.totalLyd,
-    paidLyd: invoicesTable.paidLyd
-  }).from(invoicesTable).where(and(eq(invoicesTable.customerId, customerId), ne(invoicesTable.type, "Proforma"))).orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
-  const [payResult] = await db.select({
-    total: sql`coalesce(sum(amount_lyd), 0)`
-  }).from(customerPaymentsTable).where(eq(customerPaymentsTable.customerId, customerId));
-  let remaining = Number(payResult.total ?? 0);
-  for (const inv of invoices) {
-    const total = Number(inv.totalLyd ?? 0);
-    const paidAtSale = Number(inv.paidLyd ?? 0);
-    const unpaid = Math.max(0, total - paidAtSale);
-    let newStatus;
-    if (unpaid <= 0) {
-      newStatus = "PAID";
-    } else if (remaining >= unpaid) {
-      newStatus = "PAID";
-      remaining -= unpaid;
-    } else if (remaining > 0) {
-      newStatus = "PARTIAL";
-      remaining = 0;
-    } else {
-      newStatus = paidAtSale > 0 ? "PARTIAL" : "UNPAID";
-    }
-    await db.update(invoicesTable).set({ status: newStatus }).where(eq(invoicesTable.id, inv.id));
-  }
+  await sqliteClient.execute({
+    sql: `UPDATE invoices AS i SET status = n.status
+          FROM (
+            SELECT id, CASE
+                WHEN unpaid <= 0.005 OR pool + 0.005 >= until_here THEN 'PAID'
+                WHEN pool > until_here - unpaid + 0.005 OR paid_lyd > 0 THEN 'PARTIAL'
+                ELSE 'UNPAID' END AS status
+            FROM (
+              SELECT id, paid_lyd, MAX(0, total_lyd - paid_lyd) AS unpaid,
+                     SUM(MAX(0, total_lyd - paid_lyd)) OVER (ORDER BY created_at, id ROWS UNBOUNDED PRECEDING) AS until_here,
+                     (SELECT COALESCE(SUM(amount_lyd), 0) FROM customer_payments WHERE customer_id = ?) AS pool
+              FROM invoices
+              WHERE customer_id = ? AND type != 'Proforma' AND (status <> 'PAID' OR total_lyd - paid_lyd > 0.005)
+            )
+          ) AS n
+          WHERE i.id = n.id AND i.status <> n.status`,
+    args: [customerId, customerId]
+  });
 }
 function parseCreditLimit(raw) {
   if (raw === void 0) return void 0;
@@ -63838,10 +64060,7 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
     const currentRate = req.body.exchangeRate && Number(req.body.exchangeRate) > 0 ? Number(req.body.exchangeRate) : await getCurrentRate();
     const amountUsd = req.body.amountUsd !== void 0 && Number(req.body.amountUsd) > 0 ? Number(req.body.amountUsd) : currentRate > 0 ? round23(parsed.data.amountLyd / currentRate) : 0;
     let chosenVaultId = req.body.vaultId ? Number(req.body.vaultId) : null;
-    if (!chosenVaultId) {
-      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
-      chosenVaultId = defRes.rows.length ? Number(defRes.rows[0].id) : 1;
-    }
+    if (!chosenVaultId) chosenVaultId = await defaultVaultFor(parsed.data.paymentMethod);
     const unpaidInvoices = (await sqliteClient.execute({
       sql: `SELECT i.id, i.exchange_rate,
                      i.total_lyd - i.paid_lyd - COALESCE((SELECT SUM(a.amount_lyd) FROM invoice_payment_allocations a
@@ -63871,6 +64090,7 @@ router3.post("/customers/:id/payments", requireAuth, requirePermission("customer
         sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
         args: [parsed.data.amountLyd, chosenVaultId]
       });
+      batchStmts.push(...await shiftMovesSql(chosenVaultId, parsed.data.amountLyd, `\u062A\u062D\u0635\u064A\u0644 \u062F\u064A\u0646: ${customer.name}`, req.user?.userId));
       batchStmts.push({
         sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
               VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document')`,
@@ -63987,6 +64207,7 @@ router3.delete("/customers/:id/payments/:paymentId", requireAuth, requirePermiss
         sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
         args: [amtLyd, vaultId]
       });
+      batchStmts.push(...await shiftMovesSql(vaultId, -amtLyd, `\u0625\u0644\u063A\u0627\u0621 \u062F\u0641\u0639\u0629 \u0639\u0645\u064A\u0644 #${paymentId}`, req.user?.userId));
       batchStmts.push({
         sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
               VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document')`,
@@ -64288,7 +64509,7 @@ router4.get("/dashboard/stats", requireAuth, async (req, res) => {
     const [customerCount] = await db.select({ count: sql`count(*)` }).from(customersTable);
     const [expensesTotal] = await db.select({ total: sql`coalesce(sum(amount_lyd), 0)` }).from(expensesTable);
     const [lowStock] = await db.select({ count: sql`count(*)` }).from(productsTable).where(sql`stock <= min_stock`);
-    const netCash = (salesTotal.total ?? 0) - (expensesTotal.total ?? 0);
+    const netCash = await netCashPosition();
     res.json({
       productsCount: Number(productCount.count),
       totalSalesLyd: Number(salesTotal.total ?? 0),
@@ -64335,18 +64556,20 @@ router4.get("/dashboard/recent-invoices", requireAuth, async (req, res) => {
 });
 router4.get("/dashboard/top-products", requireAuth, async (req, res) => {
   try {
+    const soldPieces = sql`coalesce(sum((${invoiceItemsTable.quantity} - ${invoiceItemsTable.returnedQuantity}) * coalesce(nullif(${invoiceItemsTable.containedUnits}, 0), 1)), 0)`;
     const top = await db.select({
       id: productsTable.id,
       name: productsTable.name,
-      totalSold: sql`coalesce(sum(${invoiceItemsTable.quantity}), 0)`,
-      revenue: sql`coalesce(sum(${invoiceItemsTable.quantity} * ${invoiceItemsTable.unitPriceLyd}), 0)`
+      // In pieces, a carton counts as what is inside it, and returned goods were not sold
+      totalSold: soldPieces,
+      revenue: sql`coalesce(sum((${invoiceItemsTable.quantity} - ${invoiceItemsTable.returnedQuantity}) * ${invoiceItemsTable.unitPriceLyd}), 0)`
     }).from(productsTable).leftJoin(
       invoiceItemsTable,
       eq(productsTable.id, invoiceItemsTable.productId)
     ).leftJoin(
       invoicesTable,
       eq(invoiceItemsTable.invoiceId, invoicesTable.id)
-    ).where(sql`${invoicesTable.type} != 'Proforma' OR ${invoicesTable.id} IS NULL`).groupBy(productsTable.id, productsTable.name).orderBy(desc(sql`sum(${invoiceItemsTable.quantity})`)).limit(5);
+    ).where(sql`${invoicesTable.type} != 'Proforma' OR ${invoicesTable.id} IS NULL`).groupBy(productsTable.id, productsTable.name).orderBy(desc(soldPieces)).limit(5);
     res.json(
       top.map((p) => ({
         ...p,
@@ -64445,6 +64668,7 @@ async function resolveUnit(value) {
 }
 
 // src/routes/products.ts
+var exactUsd = (n) => Math.round(n * 1e6) / 1e6;
 var router5 = (0, import_express5.Router)();
 var inRange = (n) => n === null || n === void 0 || Number.isFinite(n) && n >= 0 && n <= MAX_AMOUNT;
 function generateBarcode() {
@@ -64963,10 +65187,10 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
         unit: childUnit,
         barcode: childBarcode,
         costLyd: Math.round(pieceCostLyd * 100) / 100,
-        costUsd: Math.round(pieceCostUsd * 100) / 100,
+        costUsd: exactUsd(pieceCostUsd),
         costCurrency: parent.costCurrency || "USD",
         sellPriceLyd: Math.round(piecePriceLyd * 100) / 100,
-        sellPriceUsd: Math.round(piecePriceUsd * 100) / 100,
+        sellPriceUsd: exactUsd(piecePriceUsd),
         minSellPriceLyd: 0,
         minSellPriceUsd: 0,
         stock: 0,
@@ -65002,9 +65226,9 @@ router5.post("/products/:id/unpack", requireAuth, requirePermission("inventory",
         delta: totalPieces,
         extraProductFields: {
           sellPriceLyd: Math.round(piecePriceLyd * 100) / 100,
-          sellPriceUsd: Math.round(piecePriceUsd * 100) / 100,
+          sellPriceUsd: exactUsd(piecePriceUsd),
           costLyd: Math.round(pieceCostLyd * 100) / 100,
-          costUsd: Math.round(pieceCostUsd * 100) / 100
+          costUsd: exactUsd(pieceCostUsd)
         },
         reason: "unpack",
         refType: "product",
@@ -65274,9 +65498,9 @@ function safeIsoString2(val) {
     if (str.includes(" ") && !str.includes("T")) {
       str = str.replace(" ", "T") + (str.endsWith("Z") ? "" : "Z");
     }
-    let num2 = typeof val === "number" ? val : !isNaN(Number(val)) && str !== "" && !str.includes("-") && !str.includes(":") ? Number(val) : null;
-    if (num2 !== null) {
-      const d2 = new Date(num2 > 1e11 ? num2 : num2 * 1e3);
+    let num4 = typeof val === "number" ? val : !isNaN(Number(val)) && str !== "" && !str.includes("-") && !str.includes(":") ? Number(val) : null;
+    if (num4 !== null) {
+      const d2 = new Date(num4 > 1e11 ? num4 : num4 * 1e3);
       return isNaN(d2.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : d2.toISOString();
     }
     const d = new Date(str);
@@ -65505,10 +65729,10 @@ router7.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
         return;
       }
     }
-    if (!chosenVaultId) {
-      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
-      chosenVaultId = defRes.rows.length ? Number(defRes.rows[0].id) : 1;
-    }
+    if (!chosenVaultId) chosenVaultId = await defaultVaultFor(parsed.data.paymentMethod);
+    const sentUsd = Number(parsed.data.amountUsd);
+    const payRate = sentUsd > 0 && parsed.data.amountLyd > 0 ? parsed.data.amountLyd / sentUsd : await getCurrentRate();
+    const payUsd = sentUsd > 0 ? sentUsd : round22(parsed.data.amountLyd / payRate);
     const unpaidPurchases = await db.select({
       id: purchasesTable.id,
       totalLyd: purchasesTable.totalLyd,
@@ -65519,7 +65743,8 @@ router7.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
       db.insert(supplierPaymentsTable).values({
         supplierId: id,
         amountLyd: parsed.data.amountLyd,
-        amountUsd: parsed.data.amountUsd,
+        amountUsd: payUsd,
+        exchangeRate: payRate,
         paymentMethod: parsed.data.paymentMethod,
         description: parsed.data.description ?? null,
         vaultId: chosenVaultId
@@ -65535,12 +65760,14 @@ router7.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
           amount: parsed.data.amountLyd,
           currency: "LYD",
           amountLyd: parsed.data.amountLyd,
-          amountUsd: parsed.data.amountUsd,
-          exchangeRate: parsed.data.amountUsd > 0 ? parsed.data.amountLyd / parsed.data.amountUsd : 7,
+          amountUsd: payUsd,
+          exchangeRate: payRate,
+          vaultId: chosenVaultId,
           description: `\u0633\u062F\u0627\u062F \u0644\u0644\u0645\u0648\u0631\u062F: ${supplier.name}${parsed.data.description ? ` (${parsed.data.description})` : ""}`
         })
       );
     }
+    batchOps.push(...await shiftMoves(chosenVaultId, -parsed.data.amountLyd, `\u0633\u062F\u0627\u062F \u0644\u0644\u0645\u0648\u0631\u062F: ${supplier.name}`, req.user?.userId));
     let remaining = Number(parsed.data.amountLyd);
     const newPaymentId = sql`(SELECT MAX(id) FROM supplier_payments)`;
     for (const purchase of unpaidPurchases) {
@@ -65585,7 +65812,7 @@ router7.post("/suppliers/:id/payments", requireAuth, requirePermission("supplier
       metadata: {
         supplierId: id,
         amountLyd: parsed.data.amountLyd,
-        amountUsd: parsed.data.amountUsd,
+        amountUsd: payUsd,
         paymentMethod: parsed.data.paymentMethod,
         creditRemaining: remaining > 5e-3 ? remaining : 0,
         vaultId: chosenVaultId
@@ -65648,10 +65875,11 @@ router7.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermiss
         args: [amtLyd, vaultId]
       });
       batchStmts.push({
-        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
-        args: [amtLyd, amtLyd, amtUsd, 7, `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0645\u0648\u0631\u062F \u0645\u0644\u063A\u0627\u0629 \u0631\u0642\u0645 #${paymentId}`]
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, vault_id)
+              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, ?)`,
+        args: [amtLyd, amtLyd, amtUsd, Number(payment.exchange_rate) || await getCurrentRate(), `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u062F\u0641\u0639\u0629 \u0645\u0648\u0631\u062F \u0645\u0644\u063A\u0627\u0629 \u0631\u0642\u0645 #${paymentId}`, vaultId]
       });
+      batchStmts.push(...await shiftMovesSql(vaultId, amtLyd, `\u0625\u0644\u063A\u0627\u0621 \u062F\u0641\u0639\u0629 \u0645\u0648\u0631\u062F #${paymentId}`, req.user?.userId));
     }
     allocRes.rows.forEach((alloc, i) => {
       const takeBack = fromPaid[i];
@@ -65709,7 +65937,12 @@ router7.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
     const [supRes, purRows, retRows, payRows] = await Promise.all([
       sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [id] }),
       sqliteClient.execute({
-        sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+        // Cash handed over with the purchase is its own 'purchase_creation' row; purchases older than those rows fall back to what is paid
+        sql: `SELECT p.id, p.created_at, p.total_lyd + p.returned_lyd AS gross_lyd,
+                     CASE WHEN EXISTS (SELECT 1 FROM purchase_payment_allocations a WHERE a.purchase_id = p.id)
+                       THEN (SELECT COALESCE(SUM(a.amount_lyd), 0) FROM purchase_payment_allocations a WHERE a.purchase_id = p.id AND a.payment_id IS NULL AND a.allocated_by = 'purchase_creation')
+                       WHEN EXISTS (SELECT 1 FROM supplier_payments s WHERE s.supplier_id = p.supplier_id) THEN 0 ELSE p.paid_lyd END AS cash_lyd
+              FROM purchases p WHERE p.supplier_id = ? ORDER BY p.created_at ASC, p.id ASC`,
         args: [id]
       }),
       sqliteClient.execute({
@@ -65740,12 +65973,13 @@ router7.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
       let desc2 = "";
       let docNum = "";
       if (ev.type === "PURCHASE") {
-        credit = Number(ev.row.total_lyd || 0);
-        const cashPaidAtPurchase = Number(ev.row.paid_lyd || 0);
+        credit = Number(ev.row.gross_lyd || 0);
+        debit = Number(ev.row.cash_lyd || 0);
         docNum = `PUR-${ev.row.id}`;
-        desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${ev.row.id}`;
-        runningBalance += credit;
+        desc2 = `\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${ev.row.id}${debit > 0 ? ` (\u0645\u062F\u0641\u0648\u0639 \u0639\u0646\u062F \u0627\u0644\u0634\u0631\u0627\u0621: ${debit.toFixed(2)} \u062F.\u0644)` : ""}`;
+        runningBalance += credit - debit;
         totalPurchases += credit;
+        totalPayments += debit;
       } else if (ev.type === "RETURN") {
         debit = Number(ev.row.value_lyd || 0);
         docNum = `PRET-${ev.row.id}`;
@@ -66031,7 +66265,7 @@ async function checkSaleLines(lines, user, rate, opts) {
     const grossPennies = enriched.map((l) => Math.max(0, Math.round(l.quantity * l.unitPriceLyd * 100)));
     const sumPennies = grossPennies.reduce((a, b) => a + b, 0);
     const targetTotalPennies = Math.max(0, Math.round((preBillSubtotal - extraDiscountLyd) * 100));
-    if (sumPennies > 0 && targetTotalPennies < sumPennies) {
+    if (sumPennies > 0) {
       const shares = grossPennies.map((p, idx) => {
         const exact = p / sumPennies * targetTotalPennies;
         const floored = Math.floor(exact);
@@ -66068,6 +66302,13 @@ async function checkSaleLines(lines, user, rate, opts) {
     }
   }
   return { lines: enriched };
+}
+async function checkAtCurrentRate(lines, user, opts) {
+  for (let attempt = 1; ; attempt++) {
+    const rate = await getCurrentRate();
+    const result = await checkSaleLines(typeof lines === "function" ? lines(rate) : lines, user, rate, opts);
+    if (attempt === 4 || await getCurrentRate() === rate) return { rate, result };
+  }
 }
 function saleLineValues(line, rate, invoiceId) {
   const factor = line.containedUnits && line.containedUnits > 0 ? line.containedUnits : 1;
@@ -66125,7 +66366,6 @@ router8.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     const paymentMethod = String(req.body.paymentMethod ?? req.body.payment_method ?? req.body.payment ?? "CASH");
     const type = req.body.type === "Proforma" ? "Proforma" : "Standard";
     const isProforma = type === "Proforma";
-    const usdRate = await getCurrentRate();
     const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: !isProforma });
     if ("error" in whResolved) {
       res.status(whResolved.status).json({ error: whResolved.error });
@@ -66136,7 +66376,7 @@ router8.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     const rawInvoiceDiscountLyd = Number(req.body.invoiceDiscountLyd ?? req.body.extraDiscountLyd ?? req.body.discountLyd ?? 0);
     const rawDiscountPct = Number(req.body.discountPct ?? req.body.invoiceDiscountPct ?? 0);
     const hasExplicitPct = req.body.discountMode === "pct" || req.body.discountPct !== void 0 && req.body.invoiceDiscountLyd === void 0 && req.body.discountLyd === void 0;
-    const checkedResult = await checkSaleLines(lines, req.user, usdRate, {
+    const { rate: usdRate, result: checkedResult } = await checkAtCurrentRate(lines, req.user, {
       proforma: isProforma,
       warehouseId: targetWarehouseId,
       warehouseName: targetWarehouseName,
@@ -66144,6 +66384,11 @@ router8.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
       discountPct: rawDiscountPct,
       discountMode: hasExplicitPct ? "pct" : "lyd"
     });
+    const pricedAt = Number(req.body.exchangeRate ?? 0);
+    if (pricedAt > 0 && Math.abs(pricedAt - usdRate) > 1e-6) {
+      res.status(409).json({ error: `\u062A\u063A\u064A\u0651\u0631 \u0633\u0639\u0631 \u0627\u0644\u062F\u0648\u0644\u0627\u0631 \u0625\u0644\u0649 ${usdRate} \u062F.\u0644. \u062A\u0645 \u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0623\u0633\u0639\u0627\u0631\u060C \u0631\u0627\u062C\u0639 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u062B\u0645 \u0623\u0639\u062F \u0627\u0644\u0625\u0635\u062F\u0627\u0631.`, code: "RATE_CHANGED" });
+      return;
+    }
     if ("error" in checkedResult) {
       res.status(400).json({ error: checkedResult.error, code: checkedResult.code });
       return;
@@ -66231,6 +66476,9 @@ router8.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
         paymentLines = paymentLines.filter((p) => p.amountLyd > 5e-3);
       }
     }
+    for (const p of paymentLines) {
+      if (!isCashMethod(p.paymentMethod) && !await isBankVault(p.vaultId)) p.vaultId = await bankVaultFor(p.paymentMethod) ?? p.vaultId;
+    }
     const effectivePaid = paymentLines.length > 0 ? round22(paymentLines.reduce((s, p) => s + p.amountLyd, 0)) : Math.max(0, Math.min(Number.isFinite(paidLyd) ? paidLyd : 0, totalLyd));
     const cappedPaid = Math.min(effectivePaid, totalLyd);
     if (paymentLines.length === 0 && cappedPaid > 0) {
@@ -66238,7 +66486,7 @@ router8.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
         paymentMethod: String(paymentMethod || "CASH").toUpperCase(),
         amountLyd: cappedPaid,
         referenceNumber: null,
-        vaultId: activeVaultId || 1
+        vaultId: await bankVaultFor(paymentMethod) ?? (activeVaultId || 1)
       }];
     }
     if (!isProforma) {
@@ -66265,6 +66513,7 @@ router8.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
     }
     const dueDate = req.body.dueDate ?? req.body.due_date ?? null;
     const newInvoiceId = sql`(SELECT MAX(id) FROM invoices)`;
+    const bankVaultIds = new Set((await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.type, "BANK"))).map((v) => v.id));
     const finalPaymentMethod = paymentLines.length > 1 ? "MULTI" : paymentLines.length === 1 ? paymentLines[0].paymentMethod : paymentMethod || "Cash";
     const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, finalCustomerId));
     const saleResponse = {
@@ -66328,9 +66577,7 @@ router8.post("/invoices", requireAuth, requirePermission("sales"), async (req, r
           createdAt: (/* @__PURE__ */ new Date()).toISOString()
         })
       ),
-      ...isProforma ? [] : paymentLines.filter(
-        (p) => p.paymentMethod === "CASH" || p.paymentMethod.includes("CASH") || p.paymentMethod === "\u0646\u0642\u062F\u064A"
-      ).map(
+      ...isProforma ? [] : paymentLines.filter((p) => isCashMethod(p.paymentMethod) || bankVaultIds.has(p.vaultId)).map(
         (p) => db.update(vaultsTable).set({
           balance: sql`${vaultsTable.balance} + ${p.amountLyd}`
         }).where(eq(vaultsTable.id, p.vaultId))
@@ -66418,7 +66665,6 @@ router8.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
       res.status(400).json({ error: "\u0639\u0631\u0636 \u0627\u0644\u0633\u0639\u0631 \u0644\u0627 \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0623\u0635\u0646\u0627\u0641" });
       return;
     }
-    const usdRate = await getCurrentRate();
     const whResolved = await resolveWarehouse(req.body?.warehouseId ?? quote.warehouseId ?? 1, { requireActive: true });
     if ("error" in whResolved) {
       res.status(whResolved.status).json({ error: whResolved.error });
@@ -66427,14 +66673,14 @@ router8.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
     const targetWarehouseId = whResolved.warehouse.id;
     const targetWarehouseName = whResolved.warehouse.name;
     const pricing = req.body?.pricing === "current" ? "current" : "quoted";
-    const lines = quoteItems.map((it) => ({
+    const linesAt = (rate) => quoteItems.map((it) => ({
       productId: it.productId,
       quantity: it.quantity,
-      unitPriceLyd: pricing === "current" && Number(it.unitPriceUsd) > 0 ? round22(Number(it.unitPriceUsd) * usdRate) : Number(it.unitPriceLyd),
+      unitPriceLyd: pricing === "current" && Number(it.unitPriceUsd) > 0 ? lydFromUsd(Number(it.unitPriceUsd), rate) : Number(it.unitPriceLyd),
       packagingId: it.packagingId ?? void 0,
       containedUnits: it.containedUnits && Number(it.containedUnits) > 0 ? Number(it.containedUnits) : 1
     }));
-    const checkedResult = await checkSaleLines(lines, req.user, usdRate, {
+    const { rate: usdRate, result: checkedResult } = await checkAtCurrentRate(linesAt, req.user, {
       proforma: false,
       warehouseId: targetWarehouseId,
       warehouseName: targetWarehouseName
@@ -66474,6 +66720,8 @@ router8.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
       return;
     }
     const payMethod = paymentMethod.toUpperCase();
+    const bankVaultId = isCashMethod(payMethod) ? null : await bankVaultFor(payMethod);
+    const moneyVaultId = bankVaultId ?? payVaultId;
     await db.batch([
       db.update(invoicesTable).set({
         type: "Standard",
@@ -66516,12 +66764,12 @@ router8.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "c
           invoiceId: id,
           paymentMethod: payMethod,
           amountLyd: cappedPaid,
-          vaultId: payVaultId,
+          vaultId: moneyVaultId,
           referenceNumber: null,
           createdAt: (/* @__PURE__ */ new Date()).toISOString()
         }),
-        ...isCashMethod(payMethod) ? [
-          db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${cappedPaid}` }).where(eq(vaultsTable.id, payVaultId))
+        ...isCashMethod(payMethod) || bankVaultId ? [
+          db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${cappedPaid}` }).where(eq(vaultsTable.id, moneyVaultId))
         ] : [],
         db.insert(invoicePaymentAllocationsTable).values({
           paymentId: null,
@@ -66685,21 +66933,28 @@ router8.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
     const returnIds = refunds.map((r) => r.id);
     const splitPayments = await db.select().from(invoicePaymentsTable).where(eq(invoicePaymentsTable.invoiceId, id));
     const vaultDeltas = /* @__PURE__ */ new Map();
-    const addVaultDelta = (vid, amt) => vaultDeltas.set(vid, round22((vaultDeltas.get(vid) ?? 0) + amt));
+    const shiftDeltas = /* @__PURE__ */ new Map();
+    const addVaultDelta = async (vid, amt, sessionId) => {
+      vaultDeltas.set(vid, round22((vaultDeltas.get(vid) ?? 0) + amt));
+      const open2 = await openShiftOn(vid, req.user?.userId);
+      if (open2 && open2 !== sessionId) shiftDeltas.set(vid, round22((shiftDeltas.get(vid) ?? 0) + amt));
+    };
     if (inv.type !== "Proforma") {
       const refunded = Number(inv.refundedLyd || 0);
       if (splitPayments.length > 0) {
         for (const sp of splitPayments) {
-          if (isCashMethod(sp.paymentMethod)) addVaultDelta(Number(sp.vaultId || inv.vaultId || 1), -Number(sp.amountLyd || 0));
+          const vid = Number(sp.vaultId || inv.vaultId || 1);
+          if (isCashMethod(sp.paymentMethod) || await isBankVault(vid)) await addVaultDelta(vid, -Number(sp.amountLyd || 0), inv.sessionId);
         }
       } else if (isCashMethod(inv.paymentMethod)) {
-        addVaultDelta(Number(inv.vaultId || 1), -(Number(inv.paidLyd || 0) + refunded));
+        await addVaultDelta(Number(inv.vaultId || 1), -(Number(inv.paidLyd || 0) + refunded), inv.sessionId);
       }
       for (const refund of refunds) {
-        addVaultDelta(Number(refund.vaultId || inv.vaultId || 1), Number(refund.refundLyd));
+        await addVaultDelta(Number(refund.vaultId || inv.vaultId || 1), Number(refund.refundLyd), refund.sessionId);
       }
-      if (!refunds.length && refunded > 5e-3) addVaultDelta(Number(inv.vaultId || 1), refunded);
+      if (!refunds.length && refunded > 5e-3) await addVaultDelta(Number(inv.vaultId || 1), refunded, inv.sessionId);
     }
+    const drawerMoves = (await Promise.all([...shiftDeltas].map(([vid, amt]) => shiftMoves(vid, amt, `\u062D\u0630\u0641 \u0627\u0644\u0641\u0627\u062A\u0648\u0631\u0629 #${id}`, req.user?.userId)))).flat();
     const totalCashRemaining = round22(-[...vaultDeltas.values()].reduce((s, d) => s + d, 0));
     const targetWarehouseId = Number(inv.warehouseId || 1);
     await db.batch([
@@ -66721,6 +66976,7 @@ router8.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoi
       ...[...vaultDeltas.entries()].filter(([, amt]) => Math.abs(amt) > 5e-3).map(
         ([vid, amt]) => db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${amt}` }).where(eq(vaultsTable.id, vid))
       ),
+      ...drawerMoves,
       ...Math.abs(totalCashRemaining) > 5e-3 ? [
         db.insert(transactionsTable).values({
           sourceKind: "document",
@@ -67005,6 +67261,7 @@ router9.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
         sellPriceLyd: i.sellPriceLyd ?? i.sell_price_lyd ?? i.sellPrice ?? i.sell_price
       };
     });
+    calculatedTotalLyd = round22(calculatedTotalLyd + 1e-9);
     for (const item of processedItems) {
       if (!Number.isInteger(item.productId) || item.productId <= 0 || !Number.isFinite(item.quantity) || item.quantity <= 0 || !Number.isFinite(item.unitCostLyd) || item.unitCostLyd < 0) {
         res.status(400).json({ error: "\u0643\u0645\u064A\u0629 \u0623\u0648 \u062A\u0643\u0644\u0641\u0629 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629 \u0641\u064A \u0623\u062D\u062F \u0627\u0644\u0623\u0635\u0646\u0627\u0641" });
@@ -67087,6 +67344,7 @@ router9.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
           supplierId: finalSupplierId,
           amountLyd: overpaidLyd,
           amountUsd: usdRate > 0 ? overpaidLyd / usdRate : 0,
+          exchangeRate: usdRate,
           paymentMethod: "Cash",
           description: sql`'زيادة مدفوعة مع فاتورة الشراء #' || (SELECT MAX(id) FROM purchases)`,
           vaultId: chosenVaultId
@@ -67186,8 +67444,10 @@ router9.post("/purchases", requireAuth, requirePermission("purchases", "can_crea
           amountLyd: actualCashPaidLyd,
           amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
           exchangeRate: usdRate,
-          description: `\u062F\u0641\u0639\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0646\u0642\u062F\u064A\u0629 \u0641\u0648\u0631\u064A\u0629 \u2014 \u0644\u0644\u0645\u0648\u0631\u062F #${finalSupplierId}`
-        })
+          description: `\u062F\u0641\u0639\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0646\u0642\u062F\u064A\u0629 \u0641\u0648\u0631\u064A\u0629 \u2014 \u0644\u0644\u0645\u0648\u0631\u062F #${finalSupplierId}`,
+          vaultId: chosenVaultId
+        }),
+        ...await shiftMoves(chosenVaultId, -actualCashPaidLyd, `\u062F\u0641\u0639\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A \u0644\u0644\u0645\u0648\u0631\u062F #${finalSupplierId}`, req.user?.userId)
       ] : [],
       ...actualCashPaidLyd - overpaidLyd > 5e-3 ? [
         db.insert(purchasePaymentAllocationsTable).values({
@@ -67387,8 +67647,10 @@ router9.delete("/purchases/:id", requireAuth, requirePermission("purchases", "ca
           amountLyd: cashBack,
           amountUsd: Number(purchase.exchangeRate) > 0 ? cashBack / Number(purchase.exchangeRate) : 0,
           exchangeRate: Number(purchase.exchangeRate) || 7,
-          description: `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0646\u0642\u062F\u064A \u0644\u062D\u0630\u0641 \u0641\u0627\u062A\u0648\u0631\u0629 \u0634\u0631\u0627\u0621 #${id}`
-        })
+          description: `\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0646\u0642\u062F\u064A \u0644\u062D\u0630\u0641 \u0641\u0627\u062A\u0648\u0631\u0629 \u0634\u0631\u0627\u0621 #${id}`,
+          vaultId: purchase.vaultId || 1
+        }),
+        ...await shiftMoves(purchase.vaultId || 1, cashBack, `\u062D\u0630\u0641 \u0641\u0627\u062A\u0648\u0631\u0629 \u0634\u0631\u0627\u0621 #${id}`, req.user?.userId)
       ] : [],
       ...Math.abs(creditDelta) > 5e-3 ? [
         db.update(suppliersTable).set({ creditLyd: sql`MAX(0, ${suppliersTable.creditLyd} + ${creditDelta})` }).where(eq(suppliersTable.id, purchase.supplierId))
@@ -67544,33 +67806,8 @@ router9.post("/purchases/:id/returns", requireAuth, requirePermission("purchases
 });
 var purchases_default = router9;
 
-// src/lib/tenders.ts
-var tenders = `(
-  SELECT i.id, i.created_at, i.session_id, i.exchange_rate,
-    COALESCE(p.payment_method, i.payment_method) AS payment_method,
-    COALESCE(p.amount_lyd, i.paid_lyd+i.refunded_lyd) AS paid_lyd,
-    COALESCE(p.amount_lyd, i.paid_lyd+i.refunded_lyd) / COALESCE(NULLIF(i.exchange_rate,0),7.0) AS paid_usd,
-    CASE WHEN p.id IS NULL OR p.id=(SELECT MIN(id) FROM invoice_payments WHERE invoice_id=i.id)
-      THEN 1 ELSE 0 END AS first_line,
-    (i.total_lyd+i.returned_lyd-i.paid_lyd-i.refunded_lyd) AS unpaid
-  FROM invoices i LEFT JOIN invoice_payments p ON p.invoice_id=i.id
-  WHERE i.type != 'Proforma'
-)`;
-var independentCash = `(source_kind IS NULL OR source_kind != 'document')`;
-
 // src/routes/finance.ts
 var import_express10 = __toESM(require_express2(), 1);
-
-// src/lib/sqlDates.ts
-var localTs = (col) => `(CASE WHEN typeof(${col}) = 'integer' THEN datetime(CASE WHEN ${col} > 100000000000 THEN ${col} / 1000 ELSE ${col} END, 'unixepoch', 'localtime') ELSE datetime(${col}, 'localtime') END)`;
-var localDate = (col) => `date(${localTs(col)})`;
-var localHour = (col) => `CAST(strftime('%H', ${localTs(col)}) AS INTEGER)`;
-var today = () => (/* @__PURE__ */ new Date()).toLocaleDateString("en-CA");
-var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-function dateParam(value, fallback) {
-  return typeof value === "string" && DATE_RE.test(value) ? value : fallback;
-}
-var daysAgo = (n) => new Date(Date.now() - n * 864e5).toLocaleDateString("en-CA");
 
 // src/lib/returnsLedger.ts
 var emptyReturns = (date5 = "") => ({
@@ -67639,13 +67876,14 @@ function sumReturns(map2, prefix = "") {
 async function returnedItemsByProduct(from, to) {
   const rows = (await sqliteClient.execute({
     sql: `SELECT COALESCE(p.name, '\u0645\u0646\u062A\u062C \u0645\u062D\u0630\u0648\u0641') AS product_name,
-                   SUM(ri.quantity) AS qty,
+                   SUM(ri.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS qty,
                    SUM(ri.quantity * ri.unit_price_lyd) AS revenue,
                    SUM(ri.quantity * ri.unit_price_usd) AS revenue_usd,
                    SUM(ri.quantity * ri.unit_cost_lyd) AS cost,
                    SUM(ri.quantity * ri.unit_cost_usd) AS cost_usd
             FROM invoice_return_items ri
             JOIN invoice_returns r ON r.id = ri.return_id
+            LEFT JOIN invoice_items ii ON ii.id = ri.invoice_item_id
             LEFT JOIN products p ON p.id = ri.product_id
             WHERE ${localDate("r.created_at")} BETWEEN ? AND ?
             GROUP BY ri.product_id`,
@@ -67750,6 +67988,7 @@ router10.post("/finance/expenses", requireAuth, requirePermission("finance", "re
         sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
         args: [amt, chosenVaultId]
       });
+      batchStmts.push(...await shiftMovesSql(chosenVaultId, -amt, `\u0645\u0635\u0631\u0648\u0641: ${description}`, req.user?.userId));
       batchStmts.push({
         sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
               VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document')`,
@@ -67819,6 +68058,7 @@ router10.delete(
           sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
           args: [expAmt, expVaultId]
         });
+        batchStmts.push(...await shiftMovesSql(expVaultId, expAmt, `\u0625\u0644\u063A\u0627\u0621 \u0645\u0635\u0631\u0648\u0641 #${id}`, req.user?.userId));
         batchStmts.push({
           sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
                 VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document')`,
@@ -67865,7 +68105,8 @@ router10.get("/finance/transactions", requireAuth, async (req, res) => {
 router10.post("/finance/transactions", requireAuth, requirePermission("finance", "register", "can_add_transaction"), async (req, res) => {
   try {
     const rawType = String(req.body.type || "IN").toUpperCase();
-    const type = rawType.includes("OUT") || rawType.includes("EXPENSE") || rawType.includes("WITHDRAW") ? "OUT" : "IN";
+    const type = rawType.includes("\u0639\u062C\u0632") ? "\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631" : rawType.includes("\u0641\u0627\u0626\u0636") ? "\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631" : rawType.includes("OUT") || rawType.includes("EXPENSE") || rawType.includes("WITHDRAW") ? "OUT" : "IN";
+    const isOut = type === "OUT" || type === "\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631";
     const currency = String(req.body.currency || "LYD").toUpperCase() === "USD" ? "USD" : "LYD";
     const amount = Number(req.body.amount ?? req.body.amountLyd ?? req.body.amountUsd ?? 0);
     if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
@@ -67878,16 +68119,29 @@ router10.post("/finance/transactions", requireAuth, requirePermission("finance",
     const isUsd = currency === "USD";
     const amountLyd = isUsd ? amount * usdRate : amount;
     const amountUsd = isUsd ? amount : usdRate > 0 ? amount / usdRate : 0;
-    const [tx] = await db.insert(transactionsTable).values({
-      type,
-      amount,
-      currency,
-      amountLyd,
-      amountUsd,
-      exchangeRate: usdRate,
-      description,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString()
-    }).returning();
+    const vaultRows = await db.select().from(vaultsTable);
+    const vault = req.body.vaultId ? vaultRows.find((v) => v.id === Number(req.body.vaultId)) : (isUsd ? vaultRows.find((v) => v.currency === "USD") : void 0) ?? vaultRows.find((v) => v.isDefault === 1) ?? vaultRows[0];
+    if (!vault) {
+      res.status(400).json({ error: "\u0627\u0644\u062E\u0632\u064A\u0646\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629", code: "INVALID_VAULT" });
+      return;
+    }
+    const vaultDelta = (isOut ? -1 : 1) * (vault.currency === "USD" ? amountUsd : amountLyd);
+    const [inserted] = await db.batch([
+      db.insert(transactionsTable).values({
+        type,
+        amount,
+        currency,
+        amountLyd,
+        amountUsd,
+        exchangeRate: usdRate,
+        description,
+        vaultId: vault.id,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }).returning(),
+      db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${vaultDelta}` }).where(eq(vaultsTable.id, vault.id)),
+      ...await shiftMoves(vault.id, vaultDelta, description || (isOut ? "\u0633\u062D\u0628" : "\u0625\u064A\u062F\u0627\u0639"), req.user?.userId)
+    ]);
+    const tx = inserted[0];
     res.status(201).json({ ...tx, createdAt: safeIsoString(tx.createdAt) });
   } catch (err) {
     const ce = clientError(err);
@@ -68043,13 +68297,16 @@ router10.get("/finance/summary", requireAuth, requirePermission("finance"), asyn
     const [dailyExpRes] = await db.select({
       total: sql`coalesce(sum(amount_lyd), 0)`,
       totalUsd: sql`coalesce(sum(case when amount_usd > 0 then amount_usd when exchange_rate > 0 then amount_lyd / exchange_rate else 0 end), 0)`
-    }).from(expensesTable).where(sql`category NOT IN ('راتب', 'رواتب', 'إيجار')`);
+    }).from(expensesTable).where(sql`category NOT IN ('راتب', 'رواتب', 'إيجار') AND ${sql.raw(cashExpense)}`);
     const [salaryRentExpRes] = await db.select({
       total: sql`coalesce(sum(amount_lyd), 0)`,
       totalUsd: sql`coalesce(sum(case when amount_usd > 0 then amount_usd when exchange_rate > 0 then amount_lyd / exchange_rate else 0 end), 0)`
     }).from(expensesTable).where(sql`category IN ('راتب', 'رواتب', 'إيجار')`);
     const [txIn] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND (currency = 'LYD' OR currency IS NULL)`);
-    const [txOut] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND (currency = 'LYD' OR currency IS NULL)`);
+    const [txOut] = await db.select({
+      total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)`,
+      totalUsd: sql`coalesce(sum(case when amount_usd > 0 then amount_usd else amount_lyd / coalesce(nullif(exchange_rate, 0), 7.0) end), 0)`
+    }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND (currency = 'LYD' OR currency IS NULL)`);
     const [txInUsd] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_usd, 0)), 0)` }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND currency = 'USD'`);
     const [txOutUsd] = await db.select({ total: sql`coalesce(sum(coalesce(nullif(amount, 0), amount_usd, 0)), 0)` }).from(transactionsTable).where(sql`${sql.raw(independentCash)} AND type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND currency = 'USD'`);
     const [stockValRes] = await db.select({
@@ -68070,19 +68327,20 @@ router10.get("/finance/summary", requireAuth, requirePermission("finance"), asyn
     const salaryRentUsd = Number(salaryRentExpRes.totalUsd ?? (usdRate > 0 ? salaryRentLyd / usdRate : 0));
     const txOutLyd = Number(txOut.total ?? 0);
     const totalOutLyd = txOutLyd + salaryRentLyd;
-    const totalOutUsdEquiv = usdRate > 0 ? totalOutLyd / usdRate : 0;
+    const totalOutUsdEquiv = Number(txOut.totalUsd ?? 0) + salaryRentUsd;
     const totalInLyd = Number(txIn.total ?? 0);
     const totalInUsd = Number(txInUsd.total ?? 0);
     const totalOutUsd = Number(txOutUsd.total ?? 0);
     const totalOutstandingDebt = Number(debtRes.rows[0]?.total_debt ?? 0);
-    const totalOutstandingDebtUsd = usdRate > 0 ? totalOutstandingDebt / usdRate : 0;
+    const generalIds = new Set((await db.select({ id: customersTable.id }).from(customersTable).where(eq(customersTable.isGeneral, 1))).map((c) => c.id));
+    const totalOutstandingDebtUsd = [...await customerDebtsUsd()].reduce((s, [id, v]) => s + (generalIds.has(id) ? 0 : v), 0);
     const debtorCount = Number(debtRes.rows[0]?.debtor_count ?? 0);
     const totalSupplierDebt = Number(supplierDebtRes.rows[0]?.total_debt ?? 0);
-    const totalSupplierDebtUsd = usdRate > 0 ? totalSupplierDebt / usdRate : 0;
+    const totalSupplierDebtUsd = [...(await supplierDebtsUsd()).values()].reduce((s, v) => s + v, 0);
     const netLyd = totalCollectedLyd + totalInLyd - totalOutLyd - dailyExpensesLyd;
     const netLydUsdEquivalent = usdRate > 0 ? netLyd / usdRate : 0;
     const totalWorkingCapitalLyd = invCostLyd + netLyd + totalOutstandingDebt - totalSupplierDebt;
-    const totalWorkingCapitalUsd = usdRate > 0 ? totalWorkingCapitalLyd / usdRate : 0;
+    const totalWorkingCapitalUsd = invCostUsd + netLydUsdEquivalent + totalOutstandingDebtUsd - totalSupplierDebtUsd;
     res.json({
       usdRate,
       inventoryCostLyd: invCostLyd,
@@ -68180,7 +68438,7 @@ router10.get(
       const itemsSold = await query(
         `
       SELECT p.name AS product_name,
-             SUM(ii.quantity)::int AS quantity,
+             SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS quantity,
              COALESCE(SUM(ii.quantity * ii.unit_price_lyd),0) AS revenue,
              COALESCE(SUM(ii.quantity * ii.unit_price_usd),0) AS revenue_usd,
              COALESCE(SUM(ii.quantity * ii.unit_cost_lyd),0) AS cost,
@@ -68384,9 +68642,12 @@ router10.get(
       const grossProfitUsd = totalRevenueUsd - totalCostUsd;
       const netProfit = totalRevenue - totalCost - totalExpenses;
       const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd;
+      const drawer = await drawerDay(dateStr);
       res.json({
         date: dateStr,
         usdRate: dailyUsdRate,
+        expectedDrawerCashLyd: round22(methodMap.CASH.totalLyd - drawer.expensesLyd + drawer.inLyd - drawer.outLyd),
+        paidFromOtherVaultsLyd: round22(drawer.paidElsewhereLyd),
         invoiceCount: Number(totals.rows[0]?.invoice_count ?? 0),
         salesByMethod: Object.values(methodMap),
         itemsSold: [
@@ -68699,7 +68960,7 @@ router10.get(
       const topProducts = await query(
         `
       SELECT p.name,
-             SUM(ii.quantity)::int AS total_qty,
+             SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS total_qty,
              COALESCE(SUM(ii.quantity * ii.unit_price_lyd),0) AS revenue,
              COALESCE(SUM(ii.quantity * ii.unit_price_usd),0) AS revenue_usd,
              COALESCE(SUM(ii.quantity * ii.unit_cost_lyd),0) AS cost,
@@ -68949,18 +69210,18 @@ router10.get(
       const summaryTotalLyd = Number(summary.rows[0]?.total_lyd ?? 0);
       const summaryTotalUsd = Number(summary.rows[0]?.total_usd ?? (usdRate > 0 ? summaryTotalLyd / usdRate : 0));
       const summaryPaidLyd = Number(summary.rows[0]?.paid_lyd ?? 0);
-      const summaryPaidUsd = Number(summary.rows[0]?.paid_usd ?? (usdRate > 0 ? summaryPaidLyd / usdRate : 0));
       const summaryDebtLyd = Number(summary.rows[0]?.debt_lyd ?? 0);
-      const summaryDebtUsd = Math.max(0, summaryTotalUsd - summaryPaidUsd);
+      const debtUsd = await customerDebtsUsd();
+      const summaryDebtUsd = customers.rows.reduce((s, r) => s + (debtUsd.get(Number(r.id)) ?? 0), 0);
       res.json({
         usdRate,
         customers: customers.rows.map((r) => {
           const tLyd = Number(r.total_lyd);
           const tUsd = Number(r.total_usd || (usdRate > 0 ? tLyd / usdRate : 0));
           const pLyd = Number(r.paid_lyd) + Number(r.customer_payments_lyd);
-          const pUsd = Number(r.paid_usd || (usdRate > 0 ? pLyd / usdRate : 0));
           const dLyd = Number(r.debt_lyd);
-          const dUsd = Math.max(0, tUsd - pUsd);
+          const dUsd = debtUsd.get(Number(r.id)) ?? 0;
+          const pUsd = Math.max(0, tUsd - dUsd);
           return {
             id: r.id,
             name: r.name,
@@ -68980,7 +69241,7 @@ router10.get(
           totalLyd: summaryTotalLyd,
           totalUsd: summaryTotalUsd,
           paidLyd: summaryPaidLyd,
-          paidUsd: summaryPaidUsd,
+          paidUsd: Math.max(0, summaryTotalUsd - summaryDebtUsd),
           debtLyd: summaryDebtLyd,
           debtUsd: summaryDebtUsd
         }
@@ -69134,7 +69395,8 @@ router10.get(
       );
       const expCats = await query(
         `
-      SELECT category, COALESCE(SUM(amount_lyd),0) AS total
+      SELECT category, COALESCE(SUM(amount_lyd),0) AS total,
+             COALESCE(SUM(case when amount_usd > 0 then amount_usd when exchange_rate > 0 then amount_lyd / exchange_rate else 0 end),0) AS total_usd
       FROM expenses
       WHERE EXTRACT(YEAR FROM created_at AT TIME ZONE 'UTC') = $1
       GROUP BY category ORDER BY total DESC
@@ -69255,7 +69517,7 @@ router10.get(
         expensesByCategory: expCats.rows.map((r) => ({
           category: r.category,
           total: Number(r.total),
-          totalUsd: usdRate > 0 ? Number(r.total) / usdRate : 0
+          totalUsd: Number(r.total_usd)
         }))
       });
     } catch (err) {
@@ -69474,7 +69736,10 @@ router10.post("/finance/vaults/transfer", requireAuth, requirePermission("financ
           sql: `INSERT INTO vault_transfers (transfer_number, from_vault_id, to_vault_id, amount, currency, exchange_rate, notes, created_by, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [transferNum, fromId, toId, amount, currency, currentRate, notes, createdBy, nowIso]
-        }
+        },
+        // Taking cash out of a drawer during its shift is not the cashier's shortage
+        ...await shiftMovesSql(fromId, -fromAmount, `\u062A\u062D\u0648\u064A\u0644 \u0625\u0644\u0649 \u062E\u0632\u064A\u0646\u0629 \u0623\u062E\u0631\u0649 ${transferNum}`, req.user?.userId),
+        ...await shiftMovesSql(toId, toAmount, `\u062A\u062D\u0648\u064A\u0644 \u0645\u0646 \u062E\u0632\u064A\u0646\u0629 \u0623\u062E\u0631\u0649 ${transferNum}`, req.user?.userId)
       ],
       "write"
     );
@@ -69517,8 +69782,8 @@ router10.get("/finance/vault-transfers", requireAuth, requirePermission("finance
 });
 router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "reports", "can_view_cash_flow"), async (req, res) => {
   try {
-    const startDate = String(req.query.startDate || req.query.from || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
-    const endDate = String(req.query.endDate || req.query.to || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+    const startDate = String(req.query.startDate || req.query.from || today());
+    const endDate = String(req.query.endDate || req.query.to || today());
     const usdRate = await getCurrentRate();
     const cashSalesRes = await sqliteClient.execute({
       sql: `
@@ -69578,16 +69843,19 @@ router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "re
     const posMovesRes = await sqliteClient.execute({
       sql: `
         SELECT COALESCE(SUM(CASE WHEN type = 'IN' THEN amount_lyd ELSE 0 END), 0) AS cash_in,
-               COALESCE(SUM(CASE WHEN type = 'OUT' THEN amount_lyd ELSE 0 END), 0) AS cash_out
+               COALESCE(SUM(CASE WHEN type = 'OUT' THEN amount_lyd ELSE 0 END), 0) AS cash_out,
+               COALESCE(SUM(CASE WHEN type = 'IN' THEN amount_lyd / ${rateAtSql("pos_cash_moves.created_at")} ELSE 0 END), 0) AS cash_in_usd,
+               COALESCE(SUM(CASE WHEN type = 'OUT' THEN amount_lyd / ${rateAtSql("pos_cash_moves.created_at")} ELSE 0 END), 0) AS cash_out_usd
         FROM pos_cash_moves
-        WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+        WHERE COALESCE(source_kind, '') != 'document' -- counted from the document that moved the cash
+          AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
       `,
       args: [startDate, endDate]
     });
     const posCashInLyd = Number(posMovesRes.rows[0]?.cash_in || 0);
     const posCashOutLyd = Number(posMovesRes.rows[0]?.cash_out || 0);
     const txInLyd = Number(txInRes.rows[0]?.total_tx_in || 0) + posCashInLyd;
-    const txInUsd = Number(txInRes.rows[0]?.total_tx_in_usd || 0) + (usdRate > 0 ? posCashInLyd / usdRate : 0);
+    const txInUsd = Number(txInRes.rows[0]?.total_tx_in_usd || 0) + Number(posMovesRes.rows[0]?.cash_in_usd || 0);
     const nonCashRes = await sqliteClient.execute({
       sql: `
         SELECT payment_method,
@@ -69617,6 +69885,7 @@ router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "re
         FROM expenses
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
           AND COALESCE(category, '') != '\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641' -- scrap losses are stock written off, not cash paid
+          AND NOT EXISTS (SELECT 1 FROM salary_advances a WHERE a.linked_expense_id = expenses.id) -- shown on its own line below
       `,
       args: [startDate, endDate]
     });
@@ -69625,17 +69894,14 @@ router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "re
     const suppPayRes = await sqliteClient.execute({
       sql: `
         SELECT COALESCE(SUM(amount_lyd), 0) AS total_supp_pay,
-               COALESCE(SUM(amount_usd), 0) AS total_supp_pay_usd
+               COALESCE(SUM(CASE WHEN amount_usd > 0 THEN amount_usd ELSE amount_lyd / ${rateAtSql("supplier_payments.created_at")} END), 0) AS total_supp_pay_usd
         FROM supplier_payments
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
       `,
       args: [startDate, endDate]
     });
     const suppPayLyd = Number(suppPayRes.rows[0]?.total_supp_pay || 0);
-    let suppPayUsd = Number(suppPayRes.rows[0]?.total_supp_pay_usd || 0);
-    if (suppPayUsd === 0 && suppPayLyd > 0 && usdRate > 0) {
-      suppPayUsd = suppPayLyd / usdRate;
-    }
+    const suppPayUsd = Number(suppPayRes.rows[0]?.total_supp_pay_usd || 0);
     const purchasesInRange = (await sqliteClient.execute({
       sql: `
         SELECT id, supplier_id, total_lyd, paid_lyd, exchange_rate
@@ -69701,7 +69967,7 @@ router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "re
     });
     const advancesRes = await sqliteClient.execute({
       sql: `
-        SELECT COALESCE(SUM(amount_lyd), 0) AS total
+        SELECT COALESCE(SUM(amount_lyd), 0) AS total, COALESCE(SUM(amount_lyd / ${rateAtSql("salary_advances.created_at")}), 0) AS total_usd
         FROM salary_advances
         WHERE type = 'advance' AND vault_id IS NOT NULL
           AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
@@ -69710,7 +69976,7 @@ router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "re
     });
     const landedRes = await sqliteClient.execute({
       sql: `
-        SELECT COALESCE(SUM(amount_lyd), 0) AS total
+        SELECT COALESCE(SUM(amount_lyd), 0) AS total, COALESCE(SUM(amount_lyd / ${rateAtSql("purchase_landed_costs.created_at")}), 0) AS total_usd
         FROM purchase_landed_costs
         WHERE vault_id IS NOT NULL
           AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
@@ -69721,7 +69987,7 @@ router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "re
     const landedCostsPaidLyd = Number(landedRes.rows[0]?.total || 0);
     const otherCashOutLyd = posCashOutLyd + salaryAdvancesLyd + landedCostsPaidLyd;
     const txOutLyd = Number(txOutRes.rows[0]?.total_tx_out || 0) + otherCashOutLyd;
-    const txOutUsd = Number(txOutRes.rows[0]?.total_tx_out_usd || 0) + (usdRate > 0 ? otherCashOutLyd / usdRate : 0);
+    const txOutUsd = Number(txOutRes.rows[0]?.total_tx_out_usd || 0) + Number(posMovesRes.rows[0]?.cash_out_usd || 0) + Number(advancesRes.rows[0]?.total_usd || 0) + Number(landedRes.rows[0]?.total_usd || 0);
     const purchasesPaidLyd = round22(initialPurchasesPaidLyd);
     const purchasesPaidUsd = round22(initialPurchasesPaidUsd);
     const totalOutflowLyd = round22(expensesLyd + purchasesPaidLyd + suppPayLyd + txOutLyd + cashRefundsLyd);
@@ -69788,7 +70054,7 @@ router10.get("/finance/cash-flow", requireAuth, requirePermission("finance", "re
 });
 router10.get("/finance/budget", requireAuth, requirePermission("finance", "can_manage_budget"), async (req, res) => {
   try {
-    const month = String(req.query.month || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7)).trim();
+    const month = String(req.query.month || today().slice(0, 7)).trim();
     const budgets = await db.select().from(budgetsTable).where(eq(budgetsTable.month, month));
     const expRes = await sqliteClient.execute({
       sql: `
@@ -70496,39 +70762,15 @@ router12.get("/register/preview", requireAuth, requirePermission("register"), as
     );
     const cpRows = await queryDate(
       `
-      SELECT payment_method, COALESCE(SUM(amount_lyd), 0) AS amount_lyd
+      SELECT payment_method, COALESCE(SUM(amount_lyd), 0) AS amount_lyd,
+             COALESCE(SUM(CASE WHEN amount_usd > 0 THEN amount_usd ELSE amount_lyd / COALESCE(NULLIF(exchange_rate, 0), 7.0) END), 0) AS amount_usd
       FROM customer_payments
       WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
       GROUP BY payment_method
     `,
       dateStr
     );
-    const expensesRes = await queryDate(
-      `
-      SELECT COALESCE(SUM(amount_lyd), 0) AS total_expenses
-      FROM expenses
-      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-    `,
-      dateStr
-    );
-    const expenseRows = await queryDate(
-      `
-      SELECT description, amount_lyd, category
-      FROM expenses
-      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-      ORDER BY id ASC
-    `,
-      dateStr
-    );
-    const txRows = await queryDate(
-      `
-      SELECT id, type, COALESCE(NULLIF(amount, 0), amount_lyd, 0) AS amount, currency, COALESCE(exchange_rate, 7.0) AS exchange_rate, description, created_at
-      FROM transactions
-      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-      ORDER BY id ASC
-    `,
-      dateStr
-    );
+    const drawer = await drawerDay(dateStr);
     let invoiceCount = 0;
     let totalSales = 0;
     let totalSalesUsd = 0;
@@ -70572,48 +70814,26 @@ router12.get("/register/preview", requireAuth, requirePermission("register"), as
       }
     }
     let totalCustomerPayments = 0;
+    let totalCustomerPaymentsUsd = 0;
     const cpMap = { CASH: 0, BANK_TRANSFER: 0, BANK_CARD: 0, CERTIFIED_CHECK: 0 };
+    const cpUsd = { CASH: 0, BANK_TRANSFER: 0, BANK_CARD: 0, CERTIFIED_CHECK: 0 };
     for (const r of cpRows.rows) {
       const m = normalizePaymentMethod3(r.payment_method);
       const amt = Number(r.amount_lyd || 0);
       totalCustomerPayments += amt;
       cpMap[m] += amt;
+      cpUsd[m] += Number(r.amount_usd || 0);
+      totalCustomerPaymentsUsd += Number(r.amount_usd || 0);
     }
-    let totalTransactionsIn = 0;
-    let totalTransactionsOut = 0;
-    const txProcessed = txRows.rows.map((r) => {
-      const amt = Number(r.amount || 0);
-      const curr = r.currency || "LYD";
-      const rate = Number(r.exchange_rate || usdRate || 7);
-      const amtLyd = curr === "USD" ? amt * rate : amt;
-      const amtUsd = curr === "USD" ? amt : rate > 0 ? amt / rate : 0;
-      if (r.type === "IN" || r.type === "CASH_IN" || r.type === "\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631" || r.type === "INCOME") {
-        totalTransactionsIn += amtLyd;
-      } else if (r.type === "OUT" || r.type === "CASH_OUT" || r.type === "\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631" || r.type === "EXPENSE") {
-        totalTransactionsOut += amtLyd;
-      }
-      return {
-        id: r.id,
-        type: r.type,
-        amount: amt,
-        currency: curr,
-        exchangeRate: rate,
-        amountLyd: amtLyd,
-        amountUsd: amtUsd,
-        description: r.description || (r.type === "IN" ? "\u0642\u0628\u0636 \u062F\u062E\u0648\u0644" : "\u0635\u0631\u0641 \u062E\u0631\u0648\u062C"),
-        createdAt: r.created_at
-      };
-    });
     const cashSales = methodMap.CASH.paidLyd + cpMap.CASH;
-    const cashSalesUsd = methodMap.CASH.paidUsd + (usdRate > 0 ? cpMap.CASH / usdRate : 0);
+    const cashSalesUsd = methodMap.CASH.paidUsd + cpUsd.CASH;
     const bankTransfer = methodMap.BANK_TRANSFER.paidLyd + cpMap.BANK_TRANSFER;
-    const bankTransferUsd = methodMap.BANK_TRANSFER.paidUsd + (usdRate > 0 ? cpMap.BANK_TRANSFER / usdRate : 0);
+    const bankTransferUsd = methodMap.BANK_TRANSFER.paidUsd + cpUsd.BANK_TRANSFER;
     const bankCard = methodMap.BANK_CARD.paidLyd + cpMap.BANK_CARD;
-    const bankCardUsd = methodMap.BANK_CARD.paidUsd + (usdRate > 0 ? cpMap.BANK_CARD / usdRate : 0);
+    const bankCardUsd = methodMap.BANK_CARD.paidUsd + cpUsd.BANK_CARD;
     const certifiedCheck = methodMap.CERTIFIED_CHECK.paidLyd + cpMap.CERTIFIED_CHECK;
-    const certifiedCheckUsd = methodMap.CERTIFIED_CHECK.paidUsd + (usdRate > 0 ? cpMap.CERTIFIED_CHECK / usdRate : 0);
-    const totalExpenses = Number(expensesRes.rows[0]?.total_expenses ?? 0);
-    const netCash = cashSales - totalExpenses + totalTransactionsIn - totalTransactionsOut;
+    const certifiedCheckUsd = methodMap.CERTIFIED_CHECK.paidUsd + cpUsd.CERTIFIED_CHECK;
+    const netCash = cashSales - drawer.expensesLyd + drawer.inLyd - drawer.outLyd;
     res.json({
       date: dateStr,
       usdRate,
@@ -70630,32 +70850,28 @@ router12.get("/register/preview", requireAuth, requirePermission("register"), as
       bankCardUsd,
       certifiedCheck,
       certifiedCheckUsd,
-      totalExpenses,
-      totalExpensesUsd: usdRate > 0 ? totalExpenses / usdRate : 0,
-      totalTransactionsIn,
-      totalTransactionsInUsd: usdRate > 0 ? totalTransactionsIn / usdRate : 0,
-      totalTransactionsOut,
-      totalTransactionsOutUsd: usdRate > 0 ? totalTransactionsOut / usdRate : 0,
+      totalExpenses: drawer.expensesLyd,
+      totalExpensesUsd: drawer.expensesUsd,
+      totalTransactionsIn: drawer.inLyd,
+      totalTransactionsInUsd: drawer.inUsd,
+      totalTransactionsOut: drawer.outLyd,
+      totalTransactionsOutUsd: drawer.outUsd,
+      paidFromOtherVaultsLyd: drawer.paidElsewhereLyd,
       netCash,
-      netCashUsd: usdRate > 0 ? netCash / usdRate : 0,
+      netCashUsd: cashSalesUsd - drawer.expensesUsd + drawer.inUsd - drawer.outUsd,
       returnsLyd: dayReturns.valueLyd,
       returnsCount: dayReturns.count,
       refundsLyd: dayReturns.refundLyd,
       totalCustomerPayments,
-      totalCustomerPaymentsUsd: usdRate > 0 ? totalCustomerPayments / usdRate : 0,
+      totalCustomerPaymentsUsd,
       salesByMethod: Object.values(methodMap).map((r) => ({
         method: r.method,
         count: r.count,
         totalLyd: r.paidLyd,
         totalUsd: r.paidUsd
       })),
-      expenses: expenseRows.rows.map((r) => ({
-        description: r.description,
-        amountLyd: Number(r.amount_lyd),
-        amountUsd: usdRate > 0 ? Number(r.amount_lyd) / usdRate : 0,
-        category: r.category
-      })),
-      transactions: txProcessed
+      expenses: drawer.expenses,
+      transactions: drawer.moves
     });
   } catch (err) {
     req.log.error({ err }, "Register preview error");
@@ -70700,22 +70916,7 @@ router12.post(
     `,
         date5
       );
-      const expRes = await queryDate(
-        `
-      SELECT COALESCE(SUM(amount_lyd), 0) AS total_expenses
-      FROM expenses
-      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-    `,
-        date5
-      );
-      const txRes = await queryDate(
-        `
-      SELECT type, CASE WHEN currency = 'USD' THEN amount * exchange_rate ELSE COALESCE(NULLIF(amount, 0), amount_lyd, 0) END AS amount
-      FROM transactions
-      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-    `,
-        date5
-      );
+      const drawer = await drawerDay(date5);
       let totalSales = 0;
       let cashSalesFromInv = 0;
       for (const r of totalsRes.rows) {
@@ -70733,20 +70934,11 @@ router12.post(
           cashFromCustPay += Number(r.amount_lyd || 0);
         }
       }
-      let totalTransactionsIn = 0;
-      let totalTransactionsOut = 0;
-      for (const r of txRes.rows) {
-        const amt = Number(r.amount || 0);
-        if (r.type === "IN" || r.type === "CASH_IN" || r.type === "\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631" || r.type === "INCOME") {
-          totalTransactionsIn += amt;
-        } else if (r.type === "OUT" || r.type === "CASH_OUT" || r.type === "\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631" || r.type === "EXPENSE") {
-          totalTransactionsOut += amt;
-        }
-      }
       const cashSales = cashSalesFromInv + cashFromCustPay;
-      const totalExpenses = Number(expRes.rows[0]?.total_expenses ?? 0);
-      const netCash = cashSales - totalExpenses + totalTransactionsIn - totalTransactionsOut;
+      const totalExpenses = drawer.expensesLyd;
+      const netCash = cashSales - totalExpenses + drawer.inLyd - drawer.outLyd;
       const difference = actualCash - netCash;
+      const drawerVaultId = (await cashierVaults(date5, localDate))[0] ?? 1;
       const closureNotes = notes || `\u062A\u0633\u0648\u064A\u0629 \u064A\u0648\u0645 ${date5}`;
       const absDiff = Math.abs(difference);
       const diffUsd = usdRate > 0 ? Math.round(absDiff / usdRate * 100) / 100 : 0;
@@ -70759,6 +70951,7 @@ router12.post(
             amountUsd: diffUsd,
             exchangeRate: usdRate,
             category: "\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631",
+            vaultId: drawerVaultId,
             createdAt: (/* @__PURE__ */ new Date()).toISOString()
           }).returning()
         );
@@ -70772,9 +70965,13 @@ router12.post(
             amountUsd: diffUsd,
             exchangeRate: usdRate,
             description: `\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631 - ${closureNotes}`,
+            vaultId: drawerVaultId,
             createdAt: (/* @__PURE__ */ new Date()).toISOString()
           }).returning()
         );
+      }
+      if (absDiff > 5e-3) {
+        batchStmts.push(db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${difference}` }).where(eq(vaultsTable.id, drawerVaultId)));
       }
       const shiftName = String(req.body.shiftName || req.body.shift_name || "\u0643\u0627\u0645\u0644 \u0627\u0644\u064A\u0648\u0645");
       const cashierName = String(req.body.cashierName || req.body.cashier_name || req.user?.username || "admin");
@@ -70843,6 +71040,10 @@ router12.delete(
         return;
       }
       const delOps = [];
+      const [shortage] = closure.linkedExpenseId ? await db.select().from(expensesTable).where(eq(expensesTable.id, closure.linkedExpenseId)) : [];
+      const [surplus] = closure.linkedTransactionId ? await db.select().from(transactionsTable).where(eq(transactionsTable.id, closure.linkedTransactionId)) : [];
+      const undo = shortage?.vaultId ? { vault: shortage.vaultId, lyd: shortage.amountLyd } : surplus?.vaultId ? { vault: surplus.vaultId, lyd: -surplus.amountLyd } : null;
+      if (undo) delOps.push(db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${undo.lyd}` }).where(eq(vaultsTable.id, undo.vault)));
       if (closure.linkedExpenseId) {
         delOps.push(db.delete(expensesTable).where(eq(expensesTable.id, closure.linkedExpenseId)));
       }
@@ -71104,6 +71305,7 @@ router12.post("/register/sessions/:id/cash-move", requireAuth, requirePermission
         amountUsd: usdRate > 0 ? amt / usdRate : 0,
         exchangeRate: usdRate,
         description: desc2,
+        vaultId: session.vaultId,
         createdAt: (/* @__PURE__ */ new Date()).toISOString()
       }),
       db.update(vaultsTable).set({
@@ -71171,6 +71373,7 @@ router12.post("/register/sessions/:id/close", requireAuth, requirePermission("sa
           amountUsd: diffUsd,
           exchangeRate: usdRate,
           category: "\u0639\u062C\u0632 \u0643\u0627\u0634\u064A\u0631",
+          vaultId: session.vaultId,
           createdAt: (/* @__PURE__ */ new Date()).toISOString()
         })
       );
@@ -71184,9 +71387,13 @@ router12.post("/register/sessions/:id/close", requireAuth, requirePermission("sa
           amountUsd: diffUsd,
           exchangeRate: usdRate,
           description: `\u0641\u0627\u0626\u0636 \u0643\u0627\u0634\u064A\u0631 - \u0648\u0631\u062F\u064A\u0629 ${session.sessionNumber}${closingNotes ? ` (${closingNotes})` : ""}`,
+          vaultId: session.vaultId,
           createdAt: (/* @__PURE__ */ new Date()).toISOString()
         })
       );
+    }
+    if (absDiff > 5e-3) {
+      batchStmts.push(db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${differenceLyd}` }).where(eq(vaultsTable.id, session.vaultId)));
     }
     batchStmts.push(
       db.update(posSessionsTable).set({
@@ -71404,7 +71611,7 @@ router13.post(
           (position ?? "\u0645\u0648\u0638\u0641").trim(),
           phone?.trim() || null,
           Number(monthlySalaryLyd),
-          hireDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+          hireDate || today(),
           linkedUserId || null,
           notes?.trim() || null
         ]
@@ -71463,7 +71670,7 @@ router13.put(
           (position ?? "\u0645\u0648\u0638\u0641").trim(),
           phone?.trim() || null,
           salary,
-          hireDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+          hireDate || today(),
           isActive !== false,
           linkedUserId || null,
           notes?.trim() || null,
@@ -71649,11 +71856,12 @@ router13.post(
           sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
           args: [amtLyd, chosenVaultId]
         });
+        batchStmts.push(...await shiftMovesSql(chosenVaultId, -amtLyd, expDesc, req.user?.userId));
       }
       batchStmts.push({
-        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category)
-              VALUES (?, ?, ?, ?, '\u0631\u0648\u0627\u062A\u0628')`,
-        args: [expDesc, amtLyd, amtUsd, usdRate]
+        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category, vault_id)
+              VALUES (?, ?, ?, ?, '\u0631\u0648\u0627\u062A\u0628', ?)`,
+        args: [expDesc, amtLyd, amtUsd, usdRate, chosenVaultId]
       });
       batchStmts.push({
         sql: `INSERT INTO salary_payments (
@@ -71666,7 +71874,7 @@ router13.post(
           amtLyd,
           chosenVaultId,
           paymentMonth,
-          paymentDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+          paymentDate || today(),
           notes?.trim() || null
         ]
       });
@@ -71741,6 +71949,7 @@ router13.delete(
           sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
           args: [refundLyd, vaultId]
         });
+        batchStmts.push(...await shiftMovesSql(vaultId, refundLyd, `\u0625\u0644\u063A\u0627\u0621 \u0631\u0627\u062A\u0628 #${id}`, req.user?.userId));
       }
       batchStmts.push({
         sql: "UPDATE salary_advances SET status = 'pending', settled_in_payment_id = NULL WHERE settled_in_payment_id = ?",
@@ -71775,8 +71984,8 @@ router13.delete(
 );
 router13.get("/salaries/summary", requireAuth, requirePermission("salaries"), async (req, res) => {
   try {
-    const currentMonth = (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
-    const [employees, thisMonth, allTime, advances] = await Promise.all([
+    const currentMonth = today().slice(0, 7);
+    const [employees, thisMonth, allTime, unpaid, advances] = await Promise.all([
       query2(
         "SELECT COUNT(*)::int AS total, SUM(monthly_salary_lyd) AS monthly_payroll FROM employees WHERE is_active = TRUE"
       ),
@@ -71786,6 +71995,13 @@ router13.get("/salaries/summary", requireAuth, requirePermission("salaries"), as
       ),
       query2(
         "SELECT COALESCE(SUM(amount_lyd),0) AS paid FROM salary_payments"
+      ),
+      query2(
+        `SELECT COALESCE(SUM(MAX(0, e.monthly_salary_lyd + COALESCE((SELECT SUM(CASE a.type WHEN 'bonus' THEN a.amount_lyd ELSE -a.amount_lyd END)
+                  FROM salary_advances a WHERE a.employee_id = e.id AND a.payroll_month = $1 AND a.status = 'pending'), 0))), 0) AS remaining
+         FROM employees e WHERE e.is_active = TRUE
+           AND NOT EXISTS (SELECT 1 FROM salary_payments p WHERE p.employee_id = e.id AND p.payment_month = $1)`,
+        [currentMonth]
       ),
       query2(
         "SELECT COALESCE(SUM(amount_lyd),0) AS pending_advances FROM salary_advances WHERE payroll_month = $1 AND type = 'advance' AND status = 'pending'",
@@ -71802,7 +72018,7 @@ router13.get("/salaries/summary", requireAuth, requirePermission("salaries"), as
       monthlyPayroll,
       paidThisMonth,
       pendingAdvances,
-      remainingThisMonth: Math.max(0, monthlyPayroll - paidThisMonth - pendingAdvances),
+      remainingThisMonth: Number(unpaid.rows[0]?.remaining ?? 0),
       totalPaidAllTime: Number(allTime.rows[0]?.paid ?? 0)
     });
   } catch (err) {
@@ -71901,8 +72117,8 @@ router13.post(
         return;
       }
       const pType = type === "deduction" || type === "bonus" ? type : "advance";
-      const targetMonth = payrollMonth || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
-      const actionDate = date5 || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const targetMonth = payrollMonth || today().slice(0, 7);
+      const actionDate = date5 || today();
       const empRes = await query2("SELECT id, name FROM employees WHERE id = $1", [Number(employeeId)]);
       if (!empRes.rows.length) {
         res.status(404).json({ error: "\u0627\u0644\u0645\u0648\u0638\u0641 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
@@ -71931,15 +72147,21 @@ router13.post(
             sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
             args: [amount, chosenVaultId]
           });
+          batchStmts.push(...await shiftMovesSql(chosenVaultId, -amount, `\u0633\u0644\u0641\u0629 \u0646\u0642\u062F\u064A\u0629 \u0644\u0644\u0645\u0648\u0638\u0641: ${empName}`, req.user?.userId));
           batchStmts.push({
-            sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-                  VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
-            args: [amount, amount, amountUsd, usdRate, `\u0633\u0644\u0641\u0629 \u0646\u0642\u062F\u064A\u0629 \u0644\u0644\u0645\u0648\u0638\u0641: ${empName}`]
+            sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind, vault_id)
+                  VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document', ?)`,
+            args: [amount, amount, amountUsd, usdRate, `\u0633\u0644\u0641\u0629 \u0646\u0642\u062F\u064A\u0629 \u0644\u0644\u0645\u0648\u0638\u0641: ${empName}`, chosenVaultId]
+          });
+          batchStmts.push({
+            sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category, vault_id)
+                  VALUES (?, ?, ?, ?, '\u0631\u0648\u0627\u062A\u0628', ?)`,
+            args: [`\u0633\u0644\u0641\u0629 \u0646\u0642\u062F\u064A\u0629 \u0644\u0644\u0645\u0648\u0638\u0641: ${empName}`, amount, amountUsd, usdRate, chosenVaultId]
           });
         }
         batchStmts.push({
-          sql: `INSERT INTO salary_advances (employee_id, type, amount_lyd, date, payroll_month, vault_id, status, notes, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+          sql: `INSERT INTO salary_advances (employee_id, type, amount_lyd, date, payroll_month, vault_id, status, notes, created_by, linked_expense_id)
+                VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ${chosenVaultId ? "(SELECT MAX(id) FROM expenses)" : "NULL"})`,
           args: [
             Number(employeeId),
             pType,
@@ -72019,11 +72241,13 @@ router13.delete(
               sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
               args: [refundAmt, adv.vault_id]
             },
+            ...await shiftMovesSql(adv.vault_id, refundAmt, `\u0625\u0644\u063A\u0627\u0621 \u0633\u0644\u0641\u0629 #${id}`, req.user?.userId),
             {
-              sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-                    VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
-              args: [refundAmt, refundAmt, refundUsd, usdRate, `\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0633\u0644\u0641\u0629 \u0645\u0644\u063A\u0627\u0629 \u0644\u0644\u0645\u0648\u0638\u0641 \u0631\u0642\u0645: ${adv.employee_id}`]
+              sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind, vault_id)
+                    VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document', ?)`,
+              args: [refundAmt, refundAmt, refundUsd, usdRate, `\u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0633\u0644\u0641\u0629 \u0645\u0644\u063A\u0627\u0629 \u0644\u0644\u0645\u0648\u0638\u0641 \u0631\u0642\u0645: ${adv.employee_id}`, adv.vault_id]
             },
+            { sql: "DELETE FROM expenses WHERE id = ?", args: [adv.linked_expense_id ?? 0] },
             {
               sql: "DELETE FROM salary_advances WHERE id = ?",
               args: [id]
@@ -72052,7 +72276,7 @@ router13.get(
   requirePermission("salaries"),
   async (req, res) => {
     try {
-      const month = req.query.month || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
+      const month = req.query.month || today().slice(0, 7);
       const employeesRes = await query2(`
         SELECT e.*,
           COALESCE((
@@ -72189,8 +72413,8 @@ router13.post(
         res.status(400).json({ error: "\u0642\u064A\u0645\u0629 \u0627\u0644\u0645\u0643\u0627\u0641\u0623\u0629 \u0623\u0648 \u0627\u0644\u062E\u0635\u0645 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629", code: "INVALID_AMOUNT" });
         return;
       }
-      const month = paymentMonth || (/* @__PURE__ */ new Date()).toISOString().slice(0, 7);
-      const pDate = paymentDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+      const month = paymentMonth || today().slice(0, 7);
+      const pDate = paymentDate || today();
       const existingPayment = await query2(
         "SELECT id FROM salary_payments WHERE employee_id = $1 AND payment_month = $2",
         [Number(employeeId), month]
@@ -72254,11 +72478,12 @@ router13.post(
           sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
           args: [netToPay, chosenVaultId]
         });
+        batchStmts.push(...await shiftMovesSql(chosenVaultId, -netToPay, `\u0631\u0627\u062A\u0628 ${emp.name}`, req.user?.userId));
       }
       batchStmts.push({
-        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category)
-              VALUES (?, ?, ?, ?, '\u0631\u0648\u0627\u062A\u0628')`,
-        args: [`\u0635\u0627\u0641\u064A \u0631\u0627\u062A\u0628 ${emp.name} \u2014 \u0634\u0647\u0631 ${monthLabel}`, netToPay, netToPayUsd, usdRate]
+        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category, vault_id)
+              VALUES (?, ?, ?, ?, '\u0631\u0648\u0627\u062A\u0628', ?)`,
+        args: [`\u0635\u0627\u0641\u064A \u0631\u0627\u062A\u0628 ${emp.name} \u2014 \u0634\u0647\u0631 ${monthLabel}`, netToPay, netToPayUsd, usdRate, chosenVaultId]
       });
       batchStmts.push({
         sql: `INSERT INTO salary_payments (
@@ -72803,7 +73028,8 @@ router15.put("/settings", requireAuth, requirePermission("settings"), async (req
         scale_barcode_prefix: scale_barcode_prefix ?? existing.scale_barcode_prefix ?? "99",
         customer_display_enabled: customer_display_enabled != null ? Number(customer_display_enabled) : existing.customer_display_enabled,
         customer_display_message: customer_display_message ?? existing.customer_display_message ?? "\u0623\u0647\u0644\u0627\u064B \u0628\u0643\u0645 \u0641\u064A \u0645\u062A\u062C\u0631\u0646\u0627",
-        usd_exchange_rate: rate,
+        // A new rate is saved below, together with the prices that follow it
+        usd_exchange_rate: Number(existing.usd_exchange_rate || 7),
         owner_phone: owner_phone ?? existing.owner_phone ?? "",
         backup_dir: backup_dir ?? existing.backup_dir ?? "",
         backup_keep_days: keepDays > 0 ? Math.round(keepDays) : existing.backup_keep_days,
@@ -72830,9 +73056,8 @@ router15.put("/settings", requireAuth, requirePermission("settings"), async (req
     }
     const rateChanged = Boolean(existing && rate !== Number(existing.usd_exchange_rate));
     if (rateChanged) {
-      await recordRateChange(rate, req.user?.username ?? "");
-    }
-    if (syncProducts && rate > 0) {
+      await changeDollarRate(rate, req.user?.username ?? "", { syncProducts: Boolean(syncProducts) });
+    } else if (syncProducts && rate > 0) {
       await repriceProductsForRate(rate);
     }
     if (rateChanged) {
@@ -72888,12 +73113,7 @@ router15.post("/settings/exchange-rate", requireAuth, requirePermission("setting
       return;
     }
     const [existing] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
-    if (existing) {
-      await db.update(companySettingsTable).set({
-        usd_exchange_rate: rate,
-        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-      }).where(eq(companySettingsTable.id, 1));
-    } else {
+    if (!existing) {
       await db.insert(companySettingsTable).values({
         id: 1,
         name: "",
@@ -72910,8 +73130,7 @@ router15.post("/settings/exchange-rate", requireAuth, requirePermission("setting
         usd_exchange_rate: rate
       });
     }
-    await recordRateChange(rate, req.user?.username ?? "");
-    const updatedCount = req.body.syncProducts !== false ? await repriceProductsForRate(rate) : 0;
+    const updatedCount = await changeDollarRate(rate, req.user?.username ?? "", { syncProducts: req.body.syncProducts !== false });
     void logAudit({
       userId: req.user?.userId,
       username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
@@ -73327,7 +73546,7 @@ router16.get("/backup", requireAuth, requirePermission("settings", "can_manage_b
     res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629" });
   }
 });
-router16.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
+router16.post("/backup/import", requireAuth, requireAdmin, (0, import_express16.json)({ limit: "400mb" }), async (req, res) => {
   let preRestoreSnapshotPath = null;
   const tablesToDelete = [
     "mobile_print_jobs",
@@ -73409,6 +73628,7 @@ router16.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       ...tablesToDelete.map((table) => `DELETE FROM "${table}"`),
       ...inserts,
       ...packageCostStatements(),
+      ...moneyRepairStatements(),
       ...unitStatements()
     ], "write");
     void logAudit({
@@ -75116,8 +75336,9 @@ router20.put("/products/:id/tiers", requireAuth, requirePermission("inventory"),
     const seen = /* @__PURE__ */ new Set();
     for (const t of raw) {
       const minQty = Number(t?.minQty);
-      const priceUsd = Number(t?.priceUsd) || 0;
-      const priceLyd = priceUsd > 0 ? round22(priceUsd * rate) : Number(t?.priceLyd) || 0;
+      const typedUsd = Number(t?.priceUsd) || 0;
+      const priceLyd = typedUsd > 0 ? lydFromUsd(typedUsd, rate) : Number(t?.priceLyd) || 0;
+      const priceUsd = typedUsd > 0 ? typedUsd : Number(product.sellPriceUsd) > 0 ? priceLyd / rate : 0;
       if (!(minQty >= 2) || !(priceLyd > 0)) {
         res.status(400).json({ error: "\u0643\u0644 \u0634\u0631\u064A\u062D\u0629 \u062A\u062D\u062A\u0627\u062C \u0643\u0645\u064A\u0629 \u062F\u0646\u064A\u0627 (2 \u0641\u0623\u0643\u062B\u0631) \u0648\u0633\u0639\u0631\u0627\u064B \u0623\u0643\u0628\u0631 \u0645\u0646 \u0635\u0641\u0631" });
         return;
@@ -75191,6 +75412,8 @@ router20.post("/parked-sales", requireAuth, requirePermission("sales"), async (r
     productId: Number(i.productId),
     quantity: Number(i.quantity),
     unitPriceLyd: Number(i.unitPriceLyd),
+    // A price typed by hand was agreed with the customer; the others follow today's prices when the sale comes back
+    ...typeof i.manualPrice === "boolean" ? { manualPrice: i.manualPrice } : {},
     // A carton must come back as a carton, not as one piece at the carton price
     ...Number(i.packagingId) > 0 && Number(i.containedUnits) > 0 ? { packagingId: Number(i.packagingId), packageName: String(i.packageName ?? "").slice(0, 100), containedUnits: Number(i.containedUnits) } : {}
   })).filter((i) => i.productId > 0 && i.quantity > 0 && Number.isFinite(i.unitPriceLyd));
@@ -75241,12 +75464,12 @@ var pos_default = router20;
 var import_express21 = __toESM(require_express2(), 1);
 var router21 = (0, import_express21.Router)();
 var q = async (sql3, args = []) => (await sqliteClient.execute({ sql: sql3, args })).rows;
-var num = (v) => Number(v ?? 0) || 0;
+var num3 = (v) => Number(v ?? 0) || 0;
 router21.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "reports", "customers"), async (req, res) => {
   try {
     const rate = await getCurrentRate();
     const invoices = await q(`
-      SELECT i.id, i.customer_id, i.created_at, i.total_lyd, i.paid_lyd, i.due_date, ${localDate("i.created_at")} AS day
+      SELECT i.id, i.customer_id, i.created_at, i.total_lyd, i.paid_lyd, i.exchange_rate, i.due_date, ${localDate("i.created_at")} AS day
       FROM invoices i
       WHERE i.type != 'Proforma'
       ORDER BY i.customer_id, i.created_at ASC
@@ -75256,31 +75479,31 @@ router21.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "
       FROM customer_payments GROUP BY customer_id
     `);
     const customers = await q(`SELECT id, name, phone, is_general, credit_limit_lyd FROM customers`);
-    const payMap = new Map(payments.map((p) => [num(p.customer_id), { total: num(p.total), last: p.last_payment }]));
+    const payMap = new Map(payments.map((p) => [num3(p.customer_id), { total: num3(p.total), last: p.last_payment }]));
     const nowMs = (/* @__PURE__ */ new Date(today() + "T00:00:00")).getTime();
     const rows = /* @__PURE__ */ new Map();
     const remainingPay = /* @__PURE__ */ new Map();
     for (const c of customers) {
-      remainingPay.set(num(c.id), payMap.get(num(c.id))?.total ?? 0);
+      remainingPay.set(num3(c.id), payMap.get(num3(c.id))?.total ?? 0);
     }
     for (const inv of invoices) {
-      const cid = num(inv.customer_id);
-      const unpaidAtSale = Math.max(0, num(inv.total_lyd) - num(inv.paid_lyd));
+      const cid = num3(inv.customer_id);
+      const unpaidAtSale = Math.max(0, num3(inv.total_lyd) - num3(inv.paid_lyd));
       if (unpaidAtSale <= 5e-3) continue;
       const pay = remainingPay.get(cid) ?? 0;
       const settled = Math.min(pay, unpaidAtSale);
       remainingPay.set(cid, pay - settled);
       const remaining = unpaidAtSale - settled;
       if (remaining <= 5e-3) continue;
-      const cust = customers.find((c) => num(c.id) === cid);
+      const cust = customers.find((c) => num3(c.id) === cid);
       let row = rows.get(cid);
       if (!row) {
         row = {
           customerId: cid,
           name: cust?.name ?? "\u0639\u0645\u064A\u0644 \u0645\u062D\u0630\u0648\u0641",
           phone: cust?.phone ?? null,
-          isGeneral: num(cust?.is_general) === 1,
-          creditLimitLyd: num(cust?.credit_limit_lyd),
+          isGeneral: num3(cust?.is_general) === 1,
+          creditLimitLyd: num3(cust?.credit_limit_lyd),
           lastPaymentAt: payMap.get(cid)?.last ?? null,
           oldestUnpaidDate: null,
           buckets: { d0_30: 0, d31_60: 0, d61_90: 0, d90plus: 0 },
@@ -75297,6 +75520,7 @@ router21.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "
       else if (age <= 90) row.buckets.d61_90 += remaining;
       else row.buckets.d90plus += remaining;
       row.totalLyd += remaining;
+      row.totalUsd += remaining / (num3(inv.exchange_rate) || 7);
       row.oldestUnpaidDate ??= String(inv.day);
       const dueDateStr = inv.due_date ? String(inv.due_date) : null;
       const isOverdue = dueDateStr ? (/* @__PURE__ */ new Date(dueDateStr + "T23:59:59")).getTime() < nowMs : false;
@@ -75304,7 +75528,7 @@ router21.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "
         row.totalOverdueLyd += remaining;
       }
       row.unpaidInvoices.push({
-        id: num(inv.id),
+        id: num3(inv.id),
         date: String(inv.day),
         remainingLyd: round22(remaining),
         ageDays: age,
@@ -75315,7 +75539,7 @@ router21.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "
     const list = [...rows.values()].map((r) => ({
       ...r,
       totalLyd: round22(r.totalLyd),
-      totalUsd: round22(r.totalLyd / rate),
+      totalUsd: round22(r.totalUsd),
       totalOverdueLyd: round22(r.totalOverdueLyd),
       buckets: {
         d0_30: round22(r.buckets.d0_30),
@@ -75346,47 +75570,49 @@ router21.get("/reports/supplier-ageing", requireAuth, requirePermission("finance
   try {
     const rate = await getCurrentRate();
     const rows = await q(`
-      SELECT p.id, p.supplier_id, p.total_lyd, p.paid_lyd, ${localDate("p.created_at")} AS day
+      SELECT p.id, p.supplier_id, p.total_lyd, p.paid_lyd, p.exchange_rate, ${localDate("p.created_at")} AS day
       FROM purchases p
       WHERE p.total_lyd - p.paid_lyd > 0.005
       ORDER BY p.supplier_id, p.created_at ASC
     `);
     const suppliers = await q(`SELECT id, name, contact, credit_lyd FROM suppliers`);
     const lastPay = await q(`SELECT supplier_id, MAX(created_at) AS last FROM supplier_payments GROUP BY supplier_id`);
-    const lastMap = new Map(lastPay.map((r) => [num(r.supplier_id), r.last]));
+    const lastMap = new Map(lastPay.map((r) => [num3(r.supplier_id), r.last]));
     const nowMs = (/* @__PURE__ */ new Date(today() + "T00:00:00")).getTime();
     const map2 = /* @__PURE__ */ new Map();
     for (const r of rows) {
-      const sid = num(r.supplier_id);
-      const s = suppliers.find((x) => num(x.id) === sid);
+      const sid = num3(r.supplier_id);
+      const s = suppliers.find((x) => num3(x.id) === sid);
       let row = map2.get(sid);
       if (!row) {
         row = {
           supplierId: sid,
           name: s?.name ?? "\u0645\u0648\u0631\u062F \u0645\u062D\u0630\u0648\u0641",
           contact: s?.contact ?? null,
-          creditLyd: num(s?.credit_lyd),
+          creditLyd: num3(s?.credit_lyd),
           lastPaymentAt: lastMap.get(sid) ?? null,
           oldestUnpaidDate: String(r.day),
           buckets: { d0_30: 0, d31_60: 0, d61_90: 0, d90plus: 0 },
           totalLyd: 0,
+          totalUsd: 0,
           unpaidPurchases: []
         };
         map2.set(sid, row);
       }
-      const remaining = num(r.total_lyd) - num(r.paid_lyd);
+      const remaining = num3(r.total_lyd) - num3(r.paid_lyd);
       const age = Math.max(0, Math.floor((nowMs - (/* @__PURE__ */ new Date(String(r.day) + "T00:00:00")).getTime()) / 864e5));
       if (age <= 30) row.buckets.d0_30 += remaining;
       else if (age <= 60) row.buckets.d31_60 += remaining;
       else if (age <= 90) row.buckets.d61_90 += remaining;
       else row.buckets.d90plus += remaining;
       row.totalLyd += remaining;
-      row.unpaidPurchases.push({ id: num(r.id), date: String(r.day), remainingLyd: round22(remaining), ageDays: age });
+      row.totalUsd += remaining / (num3(r.exchange_rate) || 7);
+      row.unpaidPurchases.push({ id: num3(r.id), date: String(r.day), remainingLyd: round22(remaining), ageDays: age });
     }
     const list = [...map2.values()].map((r) => ({
       ...r,
       totalLyd: round22(r.totalLyd),
-      totalUsd: round22(r.totalLyd / rate),
+      totalUsd: round22(r.totalUsd),
       buckets: {
         d0_30: round22(r.buckets.d0_30),
         d31_60: round22(r.buckets.d31_60),
@@ -75404,7 +75630,7 @@ router21.get("/reports/supplier-ageing", requireAuth, requirePermission("finance
       }),
       { d0_30: 0, d31_60: 0, d61_90: 0, d90plus: 0, total: 0 }
     );
-    const totalCreditLyd = round22(suppliers.reduce((s, x) => s + num(x.credit_lyd), 0));
+    const totalCreditLyd = round22(suppliers.reduce((s, x) => s + num3(x.credit_lyd), 0));
     res.json({ usdRate: rate, asOf: today(), suppliers: list, totals, totalCreditLyd });
   } catch (err) {
     req.log.error({ err }, "Supplier ageing error");
@@ -75418,13 +75644,13 @@ router21.get("/reports/reorder", requireAuth, requirePermission("inventory", "pu
     const coverDays = Math.min(180, Math.max(1, parseInt(String(req.query.coverDays ?? "30")) || 30));
     const from = daysAgo(days - 1);
     const sold = await q(
-      `SELECT ii.product_id, COALESCE(SUM(ii.quantity - ii.returned_quantity), 0) AS qty
+      `SELECT ii.product_id, COALESCE(SUM((ii.quantity - ii.returned_quantity) * COALESCE(NULLIF(ii.contained_units, 0), 1)), 0) AS qty
        FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id
        WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} >= ?
        GROUP BY ii.product_id`,
       [from]
     );
-    const soldMap = new Map(sold.map((r) => [num(r.product_id), num(r.qty)]));
+    const soldMap = new Map(sold.map((r) => [num3(r.product_id), num3(r.qty)]));
     const lastSupplier = await q(`
       SELECT pi.product_id, s.name AS supplier_name, p.created_at
       FROM purchase_items pi
@@ -75432,16 +75658,16 @@ router21.get("/reports/reorder", requireAuth, requirePermission("inventory", "pu
       LEFT JOIN suppliers s ON s.id = p.supplier_id
       WHERE pi.id IN (SELECT MAX(id) FROM purchase_items GROUP BY product_id)
     `);
-    const supMap = new Map(lastSupplier.map((r) => [num(r.product_id), r.supplier_name]));
+    const supMap = new Map(lastSupplier.map((r) => [num3(r.product_id), r.supplier_name]));
     const products = await q(`SELECT id, name, category, unit, barcode, stock, min_stock, cost_lyd, cost_usd FROM products`);
     const { byProduct } = await getAllWarehouseStocksForProducts(
-      products.map((p) => num(p.id))
+      products.map((p) => num3(p.id))
     );
     const suggestions = [];
     for (const p of products) {
-      const pid = num(p.id);
-      const stock = num(p.stock);
-      const minStock = num(p.min_stock);
+      const pid = num3(p.id);
+      const stock = num3(p.stock);
+      const minStock = num3(p.min_stock);
       const entries = byProduct.get(pid) ?? [];
       const split = computeProductWarehouseSplit(entries, stock, minStock);
       const avgDaily = (soldMap.get(pid) ?? 0) / days;
@@ -75472,8 +75698,8 @@ router21.get("/reports/reorder", requireAuth, requirePermission("inventory", "pu
         daysOfCover: daysOfCover === null ? null : Math.floor(daysOfCover),
         suggestedQty,
         suggestedTransferQty,
-        estCostLyd: round22(suggestedQty * num(p.cost_lyd)),
-        estCostUsd: round22(suggestedQty * num(p.cost_usd)),
+        estCostLyd: round22(suggestedQty * num3(p.cost_lyd)),
+        estCostUsd: round22(suggestedQty * num3(p.cost_usd)),
         lastSupplier: supMap.get(pid) ?? null,
         urgency
       });
@@ -75504,7 +75730,7 @@ router21.post("/reports/reorder/requisition", requireAuth, requirePermission("re
       `SELECT id, name, unit FROM products WHERE id IN (${clean.map(() => "?").join(",")})`,
       clean.map((i) => i.productId)
     );
-    const byId = new Map(products.map((p) => [num(p.id), p]));
+    const byId = new Map(products.map((p) => [num3(p.id), p]));
     const title = String(req.body?.title ?? "").trim() || `\u0637\u0644\u0628 \u0634\u0631\u0627\u0621 \u0645\u0642\u062A\u0631\u062D \u2014 ${today()}`;
     const newReqId = `(SELECT MAX(id) FROM requisitions)`;
     await sqliteClient.batch(
@@ -75523,10 +75749,10 @@ router21.post("/reports/reorder/requisition", requireAuth, requirePermission("re
       username: req.user?.username ?? "\u0646\u0638\u0627\u0645",
       action: "requisition_from_reorder",
       entityType: "requisition",
-      entityId: num(created?.id),
+      entityId: num3(created?.id),
       description: `\u0637\u0644\u0628 \u0634\u0631\u0627\u0621 \u0645\u0646 \u0627\u0642\u062A\u0631\u0627\u062D\u0627\u062A \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0637\u0644\u0628 (${clean.length} \u0635\u0646\u0641)`
     });
-    res.status(201).json({ id: num(created?.id), title });
+    res.status(201).json({ id: num3(created?.id), title });
   } catch (err) {
     const ce = clientError(err);
     if (ce) {
@@ -75553,18 +75779,18 @@ router21.get("/reports/dead-stock", requireAuth, requirePermission("inventory", 
     const nowMs = (/* @__PURE__ */ new Date(today() + "T00:00:00")).getTime();
     const ageOf = (d) => d ? Math.floor((nowMs - (/* @__PURE__ */ new Date(d + "T00:00:00")).getTime()) / 864e5) : null;
     const items = rows.filter((r) => (!r.last_sale || r.last_sale < cutoff) && (!r.last_purchase || r.last_purchase < cutoff)).map((r) => ({
-      productId: num(r.id),
+      productId: num3(r.id),
       name: r.name,
       category: r.category,
       unit: r.unit,
       barcode: r.barcode,
-      stock: num(r.stock),
+      stock: num3(r.stock),
       lastSaleDate: r.last_sale ?? null,
       daysSinceSale: ageOf(r.last_sale),
       lastPurchaseDate: r.last_purchase ?? null,
-      costValueLyd: round22(num(r.stock) * num(r.cost_lyd)),
-      costValueUsd: round22(num(r.stock) * num(r.cost_usd)),
-      retailValueLyd: round22(num(r.stock) * num(r.sell_price_lyd))
+      costValueLyd: round22(num3(r.stock) * num3(r.cost_lyd)),
+      costValueUsd: round22(num3(r.stock) * num3(r.cost_usd)),
+      retailValueLyd: round22(num3(r.stock) * num3(r.sell_price_lyd))
     })).sort((a, b) => b.costValueLyd - a.costValueLyd);
     res.json({
       days,
@@ -75583,7 +75809,7 @@ router21.get("/reports/profit-by-item", requireAuth, requirePermission("finance"
     const from = dateParam(req.query.from, daysAgo(29));
     const sold = await q(
       `SELECT ii.product_id,
-              SUM(ii.quantity) AS qty,
+              SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS qty,
               SUM(ii.quantity * ii.unit_price_lyd) AS revenue,
               SUM(ii.quantity * ii.unit_price_usd) AS revenue_usd,
               SUM(ii.quantity * ii.unit_cost_lyd) AS cost,
@@ -75596,18 +75822,18 @@ router21.get("/reports/profit-by-item", requireAuth, requirePermission("finance"
     );
     const returned = await q(
       `SELECT ri.product_id,
-              SUM(ri.quantity) AS qty,
+              SUM(ri.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS qty,
               SUM(ri.quantity * ri.unit_price_lyd) AS revenue,
               SUM(ri.quantity * ri.unit_price_usd) AS revenue_usd,
               SUM(ri.quantity * ri.unit_cost_lyd) AS cost,
               SUM(ri.quantity * ri.unit_cost_usd) AS cost_usd
-       FROM invoice_return_items ri JOIN invoice_returns r ON r.id = ri.return_id
+       FROM invoice_return_items ri JOIN invoice_returns r ON r.id = ri.return_id LEFT JOIN invoice_items ii ON ii.id = ri.invoice_item_id
        WHERE ${localDate("r.created_at")} BETWEEN ? AND ?
        GROUP BY ri.product_id`,
       [from, to]
     );
     const products = await q(`SELECT id, name, category FROM products`);
-    const pMap = new Map(products.map((p) => [num(p.id), p]));
+    const pMap = new Map(products.map((p) => [num3(p.id), p]));
     const byProduct = /* @__PURE__ */ new Map();
     const get = (id) => {
       let a = byProduct.get(id);
@@ -75618,22 +75844,22 @@ router21.get("/reports/profit-by-item", requireAuth, requirePermission("finance"
       return a;
     };
     for (const r of sold) {
-      const a = get(num(r.product_id));
-      a.qty += num(r.qty);
-      a.revenue += num(r.revenue);
-      a.revenueUsd += num(r.revenue_usd);
-      a.cost += num(r.cost);
-      a.costUsd += num(r.cost_usd);
-      a.discount += num(r.discount);
+      const a = get(num3(r.product_id));
+      a.qty += num3(r.qty);
+      a.revenue += num3(r.revenue);
+      a.revenueUsd += num3(r.revenue_usd);
+      a.cost += num3(r.cost);
+      a.costUsd += num3(r.cost_usd);
+      a.discount += num3(r.discount);
     }
     for (const r of returned) {
-      const a = get(num(r.product_id));
-      a.qty -= num(r.qty);
-      a.returnedQty += num(r.qty);
-      a.revenue -= num(r.revenue);
-      a.revenueUsd -= num(r.revenue_usd);
-      a.cost -= num(r.cost);
-      a.costUsd -= num(r.cost_usd);
+      const a = get(num3(r.product_id));
+      a.qty -= num3(r.qty);
+      a.returnedQty += num3(r.qty);
+      a.revenue -= num3(r.revenue);
+      a.revenueUsd -= num3(r.revenue_usd);
+      a.cost -= num3(r.cost);
+      a.costUsd -= num3(r.cost_usd);
     }
     const items = [...byProduct.entries()].map(([id, a]) => {
       const p = pMap.get(id);
@@ -75713,17 +75939,17 @@ router21.get("/reports/sales-by-cashier", requireAuth, requirePermission("financ
     const cashiers = [...cashierNames].map((name) => {
       const s = byCashier.find((r2) => String(r2.cashier) === name);
       const r = retMap.get(name);
-      const sales = num(s?.sales);
-      const returns = num(r?.value);
-      const count2 = num(s?.invoice_count);
+      const sales = num3(s?.sales);
+      const returns = num3(r?.value);
+      const count2 = num3(s?.invoice_count);
       return {
         cashier: name,
         invoiceCount: count2,
         salesLyd: round22(sales),
         returnsLyd: round22(returns),
-        returnCount: num(r?.cnt),
+        returnCount: num3(r?.cnt),
         netSalesLyd: round22(sales - returns),
-        discountLyd: round22(num(s?.discount)),
+        discountLyd: round22(num3(s?.discount)),
         avgTicketLyd: count2 > 0 ? round22(sales / count2) : 0
       };
     }).sort((a, b) => b.netSalesLyd - a.netSalesLyd);
@@ -75734,11 +75960,11 @@ router21.get("/reports/sales-by-cashier", requireAuth, requirePermission("financ
        GROUP BY hour`,
       [from, to]
     );
-    const hourMap = new Map(hours.map((h) => [num(h.hour), h]));
+    const hourMap = new Map(hours.map((h) => [num3(h.hour), h]));
     const byHour = Array.from({ length: 24 }, (_, h) => ({
       hour: h,
-      invoiceCount: num(hourMap.get(h)?.invoice_count),
-      salesLyd: round22(num(hourMap.get(h)?.sales))
+      invoiceCount: num3(hourMap.get(h)?.invoice_count),
+      salesLyd: round22(num3(hourMap.get(h)?.sales))
     }));
     res.json({ from, to, cashiers, byHour });
   } catch (err) {
@@ -75754,11 +75980,11 @@ async function stillUnpaidForRange(from, to) {
     ORDER BY customer_id, created_at ASC
   `);
   const payments = await q(`SELECT customer_id, COALESCE(SUM(amount_lyd), 0) AS total FROM customer_payments GROUP BY customer_id`);
-  const remainingPay = new Map(payments.map((p) => [num(p.customer_id), num(p.total)]));
+  const remainingPay = new Map(payments.map((p) => [num3(p.customer_id), num3(p.total)]));
   let unpaid = 0;
   for (const inv of invoices) {
-    const cid = num(inv.customer_id);
-    const owed = Math.max(0, num(inv.total_lyd) - num(inv.paid_lyd));
+    const cid = num3(inv.customer_id);
+    const owed = Math.max(0, num3(inv.total_lyd) - num3(inv.paid_lyd));
     if (owed <= 5e-3) continue;
     const pay = remainingPay.get(cid) ?? 0;
     const settled = Math.min(pay, owed);
@@ -75773,6 +75999,7 @@ async function buildPeriodSummary(from, to) {
   const [sales] = await q(
     `SELECT COUNT(*) AS cnt,
             COALESCE(SUM(total_lyd + returned_lyd), 0) AS gross,
+            COALESCE(SUM((total_lyd + returned_lyd) / COALESCE(NULLIF(exchange_rate, 0), 7.0)), 0) AS gross_usd,
             COALESCE(SUM(paid_lyd + refunded_lyd), 0) AS paid_at_sale,
             COALESCE(SUM(discount_lyd), 0) AS discount
      FROM invoices WHERE type != 'Proforma' AND ${localDate("created_at")} BETWEEN ? AND ?`,
@@ -75786,6 +76013,7 @@ async function buildPeriodSummary(from, to) {
   );
   const [rets] = await q(
     `SELECT COUNT(*) AS cnt, COALESCE(SUM(value_lyd), 0) AS value, COALESCE(SUM(cost_lyd), 0) AS cost,
+            COALESCE(SUM(value_lyd / COALESCE(NULLIF(exchange_rate, 0), 7.0)), 0) AS value_usd,
             COALESCE(SUM(refund_lyd), 0) AS refund
      FROM invoice_returns WHERE ${localDate("created_at")} BETWEEN ? AND ?`,
     [from, to]
@@ -75799,7 +76027,7 @@ async function buildPeriodSummary(from, to) {
     [from, to]
   );
   const top = await q(
-    `SELECT p.name, SUM(ii.quantity) AS qty, SUM(ii.quantity * ii.unit_price_lyd) AS revenue
+    `SELECT p.name, SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS qty, SUM(ii.quantity * ii.unit_price_lyd) AS revenue
      FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id LEFT JOIN products p ON p.id = ii.product_id
      WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} BETWEEN ? AND ?
      GROUP BY ii.product_id ORDER BY revenue DESC LIMIT 5`,
@@ -75813,40 +76041,42 @@ async function buildPeriodSummary(from, to) {
         - COALESCE((SELECT SUM(amount_lyd) FROM customer_payments WHERE customer_id = c.id), 0) AS d
       FROM customers c
     )`);
-  const grossSales = num(sales?.gross);
-  const returnsValue = num(rets?.value);
+  const grossSales = num3(sales?.gross);
+  const returnsValue = num3(rets?.value);
   const netSales = grossSales - returnsValue;
-  const netCost = num(cost?.cost) - num(rets?.cost);
+  const netCost = num3(cost?.cost) - num3(rets?.cost);
   const grossProfit = netSales - netCost;
-  const cashIn = num(sales?.paid_at_sale) + num(payments?.total) - num(rets?.refund);
+  const cashIn = num3(sales?.paid_at_sale) + num3(payments?.total) - num3(rets?.refund);
   const newCredit = await stillUnpaidForRange(from, to);
-  const exp = num(expenses?.total);
+  const exp = num3(expenses?.total);
   return {
     from,
     to,
     usdRate: rate,
-    invoiceCount: num(sales?.cnt),
+    invoiceCount: num3(sales?.cnt),
     grossSalesLyd: round22(grossSales),
     returnsLyd: round22(returnsValue),
-    returnCount: num(rets?.cnt),
+    returnCount: num3(rets?.cnt),
     netSalesLyd: round22(netSales),
-    netSalesUsd: round22(netSales / rate),
+    netSalesUsd: round22(num3(sales?.gross_usd) - num3(rets?.value_usd)),
     grossProfitLyd: round22(grossProfit),
-    discountLyd: round22(num(sales?.discount)),
+    discountLyd: round22(num3(sales?.discount)),
     collectedLyd: round22(cashIn),
-    customerPaymentsLyd: round22(num(payments?.total)),
-    refundsLyd: round22(num(rets?.refund)),
+    customerPaymentsLyd: round22(num3(payments?.total)),
+    refundsLyd: round22(num3(rets?.refund)),
     newCreditLyd: round22(newCredit),
     expensesLyd: round22(exp),
     netAfterExpensesLyd: round22(grossProfit - exp),
-    lowStockCount: num(lowStock?.c),
-    outstandingDebtLyd: round22(num(debt?.total)),
-    topProducts: top.map((t) => ({ name: t.name ?? "\u0645\u0646\u062A\u062C \u0645\u062D\u0630\u0648\u0641", quantity: round22(num(t.qty)), revenueLyd: round22(num(t.revenue)) }))
+    lowStockCount: num3(lowStock?.c),
+    outstandingDebtLyd: round22(num3(debt?.total)),
+    topProducts: top.map((t) => ({ name: t.name ?? "\u0645\u0646\u062A\u062C \u0645\u062D\u0630\u0648\u0641", quantity: round22(num3(t.qty)), revenueLyd: round22(num3(t.revenue)) }))
   };
 }
 async function buildDailySummary(date5, { withProfit = true } = {}) {
   const { from: _from, to: _to, ...totals } = await buildPeriodSummary(date5, date5);
   const summary = { date: date5, ...totals };
+  const [dayEnd] = await q(`SELECT ${rateAtSql("datetime(?, '+1 day', '-1 second', 'utc')")} AS rate`, [date5]);
+  const dayRate = date5 < today() ? num3(dayEnd?.rate) : summary.usdRate;
   const fmt = (n) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const message = [
     `\u{1F4CA} \u0645\u0644\u062E\u0635 \u064A\u0648\u0645 ${date5}`,
@@ -75861,7 +76091,7 @@ async function buildDailySummary(date5, { withProfit = true } = {}) {
     `\u{1F3E6} \u0625\u062C\u0645\u0627\u0644\u064A \u062F\u064A\u0648\u0646 \u0627\u0644\u0639\u0645\u0644\u0627\u0621: ${fmt(summary.outstandingDebtLyd)} \u062F.\u0644`,
     `\u26A0\uFE0F \u0623\u0635\u0646\u0627\u0641 \u062A\u062D\u062A \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649: ${summary.lowStockCount}`,
     summary.topProducts.length ? `\u{1F51D} \u0627\u0644\u0623\u0643\u062B\u0631 \u0645\u0628\u064A\u0639\u0627\u064B: ${summary.topProducts.map((t) => `${t.name} (${fmt(t.quantity)})`).join("\u060C ")}` : null,
-    `\u{1F4B1} \u0633\u0639\u0631 \u0627\u0644\u062F\u0648\u0644\u0627\u0631: ${summary.usdRate} \u062F.\u0644`
+    `\u{1F4B1} \u0633\u0639\u0631 \u0627\u0644\u062F\u0648\u0644\u0627\u0631: ${dayRate} \u062F.\u0644`
   ].filter(Boolean).join("\n");
   return { ...summary, message };
 }
@@ -75879,22 +76109,19 @@ router21.get("/reports/daily-summary", requireAuth, requirePermission("dashboard
 router21.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
-    const now = /* @__PURE__ */ new Date();
-    const defaultStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-    const defaultEnd = today();
-    const startDate = dateParam(req.query.startDate, defaultStart);
-    const endDate = dateParam(req.query.endDate, defaultEnd);
-    const startMs = (/* @__PURE__ */ new Date(startDate + "T00:00:00")).getTime();
-    const endMs = (/* @__PURE__ */ new Date(endDate + "T23:59:59")).getTime();
+    const defaultStart = today().slice(0, 8) + "01";
+    const startDate = dateParam(req.query.startDate ?? req.query.from, defaultStart);
+    const endDate = dateParam(req.query.endDate ?? req.query.to, today());
+    const startMs = Date.parse(startDate + "T00:00:00Z");
+    const endMs = Date.parse(endDate + "T00:00:00Z");
     if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
       res.status(400).json({ error: "\u0627\u0644\u062A\u0627\u0631\u064A\u062E \u063A\u064A\u0631 \u0635\u0627\u0644\u062D", code: "INVALID_DATE" });
       return;
     }
-    const durationMs = Math.max(endMs - startMs, 864e5);
-    const priorEndMs = startMs - 1e3;
-    const priorStartMs = priorEndMs - durationMs;
-    const priorStartDate = new Date(priorStartMs).toISOString().slice(0, 10);
-    const priorEndDate = new Date(priorEndMs).toISOString().slice(0, 10);
+    const DAY = 864e5;
+    const days = Math.max(1, Math.round((endMs - startMs) / DAY) + 1);
+    const priorStartDate = new Date(startMs - days * DAY).toISOString().slice(0, 10);
+    const priorEndDate = new Date(startMs - DAY).toISOString().slice(0, 10);
     const computePeriod = async (start2, end) => {
       const invs = await q(`
         SELECT COUNT(*) AS invoice_count,
@@ -75905,10 +76132,10 @@ router21.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
           AND type != 'Proforma'
       `, [start2, end]);
-      const invoiceCount = num(invs[0]?.invoice_count);
-      const grossSalesLyd = num(invs[0]?.gross_sales_lyd);
-      const grossSalesUsd = num(invs[0]?.gross_sales_usd);
-      const discountLyd = num(invs[0]?.discount_lyd);
+      const invoiceCount = num3(invs[0]?.invoice_count);
+      const grossSalesLyd = num3(invs[0]?.gross_sales_lyd);
+      const grossSalesUsd = num3(invs[0]?.gross_sales_usd);
+      const discountLyd = num3(invs[0]?.discount_lyd);
       const returns = await q(`
         SELECT COALESCE(SUM(value_lyd), 0) AS returns_lyd,
                COALESCE(SUM(value_usd), 0) AS returns_usd,
@@ -75918,11 +76145,11 @@ router21.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
         FROM invoice_returns
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
       `, [start2, end]);
-      const returnsLyd = num(returns[0]?.returns_lyd);
-      const returnsUsd = num(returns[0]?.returns_usd);
-      const returnsCostLyd = num(returns[0]?.returns_cost_lyd);
-      const returnsCostUsd = num(returns[0]?.returns_cost_usd);
-      const returnCount = num(returns[0]?.return_count);
+      const returnsLyd = num3(returns[0]?.returns_lyd);
+      const returnsUsd = num3(returns[0]?.returns_usd);
+      const returnsCostLyd = num3(returns[0]?.returns_cost_lyd);
+      const returnsCostUsd = num3(returns[0]?.returns_cost_usd);
+      const returnCount = num3(returns[0]?.return_count);
       const netRevenueLyd = Math.max(0, grossSalesLyd - returnsLyd);
       const netRevenueUsd = Math.max(0, grossSalesUsd - returnsUsd);
       const cogs = await q(`
@@ -75933,8 +76160,8 @@ router21.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
         WHERE ${localDate("i.created_at")} >= ? AND ${localDate("i.created_at")} <= ?
           AND i.type != 'Proforma'
       `, [start2, end]);
-      const soldItemsCostLyd = num(cogs[0]?.cogs_lyd);
-      const soldItemsCostUsd = num(cogs[0]?.cogs_usd);
+      const soldItemsCostLyd = num3(cogs[0]?.cogs_lyd);
+      const soldItemsCostUsd = num3(cogs[0]?.cogs_usd);
       const netCogsLyd = Math.max(0, soldItemsCostLyd - returnsCostLyd);
       const netCogsUsd = Math.max(0, soldItemsCostUsd - returnsCostUsd);
       const grossProfitLyd = netRevenueLyd - netCogsLyd;
@@ -75953,15 +76180,15 @@ router21.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
       let totalExpensesLyd = 0;
       let totalExpensesUsd = 0;
       for (const e of exps) {
-        totalExpensesLyd += num(e.total_lyd);
-        totalExpensesUsd += num(e.total_usd);
+        totalExpensesLyd += num3(e.total_lyd);
+        totalExpensesUsd += num3(e.total_usd);
       }
       const expensesByCategory = exps.map((e) => ({
         category: e.category || "\u0639\u0627\u0645",
-        totalLyd: round22(num(e.total_lyd)),
-        totalUsd: round22(num(e.total_usd)),
-        count: num(e.count),
-        pctOfTotal: totalExpensesLyd > 0 ? round22(num(e.total_lyd) / totalExpensesLyd * 100) : 0
+        totalLyd: round22(num3(e.total_lyd)),
+        totalUsd: round22(num3(e.total_usd)),
+        count: num3(e.count),
+        pctOfTotal: totalExpensesLyd > 0 ? round22(num3(e.total_lyd) / totalExpensesLyd * 100) : 0
       }));
       const netProfitLyd = grossProfitLyd - totalExpensesLyd;
       const netProfitUsd = grossProfitUsd - totalExpensesUsd;
@@ -75996,7 +76223,7 @@ router21.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"
     const currentPeriod = await computePeriod(startDate, endDate);
     const priorPeriod = await computePeriod(priorStartDate, priorEndDate);
     const calcGrowth = (curr, prior) => {
-      if (prior === 0) return curr > 0 ? 100 : 0;
+      if (prior === 0) return null;
       return round22((curr - prior) / Math.abs(prior) * 100);
     };
     const growth = {
@@ -76027,7 +76254,7 @@ router21.get("/reports/customer-profitability", requireAuth, requirePermission("
     const rate = await getCurrentRate();
     const startDate = dateParam(req.query.from || req.query.startDate, daysAgo(29));
     const endDate = dateParam(req.query.to || req.query.endDate, today());
-    const limit = Math.min(200, Math.max(10, num(req.query.limit) || 50));
+    const limit = Math.min(200, Math.max(10, num3(req.query.limit) || 50));
     const rows = await q(`
       SELECT c.id AS customer_id,
              c.name AS customer_name,
@@ -76057,23 +76284,23 @@ router21.get("/reports/customer-profitability", requireAuth, requirePermission("
       GROUP BY customer_id
     `, [startDate, endDate]);
     const returnMap = new Map(returnsRows.map((r) => [
-      num(r.customer_id),
+      num3(r.customer_id),
       {
-        valLyd: num(r.ret_val_lyd),
-        valUsd: num(r.ret_val_usd),
-        costLyd: num(r.ret_cost_lyd),
-        costUsd: num(r.ret_cost_usd)
+        valLyd: num3(r.ret_val_lyd),
+        valUsd: num3(r.ret_val_usd),
+        costLyd: num3(r.ret_cost_lyd),
+        costUsd: num3(r.ret_cost_usd)
       }
     ]));
     const customers = rows.map((r) => {
-      const cid = num(r.customer_id);
+      const cid = num3(r.customer_id);
       const ret = returnMap.get(cid) || { valLyd: 0, valUsd: 0, costLyd: 0, costUsd: 0 };
-      const grossSalesLyd = num(r.gross_sales_lyd);
-      const grossSalesUsd = num(r.gross_sales_usd);
+      const grossSalesLyd = num3(r.gross_sales_lyd);
+      const grossSalesUsd = num3(r.gross_sales_usd);
       const netSalesLyd = Math.max(0, grossSalesLyd - ret.valLyd);
       const netSalesUsd = Math.max(0, grossSalesUsd - ret.valUsd);
-      const netCogsLyd = Math.max(0, num(r.cogs_lyd) - ret.costLyd);
-      const netCogsUsd = Math.max(0, num(r.cogs_usd) - ret.costUsd);
+      const netCogsLyd = Math.max(0, num3(r.cogs_lyd) - ret.costLyd);
+      const netCogsUsd = Math.max(0, num3(r.cogs_usd) - ret.costUsd);
       const netProfitLyd = netSalesLyd - netCogsLyd;
       const netProfitUsd = netSalesUsd - netCogsUsd;
       const marginPct = netSalesLyd > 0 ? netProfitLyd / netSalesLyd * 100 : 0;
@@ -76082,7 +76309,7 @@ router21.get("/reports/customer-profitability", requireAuth, requirePermission("
         name: r.customer_name || "\u0632\u0628\u0648\u0646 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641",
         phone: r.phone || null,
         isGeneral: Boolean(r.is_general),
-        invoiceCount: num(r.invoice_count),
+        invoiceCount: num3(r.invoice_count),
         grossSalesLyd: round22(grossSalesLyd),
         grossSalesUsd: round22(grossSalesUsd),
         returnsLyd: round22(ret.valLyd),
@@ -76154,7 +76381,7 @@ router21.get("/reports/category-profitability", requireAuth, requirePermission("
     const rows = await q(`
       SELECT COALESCE(NULLIF(p.category, ''), '\u063A\u064A\u0631 \u0645\u0635\u0646\u0641') AS category_name,
              COUNT(DISTINCT p.id) AS distinct_products,
-             COALESCE(SUM(ii.quantity), 0) AS total_units_sold,
+             COALESCE(SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)), 0) AS total_units_sold,
              COALESCE(SUM(ii.quantity * ii.unit_price_lyd), 0) AS gross_revenue_lyd,
              COALESCE(SUM(ii.quantity * ii.unit_price_usd), 0) AS gross_revenue_usd,
              COALESCE(SUM(ii.quantity * ii.unit_cost_lyd), 0) AS cogs_lyd,
@@ -76168,13 +76395,14 @@ router21.get("/reports/category-profitability", requireAuth, requirePermission("
     `, [startDate, endDate]);
     const returnRows = await q(`
       SELECT COALESCE(NULLIF(p.category, ''), '\u063A\u064A\u0631 \u0645\u0635\u0646\u0641') AS category_name,
-             COALESCE(SUM(iri.quantity), 0) AS returned_units,
+             COALESCE(SUM(iri.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)), 0) AS returned_units,
              COALESCE(SUM(iri.quantity * iri.unit_price_lyd), 0) AS ret_val_lyd,
              COALESCE(SUM(iri.quantity * iri.unit_price_usd), 0) AS ret_val_usd,
              COALESCE(SUM(iri.quantity * iri.unit_cost_lyd), 0) AS ret_cost_lyd,
              COALESCE(SUM(iri.quantity * iri.unit_cost_usd), 0) AS ret_cost_usd
       FROM invoice_return_items iri
       JOIN invoice_returns ir ON ir.id = iri.return_id
+      LEFT JOIN invoice_items ii ON ii.id = iri.invoice_item_id
       LEFT JOIN products p ON p.id = iri.product_id
       WHERE ${localDate("ir.created_at")} >= ? AND ${localDate("ir.created_at")} <= ?
       GROUP BY COALESCE(NULLIF(p.category, ''), '\u063A\u064A\u0631 \u0645\u0635\u0646\u0641')
@@ -76182,22 +76410,22 @@ router21.get("/reports/category-profitability", requireAuth, requirePermission("
     const returnMap = new Map(returnRows.map((r) => [
       r.category_name,
       {
-        retUnits: num(r.returned_units),
-        valLyd: num(r.ret_val_lyd),
-        valUsd: num(r.ret_val_usd),
-        costLyd: num(r.ret_cost_lyd),
-        costUsd: num(r.ret_cost_usd)
+        retUnits: num3(r.returned_units),
+        valLyd: num3(r.ret_val_lyd),
+        valUsd: num3(r.ret_val_usd),
+        costLyd: num3(r.ret_cost_lyd),
+        costUsd: num3(r.ret_cost_usd)
       }
     ]));
     let storeTotalProfitLyd = 0;
     const categories = rows.map((r) => {
       const cname = r.category_name;
       const ret = returnMap.get(cname) || { retUnits: 0, valLyd: 0, valUsd: 0, costLyd: 0, costUsd: 0 };
-      const netUnits = Math.max(0, num(r.total_units_sold) - ret.retUnits);
-      const netRevLyd = Math.max(0, num(r.gross_revenue_lyd) - ret.valLyd);
-      const netRevUsd = Math.max(0, num(r.gross_revenue_usd) - ret.valUsd);
-      const netCostLyd = Math.max(0, num(r.cogs_lyd) - ret.costLyd);
-      const netCostUsd = Math.max(0, num(r.cogs_usd) - ret.costUsd);
+      const netUnits = Math.max(0, num3(r.total_units_sold) - ret.retUnits);
+      const netRevLyd = Math.max(0, num3(r.gross_revenue_lyd) - ret.valLyd);
+      const netRevUsd = Math.max(0, num3(r.gross_revenue_usd) - ret.valUsd);
+      const netCostLyd = Math.max(0, num3(r.cogs_lyd) - ret.costLyd);
+      const netCostUsd = Math.max(0, num3(r.cogs_usd) - ret.costUsd);
       const netProfitLyd = netRevLyd - netCostLyd;
       const netProfitUsd = netRevUsd - netCostUsd;
       const marginPct = netRevLyd > 0 ? netProfitLyd / netRevLyd * 100 : 0;
@@ -76205,10 +76433,10 @@ router21.get("/reports/category-profitability", requireAuth, requirePermission("
       return {
         category: cname,
         categoryName: cname,
-        itemCount: num(r.distinct_products),
-        distinctProducts: num(r.distinct_products),
+        itemCount: num3(r.distinct_products),
+        distinctProducts: num3(r.distinct_products),
         unitsSold: round22(netUnits),
-        grossRevenueLyd: round22(num(r.gross_revenue_lyd)),
+        grossRevenueLyd: round22(num3(r.gross_revenue_lyd)),
         returnsLyd: round22(ret.valLyd),
         netRevenueLyd: round22(netRevLyd),
         netRevenueUsd: round22(netRevUsd),
@@ -76311,19 +76539,19 @@ router21.get("/reports/tax-register", requireAuth, requirePermission("finance", 
     let salesNetLyd = 0;
     let salesTaxLyd = 0;
     const formattedSales = salesRows.map((r) => {
-      const tot = num(r.total_lyd);
-      const ret = num(r.returned_lyd);
+      const tot = num3(r.total_lyd);
+      const ret = num3(r.returned_lyd);
       const gross = tot + ret;
-      const tax = num(r.tax_lyd);
+      const tax = num3(r.tax_lyd);
       salesGrossLyd += gross;
       salesReturnsLyd += ret;
       salesNetLyd += tot;
       salesTaxLyd += tax;
       return {
-        id: num(r.id),
+        id: num3(r.id),
         date: String(r.day),
         createdAt: safeIsoString(r.created_at),
-        customerId: num(r.customer_id),
+        customerId: num3(r.customer_id),
         customerName: r.customer_name ?? "\u0639\u0645\u064A\u0644 \u0645\u062D\u0630\u0648\u0641",
         grossLyd: round22(gross),
         returnsLyd: round22(ret),
@@ -76337,19 +76565,19 @@ router21.get("/reports/tax-register", requireAuth, requirePermission("finance", 
     let purNetLyd = 0;
     let purTaxLyd = 0;
     const formattedPurchases = purchaseRows.map((r) => {
-      const tot = num(r.total_lyd);
-      const ret = num(r.returned_lyd);
+      const tot = num3(r.total_lyd);
+      const ret = num3(r.returned_lyd);
       const gross = tot + ret;
-      const tax = num(r.tax_lyd);
+      const tax = num3(r.tax_lyd);
       purGrossLyd += gross;
       purReturnsLyd += ret;
       purNetLyd += tot;
       purTaxLyd += tax;
       return {
-        id: num(r.id),
+        id: num3(r.id),
         date: String(r.day),
         createdAt: safeIsoString(r.created_at),
-        supplierId: num(r.supplier_id),
+        supplierId: num3(r.supplier_id),
         supplierName: r.supplier_name ?? "\u0645\u0648\u0631\u062F \u0645\u062D\u0630\u0648\u0641",
         grossLyd: round22(gross),
         returnsLyd: round22(ret),
@@ -76410,13 +76638,13 @@ router21.get("/reports/inventory-valuation", requireAuth, requirePermission("inv
     let totalFifoCostLyd = 0;
     let totalRetailValueLyd = 0;
     const items = rows.map((r) => {
-      const stock = num(r.stock);
-      const avcoUnitLyd = round22(num(r.cost_lyd));
+      const stock = num3(r.stock);
+      const avcoUnitLyd = round22(num3(r.cost_lyd));
       const avcoTotalLyd = round22(stock * avcoUnitLyd);
-      const latestLyd = num(r.latest_cost_lyd);
+      const latestLyd = num3(r.latest_cost_lyd);
       const fifoUnitLyd = round22(latestLyd > 0 ? latestLyd : avcoUnitLyd);
       const fifoTotalLyd = round22(stock * fifoUnitLyd);
-      const retailUnitLyd = round22(num(r.sell_price_lyd));
+      const retailUnitLyd = round22(num3(r.sell_price_lyd));
       const retailTotalLyd = round22(stock * retailUnitLyd);
       const varianceLyd = round22(fifoTotalLyd - avcoTotalLyd);
       const potentialMarginLyd = round22(retailTotalLyd - avcoTotalLyd);
@@ -76426,7 +76654,7 @@ router21.get("/reports/inventory-valuation", requireAuth, requirePermission("inv
       totalFifoCostLyd += fifoTotalLyd;
       totalRetailValueLyd += retailTotalLyd;
       return {
-        id: num(r.id),
+        id: num3(r.id),
         name: String(r.name),
         barcode: r.barcode || "",
         category: r.category || "\u0639\u0627\u0645",
@@ -76552,7 +76780,8 @@ router22.post(
         barcode: barcode.trim(),
         containedUnits: units,
         salePriceLyd: priceLyd,
-        salePriceUsd: Number(salePriceUsd || 0),
+        // A carton price follows the dollar like the item itself, so its dollar price is always known
+        salePriceUsd: Number(salePriceUsd) > 0 ? Number(salePriceUsd) : priceLyd / await getCurrentRate(),
         isDefaultSale: isDefaultSale ? 1 : 0
       }).returning();
       void logAudit({
@@ -76638,8 +76867,9 @@ router22.put(
           return;
         }
         updateData.salePriceLyd = p;
+        updateData.salePriceUsd = p / await getCurrentRate();
       }
-      if (salePriceUsd !== void 0) {
+      if (salePriceUsd !== void 0 && !(salePriceLyd !== void 0 && !(Number(salePriceUsd) > 0))) {
         const p = Number(salePriceUsd || 0);
         if (!Number.isFinite(p) || p < 0 || p > MAX_AMOUNT) {
           res.status(400).json({ error: "\u0633\u0639\u0631 \u0628\u064A\u0639 \u0627\u0644\u0639\u0628\u0648\u0629 \u0628\u0627\u0644\u062F\u0648\u0644\u0627\u0631 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D" });
@@ -76844,6 +77074,7 @@ router23.post(
       const unitCost = Number(product.costLyd || 0);
       const totalLossLyd = Math.round(scrapQty * unitCost * 100) / 100;
       const approvedBy = req.user?.username || "\u0645\u062F\u064A\u0631 \u0627\u0644\u0646\u0638\u0627\u0645";
+      const rate = await getCurrentRate();
       const scrapSeq = Date.now().toString().slice(-6);
       const scrapNumber = `SCRAP-${(/* @__PURE__ */ new Date()).getFullYear()}-${scrapSeq}`;
       const newScrapId = sql`(SELECT MAX(id) FROM stock_scraps)`;
@@ -76855,8 +77086,8 @@ router23.post(
           createdAt: (/* @__PURE__ */ new Date()).toISOString(),
           description: `\u062E\u0633\u0627\u0626\u0631 \u0625\u062A\u0644\u0627\u0641 \u0645\u062E\u0632\u0648\u0646 (${targetWarehouseName}): ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
           amountLyd: totalLossLyd,
-          amountUsd: 0,
-          exchangeRate: 1,
+          amountUsd: round22(totalLossLyd / rate),
+          exchangeRate: rate,
           category: "\u062E\u0633\u0627\u0626\u0631 \u0648\u062A\u0648\u0627\u0644\u0641"
         }),
         // 2. Insert scrap record
@@ -77022,6 +77253,7 @@ router24.post(
       const productIds = items.map((i) => i.productId);
       const productRows = await db.select().from(productsTable).where(sql`${productsTable.id} IN ${productIds}`);
       const productMap = new Map(productRows.map((p) => [p.id, p]));
+      const rate = await getCurrentRate();
       const newLandedCostId = sql`(SELECT MAX(id) FROM purchase_landed_costs)`;
       const batchOps = [
         // Insert main landed cost record
@@ -77057,9 +77289,13 @@ router24.post(
           const cOld = Number(prod.costLyd || 0);
           const unitsHere = Math.min(qOnHand, alloc.qty);
           const newAvcoCost = qOnHand > 0 ? round24((qOnHand * cOld + alloc.allocatedLyd / alloc.qty * unitsHere) / qOnHand) : alloc.adjustedUnitCostLyd;
+          const oldUsd = Number(prod.costUsd || 0) > 0 ? Number(prod.costUsd) : cOld / rate;
+          const addedUsd = qOnHand > 0 ? alloc.allocatedLyd / alloc.qty * unitsHere / qOnHand / rate : alloc.allocatedLyd / alloc.qty / rate;
+          const newCostUsd = Math.round((oldUsd + addedUsd) * 1e6) / 1e6;
           prod.costLyd = newAvcoCost;
+          prod.costUsd = newCostUsd;
           batchOps.push(
-            db.update(productsTable).set({ costLyd: newAvcoCost }).where(eq(productsTable.id, alloc.productId))
+            db.update(productsTable).set({ costLyd: newAvcoCost, costUsd: newCostUsd }).where(eq(productsTable.id, alloc.productId))
           );
         }
       }
@@ -77072,11 +77308,15 @@ router24.post(
             type: "CASH_OUT",
             amount: totalLandedCost,
             amountLyd: totalLandedCost,
+            amountUsd: totalLandedCost / rate,
+            exchangeRate: rate,
+            vaultId: targetVaultId,
             currency: "LYD",
             description: `\u062A\u0643\u0627\u0644\u064A\u0641 \u0634\u062D\u0646/\u062C\u0645\u0627\u0631\u0643 (Landed Cost) \u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${purchaseId} - ${cleanCostType}`
           })
         );
       }
+      if (targetVaultId) batchOps.push(...await shiftMoves(targetVaultId, -totalLandedCost, `\u0634\u062D\u0646 \u0648\u062C\u0645\u0627\u0631\u0643 \u0644\u0641\u0627\u062A\u0648\u0631\u0629 \u0645\u0634\u062A\u0631\u064A\u0627\u062A #${purchaseId}`, req.user?.userId));
       const [insertedRecord] = await db.batch(batchOps);
       const landedCostRecord = insertedRecord[0];
       void logAudit({
@@ -78235,6 +78475,7 @@ router25.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "
     const whole = (value, fallback) => Number.isFinite(Number(value)) ? Math.trunc(Number(value)) : fallback;
     const limit = paged ? Math.min(500, Math.max(1, whole(req.query.limit, 40))) : 30;
     const offset = paged ? Math.max(0, whole(req.query.offset, 0)) : 0;
+    const ids = String(req.query.ids ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500);
     if (!q2 && !paged) {
       const top = await db.select().from(productsTable).orderBy(desc(productsTable.id)).limit(30);
       res.json({ matchedPackaging: null, products: top });
@@ -78253,7 +78494,7 @@ router25.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "
         return;
       }
     }
-    const exactBarcode = q2 ? await db.select().from(productsTable).where(eq(productsTable.barcode, q2)).limit(5) : [];
+    const exactBarcode = ids.length ? await db.select().from(productsTable).where(inArray(productsTable.id, ids)) : q2 ? await db.select().from(productsTable).where(eq(productsTable.barcode, q2)).limit(5) : [];
     const found = exactBarcode.length > 0 ? exactBarcode : await db.select().from(productsTable).where(
       and(
         category ? eq(productsTable.category, category) : void 0,
@@ -78264,12 +78505,12 @@ router25.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "
         ) : void 0
       )
     ).orderBy(sql`${productsTable.stock} <= 0`, asc(productsTable.name), asc(productsTable.id)).limit(limit + 1).offset(offset);
-    const rows = found.slice(0, limit);
-    const ids = rows.length > 0 ? rows.map((p) => p.id) : [0];
+    const rows = found.slice(0, ids.length || limit);
+    const shown = rows.length > 0 ? rows.map((p) => p.id) : [0];
     const [packagings, tiers, categories] = await Promise.all([
-      db.select().from(productPackagingsTable).where(inArray(productPackagingsTable.productId, ids)),
-      db.select().from(productPriceTiersTable).where(inArray(productPriceTiersTable.productId, ids)),
-      paged && !q2 && offset === 0 ? db.selectDistinct({ name: productsTable.category }).from(productsTable).where(sql`${productsTable.category} <> ''`).orderBy(asc(productsTable.category)) : []
+      db.select().from(productPackagingsTable).where(inArray(productPackagingsTable.productId, shown)),
+      db.select().from(productPriceTiersTable).where(inArray(productPriceTiersTable.productId, shown)),
+      paged && !q2 && !ids.length && offset === 0 ? db.selectDistinct({ name: productsTable.category }).from(productsTable).where(sql`${productsTable.category} <> ''`).orderBy(asc(productsTable.category)) : []
     ]);
     res.json({
       matchedPackaging: null,
@@ -78278,7 +78519,7 @@ router25.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "
         packagings: packagings.filter((x) => x.productId === p.id),
         tiers: tiers.filter((x) => x.productId === p.id)
       })),
-      hasMore: found.length > limit,
+      hasMore: !ids.length && found.length > limit,
       categories: categories.map((c) => c.name)
     });
   } catch (err) {
@@ -79106,7 +79347,8 @@ app.use(
     credentials: true
   })
 );
-app.use(import_express29.default.json({ limit: "10mb" }));
+var jsonBody = import_express29.default.json({ limit: "10mb" });
+app.use((req, res, next) => req.method === "POST" && req.path === "/api/backup/import" ? next() : jsonBody(req, res, next));
 app.use(import_express29.default.urlencoded({ extended: true, limit: "10mb" }));
 app.use("/api", routes_default);
 app.use("/api", (_req, res) => {
