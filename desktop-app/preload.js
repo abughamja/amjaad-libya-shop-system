@@ -7,6 +7,8 @@ const ALLOWED_CHANNELS = new Set([
   "print-silent",
   "print-raw",
   "prepare-label-printer",
+  "bluetooth-nearby",
+  "bluetooth-choose",
   "kick-cash-drawer",
   "read-scale-weight",
   "scale-read-weight",

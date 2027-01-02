@@ -3,6 +3,7 @@ import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { useHashLocation } from "wouter/use-hash-location";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
+import { BluetoothPicker } from "@/components/bluetooth-picker";
 import { useToast } from "@/hooks/use-toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth, useCanOpen, useIsAdmin } from "@/lib/auth";
@@ -314,6 +315,7 @@ function App() {
             </AuthProvider>
           </WouterRouter>
           <Toaster />
+          <BluetoothPicker />
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>

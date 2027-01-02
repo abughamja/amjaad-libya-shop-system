@@ -1608,6 +1608,15 @@ async function resetLabelPrinting() {
   await saveSettings({ barcode_direct_cpcl: 0, barcode_printer: "" });
   await page.eval("['barcode_printer', 'barcode_protocol'].forEach((k) => localStorage.removeItem(k))");
 }
+/** Starts the app again on this page, with the desktop side that `source` pretends there from the first moment; null takes it away. */
+let pretended = "";
+async function restartOn(source, route) {
+  if (pretended) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: pretended });
+  pretended = source ? (await page.send("Page.addScriptToEvaluateOnNewDocument", { source })).identifier : "";
+  await page.eval(`(location.hash = '#/${route}', setTimeout(() => location.reload(), 50), 0)`);
+  await sleep(600);
+  await waitReady(20000);
+}
 /** Put one sugar in the cart and fill in the full payment. */
 async function startSale() {
   if (!(await clickFound("[...document.querySelectorAll('main [class*=cursor-pointer]')].find((e) => /سكر/.test(e.innerText) && e.innerText.length < 200)"))) throw new Error("the sugar tile is missing");
@@ -2273,17 +2282,12 @@ const REGRESSIONS = [
     name: "direct CPCL switched on before the printers are listed: the printer is found, saved and printed on",
     run: async () => {
       // Windows needs a moment for its printers, longer than an owner needs to press the switch
-      let script = "";
-      /** Starts the app on a PC with these printers, on this page */
-      const pc = async (names, route) => {
-        if (script) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: script });
-        script = names && (await page.send("Page.addScriptToEvaluateOnNewDocument", { source: shop(names) })).identifier;
-        await page.eval(`(location.hash = '#/${route}', setTimeout(() => location.reload(), 50), 0)`);
-        await sleep(600);
-        await waitReady(20000);
-      };
+      const pc = (names, route) => restartOn(shop(names), route);
       const shop = (names) => `(() => {
-        window.__jobs = [];
+        window.__jobs = []; window.__problem = false;
+        Object.defineProperty(navigator, "bluetooth", { value: undefined });
+        // The message leaves after a few seconds
+        setInterval(() => { window.__problem ||= (document.body?.innerText || "").includes("البلوتوث غير متاح على هذا الكمبيوتر"); }, 200);
         const printer = (name, more) => ({ name, connected: true, isVirtual: false, isBarcodeCandidate: false, isReceiptCandidate: false, isDefault: false, ...more });
         const all = [printer("OneNote (Desktop)", { isVirtual: true, isDefault: true }), printer("XP-80", { isReceiptCandidate: true }), printer("PT-260", { isBarcodeCandidate: true }), printer("BT:PT-260_6422", { label: "PT-260_6422 (بلوتوث COM6)", isBluetooth: true, isBarcodeCandidate: true })].filter((p) => ${JSON.stringify(names)}.includes(p.name));
         window.amjaadDesktop = { invoke: async (channel, args) => {
@@ -2320,15 +2324,105 @@ const REGRESSIONS = [
         await saveSettings({ barcode_direct_cpcl: 1, barcode_printer: "PT-260" });
         await pc(["OneNote (Desktop)", "XP-80", "BT:PT-260_6422"], "inventory");
         const second = await printLabel();
-        if (second !== "PT-260 then BT:PT-260_6422") return `with the Windows printer gone the label went to «${second}»`;
-        // No label printer at all: nothing may come out of the receipt printer or OneNote
+        // The saved name is tried only while the list is still on its way
+        if (second.replace(/^PT-260 then /, "") !== "BT:PT-260_6422") return `with the Windows printer gone the label went to «${second}»`;
+        // No label printer in Windows and no Bluetooth either: nothing may come out of the receipt printer or OneNote
         await pc(["OneNote (Desktop)", "XP-80"], "inventory");
         const none = await printLabel();
-        if (none !== "PT-260") return `without a label printer it tried «${none}»`;
-        return (await shows("لم يتم العثور على طابعة الملصقات")) ? null : "a missing printer was not reported";
+        if (none && none !== "PT-260") return `without a label printer it tried «${none}»`;
+        return (await page.eval("window.__problem")) ? null : "a missing printer was not reported";
       } finally {
         await resetLabelPrinting();
-        await pc(null, "settings");
+        await restartOn(null, "settings");
+      }
+    },
+  },
+  {
+    route: "settings",
+    name: "direct CPCL on a PC that does not know the printer: labels go to the Bluetooth printer nearby",
+    run: async () => {
+      // The printers of a real shop PC. Its label printer was never added to Windows; `names` are the Bluetooth devices nearby
+      const pc = (names, route) => restartOn(`(() => {
+        const printer = (name, more) => ({ name, connected: true, isVirtual: false, isBarcodeCandidate: false, isReceiptCandidate: false, isDefault: false, ...more });
+        const all = [printer("XP-80C", { isReceiptCandidate: true, isDefault: true, connected: false }), printer("XP-80", { isReceiptCandidate: true, connected: false }), printer("OneNote (Desktop)", { isVirtual: true }), printer("Microsoft Print to PDF", { isVirtual: true })];
+        const t = window.__ble = { searches: 0, connects: 0, got: "", windows: [], failures: 2, connected: false };
+        let take = null;
+        window.amjaadDesktop = { invoke: async (channel, args) => {
+          if (channel === "get-printers") return { success: true, printers: all };
+          if (channel === "bluetooth-nearby") return ${JSON.stringify(names)}.map((name) => ({ id: name, name }));
+          if (channel === "bluetooth-choose") return void take?.(args.id);
+          if (channel === "print-raw") t.windows.push(args.printerName);
+          return { success: false, error: "PRINTER_NOT_FOUND" };
+        } };
+        const writable = { properties: { write: true }, writeValue: async (chunk) => { if (!t.connected) throw new DOMException("", "NetworkError"); t.got += String.fromCharCode(...chunk); } };
+        const device = (name) => {
+          const d = new EventTarget();
+          d.name = name;
+          d.gatt = {
+            connect: async () => {
+              t.connects++;
+              if (t.failures-- > 0) throw new DOMException("Connection Error: Connection attempt failed.", "NetworkError");
+              t.connected = true;
+              return { getPrimaryServices: async () => [{ uuid: "0000ff00-0000-1000-8000-00805f9b34fb", getCharacteristics: async () => [writable] }] };
+            },
+            disconnect: () => { if (t.connected) { t.connected = false; d.dispatchEvent(new Event("gattserverdisconnected")); } },
+          };
+          t.off = () => d.gatt.disconnect();
+          return d;
+        };
+        Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: () => new Promise((resolve, reject) => {
+          t.searches++;
+          take = (id) => (id ? resolve(device(id)) : reject(new DOMException("", "NotFoundError")));
+          const known = ${JSON.stringify(names)}.find((n) => n.startsWith("PT-260"));
+          if (known) take(known);
+        }) } });
+      })()`, route);
+      const saved = async () => { const s = await testApi("/settings"); return `${s.barcode_direct_cpcl} ${s.barcode_printer}`; };
+      const state = () => page.eval("JSON.stringify((({ searches, connects, windows }) => ({ searches, connects, windows }))(window.__ble))");
+      const whole = async (copies) => { const got = await page.eval("window.__ble.got"); return got.startsWith(`! 0 200 200 240 ${copies}\r\n`) && got.endsWith("PRINT\r\n") && got.split("PRINT\r\n").length === 2; };
+      const print = async () => {
+        await page.eval("window.__ble.got = ''");
+        if (!(await page.eval("!!window.__smokeLib.topDialog()")) && !(await clickFound(productRow("/سكر/", LABEL)))) throw new Error("could not open the label window");
+        await clickFound(button("/^طباعة \\(\\d+\\) ملصق/"));
+      };
+      const until = async (js) => { for (let i = 0; i < 40; i++, await sleep(200)) if (await page.eval(js)) return true; return false; };
+      try {
+        await pc(["Galaxy S24", "PT-260_6422"], "settings");
+        await clickFound(button("/^إعدادات الطابعات/"));
+        await clickFound("document.querySelector('#direct-cpcl')");
+        await settle();
+        if ((await saved()) !== "1 BLE:") return `the switch saved «${await saved()}»`;
+        if (await shows("لم يتم العثور على طابعة ملصقات")) return "the settings still ask for a printer in Windows";
+        await page.eval("location.hash = '#/inventory'");
+        await waitReady(20000);
+        await settle();
+        await print();
+        if (!(await until("window.__ble.got.endsWith('PRINT\\r\\n')")) || !(await whole(1))) return `the label did not arrive whole: ${await state()} ${(await page.eval("window.__ble.got")).slice(0, 40)}`;
+        if ((await state()) !== '{"searches":1,"connects":3,"windows":[]}') return `two failed attempts, then a connection were expected: ${await state()}`;
+        if (!(await shows("PT-260_6422"))) return "the message does not name the printer";
+        // The printer went to sleep: the next label connects it again without a new search
+        await page.eval("window.__ble.off()");
+        await sleep(300);
+        await print();
+        if (!(await until("window.__ble.got.endsWith('PRINT\\r\\n')")) || !(await whole(1)) || (await state()) !== '{"searches":1,"connects":4,"windows":[]}') return `the second label: ${await state()}`;
+        // Nothing nearby is called a printer: the user is asked, and can also stop
+        await pc(["Galaxy S24", "6422-LE"], "inventory");
+        await settle();
+        await print();
+        if (!(await until("/اختر طابعة الملصقات/.test(window.__smokeLib.topDialog()?.innerText)")) || !(await until("/Galaxy S24/.test(window.__smokeLib.topDialog()?.innerText)"))) return "the devices nearby are not shown";
+        await snap("bluetooth-picker");
+        await clickFound(button("/^6422-LE$/"));
+        if (!(await until("window.__ble.got.endsWith('PRINT\\r\\n')")) || !(await whole(1))) return `the chosen printer got nothing: ${await state()}`;
+        await pc(["Galaxy S24"], "inventory");
+        await settle();
+        await print();
+        if (!(await until("/اختر طابعة الملصقات/.test(window.__smokeLib.topDialog()?.innerText)"))) return "the second search shows nothing";
+        await clickFound(button("/^إلغاء$/"));
+        if (!(await until("document.body.innerText.includes('لم يتم العثور على الطابعة عبر البلوتوث')"))) return "a stopped search is not reported";
+        return (await page.eval("window.__ble.got")) ? "something was sent after all" : null;
+      } finally {
+        await resetLabelPrinting();
+        await restartOn(null, "settings");
       }
     },
   },

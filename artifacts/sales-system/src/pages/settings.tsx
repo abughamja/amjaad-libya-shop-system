@@ -55,7 +55,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { bluetoothPrinter } from "@/lib/bluetooth-printer";
-import { isBluetoothPrinter, labelSpeed, listPrinters, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
+import { isBluetoothPrinter, labelSpeed, listPrinters, NEARBY_PRINTER, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
 import { Switch } from "@/components/ui/switch";
 import {
   generateBarcodeSvg,
@@ -422,14 +422,16 @@ export default function Settings() {
   const switchDirectCpcl = (on: boolean) => {
     const current = printersList.find((p) => p.name === form.barcode_printer);
     const found = !on || (current && !current.isVirtual) ? undefined : pickLabelPrinter(printersList)?.name;
-    directCpclMutation.mutate({ barcode_direct_cpcl: on ? 1 : 0, barcode_printer: found ?? (on && current?.isVirtual ? "" : form.barcode_printer), ...otherPrinters });
+    const nearby = printersList.length ? NEARBY_PRINTER : "";
+    directCpclMutation.mutate({ barcode_direct_cpcl: on ? 1 : 0, barcode_printer: found ?? (on && (current?.isVirtual || !form.barcode_printer) ? nearby : form.barcode_printer), ...otherPrinters });
   };
   // Printing reads the saved printer, not the one shown here. The switch can be pressed before Windows has
-  // listed its printers, so a label printer that is found later is saved as soon as it is found.
+  // listed its printers, so a label printer that is found later is saved as soon as it is found. Without one
+  // in Windows, labels go to the Bluetooth printer nearby.
   const savedLabelPrinter = data?.barcode_printer;
   useEffect(() => {
-    const found = directCpcl && !savedLabelPrinter ? pickLabelPrinter(printersList)?.name : undefined;
-    if (!found) return;
+    if (!directCpcl || savedLabelPrinter || !printersList.length) return;
+    const found = pickLabelPrinter(printersList)?.name ?? NEARBY_PRINTER;
     directCpclMutation.mutate({
       barcode_direct_cpcl: 1,
       barcode_printer: found,
@@ -437,7 +439,6 @@ export default function Settings() {
       a4_printer: data?.a4_printer || form.a4_printer,
     });
   }, [directCpcl, savedLabelPrinter, printersList]);
-
   const handleCustomPrinterChange = (field: keyof typeof form, value: string) => {
     // Direct printing reads the saved printer, so a choice made here must not wait for the save button
     if (field === "barcode_printer" && directCpcl) directCpclMutation.mutate({ barcode_direct_cpcl: 1, barcode_printer: value, ...otherPrinters });
@@ -471,9 +472,6 @@ export default function Settings() {
 
       const exactPrinter = format === "barcode" && (directCpcl || isBluetoothPrinter(printerName));
       if (format === "barcode" && !exactPrinter && (printerName === "BLE_BLUETOOTH" || printerName.includes("بلوتوث") || printerName.includes("BLE"))) {
-        if (!bluetoothPrinter.isConnected()) {
-          await bluetoothPrinter.connect();
-        }
         await bluetoothPrinter.printCPCL(
           "ملصق تجريبي للتأكد من الطابعة",
           "2004041585104",
@@ -1491,11 +1489,6 @@ export default function Settings() {
                         onCheckedChange={switchDirectCpcl}
                       />
                     </label>
-                    {directCpcl && !form.barcode_printer && !isScanning && !directCpclMutation.isPending && (
-                      <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
-                        لم يتم العثور على طابعة ملصقات. اقرن الطابعة من إعدادات البلوتوث في Windows، اضغط «فحص الطابعات المتصلة»، ثم اخترها من القائمة.
-                      </p>
-                    )}
                     <div className="space-y-1.5">
                       <Label className="text-xs font-bold text-foreground">اختر طابعة الباركود:</Label>
                       <select
@@ -1504,6 +1497,7 @@ export default function Settings() {
                         className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring font-medium"
                       >
                         <option value="">-- بدون طابعة محددة --</option>
+                        <option value={NEARBY_PRINTER}>{printerLabel(NEARBY_PRINTER)} (دون إضافتها في Windows)</option>
                         {printersList.map((p, idx) => {
                           const isPt260 = /pt-?260/i.test(p.name);
                           const badge = isPt260
@@ -1545,6 +1539,13 @@ export default function Settings() {
                     {form.barcode_printer ? (
                       (() => {
                         const selected = printersList.find((p) => p.name === form.barcode_printer);
+                        if (form.barcode_printer === NEARBY_PRINTER) {
+                          return (
+                            <div className="text-xs bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-500/20 p-2.5 rounded-lg">
+                              يبحث البرنامج عن الطابعة عبر البلوتوث عند أول ملصق. اجعلها مشغّلة وقريبة وغير متصلة بهاتف.
+                            </div>
+                          );
+                        }
                         if (!selected) {
                           return (
                             <div className="text-xs text-muted-foreground flex items-center gap-1.5 bg-muted/50 p-2.5 rounded-lg border">

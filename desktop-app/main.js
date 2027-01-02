@@ -9,7 +9,7 @@ const os = require("os");
 const crypto = require("crypto");
 const { createUpdater } = require("./updater.js");
 const { RECEIPT_PAGE, buildMobileReceiptHtml } = require("./receipts.js");
-const { createLabelLink } = require("./label-link.js");
+const { createLabelLink, createPrinterChooser } = require("./label-link.js");
 
 let mainWindow;
 let backendProcess;
@@ -121,6 +121,7 @@ function getRawPrinterScriptPath() {
 
 // Keeps the Bluetooth label printer connected between labels
 const labelLink = createLabelLink({ script: getRawPrinterScriptPath });
+const printerChooser = createPrinterChooser();
 
 async function sendRawPrint(printerName, base64Data, docName = "Amjaad Raw Print") {
   if (!printerName || !base64Data) return { success: false, error: "Printer name and data required" };
@@ -1026,6 +1027,10 @@ async function handleElectronScaleRead(args) {
     return { success: true };
   });
 
+  // The devices found so far, and the one the user takes ("" stops the search)
+  ipcMain.handle("bluetooth-nearby", () => printerChooser.nearby());
+  ipcMain.handle("bluetooth-choose", (_event, args = {}) => printerChooser.choose(typeof args?.id === "string" ? args.id : ""));
+
   ipcMain.handle("kick-cash-drawer", async (event, args = {}) => {
     try {
       const { printerName } = args || {};
@@ -1171,37 +1176,8 @@ async function handleElectronScaleRead(args) {
       return true;
     });
 
-    // Handle Bluetooth Device Selection
-    let isBluetoothSelecting = false;
-    mainWindow.webContents.on(
-      "select-bluetooth-device",
-      (event, deviceList, callback) => {
-        event.preventDefault(); // Prevent default cancellation
-
-        if (isBluetoothSelecting) return;
-
-        if (deviceList && deviceList.length > 0) {
-          isBluetoothSelecting = true;
-
-          try {
-            // Prioritize thermal label / receipt printers (PT-260, MPT, POS, Barcode, etc.)
-            const prioritized =
-              deviceList.find((d) =>
-                /pt-?260|printer|mpt|pos|bluetooth|rpp|label|tsc/i.test(d.deviceName || "")
-              ) || deviceList[0];
-
-            console.log(`[Bluetooth] Auto-selected prioritized device: ${prioritized.deviceName} (${prioritized.deviceId})`);
-            callback(prioritized.deviceId);
-          } catch (err) {
-            console.error("Bluetooth callback error:", err);
-          }
-
-          setTimeout(() => {
-            isBluetoothSelecting = false;
-          }, 4000);
-        }
-      },
-    );
+    // A label for a printer that Windows does not know
+    mainWindow.webContents.on("select-bluetooth-device", printerChooser.found);
 
     if (isDev) {
       try {

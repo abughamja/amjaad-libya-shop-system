@@ -1,3 +1,4 @@
+import { bluetoothPrinter } from "@/lib/bluetooth-printer";
 import { getDesktopIpc } from "@/lib/desktop";
 import { apiFetch } from "@/lib/warehouses";
 
@@ -15,10 +16,13 @@ export interface PrinterInfo {
 }
 
 /** "BT:<device>" prints straight to a paired Bluetooth device, without a Windows printer (raw-printer.ps1). */
-export const isBluetoothPrinter = (name: string) => name.startsWith("BT:");
+export const isBluetoothPrinter = (name: string) => name.startsWith("BT:") || name === NEARBY_PRINTER;
+
+/** A Bluetooth printer that Windows does not know: the window itself looks for it nearby and connects to it. */
+export const NEARBY_PRINTER = "BLE:";
 
 export const printerLabel = (name: string, printers: PrinterInfo[] = []) =>
-  printers.find((p) => p.name === name)?.label ?? (isBluetoothPrinter(name) ? `${name.slice(3)} (بلوتوث)` : name);
+  name === NEARBY_PRINTER ? "طابعة بلوتوث قريبة" : printers.find((p) => p.name === name)?.label ?? (isBluetoothPrinter(name) ? `${name.slice(3)} (بلوتوث)` : name);
 
 /** The printer that is most likely the label printer. Never OneNote, a PDF or a receipt printer. */
 export const pickLabelPrinter = (printers: PrinterInfo[]) => {
@@ -28,6 +32,12 @@ export const pickLabelPrinter = (printers: PrinterInfo[]) => {
     real.find((p) => p.isBarcodeCandidate && !p.isReceiptCandidate && p.connected) ||
     real.find((p) => p.isBarcodeCandidate && !p.isReceiptCandidate)
   );
+};
+
+/** With the CPCL switch on: the saved printer while this PC has it, else its label printer, else the one nearby. */
+export const directPrinter = (saved: string, printers: PrinterInfo[]) => {
+  if (!printers.length || isBluetoothPrinter(saved) || printers.some((p) => p.name === saved)) return saved;
+  return pickLabelPrinter(printers)?.name ?? NEARBY_PRINTER;
 };
 
 /** The printers of this PC: from the desktop app, or from the server when the shop works in a browser. */
@@ -46,9 +56,19 @@ const PROBLEMS: Record<string, string> = {
   PRINTER_NOT_FOUND: "لم يتم العثور على طابعة الملصقات. اخترها من إعدادات الطابعات.",
 };
 
+/** The label window is open: connect a Bluetooth printer now, so that the label comes out at once. */
+export function prepareLabelPrinter(printerName: string) {
+  if (printerName === NEARBY_PRINTER) bluetoothPrinter.prepare();
+  else if (printerName) getDesktopIpc()?.invoke("prepare-label-printer", { printerName }).catch(() => {});
+}
+
 /** One attempt: the name of the printer that took the label, or the code of the problem. */
 async function trySend(job: { printerName: string; base64Data: string; docName: string; isBarcode: boolean }): Promise<{ printer?: string; problem?: string }> {
   if (!job.printerName) return { problem: "PRINTER_NOT_FOUND" };
+  if (job.printerName === NEARBY_PRINTER) {
+    await bluetoothPrinter.print(Uint8Array.from(atob(job.base64Data), (c) => c.charCodeAt(0)));
+    return { printer: bluetoothPrinter.name };
+  }
   const desktop = getDesktopIpc();
   if (desktop) {
     const res = await desktop.invoke("print-raw", job);
@@ -63,14 +83,15 @@ async function trySend(job: { printerName: string; base64Data: string; docName: 
 /**
  * Sends a finished label to exactly this printer. Unlike the normal path it never falls back to Windows
  * printing: it returns the printer's name, or throws a sentence for the user. Only when no printer is saved,
- * or this PC no longer has it, the label printer it has now is used: nothing was sent before that.
+ * or this PC no longer has it, the label printer it has now is used, or the one nearby: nothing was sent
+ * before that. Looking nearby is allowed only for a few seconds after a click.
  */
 export async function sendLabel(printerName: string, base64Data: string, docName: string): Promise<string> {
   const job = { printerName, base64Data, docName, isBarcode: true };
   let sent = await trySend(job);
   if (sent.problem === "PRINTER_NOT_FOUND" || sent.problem === "BT_NOT_PAIRED") {
-    const found = pickLabelPrinter(await listPrinters())?.name;
-    if (found && found !== printerName) sent = await trySend({ ...job, printerName: found });
+    const found = pickLabelPrinter(await listPrinters())?.name ?? NEARBY_PRINTER;
+    if (found !== printerName) sent = await trySend({ ...job, printerName: found });
   }
   if (sent.printer) return printerLabel(sent.printer);
   throw new Error(PROBLEMS[sent.problem ?? ""] ?? "لم تستقبل الطابعة الملصق. تأكد أنها مشغّلة ومتصلة، ثم أعد المحاولة.");

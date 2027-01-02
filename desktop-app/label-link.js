@@ -120,4 +120,35 @@ function createLabelLink({ script, idleMs = 30000, connectMs = 25000, sendMs = 3
   };
 }
 
-module.exports = { createLabelLink };
+/**
+ * Chooses the printer when a label goes over the window's own Bluetooth, for a printer that Windows does not
+ * know (Electron's select-bluetooth-device, called again for every device that is found). A device with the
+ * name of a printer is taken at once, never just the first one nearby: that is often somebody's phone. The
+ * other names are shown to the user (components/bluetooth-picker.tsx), who chooses one or stops the search.
+ */
+const PRINTER_NAME = /pt-?\d{3}|print|mpt|rpp|label|thermal|tsc|\bpos\b|pos-?\d|goojprt|rongta|zebra/i;
+function createPrinterChooser({ waitMs = 60000 } = {}) {
+  let search = null;
+  const finish = (id) => {
+    if (!search) return;
+    const { timer, callback } = search;
+    search = null;
+    clearTimeout(timer);
+    // An empty id ends the search, and the screen says so
+    callback(id);
+  };
+  return {
+    found(event, devices, callback) {
+      event.preventDefault();
+      search ??= { timer: setTimeout(() => finish(""), waitMs) };
+      search.callback = callback;
+      search.devices = (devices ?? []).map((d) => ({ id: d.deviceId, name: d.deviceName || "" }));
+      const printer = search.devices.find((d) => PRINTER_NAME.test(d.name));
+      if (printer) finish(printer.id);
+    },
+    nearby: () => (search ? search.devices : []),
+    choose: finish,
+  };
+}
+
+module.exports = { createLabelLink, createPrinterChooser };

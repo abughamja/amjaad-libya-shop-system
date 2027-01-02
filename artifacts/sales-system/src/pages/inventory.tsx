@@ -99,7 +99,7 @@ import {
   buildBarcodeRawPayload,
   uint8ArrayToBase64,
 } from "@/lib/barcode-svg";
-import { isBluetoothPrinter, labelSpeed, listPrinters, pickLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
+import { directPrinter, isBluetoothPrinter, labelSpeed, listPrinters, NEARBY_PRINTER, pickLabelPrinter, prepareLabelPrinter, printerLabel, sendLabel } from "@/lib/label-printer";
 import { EditOnly, useCanSeeCosts } from "@/lib/auth";
 
 function escapeHtml(s: string) {
@@ -409,10 +409,10 @@ export default function Inventory() {
   const usdRate = Number(companySettings?.usd_exchange_rate || 7.0);
   // Set in إعدادات الشركة: every label goes to the shop's label printer as CPCL, whatever this PC remembers
   const directCpcl = Boolean(companySettings?.barcode_direct_cpcl);
-  const labelPrinter: string = directCpcl ? companySettings?.barcode_printer || pickLabelPrinter(availablePrinters)?.name || "" : selectedBarcodePrinter;
+  const labelPrinter: string = directCpcl ? directPrinter(companySettings?.barcode_printer || "", availablePrinters) : selectedBarcodePrinter;
   // Connecting to a Bluetooth printer takes seconds: start while the label is still being looked at
   React.useEffect(() => {
-    if (barcodeProduct && labelPrinter) getDesktopIpc()?.invoke("prepare-label-printer", { printerName: labelPrinter }).catch(() => {});
+    if (barcodeProduct) prepareLabelPrinter(labelPrinter);
   }, [barcodeProduct, labelPrinter]);
   const [tiersProduct, setTiersProduct] = useState<any | null>(null);
   const [movementsProductId, setMovementsProductId] = useState<number | null>(null);
@@ -631,9 +631,6 @@ export default function Inventory() {
     if (!barcodeProduct) return;
     const qty = printQty !== undefined ? printQty : Math.max(1, barcodeQuantity);
     try {
-      if (!bluetoothPrinter.isConnected()) {
-        await bluetoothPrinter.connect();
-      }
       const storeName = companySettings?.name || "";
       const priceText = Number(barcodeProduct.sellPriceLyd || 0).toFixed(2);
       const dimsMap: Record<string, { width: number; height: number }> = {
@@ -677,7 +674,7 @@ export default function Inventory() {
         moduleWidth: barcodeModuleWidth,
       });
 
-      await bluetoothPrinter.printRawBytes(rawPayload);
+      await bluetoothPrinter.print(rawPayload);
       toast({ title: `تم إرسال ${qty} ملصق للطابعة عبر البلوتوث بنجاح` });
       if (printQty === undefined) setBarcodeProduct(null);
     } catch (error: any) {
@@ -1796,6 +1793,7 @@ export default function Inventory() {
                                 {isLoadingPrinters ? "جاري البحث عن الطابعات..." : (selectedBarcodePrinter || "لا توجد طابعات متصلة")}
                               </option>
                             )}
+                            <option value={NEARBY_PRINTER}>{printerLabel(NEARBY_PRINTER)}</option>
                             {availablePrinters.map((p) => {
                               const isPt260 = /pt-?260/i.test(p.name);
                               const typeLabel = isPt260

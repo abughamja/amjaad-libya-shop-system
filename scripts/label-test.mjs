@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { buildBarcodeRawPayload, renderBarcodeLabelMono } from "../artifacts/sales-system/src/lib/barcode-svg.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { createLabelLink } = createRequire(import.meta.url)("../desktop-app/label-link.js");
+const { createLabelLink, createPrinterChooser } = createRequire(import.meta.url)("../desktop-app/label-link.js");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amjaad_labels_"));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
@@ -72,6 +72,29 @@ try {
   {
     const mono = label("2004041585104");
     check(job(mono).includes("\r\nSPEED 4\r\n") && job(mono, { speed: 2 }).includes("\r\nSPEED 2\r\n"), "labels are printed fast, or slowly when the shop chose that", job(mono).slice(0, 90));
+  }
+
+  // ───────────── the «بلوتوث» button ─────────────
+  {
+    const chosen = [];
+    const event = { preventDefault() {} };
+    const nearby = (...names) => names.map((deviceName, i) => ({ deviceName, deviceId: `${i}:${deviceName}` }));
+    const choose = createPrinterChooser({ waitMs: 200 });
+    const answer = (id) => chosen.push(id);
+    choose.found(event, nearby("Galaxy S24"), answer);
+    choose.found(event, nearby("Galaxy S24", "", "Buds FE"), answer);
+    check(chosen.length === 0 && choose.nearby().map((d) => d.name).join() === "Galaxy S24,,Buds FE", "a phone or headphones are not taken for the printer, only listed", chosen.join());
+    choose.found(event, nearby("Galaxy S24", "Buds FE", "PT-260_6422"), answer);
+    check(chosen.join() === "2:PT-260_6422", "the printer is taken as soon as it is found", chosen.join());
+    await sleep(300);
+    choose.choose("0:Galaxy S24");
+    check(chosen.length === 1, "and only once", chosen.join());
+    choose.found(event, nearby("TV", "6422-LE"), answer);
+    choose.choose("1:6422-LE");
+    check(chosen[1] === "1:6422-LE", "a printer with an unknown name can be chosen by hand", chosen.join());
+    choose.found(event, nearby("TV"), answer);
+    await sleep(300);
+    check(chosen.length === 3 && chosen[2] === "" && !choose.nearby().length, "without a printer nearby the search ends", chosen.join());
   }
 
   // ───────────── the connection ─────────────
