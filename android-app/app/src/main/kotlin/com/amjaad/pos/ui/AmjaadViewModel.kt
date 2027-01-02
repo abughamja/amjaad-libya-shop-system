@@ -437,6 +437,8 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
             snapshotLock.withLock {
                 val ovDeferred = async { runCatching { api.fetchOverview() } }
                 val catDeferred = if (includeCatalog) async { reloadCatalog() } else null
+                val inCart = _state.value.cart.map { it.productId }.distinct()
+                val cartDeferred = if (inCart.isNotEmpty()) async { runCatching { api.fetchItems(inCart) }.getOrNull() } else null
                 val ovResult = ovDeferred.await()
                 val err = ovResult.exceptionOrNull()
                 if (err is UnauthorizedException) {
@@ -446,6 +448,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
 
                 val ov = ovResult.getOrNull()
                 val withFreshCatalog = catDeferred?.await()
+                cartDeferred?.await()?.let { items -> _state.update { it.withFreshCartPrices(items) } }
 
                 if (ov != null || withFreshCatalog != null) {
                     _state.update { cur ->
@@ -756,6 +759,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                         discountMode = cur.discountMode,
                         discountPct = if (cur.discountMode == "pct") cur.parsedDiscountValue.coerceIn(0.0, 100.0) else 0.0,
                         invoiceDiscountLyd = extraDiscount,
+                        exchangeRate = cur.overview.usdExchangeRate,
                         items = cur.cart.map {
                             CreateInvoiceLineRequest(
                                 productId = it.productId,
@@ -819,6 +823,8 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                         errorMessage = e.message ?: "تعذر إتمام الفاتورة",
                     )
                 }
+                // The shop may have refused it because the dollar or a price changed: bring the open sale up to date
+                refreshLiveSnapshot(includeCatalog = itemsOnScreen)
             }
         }
     }

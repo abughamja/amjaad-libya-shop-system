@@ -1,6 +1,7 @@
 package com.amjaad.pos.ui
 
 import com.amjaad.pos.data.CatalogLookupResponse
+import com.amjaad.pos.data.CatalogProduct
 
 /** Items loaded at a time; more follow while scrolling. */
 const val CATALOG_PAGE = 40
@@ -40,3 +41,27 @@ fun MainUiState.withRefreshedCatalog(query: String, category: String, asked: Int
 /** How many of an item are in the invoice, in its base unit (a carton counts as its pieces). */
 fun MainUiState.quantityInCart(productId: Int): Double =
     cart.filter { it.productId == productId }.sumOf { it.quantity * it.containedUnits }
+
+/**
+ * The open sale with today's prices: the owner may change the dollar or a price while it is being made, and a
+ * sale that is not issued yet goes out at the new prices. A price the seller typed was agreed with the customer
+ * and stays. Items the shop did not send back are left as they are.
+ */
+fun MainUiState.withFreshCartPrices(items: List<CatalogProduct>): MainUiState {
+    var changed = false
+    val fresh = cart.map { line ->
+        val product = items.find { it.id == line.productId } ?: return@map line
+        val packaging = line.packagingId?.let { id -> product.packagings.find { it.id == id } ?: return@map line }
+        val price = packaging?.salePriceLyd ?: product.sellPriceLyd
+        val typed = kotlin.math.abs(line.unitPriceLyd - line.listPriceLyd) > 0.005
+        val unitPrice = if (typed) line.unitPriceLyd else price
+        if (kotlin.math.abs(unitPrice - line.unitPriceLyd) > 0.005) changed = true
+        line.copy(
+            unitPriceLyd = unitPrice,
+            listPriceLyd = price,
+            minPriceLyd = if (product.minSellPriceLyd > 0.0) kotlin.math.round(product.minSellPriceLyd * line.containedUnits * 100.0) / 100.0 else 0.0,
+            availableBaseStock = product.stock,
+        )
+    }
+    return copy(cart = fresh, toastMessage = if (changed) "تغيّرت الأسعار: تم تحديث أسعار الفاتورة المفتوحة" else toastMessage)
+}

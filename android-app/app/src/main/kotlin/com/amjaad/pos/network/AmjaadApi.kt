@@ -366,6 +366,12 @@ class AmjaadApi(private val store: PreferencesStore) {
         return json.decodeFromString(raw)
     }
 
+    /** Fresh prices and stock of these items. A shop PC before 1.2.4 answers with other items; callers match by id. */
+    suspend fun fetchItems(ids: List<Int>): List<CatalogProduct> {
+        val raw = executeJson("/mobile/catalog-lookup?q=&category=&limit=${ids.size.coerceIn(1, 500)}&offset=0&ids=${ids.joinToString(",")}")
+        return json.decodeFromString<CatalogLookupResponse>(raw).products
+    }
+
     suspend fun fetchCustomers(): List<CustomerItem> {
         val raw = executeJson("/customers")
         return json.decodeFromString(raw)

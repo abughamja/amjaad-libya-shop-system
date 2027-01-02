@@ -237,6 +237,8 @@ data class CreateInvoiceRequest(
     val discountMode: String = "lyd",
     val discountPct: Double = 0.0,
     val invoiceDiscountLyd: Double = 0.0,
+    /** The dollar these prices belong to; the shop refuses the sale when it has changed since. */
+    val exchangeRate: Double = 0.0,
     val items: List<CreateInvoiceLineRequest>,
 )
 

@@ -3,10 +3,12 @@ package com.amjaad.pos
 import com.amjaad.pos.data.CartItem
 import com.amjaad.pos.data.CatalogLookupResponse
 import com.amjaad.pos.data.CatalogProduct
+import com.amjaad.pos.data.ProductPackaging
 import com.amjaad.pos.network.AmjaadApi
 import com.amjaad.pos.ui.MainUiState
 import com.amjaad.pos.ui.quantityInCart
 import com.amjaad.pos.ui.withCatalog
+import com.amjaad.pos.ui.withFreshCartPrices
 import com.amjaad.pos.ui.withRefreshedCatalog
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -43,6 +45,25 @@ class CatalogBrowsingTest {
         assertFalse(fresh.catalogHasMore)
         val all = shown.withRefreshedCatalog("", "", 80, answer(1..79))
         assertEquals("a deleted item leaves the list", (1..79).toList(), all.ids())
+    }
+
+    @Test fun anOpenSaleFollowsANewDollarButKeepsAgreedPrices() {
+        fun line(key: String, product: Int, price: Double, list: Double = price, packaging: Int? = null, contained: Double = 1.0) = CartItem(
+            key = key, productId = product, name = "", unitLabel = "", packagingId = packaging, containedUnits = contained,
+            quantity = 2.0, unitPriceLyd = price, listPriceLyd = list, minPriceLyd = 0.0, availableBaseStock = 9.0,
+        )
+        val open = MainUiState(cart = listOf(line("piece", 1, 7.0), line("carton", 1, 80.0, packaging = 5, contained = 12.0), line("agreed", 2, 6.0, list = 7.0), line("gone", 3, 3.0)))
+        val answer = listOf(
+            CatalogProduct(id = 1, sellPriceLyd = 9.72, minSellPriceLyd = 8.0, stock = 50.0, packagings = listOf(ProductPackaging(id = 5, salePriceLyd = 111.0))),
+            CatalogProduct(id = 2, sellPriceLyd = 9.72, stock = 4.0),
+        )
+        val now = open.withFreshCartPrices(answer)
+        assertEquals(listOf(9.72, 111.0, 6.0, 3.0), now.cart.map { it.unitPriceLyd })
+        assertEquals("the agreed price is compared with the new price", 9.72, now.cart[2].listPriceLyd, 1e-9)
+        assertEquals("the lowest carton price is that of its pieces", 96.0, now.cart[1].minPriceLyd, 1e-9)
+        assertEquals(50.0, now.cart[0].availableBaseStock, 1e-9)
+        assertNotNull("the seller is told", now.toastMessage)
+        assertNull("nothing to tell when nothing changed", now.copy(toastMessage = null).withFreshCartPrices(answer).toastMessage)
     }
 
     @Test fun aCartonCountsAsItsPiecesInTheInvoice() {
