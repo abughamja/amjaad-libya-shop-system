@@ -18,9 +18,9 @@ import com.amjaad.pos.ui.theme.AmjaadMobileTheme
 // Design previews with sample data, rendered without a phone (Android Studio or `android preview render`).
 
 @Composable
-private fun PhoneFrame(title: String? = null, content: @Composable () -> Unit) {
+private fun PhoneFrame(title: String? = null, dark: Boolean = true, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        AmjaadMobileTheme(darkTheme = false) {
+        AmjaadMobileTheme(darkTheme = dark) {
             Surface(color = MaterialTheme.colorScheme.background) {
                 Column {
                     if (title != null) ScreenHeader(title = title, onHome = {})
@@ -38,30 +38,102 @@ private val sampleCustomers = listOf(
     CustomerItem(id = 4, name = "ورشة السلام", phone = "094-0000000"),
 )
 
-@Preview(name = "01 Home", widthDp = 400, heightDp = 880, showBackground = true)
+private val owner = MainUiState(
+    isLinked = true,
+    isSignedIn = true,
+    username = "أحمد",
+    savedUsername = "salem",
+    shopName = "محل الأمل",
+    access = Access(isOwner = true),
+    connectionMode = ConnectionMode.WIFI_LAN,
+    customers = sampleCustomers,
+    homeReport = MobileReport(invoiceCount = 37, netSalesLyd = 3842.5, collectedLyd = 2910.0),
+    overview = MobileOverviewResponse(
+        usdExchangeRate = 9.63,
+        isOwner = true,
+        today = TodayStats(invoiceCount = 37, totalSalesLyd = 3842.5, totalSalesUsd = 399.01, cashSalesLyd = 2710.0, returnsLyd = 45.0, expensesLyd = 120.0),
+        vaults = listOf(VaultItem(1, "الخزينة الرئيسية", "cash", "LYD", 21450.75), VaultItem(2, "البطاقات المصرفية", "bank", "LYD", 8310.0), VaultItem(3, "خزينة الدولار", "cash", "USD", 1200.0)),
+        lowStockItems = listOf(LowStockItem(1, "شاي 100 غرام", stock = 0.0, minStock = 10.0), LowStockItem(2, "مصباح LED", stock = 3.0, minStock = 10.0)),
+    ),
+    liveEvents = listOf(
+        LiveShopEvent(3, "2026-12-31T15:10:00Z", "invoice_created", "success", "فاتورة جديدة #1046 للعميل محل النور", actor = "سالم"),
+        LiveShopEvent(2, "2026-12-31T14:02:00Z", "invoice_returned", "warning", "إرجاع من الفاتورة #1039", actor = "سالم", sourceDevice = "mobile"),
+    ),
+)
+
 @Composable
-private fun HomePreview() {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        AmjaadMobileTheme(darkTheme = false) {
-            Surface(color = MaterialTheme.colorScheme.background) {
-                Column {
-                    HomeTopBar(shopName = "محل الأمل للمواد الغذائية", connectionMode = ConnectionMode.WIFI_LAN)
-                    HomeScreen(
-                        todaySalesLyd = 1842.5,
-                        todayInvoiceCount = 37,
-                        usdRate = 7.0,
-                        canEditUsdRate = true,
-                        onEditUsdRate = {},
-                        onOpen = {},
-                    )
-                }
-            }
-        }
+private fun HomeFrame(state: MainUiState, dark: Boolean = true) {
+    PhoneFrame(dark = dark) {
+        HomeScreen(state = state, dark = dark, onOpen = {}, onPickDebtor = {}, onPeriod = {}, onToggleAmounts = {}, onToggleTheme = {}, onEditRate = {})
     }
 }
 
+@Preview(name = "00 Link", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun LinkPreview() = PhoneFrame { LinkShopScreen(MainUiState(), {}, {}, {}) }
+
+@Preview(name = "00 Sign in", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun SignInPreview() = PhoneFrame { SignInScreen(owner.copy(isSignedIn = false), { _, _ -> }, {}, {}) }
+
+@Preview(name = "00 Sign in wrong", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun SignInWrongPreview() = PhoneFrame(dark = false) {
+    SignInScreen(owner.copy(isSignedIn = false, errorMessage = "اسم المستخدم أو كلمة المرور غير صحيحة"), { _, _ -> }, {}, {})
+}
+
+@Preview(name = "01 Home", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun HomePreview() = HomeFrame(owner)
+
+@Preview(name = "01 Home light", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun HomeLightPreview() = HomeFrame(owner.copy(themeMode = "light"), dark = false)
+
+@Preview(name = "01 Home hidden", widthDp = 360, heightDp = 880, showBackground = true)
+@Composable
+private fun HomeHiddenPreview() = HomeFrame(owner.copy(hideAmounts = true))
+
+@Preview(name = "01 Home millions", widthDp = 360, heightDp = 880, showBackground = true, fontScale = 1.3f)
+@Composable
+private fun HomeMillionsPreview() = HomeFrame(
+    owner.copy(
+        customers = sampleCustomers + CustomerItem(id = 9, name = "شركة البنيان للمقاولات العامة والتجارة", totalDebt = 1_234_567.25),
+        homeReport = MobileReport(netSalesLyd = 7_318_002.32, collectedLyd = 6_890_441.1),
+        homePeriod = "month",
+    ),
+)
+
+@Preview(name = "01 Home cashier", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun HomeCashierPreview() = HomeFrame(owner.copy(username = "سالم", access = Access(permissions = setOf("sales"))))
+
+@Preview(name = "01 Home seller", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun HomeSellerPreview() = HomeFrame(owner.copy(username = "منى", access = Access(permissions = setOf("sales", "customers", "inventory", "can_change_dollar_rate"))))
+
+@Preview(name = "01 Home offline", widthDp = 400, heightDp = 880, showBackground = true)
+@Composable
+private fun HomeOfflinePreview() = HomeFrame(owner.copy(connectionMode = ConnectionMode.DISCONNECTED, homeReport = null, access = Access(permissions = setOf("dashboard"))))
+
+@Preview(name = "08 Live", widthDp = 400, heightDp = 1500, showBackground = true)
+@Composable
+private fun LivePreview() = PhoneFrame(title = "المحل الآن") { LiveMonitorScreen(owner.copy(sseConnected = true), {}) }
+
+@Preview(name = "09 Settings", widthDp = 400, heightDp = 1800, showBackground = true)
+@Composable
+private fun SettingsPreview() = PhoneFrame(title = "الإعدادات") {
+    SettingsMobileScreen(owner.copy(activeBaseUrl = "http://192.168.1.50:38492"), {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+}
+
+@Preview(name = "10 Debts", widthDp = 400, heightDp = 760, showBackground = true)
+@Composable
+private fun DebtsPreview() = PhoneFrame(title = "ديون الزبائن") { DebtsScreen(owner, {}) }
+
 private val sampleSale = MainUiState(
-    isPaired = true,
+    isLinked = true,
+    isSignedIn = true,
+    access = Access(isOwner = true),
     customers = sampleCustomers,
     selectedCustomerId = 1,
     paymentMethod = "CASH",
@@ -177,7 +249,6 @@ private fun StockCountPreview() {
     PhoneFrame(title = "جرد بالكاميرا") {
         StockCountContent(
             state = StockCountUiState(session = session, current = items[1], countText = "11", lastSaved = items[0]),
-            isOwner = true,
             onStart = {}, onOpen = {}, onClose = {}, onScan = {}, onSearch = {}, onSelect = {}, onCountText = {},
             onBump = {}, onSave = {}, onCancel = {}, onRequestApply = {}, onDismissApply = {}, onConfirmApply = {},
             onHome = {}, onDismissError = {},
@@ -205,6 +276,6 @@ private fun ReportsPreview() {
         ),
     )
     PhoneFrame(title = "التقارير") {
-        ReportsContent(state = ReportsUiState(period = "month", report = report), onPeriod = {}, onDismissError = {})
+        ReportsContent(state = ReportsUiState(period = "month", report = report), periods = true, debts = true, onPeriod = {}, onDismissError = {})
     }
 }

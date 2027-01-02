@@ -3,22 +3,20 @@ package com.amjaad.pos.data
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** The QR code in the PC's settings: where the shop's computer is. Before PC 1.3.0 it also held a sign-in code, which is not used any more. */
 @Serializable
-data class QrPairingPayload(
+data class ShopLinkQr(
     val v: Int = 1,
     val shopName: String = "",
     val lanUrls: List<String> = emptyList(),
     val remoteUrl: String = "",
-    val code: String = "",
-    val secret: String = "",
-    val role: String = "admin",
 )
 
 @Serializable
 data class PairedDeviceInfo(
     val id: Int = 0,
     val deviceName: String = "",
-    val role: String = "salesman",
+    val role: String = "user",
     val permissions: List<String> = emptyList(),
 )
 
@@ -39,6 +37,7 @@ data class PairedShopInfo(
 data class PairRedeemResponse(
     val token: String = "",
     val device: PairedDeviceInfo = PairedDeviceInfo(),
+    val username: String = "",
     val shop: PairedShopInfo = PairedShopInfo(),
 )
 
@@ -95,7 +94,8 @@ data class LiveShopEvent(
     val sourceDevice: String = "pc",
     val entityType: String? = null,
     val entityId: Int? = null,
-    val ownerOnly: Boolean = false,
+    /** Something changed that this user may not read: refresh, and show nothing. */
+    val quiet: Boolean = false,
 )
 
 @Serializable
@@ -106,6 +106,7 @@ data class MobileOverviewResponse(
     val footerNote: String = "",
     val usdExchangeRate: Double = 7.0,
     val serverTime: String = "",
+    val username: String = "",
     val isOwner: Boolean = false,
     val permissions: List<String> = emptyList(),
     val maxDiscountPct: Double = 0.0,
@@ -114,7 +115,9 @@ data class MobileOverviewResponse(
     val vaults: List<VaultItem> = emptyList(),
     val lowStockItems: List<LowStockItem> = emptyList(),
     val recentEvents: List<LiveShopEvent> = emptyList(),
-)
+) {
+    val access: Access get() = Access(isOwner, permissions.toSet())
+}
 
 @Serializable
 data class ProductPackaging(
@@ -449,7 +452,7 @@ data class ReportLowStock(
     val unit: String = "قطعة",
 )
 
-/** GET /mobile/report: profit and expenses are only present for owner phones. */
+/** GET /mobile/report: profit is only present for users who may see costs. */
 @Serializable
 data class MobileReport(
     val period: String = "today",

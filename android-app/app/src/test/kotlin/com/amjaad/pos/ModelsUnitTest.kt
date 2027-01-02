@@ -5,7 +5,7 @@ import com.amjaad.pos.data.CreateInvoiceLineRequest
 import com.amjaad.pos.data.CreateInvoiceRequest
 import com.amjaad.pos.data.LiveShopEvent
 import com.amjaad.pos.data.MobileOverviewResponse
-import com.amjaad.pos.data.QrPairingPayload
+import com.amjaad.pos.data.ShopLinkQr
 import com.amjaad.pos.data.UpdateUsdRateResponse
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -17,12 +17,11 @@ class ModelsUnitTest {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
     @Test
-    fun qrPayload_parsesLanAndRemoteUrls() {
+    fun qrCodeOfAnOlderPc_stillSaysWhereItIs() {
         val raw = """
             {"v":1,"shopName":"أمجاد","lanUrls":["http://192.168.1.25:38492"],"remoteUrl":"https://shop.trycloudflare.com","code":"A1B2C3","secret":"sec99","role":"admin"}
         """.trimIndent()
-        val parsed = json.decodeFromString<QrPairingPayload>(raw)
-        assertEquals("A1B2C3", parsed.code)
+        val parsed = json.decodeFromString<ShopLinkQr>(raw)
         assertEquals(listOf("http://192.168.1.25:38492"), parsed.lanUrls)
         assertEquals("https://shop.trycloudflare.com", parsed.remoteUrl)
     }

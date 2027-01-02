@@ -66,7 +66,7 @@ fun ReturnsContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         state.error?.let { msg -> item { ErrorBanner(msg, onDismissError) } }
@@ -107,7 +107,7 @@ fun ReturnsContent(
                 }
                 items(invoice.items, key = { "line${it.id}" }) { line ->
                     val qty = state.returnQty[line.id] ?: 0.0
-                    SectionCard(borderColor = if (qty > 0.0) Shop.tones.warn else MaterialTheme.colorScheme.outline) {
+                    SectionCard(ring = Shop.tones.accent.takeIf { qty > 0.0 }) {
                         Text(line.productName, style = MaterialTheme.typography.titleMedium)
                         val pack = if (line.containedUnits > 1.0) " (العبوة ${formatQty(line.containedUnits)})" else ""
                         Text(
@@ -147,7 +147,6 @@ fun ReturnsContent(
                             onClick = { confirmOpen = true },
                             enabled = state.selectedLineCount > 0,
                             loading = state.isSubmitting,
-                            color = Shop.tones.warn,
                         )
                         BigOutlineButton(text = "اختر فاتورة أخرى", onClick = onBack)
                     }
@@ -171,66 +170,45 @@ fun ReturnsContent(
     }
 
     if (confirmOpen) {
-        AlertDialog(
-            onDismissRequest = { confirmOpen = false },
-            title = { Text("تأكيد الإرجاع", style = MaterialTheme.typography.headlineSmall) },
-            text = {
-                Text(
-                    "ترجع ${state.selectedLineCount} من الأصناف بقيمة ${formatLyd(state.returnValueLyd)} إلى المخزون. هل أنت متأكد؟",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+        AskDialog(
+            title = "تأكيد الإرجاع",
+            confirm = "نعم، أرجعها",
+            dismiss = "لا",
+            onConfirm = {
+                confirmOpen = false
+                onSubmit()
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmOpen = false
-                        onSubmit()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.warn),
-                    modifier = Modifier.height(52.dp),
-                ) { Text("نعم، أرجعها", style = MaterialTheme.typography.titleSmall, color = Color.White) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmOpen = false }, modifier = Modifier.height(52.dp)) {
-                    Text("لا", style = MaterialTheme.typography.titleSmall)
-                }
-            },
-        )
+            onDismiss = { confirmOpen = false },
+        ) {
+            Text(
+                "ترجع ${state.selectedLineCount} من الأصناف بقيمة ${formatLyd(state.returnValueLyd)} إلى المخزون. هل أنت متأكد؟",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
     }
 
     typingLine?.let { line ->
         var text by remember(line.id) { mutableStateOf(formatQty(state.returnQty[line.id] ?: 0.0)) }
         val parsed = parseAmount(text)
-        AlertDialog(
-            onDismissRequest = { typingLine = null },
-            title = { Text(line.productName, style = MaterialTheme.typography.headlineSmall) },
-            text = {
-                BigAmountField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = "الكمية المُرجعة (حتى ${formatQty(line.returnableQuantity)})",
-                    suffix = line.displayUnit,
-                    maxDecimals = 3,
-                    isError = parsed != null && parsed > line.returnableQuantity,
-                )
+        AskDialog(
+            title = line.productName,
+            confirm = "طبّق",
+            enabled = parsed == null || parsed <= line.returnableQuantity,
+            onConfirm = {
+                onSetQty(line.id, parsed ?: 0.0)
+                typingLine = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSetQty(line.id, parsed ?: 0.0)
-                        typingLine = null
-                    },
-                    enabled = parsed == null || parsed <= line.returnableQuantity,
-                    colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.action),
-                    modifier = Modifier.height(52.dp),
-                ) { Text("طبّق", style = MaterialTheme.typography.titleSmall, color = Color.White) }
-            },
-            dismissButton = {
-                TextButton(onClick = { typingLine = null }, modifier = Modifier.height(52.dp)) {
-                    Text("إلغاء", style = MaterialTheme.typography.titleSmall)
-                }
-            },
-        )
+            onDismiss = { typingLine = null },
+        ) {
+            BigAmountField(
+                value = text,
+                onValueChange = { text = it },
+                label = "الكمية المُرجعة (حتى ${formatQty(line.returnableQuantity)})",
+                suffix = line.displayUnit,
+                maxDecimals = 3,
+                isError = parsed != null && parsed > line.returnableQuantity,
+            )
+        }
     }
 }
 

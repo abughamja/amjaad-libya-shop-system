@@ -1,7 +1,6 @@
 package com.amjaad.pos.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -18,8 +18,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.ShoppingCart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -102,7 +102,7 @@ fun PosSellScreen(
     } else {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
@@ -217,7 +217,7 @@ private fun ShopItems(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(horizontal = 18.dp),
             ) {
                 BigSearchField(
                     value = state.searchQuery,
@@ -225,30 +225,20 @@ private fun ShopItems(
                     placeholder = "ابحث عن صنف",
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                RoundButton(
+                    icon = if (cameraOn) Icons.Default.Close else Icons.Outlined.QrCodeScanner,
+                    description = if (cameraOn) "أغلق الكاميرا" else "امسح الباركود بالكاميرا",
                     onClick = {
                         focus.clearFocus()
                         cameraOn = !cameraOn
                     },
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (cameraOn) Shop.tones.bad else Shop.tones.action,
-                        contentColor = Color.White,
-                    ),
-                    modifier = Modifier.height(60.dp),
-                ) {
-                    Icon(
-                        if (cameraOn) Icons.Default.Close else Icons.Default.QrCodeScanner,
-                        contentDescription = null,
-                        modifier = Modifier.size(26.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (cameraOn) "إغلاق" else "باركود", style = MaterialTheme.typography.titleSmall)
-                }
+                    color = if (cameraOn) Shop.field else Shop.tones.action,
+                    tint = if (cameraOn) MaterialTheme.colorScheme.onSurface else Color.White,
+                    size = 60.dp,
+                )
             }
             if (cameraOn) {
-                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                Box(modifier = Modifier.padding(horizontal = 18.dp)) {
                     CameraBarcodeScanner(
                         hintText = "وجّه الكاميرا على باركود الصنف",
                         onCodeScanned = onBarcodeScanned,
@@ -257,7 +247,7 @@ private fun ShopItems(
             }
             if (!searching && state.catalogCategories.size > 1) {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item(key = "all") {
@@ -273,7 +263,7 @@ private fun ShopItems(
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // Always the first row: the list keeps its place by it, so a new search starts at the top
@@ -316,17 +306,26 @@ private fun ShopItems(
         }
 
         if (state.cart.isNotEmpty()) {
-            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 12.dp) {
-                BigButton(
-                    text = "أكمل البيع (${state.cart.size}) — ${formatLyd(state.cartNetTotalLyd)}",
-                    icon = Icons.Default.ShoppingCart,
-                    color = Shop.tones.good,
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+                shadowElevation = 12.dp,
+            ) {
+                Button(
                     onClick = {
                         focus.clearFocus()
                         onOpenInvoice()
                     },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.action, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 14.dp).height(60.dp),
+                ) {
+                    Icon(Icons.Outlined.ShoppingCart, contentDescription = null, modifier = Modifier.size(25.dp))
+                    Spacer(Modifier.width(10.dp))
+                    FitText("أكمل البيع (${state.cart.size})", MaterialTheme.typography.titleMedium, Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(formatLyd(state.cartNetTotalLyd), style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false)
+                }
             }
         }
     }
@@ -336,10 +335,9 @@ private fun ShopItems(
 private fun CategoryButton(name: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) Shop.tones.action else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (selected) 0.dp else 1.5.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.height(48.dp),
+        shape = CircleShape,
+        color = if (selected) Shop.tones.action else Shop.field,
+        modifier = Modifier.height(46.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp)) {
             Text(
@@ -356,70 +354,74 @@ private fun CategoryButton(name: String, selected: Boolean, onClick: () -> Unit)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProductRow(prod: CatalogProduct, inInvoice: Double, onAdd: (CatalogProduct, ProductPackaging?) -> Unit) {
+    val inStock = prod.stock > 0.0
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        // The whole line adds the item, not only the small round button
+        onClick = { onAdd(prod, null) },
+        enabled = inStock,
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = if (inInvoice > 0.0) BorderStroke(2.dp, Shop.tones.good) else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(start = 18.dp, end = 12.dp, top = 11.dp, bottom = 11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(prod.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        Text(formatLyd(prod.sellPriceLyd), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                        Text(formatLyd(prod.sellPriceLyd), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                         Text(
                             when {
-                                prod.stock <= 0.0 -> "نفد"
+                                !inStock -> "نفد"
                                 prod.stock <= prod.minStock -> "قليل: ${formatQty(prod.stock)} ${prod.unit}"
                                 else -> "متوفر: ${formatQty(prod.stock)} ${prod.unit}"
                             },
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall,
                             color = when {
-                                prod.stock <= 0.0 -> Shop.tones.bad
+                                !inStock -> Shop.tones.bad
                                 prod.stock <= prod.minStock -> Shop.tones.warn
-                                else -> Shop.tones.good
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
                             },
                         )
                     }
                 }
                 Spacer(Modifier.width(10.dp))
-                Button(
-                    onClick = { onAdd(prod, null) },
-                    enabled = prod.stock > 0.0,
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.good, contentColor = Color.White),
-                    modifier = Modifier.height(56.dp).widthIn(min = 116.dp),
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        if (inInvoice > 0.0) "أضف (${formatQty(inInvoice)})" else "أضف",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                    )
+                if (inStock) AddMark(inInvoice)
+            }
+            if (prod.packagings.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    prod.packagings.forEach { pkg ->
+                        val enough = prod.stock >= pkg.containedUnits
+                        Surface(onClick = { onAdd(prod, pkg) }, enabled = enough, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Row(modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Add, contentDescription = null, tint = if (enough) Shop.tones.accent else MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    "${pkg.packageName} (${formatQty(pkg.containedUnits)}) — ${formatLyd(pkg.salePriceLyd)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (enough) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            prod.packagings.forEach { pkg ->
-                OutlinedButton(
-                    onClick = { onAdd(prod, pkg) },
-                    enabled = prod.stock >= pkg.containedUnits,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, Shop.tones.warn.copy(alpha = 0.6f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                ) {
-                    Text(
-                        "أضف ${pkg.packageName} (${formatQty(pkg.containedUnits)} ${prod.unit}) — ${formatLyd(pkg.salePriceLyd)}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
+        }
+    }
+}
+
+/** A plus, or how many are already in the invoice. */
+@Composable
+private fun AddMark(inInvoice: Double) {
+    val added = inInvoice > 0.0
+    Surface(
+        shape = CircleShape,
+        color = if (added) Shop.tones.action else MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.height(50.dp).widthIn(min = 50.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = if (added) 10.dp else 0.dp)) {
+            if (added) Text(formatQty(inInvoice), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+            else Icon(Icons.Default.Add, contentDescription = "أضف", tint = Shop.tones.accent, modifier = Modifier.size(27.dp))
         }
     }
 }
@@ -433,7 +435,7 @@ private fun CartCard(
     onEditQty: (CartItem) -> Unit,
 ) {
     val canEditPrice = state.canGiveDiscount || state.isProformaMode
-    SectionCard(borderColor = Shop.tones.good.copy(alpha = 0.5f)) {
+    SectionCard {
         Text(
             if (state.cart.size == 1) "الفاتورة (صنف واحد)" else "الفاتورة (${state.cart.size} أصناف)",
             style = MaterialTheme.typography.headlineSmall,
@@ -450,7 +452,7 @@ private fun CartCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         val discounted = item.unitPriceLyd < item.listPriceLyd - 0.005
-                        Surface(onClick = { onEditPrice(item) }, enabled = canEditPrice, color = Color.Transparent) {
+                        Surface(onClick = { onEditPrice(item) }, enabled = canEditPrice, color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "${item.unitLabel}: ${formatLyd(item.unitPriceLyd)}",
@@ -460,7 +462,7 @@ private fun CartCard(
                                 )
                                 if (canEditPrice) {
                                     Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.Default.Edit, contentDescription = "غيّر السعر", tint = Shop.tones.action, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Edit, contentDescription = "غيّر السعر", tint = Shop.tones.accent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -504,25 +506,13 @@ private fun PayCard(
 
     SectionCard {
         Text("الزبون", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(
-            onClick = onPickCustomer,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(62.dp),
-        ) {
-            Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                customer?.name ?: "زبون عام",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-            if (customer != null && customer.totalDebt > 0.005) {
-                StatusPill("عليه ${formatLyd(customer.totalDebt)}", Tone.Bad)
+        ListRow(onClick = onPickCustomer) {
+            Icon(Icons.Default.Person, contentDescription = null, tint = Shop.tones.accent, modifier = Modifier.size(26.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(customer?.name ?: "زبون عام", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (customer != null && customer.totalDebt > 0.005) {
+                    Text("عليه ${formatLyd(customer.totalDebt)}", style = MaterialTheme.typography.bodySmall, color = Shop.tones.accent)
+                }
             }
             Icon(Icons.Default.ExpandMore, contentDescription = null)
         }
@@ -637,12 +627,11 @@ private fun PayCard(
         }
 
         BigButton(
-            text = if (state.isProformaMode) "احفظ عرض السعر" else "تم — احفظ الفاتورة",
+            text = if (state.isProformaMode) "احفظ عرض السعر" else "احفظ الفاتورة",
             onClick = onSubmitSale,
-            color = Shop.tones.good,
             loading = state.isCheckingOut,
             enabled = !cashShort,
-            height = 70.dp,
+            height = 64.dp,
         )
     }
 }
@@ -662,7 +651,7 @@ private fun CustomerPickerDialog(
             .sortedWith(compareByDescending<CustomerItem> { it.isGeneral }.thenBy { it.name })
     }
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(shape = RoundedCornerShape(30.dp), color = MaterialTheme.colorScheme.background) {
             Column(
                 modifier = Modifier
                     .padding(16.dp)
@@ -677,24 +666,13 @@ private fun CustomerPickerDialog(
                 ) {
                     items(shown, key = { it.id }) { c ->
                         val isOn = c.id == selectedId
-                        Surface(
-                            onClick = { onPick(c.id) },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isOn) Shop.tones.action.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(if (isOn) 2.dp else 1.dp, if (isOn) Shop.tones.action else MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    if (c.isGeneral) "${c.name} (بدون اسم)" else c.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (c.totalDebt > 0.005) StatusPill("عليه ${formatLyd(c.totalDebt)}", Tone.Bad)
-                            }
+                        ListRow(onClick = { onPick(c.id) }, ring = Shop.tones.accent.takeIf { isOn }) {
+                            Text(
+                                if (c.isGeneral) "${c.name} (بدون اسم)" else c.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (c.totalDebt > 0.005) Text(formatLyd(c.totalDebt), style = MaterialTheme.typography.titleSmall, color = Shop.tones.accent)
                         }
                     }
                 }
@@ -708,64 +686,34 @@ private fun CustomerPickerDialog(
 private fun PriceDialog(item: CartItem, onApply: (Double) -> Unit, onDismiss: () -> Unit) {
     var priceText by remember(item.key) { mutableStateOf(formatQty(item.unitPriceLyd)) }
     val parsed = parseAmount(priceText)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("سعر ${item.name}", style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "السعر الأصلي: ${formatLyd(item.listPriceLyd)}" +
-                        if (item.minPriceLyd > 0.0) "\nأقل سعر مسموح: ${formatLyd(item.minPriceLyd)}" else "",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                BigAmountField(value = priceText, onValueChange = { priceText = it }, label = "السعر الجديد")
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { parsed?.let(onApply) },
-                enabled = parsed != null && parsed >= 0.0,
-                colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.action),
-                modifier = Modifier.height(52.dp),
-            ) { Text("طبّق السعر", style = MaterialTheme.typography.titleSmall, color = Color.White) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.height(52.dp)) {
-                Text("إلغاء", style = MaterialTheme.typography.titleSmall)
-            }
-        },
-    )
+    AskDialog(
+        title = "سعر ${item.name}",
+        confirm = "طبّق السعر",
+        enabled = parsed != null && parsed >= 0.0,
+        onConfirm = { parsed?.let(onApply) },
+        onDismiss = onDismiss,
+    ) {
+        Text(
+            "السعر الأصلي: ${formatLyd(item.listPriceLyd)}" +
+                if (item.minPriceLyd > 0.0) "\nأقل سعر مسموح: ${formatLyd(item.minPriceLyd)}" else "",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        BigAmountField(value = priceText, onValueChange = { priceText = it }, label = "السعر الجديد")
+    }
 }
 
 @Composable
 private fun QuantityDialog(item: CartItem, onApply: (Double) -> Unit, onDismiss: () -> Unit) {
     var qtyText by remember(item.key) { mutableStateOf(formatQty(item.quantity)) }
     val parsed = parseAmount(qtyText)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("كمية ${item.name}", style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            BigAmountField(
-                value = qtyText,
-                onValueChange = { qtyText = it },
-                label = "الكمية",
-                suffix = item.unitLabel,
-                maxDecimals = 3,
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = { parsed?.let(onApply) },
-                enabled = parsed != null && parsed > 0.0,
-                colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.action),
-                modifier = Modifier.height(52.dp),
-            ) { Text("طبّق", style = MaterialTheme.typography.titleSmall, color = Color.White) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.height(52.dp)) {
-                Text("إلغاء", style = MaterialTheme.typography.titleSmall)
-            }
-        },
-    )
+    AskDialog(
+        title = "كمية ${item.name}",
+        confirm = "طبّق",
+        enabled = parsed != null && parsed > 0.0,
+        onConfirm = { parsed?.let(onApply) },
+        onDismiss = onDismiss,
+    ) {
+        BigAmountField(value = qtyText, onValueChange = { qtyText = it }, label = "الكمية", suffix = item.unitLabel, maxDecimals = 3)
+    }
 }

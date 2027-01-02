@@ -20,24 +20,28 @@ import com.amjaad.pos.ui.tasks.ReportsViewModel
 import com.amjaad.pos.ui.theme.Shop
 
 @Composable
-fun ReportsScreen(vm: ReportsViewModel) {
+fun ReportsScreen(vm: ReportsViewModel, periods: Boolean, debts: Boolean) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
-    ReportsContent(state = state, onPeriod = { vm.load(it) }, onDismissError = vm::clearError)
+    ReportsContent(state = state, periods = periods, debts = debts, onPeriod = { vm.load(it) }, onDismissError = vm::clearError)
 }
 
 @Composable
 fun ReportsContent(
     state: ReportsUiState,
+    /** More than today: for users who may open the reports or finance page on the PC. */
+    periods: Boolean,
+    /** The names of customers who owe. */
+    debts: Boolean,
     onPeriod: (String) -> Unit,
     onDismissError: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item {
+        if (periods) item {
             ChoiceGrid(
                 options = listOf("today" to "اليوم", "week" to "آخر 7 أيام", "month" to "هذا الشهر"),
                 selected = state.period,
@@ -56,27 +60,28 @@ fun ReportsContent(
             item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
         }
         item {
-            Text(
-                if (r.from == r.to) "يوم ${dayLabel(r.to)}" else "من ${dayLabel(r.from)} إلى ${dayLabel(r.to)}",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item {
-            QuestionCard(
-                question = "كم بعنا؟",
-                answer = formatLyd(r.netSalesLyd),
-                note = buildString {
-                    append(if (r.invoiceCount == 1) "فاتورة واحدة" else "${r.invoiceCount} فاتورة")
-                    if (r.returnsLyd > 0.005) append("، بعد طرح مرتجعات ${formatLyd(r.returnsLyd)}")
-                },
-            )
+            HeroCard {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text("كم بعنا؟", style = MaterialTheme.typography.titleMedium)
+                    BigMoney(r.netSalesLyd)
+                    Text(
+                        buildString {
+                            append(if (r.invoiceCount == 1) "فاتورة واحدة" else "${r.invoiceCount} فاتورة")
+                            if (r.returnsLyd > 0.005) append("، بعد طرح مرتجعات ${formatLyd(r.returnsLyd)}")
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        if (r.from == r.to) "يوم ${dayLabel(r.to)}" else "من ${dayLabel(r.from)} إلى ${dayLabel(r.to)}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
         }
         item {
             QuestionCard(
                 question = "كم دخل من المال؟",
                 answer = formatLyd(r.collectedLyd),
-                tone = Tone.Good,
                 note = if (r.customerPaymentsLyd > 0.005) "منها ${formatLyd(r.customerPaymentsLyd)} من سداد ديون" else null,
             )
         }
@@ -85,7 +90,6 @@ fun ReportsContent(
                 QuestionCard(
                     question = "كم بعنا بالدين؟",
                     answer = formatLyd(r.newCreditLyd),
-                    tone = Tone.Warn,
                     note = "لم يُدفع بعد",
                 )
             }
@@ -105,13 +109,12 @@ fun ReportsContent(
                 QuestionCard(
                     question = "كم صرفنا؟",
                     answer = formatLyd(spent),
-                    tone = Tone.Bad,
                     note = r.netAfterExpensesLyd?.let { "يبقى بعد المصروفات: ${formatLyd(it)}" },
                 )
             }
         }
         item { TopProductsCard(r.topProducts) }
-        item { DebtorsCard(r.outstandingDebtLyd, r.topDebtors) }
+        if (debts) item { DebtorsCard(r.outstandingDebtLyd, r.topDebtors) }
         item { LowStockCard(r.lowStockCount, r.lowStockItems) }
     }
 }
@@ -122,7 +125,7 @@ private fun QuestionCard(question: String, answer: String, tone: Tone = Tone.Neu
         Text(question, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             answer,
-            style = MaterialTheme.typography.headlineLarge,
+            style = MaterialTheme.typography.headlineMedium,
             color = if (tone == Tone.Neutral) MaterialTheme.colorScheme.onSurface else toneColor(tone),
         )
         note?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -143,7 +146,7 @@ private fun TopProductsCard(top: List<ReportTopProduct>) {
                     Text(p.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1)
                     Text(formatLyd(p.revenueLyd), style = MaterialTheme.typography.titleSmall)
                 }
-                SimpleBar(fraction = (p.revenueLyd / max).toFloat(), color = Shop.tones.action)
+                SimpleBar(fraction = (p.revenueLyd / max).toFloat(), color = Shop.tones.accent)
                 Text("بيع منه ${formatQty(p.quantity)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -158,11 +161,11 @@ private fun DebtorsCard(total: Double, debtors: List<ReportDebtor>) {
             Text("لا أحد عليه دين", style = MaterialTheme.typography.titleMedium, color = Shop.tones.good)
             return@SectionCard
         }
-        MoneyLine("مجموع الديون على الزبائن", formatLyd(total), tone = Tone.Bad, big = true)
+        MoneyLine("مجموع الديون على الزبائن", formatLyd(total), big = true)
         debtors.forEach { d ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(d.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 1)
-                StatusPill("عليه ${formatLyd(d.debtLyd)}", Tone.Bad)
+                Text(formatLyd(d.debtLyd), style = MaterialTheme.typography.titleSmall, color = Shop.tones.accent)
             }
         }
     }

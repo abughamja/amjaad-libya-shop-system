@@ -6,7 +6,7 @@
       "name": "سكر 1 كيلو",
       "category": "مواد غذائية",
       "unit": "قطعة",
-      "barcode": "2005705203273",
+      "barcode": "2008967607919",
       "costCurrency": "LYD",
       "sellPriceLyd": 20,
       "sellPriceUsd": 2.857142857142857,
@@ -27,9 +27,9 @@
           "barcode": "2990000000017",
           "containedUnits": 12,
           "salePriceLyd": 220,
-          "salePriceUsd": 0,
+          "salePriceUsd": 31.428571428571427,
           "isDefaultSale": 0,
-          "createdAt": "2026-12-26 23:33:00"
+          "createdAt": "2027-01-02 00:47:35"
         }
       ],
       "tiers": []

@@ -59,7 +59,7 @@ fun PaymentContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         state.error?.let { msg -> item { ErrorBanner(msg, onDismissError) } }
@@ -81,58 +81,47 @@ fun PaymentContent(
                 }
             }
 
-            customer != null -> item {
+            customer != null -> {
                 val debt = customer.totalDebt
                 val amount = state.amountLyd
-                SectionCard {
-                    Text(customer.name, style = MaterialTheme.typography.headlineSmall)
-                    customer.phone?.takeIf { it.isNotBlank() }?.let {
-                        Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    val owes = debt > 0.005
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = (if (owes) Shop.tones.bad else Shop.tones.good).copy(alpha = 0.1f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                if (owes) "عليه الآن" else "لا شيء عليه",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = if (owes) Shop.tones.bad else Shop.tones.good,
-                            )
-                            if (owes) {
-                                Text(formatLyd(debt), style = MaterialTheme.typography.headlineLarge, color = Shop.tones.bad)
-                            }
+                val owes = debt > 0.005
+                item {
+                    HeroCard(wheel = 118.dp) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(customer.name, style = MaterialTheme.typography.titleLarge)
+                            customer.phone?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                            Spacer(Modifier.height(8.dp))
+                            Text(if (owes) "عليه الآن" else "لا شيء عليه", style = MaterialTheme.typography.titleMedium)
+                            if (owes) BigMoney(debt)
                         }
                     }
-                    BigAmountField(value = state.amountText, onValueChange = onAmount, label = "كم دفع؟")
-                    if (owes) BigOutlineButton(text = "سدّد كل الدين (${formatLyd(debt)})", onClick = onPayWholeDebt)
-                    if (amount != null && amount > debt + 0.005) {
-                        Text(
-                            if (owes) "المبلغ أكبر من الدين، يبقى له رصيد ${formatLyd(amount - debt)} يُخصم من مشترياته القادمة."
-                            else "لا دين عليه، فيُسجَّل المبلغ رصيداً له يُخصم من مشترياته القادمة.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Shop.tones.warn,
-                        )
-                    }
-                    Text("كيف دفع؟", style = MaterialTheme.typography.titleMedium)
+                }
+                item { BigAmountField(value = state.amountText, onValueChange = onAmount, label = "كم دفع؟") }
+                if (owes) item { BigOutlineButton(text = "دفع كل الدين (${formatLyd(debt)})", onClick = onPayWholeDebt) }
+                item {
+                    Text("كيف دفع؟", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 10.dp))
                     ChoiceGrid(
                         options = listOf("CASH" to "نقداً", "BANK_CARD" to "بطاقة", "BANK_TRANSFER" to "حوالة"),
                         selected = state.method,
                         onSelect = onMethod,
                         columns = 3,
                     )
-                    BigButton(
-                        text = "استلمت المبلغ — سجّل الدفعة",
-                        onClick = { confirmOpen = true },
-                        enabled = amount != null,
-                        loading = state.isSubmitting,
-                        color = Shop.tones.good,
-                        height = 68.dp,
-                    )
-                    BigOutlineButton(text = "اختر زبوناً آخر", onClick = onBack)
                 }
+                if (amount != null) {
+                    item {
+                        when {
+                            amount <= debt + 0.005 -> SectionCard { MoneyLine("يبقى عليه", formatLyd((debt - amount).coerceAtLeast(0.0)), big = true) }
+                            else -> Text(
+                                if (owes) "المبلغ أكبر من الدين، يبقى له رصيد ${formatLyd(amount - debt)} يُخصم من مشترياته القادمة."
+                                else "لا دين عليه، فيُسجَّل المبلغ رصيداً له يُخصم من مشترياته القادمة.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Shop.tones.warn,
+                            )
+                        }
+                    }
+                }
+                item { BigButton(text = "احفظ الدفعة", onClick = { confirmOpen = true }, enabled = amount != null, loading = state.isSubmitting) }
+                item { BigOutlineButton(text = "اختر زبوناً آخر", onClick = onBack) }
             }
 
             else -> {
@@ -144,23 +133,15 @@ fun PaymentContent(
                     item { EmptyHint("لا يوجد زبون بهذا الاسم") }
                 }
                 items(state.shownCustomers, key = { "c${it.id}" }) { c ->
-                    Surface(
-                        onClick = { onPick(c) },
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(c.name, style = MaterialTheme.typography.titleMedium)
-                                c.phone?.takeIf { it.isNotBlank() }?.let {
-                                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                    ListRow(onClick = { onPick(c) }) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(c.name, style = MaterialTheme.typography.titleMedium)
+                            c.phone?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (c.totalDebt > 0.005) StatusPill("عليه ${formatLyd(c.totalDebt)}", Tone.Bad)
-                            else StatusPill("لا شيء عليه", Tone.Good)
                         }
+                        if (c.totalDebt > 0.005) Text(formatLyd(c.totalDebt), style = MaterialTheme.typography.titleMedium, color = Shop.tones.accent)
+                        else Text("لا شيء عليه", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -168,30 +149,20 @@ fun PaymentContent(
     }
 
     if (confirmOpen && customer != null) {
-        AlertDialog(
-            onDismissRequest = { confirmOpen = false },
-            title = { Text("تأكيد القبض", style = MaterialTheme.typography.headlineSmall) },
-            text = {
-                Text(
-                    "استلمت ${formatLyd(state.amountLyd ?: 0.0)} ${paymentMethodWord(state.method)} من ${customer.name}؟",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+        AskDialog(
+            title = "تأكيد القبض",
+            confirm = "نعم، احفظها",
+            dismiss = "لا",
+            onConfirm = {
+                confirmOpen = false
+                onSubmit()
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        confirmOpen = false
-                        onSubmit()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.good),
-                    modifier = Modifier.height(52.dp),
-                ) { Text("نعم، سجّلها", style = MaterialTheme.typography.titleSmall, color = Color.White) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmOpen = false }, modifier = Modifier.height(52.dp)) {
-                    Text("لا", style = MaterialTheme.typography.titleSmall)
-                }
-            },
-        )
+            onDismiss = { confirmOpen = false },
+        ) {
+            Text(
+                "استلمت ${formatLyd(state.amountLyd ?: 0.0)} ${paymentMethodWord(state.method)} من ${customer.name}؟",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
     }
 }

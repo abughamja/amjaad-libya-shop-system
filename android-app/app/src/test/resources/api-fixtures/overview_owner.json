@@ -1,0 +1,110 @@
+{
+  "shopName": "منظومة الأمجاد للمبيعات",
+  "shopPhone": "",
+  "shopAddress": "ليبيا",
+  "footerNote": "شكراً لتعاملكم معنا",
+  "usdExchangeRate": 7,
+  "serverTime": "2027-01-02T00:47:35.724Z",
+  "username": "admin",
+  "isOwner": true,
+  "permissions": [],
+  "maxDiscountPct": 0,
+  "activeShift": null,
+  "today": {
+    "invoiceCount": 1,
+    "totalSalesLyd": 60,
+    "totalSalesUsd": 8.57,
+    "cashSalesLyd": 0,
+    "returnsLyd": 0,
+    "expensesLyd": 0
+  },
+  "vaults": [
+    {
+      "id": 1,
+      "name": "الخزينة الرئيسية (Main Safe)",
+      "type": "MAIN_VAULT",
+      "currency": "LYD",
+      "balance": 0
+    },
+    {
+      "id": 2,
+      "name": "درج نقطة البيع (POS Cashier Till)",
+      "type": "CASH_TILL",
+      "currency": "LYD",
+      "balance": 0
+    },
+    {
+      "id": 3,
+      "name": "حساب البطاقات المصرفية (Bank Cards / POS)",
+      "type": "BANK",
+      "currency": "LYD",
+      "balance": 0
+    },
+    {
+      "id": 4,
+      "name": "حساب الحوالات المصرفية (Bank Transfers)",
+      "type": "BANK",
+      "currency": "LYD",
+      "balance": 0
+    },
+    {
+      "id": 5,
+      "name": "خزينة الدولار النقدي (USD Cash Vault)",
+      "type": "USD_VAULT",
+      "currency": "USD",
+      "balance": 0
+    }
+  ],
+  "lowStockItems": [],
+  "recentEvents": [
+    {
+      "id": 4,
+      "timestamp": "2027-01-02T00:47:35.711Z",
+      "type": "mobile_device_paired",
+      "severity": "info",
+      "title": "دخول من هاتف: salem (fixture-salem)",
+      "description": "دخول من هاتف: salem (fixture-salem)",
+      "actor": "salem",
+      "sourceDevice": "mobile",
+      "entityType": "settings",
+      "entityId": 2
+    },
+    {
+      "id": 3,
+      "timestamp": "2027-01-02T00:47:35.658Z",
+      "type": "mobile_device_paired",
+      "severity": "info",
+      "title": "دخول من هاتف: admin (fixture-admin)",
+      "description": "دخول من هاتف: admin (fixture-admin)",
+      "actor": "admin",
+      "sourceDevice": "mobile",
+      "entityType": "settings",
+      "entityId": 1
+    },
+    {
+      "id": 2,
+      "timestamp": "2027-01-02T00:47:35.552Z",
+      "type": "invoice_created",
+      "severity": "success",
+      "title": "فاتورة جديدة #1 للعميل \"محل النور\" (سعر الصرف: 7 د.ل/$) — الإجمالي: 60 د",
+      "description": "فاتورة جديدة #1 للعميل \"محل النور\" (سعر الصرف: 7 د.ل/$) — الإجمالي: 60 د.ل ($8.57) — حالة: آجلة",
+      "amountLyd": 60,
+      "actor": "admin",
+      "sourceDevice": "pc",
+      "entityType": "invoice",
+      "entityId": 1
+    },
+    {
+      "id": 1,
+      "timestamp": "2027-01-02T00:47:35.520Z",
+      "type": "password_change",
+      "severity": "info",
+      "title": "تغيير كلمة المرور",
+      "description": "تغيير كلمة المرور",
+      "actor": "admin",
+      "sourceDevice": "pc",
+      "entityType": "user",
+      "entityId": 1
+    }
+  ]
+}

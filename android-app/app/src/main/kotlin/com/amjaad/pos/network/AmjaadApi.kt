@@ -212,7 +212,7 @@ class AmjaadApi(private val store: PreferencesStore) {
                         throw IOException("كمبيوتر المحل غير متصل بالإنترنت الآن. تجري إعادة المحاولة تلقائياً.")
                     }
                     if (resp.code == 401) {
-                        val msg = extractErrorMessage(respText, "تم إلغاء صلاحية هذا الهاتف أو انتهت الجلسة")
+                        val msg = extractErrorMessage(respText, "سجّل الدخول من جديد")
                         throw UnauthorizedException(msg)
                     }
                     if (!resp.isSuccessful) {
@@ -251,74 +251,56 @@ class AmjaadApi(private val store: PreferencesStore) {
         }.getOrElse { fallback }
     }
 
-    suspend fun redeemQrPairing(payload: QrPairingPayload, deviceName: String): PairRedeemResponse {
-        store.lanUrls = payload.lanUrls
-        store.remoteUrl = payload.remoteUrl
-        store.lastWorkingUrl = payload.lanUrls.firstOrNull() ?: payload.remoteUrl
+    /** Is the shop's computer there? Tries every address the phone knows. */
+    suspend fun findShop(): Boolean = withContext(Dispatchers.IO) {
+        activeBaseUrl = store.lastWorkingUrl
+        nextSignpostLookupMs = 0L
+        runCatching { resolveBestBaseUrl(forceProbe = true) }
+        activeMode != ConnectionMode.DISCONNECTED
+    }
 
+    /** The PC checks the username and password of one of its own users. */
+    suspend fun signIn(username: String, password: String, deviceName: String): PairRedeemResponse {
         @Serializable
-        data class RedeemBody(val code: String, val secret: String, val deviceName: String)
+        data class SignInBody(val username: String, val password: String, val deviceName: String)
 
+        store.savedUsername = username.trim()
+        findShop()
         val raw = executeJson(
             path = "/mobile/pair/redeem",
             method = "POST",
-            bodyJson = json.encodeToString(RedeemBody(payload.code, payload.secret, deviceName)),
+            bodyJson = json.encodeToString(SignInBody(username.trim(), password, deviceName)),
             requireToken = false,
         )
         val res = json.decodeFromString<PairRedeemResponse>(raw)
-        savePairingResult(res)
+        if (res.token.isBlank()) throw IllegalStateException("لم يكتمل الدخول. حاول مرة أخرى.")
+        saveSignIn(res)
         return res
     }
 
-    suspend fun redeemManualCredentials(
-        serverUrl: String,
-        codeOrEmpty: String,
-        secretOrEmpty: String,
-        username: String,
-        password: String,
-        deviceName: String,
-    ): PairRedeemResponse {
-        val cleanUrl = serverUrl.trim().trimEnd('/')
-        if (cleanUrl.contains("trycloudflare.com") || cleanUrl.startsWith("https://")) {
-            store.remoteUrl = cleanUrl
-        } else {
-            store.lanUrls = listOf(cleanUrl)
-        }
-        store.lastWorkingUrl = cleanUrl
-        store.savedServerUrl = cleanUrl
-        if (username.isNotBlank()) store.savedUsername = username.trim()
-
-        @Serializable
-        data class ManualRedeemBody(
-            val code: String = "",
-            val secret: String = "",
-            val username: String = "",
-            val password: String = "",
-            val deviceName: String,
-        )
-
-        val raw = executeJson(
-            path = "/mobile/pair/redeem",
-            method = "POST",
-            bodyJson = json.encodeToString(
-                ManualRedeemBody(
-                    code = codeOrEmpty.trim(),
-                    secret = secretOrEmpty.trim(),
-                    username = username.trim(),
-                    password = password,
-                    deviceName = deviceName,
-                ),
-            ),
-            requireToken = false,
-        )
-        val res = json.decodeFromString<PairRedeemResponse>(raw)
-        savePairingResult(res)
-        return res
+    /** Takes this phone off the PC's list. The phone signs out whether or not the PC can be reached. */
+    fun signOutOnServer(token: String, done: () -> Unit = {}) {
+        val base = activeBaseUrl.trimEnd('/')
+        if (base.isBlank() || token.isBlank()) return done()
+        val call = runCatching {
+            probeClient.newCall(
+                Request.Builder().url("$base/api/mobile/sign-out").header("Authorization", "Bearer $token")
+                    .post("{}".toRequestBody(jsonMedia)).build(),
+            )
+        }.getOrNull() ?: return done()
+        call.enqueue(object : okhttp3.Callback {
+            override fun onFailure(call: okhttp3.Call, e: IOException) = done()
+            override fun onResponse(call: okhttp3.Call, response: Response) {
+                response.close()
+                done()
+            }
+        })
     }
 
-    private fun savePairingResult(res: PairRedeemResponse) {
+    private fun saveSignIn(res: PairRedeemResponse) {
         store.authToken = res.token
-        store.role = res.device.role
+        store.access = Access(res.device.role == "admin", res.device.permissions.toSet())
+        if (res.username.isNotBlank()) store.savedUsername = res.username
         store.deviceName = res.device.deviceName
         store.shopName = res.shop.name
         store.shopPhone = res.shop.phone
@@ -328,12 +310,7 @@ class AmjaadApi(private val store: PreferencesStore) {
         store.signpostUrl = res.shop.signpostUrl
         store.signpostKey = res.shop.signpostKey
         if (res.shop.lanUrls.isNotEmpty()) store.lanUrls = res.shop.lanUrls
-        if (res.shop.remoteUrl.isNotBlank()) {
-            store.remoteUrl = res.shop.remoteUrl
-            store.savedServerUrl = res.shop.remoteUrl
-        } else if (res.shop.lanUrls.isNotEmpty()) {
-            store.savedServerUrl = res.shop.lanUrls.first()
-        }
+        if (res.shop.remoteUrl.isNotBlank()) store.remoteUrl = res.shop.remoteUrl
     }
 
     suspend fun updateUsdExchangeRate(newRate: Double): UpdateUsdRateResponse {
@@ -350,13 +327,17 @@ class AmjaadApi(private val store: PreferencesStore) {
     }
 
     suspend fun fetchOverview(): MobileOverviewResponse {
+        val token = store.authToken
         val raw = executeJson("/mobile/overview")
         val ov = json.decodeFromString<MobileOverviewResponse>(raw)
+        if (store.authToken != token) return ov // somebody signed out meanwhile
         store.shopName = ov.shopName
         store.shopPhone = ov.shopPhone
         store.shopAddress = ov.shopAddress
         store.footerNote = ov.footerNote
         store.usdRate = ov.usdExchangeRate
+        store.access = ov.access
+        if (ov.username.isNotBlank()) store.savedUsername = ov.username
         return ov
     }
 

@@ -1,0 +1,43 @@
+{
+  "shopName": "منظومة الأمجاد للمبيعات",
+  "shopPhone": "",
+  "shopAddress": "ليبيا",
+  "footerNote": "شكراً لتعاملكم معنا",
+  "usdExchangeRate": 7,
+  "serverTime": "2027-01-02T00:47:35.718Z",
+  "username": "salem",
+  "isOwner": false,
+  "permissions": [
+    "sales",
+    "inventory",
+    "customers",
+    "dashboard"
+  ],
+  "maxDiscountPct": 0,
+  "activeShift": null,
+  "today": {
+    "invoiceCount": 1,
+    "totalSalesLyd": 60,
+    "totalSalesUsd": 8.57,
+    "cashSalesLyd": 0,
+    "returnsLyd": 0,
+    "expensesLyd": 0
+  },
+  "vaults": [],
+  "lowStockItems": [],
+  "recentEvents": [
+    {
+      "id": 2,
+      "timestamp": "2027-01-02T00:47:35.552Z",
+      "type": "invoice_created",
+      "severity": "success",
+      "title": "فاتورة جديدة #1 للعميل \"محل النور\" (سعر الصرف: 7 د.ل/$) — الإجمالي: 60 د",
+      "description": "فاتورة جديدة #1 للعميل \"محل النور\" (سعر الصرف: 7 د.ل/$) — الإجمالي: 60 د.ل ($8.57) — حالة: آجلة",
+      "amountLyd": 60,
+      "actor": "admin",
+      "sourceDevice": "pc",
+      "entityType": "invoice",
+      "entityId": 1
+    }
+  ]
+}

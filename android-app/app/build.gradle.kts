@@ -11,8 +11,8 @@ android {
     applicationId = "com.amjaad.pos"
     minSdk = 26
     targetSdk = 36
-    versionCode = 6
-    versionName = "2.3.1"
+    versionCode = 7
+    versionName = "2.4.0"
   }
 
   buildTypes {

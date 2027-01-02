@@ -1,0 +1,26 @@
+{
+  "token": "fixture-token",
+  "device": {
+    "id": 2,
+    "deviceName": "fixture-salem",
+    "role": "user",
+    "permissions": [
+      "sales",
+      "inventory",
+      "customers",
+      "dashboard"
+    ]
+  },
+  "username": "salem",
+  "shop": {
+    "name": "منظومة الأمجاد للمبيعات",
+    "phone": "",
+    "address": "ليبيا",
+    "footerNote": "شكراً لتعاملكم معنا",
+    "usdExchangeRate": 7,
+    "lanUrls": [],
+    "remoteUrl": "",
+    "signpostUrl": "",
+    "signpostKey": ""
+  }
+}

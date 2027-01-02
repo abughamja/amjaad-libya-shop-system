@@ -1,8 +1,8 @@
 {
-  "period": "week",
+  "period": "today",
   "isOwner": false,
-  "from": "2026-12-09",
-  "to": "2026-12-15",
+  "from": "2027-01-02",
+  "to": "2027-01-02",
   "usdRate": 7,
   "invoiceCount": 1,
   "grossSalesLyd": 60,
@@ -15,6 +15,7 @@
   "customerPaymentsLyd": 50,
   "refundsLyd": 0,
   "newCreditLyd": 0,
+  "expensesLyd": 0,
   "lowStockCount": 0,
   "outstandingDebtLyd": 0,
   "topProducts": [

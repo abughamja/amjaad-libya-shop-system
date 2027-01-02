@@ -1,6 +1,6 @@
 {
   "id": 1,
-  "created_at": "2026-12-15 00:35:15",
+  "created_at": "2027-01-02 00:47:35",
   "customer_id": 2,
   "amount_lyd": 50,
   "amount_usd": 7.14,
@@ -8,16 +8,17 @@
   "payment_method": "CASH",
   "description": "قبض من الهاتف",
   "vault_id": 1,
-  "createdAt": "2026-12-15T00:35:15.000Z",
+  "createdAt": "2027-01-02T00:47:35.000Z",
   "amountLyd": 50,
   "amountUsd": 7.14,
   "exchangeRate": 7,
+  "paymentMethod": "CASH",
   "customerName": "محل النور",
   "customerPhone": "0910000000",
   "cleared": [
     {
       "invoiceId": 1,
-      "invoiceDate": "2026-12-15T00:35:15.324Z",
+      "invoiceDate": "2027-01-02T00:47:35.538Z",
       "amountLyd": 40,
       "fullyPaid": true
     }

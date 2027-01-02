@@ -9,6 +9,7 @@ import com.amjaad.pos.data.*
 import com.amjaad.pos.network.AmjaadServices
 import com.amjaad.pos.network.ConnectionMode
 import com.amjaad.pos.network.UnauthorizedException
+import com.amjaad.pos.network.friendlyError
 import com.amjaad.pos.notifications.LiveAlertNotifier
 import com.amjaad.pos.printing.BluetoothPrinterManager
 import com.amjaad.pos.printing.BtPrinterDevice
@@ -30,25 +31,34 @@ import okhttp3.sse.EventSource
 import java.util.Locale
 
 data class MainUiState(
-    val isPaired: Boolean = false,
-    val isPairingBusy: Boolean = false,
+    /** The phone knows where the shop's computer is (the QR code was scanned once). */
+    val isLinked: Boolean = false,
+    val isSignedIn: Boolean = false,
+    val isSigningIn: Boolean = false,
+    /** Grows with every sign-in, so nothing typed by the person before is left on a screen. */
+    val session: Int = 0,
+    val username: String = "",
+    /** What this user may see and do, as on the PC. */
+    val access: Access = Access(),
+    val hideAmounts: Boolean = false,
+    /** "today" or "month" on the home page */
+    val homePeriod: String = "today",
+    val homeReport: MobileReport? = null,
     val isCheckingOut: Boolean = false,
     val isRefreshing: Boolean = false,
     val isSearchingCatalog: Boolean = false,
     val isPrintingAction: Boolean = false,
     val isUpdatingRate: Boolean = false,
     val showUsdRateDialog: Boolean = false,
-    val themeMode: String = "system",
+    val themeMode: String = "dark",
     val alertsEnabled: Boolean = true,
     val appLockEnabled: Boolean = false,
     val isUnlocked: Boolean = true,
-    val savedServerUrl: String = "",
-    val savedUsername: String = "admin",
+    val savedUsername: String = "",
     val connectionMode: ConnectionMode = ConnectionMode.DISCONNECTED,
     val sseConnected: Boolean = false,
     val activeBaseUrl: String = "",
     val shopName: String = "أمجاد للمبيعات",
-    val deviceRole: String = "admin",
     val deviceName: String = "",
     val overview: MobileOverviewResponse = MobileOverviewResponse(),
     val liveEvents: List<LiveShopEvent> = emptyList(),
@@ -79,14 +89,11 @@ data class MainUiState(
     val toastMessage: String? = null,
     val errorMessage: String? = null,
 ) {
-    val canEditUsdRate: Boolean
-        get() = overview.isOwner || deviceRole == "admin" || overview.permissions.contains("settings")
+    val canGiveDiscount: Boolean get() = access.discount
 
-    val canGiveDiscount: Boolean
-        get() = overview.isOwner ||
-            deviceRole == "admin" ||
-            overview.permissions.contains("can_give_discount") ||
-            overview.permissions.contains("can_change_price")
+    /** Customers who owe, the biggest debt first. */
+    val debtors: List<CustomerItem>
+        get() = customers.filter { it.totalDebt > 0.005 }.sortedByDescending { it.totalDebt }
 
     val cartSubtotalLyd: Double
         get() = kotlin.math.round(cart.sumOf { it.quantity * it.unitPriceLyd } * 100.0) / 100.0
@@ -124,6 +131,10 @@ data class MainUiState(
         }
 }
 
+private const val NO_ANSWER = "كمبيوتر المحل لا يرد. تأكد أنه يعمل وأن البرنامج مفتوح، وأن الهاتف على واي فاي المحل أو على الإنترنت."
+
+private fun isUsableAddress(url: String) = runCatching { java.net.URI(url).host }.getOrNull()?.isNotBlank() == true
+
 class AmjaadViewModel(application: Application) : AndroidViewModel(application) {
     val store = AmjaadServices.store(application)
     private val api = AmjaadServices.api(application)
@@ -139,19 +150,24 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     private var catalogJob: Job? = null
     /** An item list is open, so the regular refresh keeps its stock and prices fresh. */
     private var itemsOnScreen = false
+    /** The home page shows debts and the day's money, which the regular refresh then keeps fresh. */
+    private var homeOnScreen = true
+    private var homeJob: Job? = null
     private var lastSseConnectAttemptMs: Long = 0L
 
     private val _state = MutableStateFlow(
         MainUiState(
-            isPaired = store.isPaired,
+            isLinked = store.isLinked,
+            isSignedIn = store.isSignedIn,
+            username = store.savedUsername,
+            access = store.access,
+            hideAmounts = store.hideAmounts,
             themeMode = store.themeMode,
             alertsEnabled = store.alertsEnabled,
             appLockEnabled = store.appLockEnabled,
-            isUnlocked = !store.appLockEnabled || !store.isPaired,
-            savedServerUrl = store.savedServerUrl,
+            isUnlocked = !store.appLockEnabled || !store.isSignedIn,
             savedUsername = store.savedUsername,
             shopName = store.shopName,
-            deviceRole = store.role,
             deviceName = store.deviceName,
             savedPrinterName = store.btPrinterName,
             savedPrinterAddress = store.btPrinterAddress,
@@ -161,11 +177,11 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     val state: StateFlow<MainUiState> = _state.asStateFlow()
 
     init {
-        // Any screen that finds the phone's login rejected sends the app back to pairing
+        // Any screen that finds the phone's login rejected sends the app back to signing in
         viewModelScope.launch {
             AmjaadServices.sessionRevoked.collect { msg -> handleRevoked(msg) }
         }
-        if (store.isPaired) {
+        if (store.isSignedIn) {
             refreshAll()
             startLiveStream()
             startFastSyncLoop()
@@ -184,88 +200,108 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun handleQrScanForPairing(rawValue: String) {
-        if (_state.value.isPairingBusy) return
-        val parsed = runCatching { json.decodeFromString<QrPairingPayload>(rawValue.trim()) }.getOrNull()
-        if (parsed == null || parsed.code.isBlank() || parsed.secret.isBlank()) {
-            _state.update { it.copy(errorMessage = "رمز QR غير صالح — تأكد من مسح الرمز الظاهر في إعدادات برنامج أمجاد") }
+    /** The QR code in the PC's settings. It only says where the shop's computer is. */
+    fun linkByQr(rawValue: String) {
+        if (_state.value.isSigningIn) return
+        val qr = runCatching { json.decodeFromString<ShopLinkQr>(rawValue.trim()) }.getOrNull()
+        if (qr == null || (qr.lanUrls.isEmpty() && qr.remoteUrl.isBlank())) {
+            _state.update { it.copy(errorMessage = "هذا ليس رمز المحل. امسح الرمز الظاهر في كمبيوتر المحل: الإعدادات، ثم إعدادات الشركة.") }
             return
         }
         beepScan()
+        link { store.linkTo(qr.shopName, qr.lanUrls, qr.remoteUrl) }
+    }
+
+    fun linkByAddress(address: String) {
+        if (_state.value.isSigningIn) return
+        if (!isUsableAddress(shopAddress(address))) {
+            _state.update { it.copy(errorMessage = "العنوان غير صحيح. اكتبه كما يظهر في كمبيوتر المحل، مثل 192.168.1.50") }
+            return
+        }
+        link { store.linkTo("", address) }
+    }
+
+    private fun link(save: () -> Unit) {
         viewModelScope.launch {
-            _state.update { it.copy(isPairingBusy = true, errorMessage = null) }
-            try {
-                val res = api.redeemQrPairing(parsed, android.os.Build.MODEL ?: "Android POS")
-                onPairingSuccess(res)
-            } catch (e: Exception) {
-                _state.update { it.copy(isPairingBusy = false, errorMessage = e.message ?: "فشل ربط الهاتف") }
+            _state.update { it.copy(isSigningIn = true, errorMessage = null) }
+            save()
+            val answered = api.findShop()
+            _state.update {
+                it.copy(
+                    isLinked = true,
+                    isSigningIn = false,
+                    shopName = store.shopName,
+                    connectionMode = api.activeMode,
+                    errorMessage = if (answered) null else NO_ANSWER,
+                )
             }
         }
     }
 
-    fun pairManually(
-        serverUrl: String,
-        code: String,
-        secret: String,
-        username: String,
-        password: String,
-    ) {
-        if (serverUrl.isBlank()) {
-            _state.update { it.copy(errorMessage = "يرجى كتابة رابط أو IP الخادم") }
+    /** Back to scanning, for a phone that belongs to another shop now. */
+    fun linkToAnotherShop() {
+        store.forgetShop()
+        _state.update { it.copy(isLinked = false, shopName = store.shopName, errorMessage = null) }
+    }
+
+    fun signIn(username: String, password: String) {
+        if (_state.value.isSigningIn) return
+        if (username.isBlank() || password.isBlank()) {
+            _state.update { it.copy(errorMessage = "اكتب اسم المستخدم وكلمة المرور") }
             return
         }
         viewModelScope.launch {
-            _state.update { it.copy(isPairingBusy = true, errorMessage = null) }
+            _state.update { it.copy(isSigningIn = true, errorMessage = null) }
             try {
-                val res = api.redeemManualCredentials(
-                    serverUrl = serverUrl,
-                    codeOrEmpty = code,
-                    secretOrEmpty = secret,
-                    username = username,
-                    password = password,
-                    deviceName = android.os.Build.MODEL ?: "Android POS",
-                )
-                onPairingSuccess(res)
+                val res = api.signIn(username, password, android.os.Build.MODEL ?: "Android")
+                _state.update {
+                    it.copy(
+                        isSignedIn = true,
+                        isSigningIn = false,
+                        isUnlocked = true,
+                        session = it.session + 1,
+                        username = store.savedUsername,
+                        access = store.access,
+                        appLockEnabled = store.appLockEnabled,
+                        savedUsername = store.savedUsername,
+                        shopName = res.shop.name,
+                        deviceName = res.device.deviceName,
+                        overview = MobileOverviewResponse(shopName = res.shop.name, usdExchangeRate = res.shop.usdExchangeRate),
+                        connectionMode = api.activeMode,
+                    )
+                }
+                refreshAll()
+                startLiveStream()
+                startFastSyncLoop()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: java.io.IOException) {
+                _state.update { it.copy(isSigningIn = false, connectionMode = api.activeMode, errorMessage = NO_ANSWER) }
             } catch (e: Exception) {
-                _state.update { it.copy(isPairingBusy = false, errorMessage = e.message ?: "تعذر الاتصال بالخادم") }
+                // The PC's own words: a wrong password, too many attempts, a default password
+                _state.update { it.copy(isSigningIn = false, connectionMode = api.activeMode, errorMessage = e.message ?: "تعذر الدخول، حاول مرة أخرى") }
             }
         }
     }
 
-    private fun onPairingSuccess(res: PairRedeemResponse) {
-        _state.update {
-            it.copy(
-                isPaired = true,
-                isPairingBusy = false,
-                isUnlocked = true,
-                appLockEnabled = store.appLockEnabled,
-                savedServerUrl = store.savedServerUrl,
-                savedUsername = store.savedUsername,
-                shopName = res.shop.name,
-                deviceRole = res.device.role,
-                deviceName = res.device.deviceName,
-                toastMessage = "تم ربط الهاتف بنجاح بمتجر ${res.shop.name}",
-            )
-        }
-        refreshAll()
-        startLiveStream()
-        startFastSyncLoop()
-    }
-
     fun refreshAll() {
-        if (!store.isPaired) return
+        if (!store.isSignedIn) return
         viewModelScope.launch {
             snapshotLock.withLock {
-                if (!store.isPaired) return@withLock
+                if (!store.isSignedIn) return@withLock
+                val session = _state.value.session
                 _state.update { it.copy(isRefreshing = true) }
                 try {
                     val ov = api.fetchOverview()
                     val customers = runCatching { api.fetchCustomers() }.getOrDefault(_state.value.customers)
                     val withFreshCatalog = reloadCatalog()
+                    // signed out, or somebody else signed in, while the answers were on their way
+                    if (_state.value.session != session) return@withLock
                     val defaultCust = customers.firstOrNull { it.isGeneral }?.id ?: customers.firstOrNull()?.id
 
                     _state.update { cur ->
-                        val mergedEvents = (ov.recentEvents + cur.liveEvents)
+                        // Events read under other permissions are not kept
+                        val mergedEvents = (ov.recentEvents + if (cur.access == ov.access) cur.liveEvents else emptyList())
                             .distinctBy { "${it.id}-${it.timestamp}" }
                             .sortedByDescending { it.id }
                             .take(60)
@@ -274,21 +310,23 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                             connectionMode = api.activeMode,
                             activeBaseUrl = api.activeBaseUrl,
                             shopName = ov.shopName,
-                            deviceRole = if (ov.isOwner) "admin" else store.role,
+                            username = ov.username.ifBlank { cur.username },
+                            access = ov.access,
                             overview = ov,
                             liveEvents = mergedEvents,
                             customers = customers,
                             selectedCustomerId = cur.selectedCustomerId ?: defaultCust,
                         ).withFreshCatalog()
                     }
+                    loadHomeReport()
                 } catch (e: UnauthorizedException) {
-                    handleRevoked(e.message ?: "تم إلغاء صلاحية هذا الهاتف")
+                    handleRevoked(e.message)
                 } catch (e: Exception) {
                     _state.update {
                         it.copy(
                             isRefreshing = false,
                             connectionMode = api.activeMode,
-                            errorMessage = e.message ?: "تعذر تحديث البيانات",
+                            errorMessage = friendlyError(e),
                         )
                     }
                 }
@@ -296,20 +334,55 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private fun handleRevoked(msg: String) {
+    /** The sales and money of the chosen period, for users who may see them. */
+    private fun loadHomeReport() {
+        if (!homeOnScreen) return
+        val period = _state.value.homePeriod
+        if (!_state.value.access.run { if (period == "today") seeToday else seePeriods }) {
+            _state.update { it.copy(homeReport = null, homePeriod = "today") }
+            return
+        }
+        homeJob?.cancel()
+        homeJob = viewModelScope.launch {
+            val report = runCatching { api.fetchReport(period) }.getOrNull() ?: return@launch
+            // an answer for a period that was left meanwhile is dropped
+            _state.update { if (it.homePeriod == period && it.isSignedIn) it.copy(homeReport = report) else it }
+        }
+    }
+
+    fun setHomePeriod(period: String) {
+        _state.update { if (it.homePeriod == period) it else it.copy(homePeriod = period, homeReport = null) }
+        loadHomeReport()
+    }
+
+    fun toggleHideAmounts() {
+        store.hideAmounts = !store.hideAmounts
+        _state.update { it.copy(hideAmounts = store.hideAmounts) }
+    }
+
+    private fun handleRevoked(msg: String?) {
+        if (!_state.value.isSignedIn && !store.isSignedIn) return
         stopLiveStream()
         stopFastSyncLoop()
+        homeJob?.cancel()
+        catalogJob?.cancel()
         history.clear()
-        store.clearPairing()
+        store.signOut()
         _state.update {
             MainUiState(
-                isPaired = false,
+                isLinked = store.isLinked,
                 isUnlocked = true,
+                session = it.session + 1,
+                shopName = store.shopName,
+                hideAmounts = store.hideAmounts,
                 appLockEnabled = store.appLockEnabled,
-                savedServerUrl = store.savedServerUrl,
                 savedUsername = store.savedUsername,
                 themeMode = store.themeMode,
                 alertsEnabled = store.alertsEnabled,
+                pairedPrinters = it.pairedPrinters,
+                savedPrinterName = store.btPrinterName,
+                savedPrinterAddress = store.btPrinterAddress,
+                paperWidthMm = store.btPaperWidthMm,
                 errorMessage = msg,
             )
         }
@@ -325,6 +398,12 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                     val incomingRate = evt.newUsdRate
                     if (incomingRate != null && incomingRate > 0.0) {
                         store.usdRate = incomingRate
+                    }
+                    if (evt.quiet) {
+                        // Not for this user to read, but prices, stock or their own permissions may have changed
+                        if (incomingRate != null) _state.update { it.copy(overview = it.overview.copy(usdExchangeRate = incomingRate)) }
+                        refreshLiveSnapshot(includeCatalog = itemsOnScreen)
+                        return@connectLiveStream
                     }
                     _state.update { cur ->
                         val dedup = (listOf(evt) + cur.liveEvents)
@@ -382,7 +461,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
         fastSyncJob = viewModelScope.launch {
             while (true) {
                 delay(if (_state.value.sseConnected) 30_000L else 10_000L)
-                if (!store.isPaired || !_state.value.isUnlocked) continue
+                if (!store.isSignedIn || !_state.value.isUnlocked) continue
                 refreshLiveSnapshot(includeCatalog = itemsOnScreen)
                 val now = System.currentTimeMillis()
                 if (!_state.value.sseConnected && now - lastSseConnectAttemptMs >= 10_000L) {
@@ -398,7 +477,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onAppResumed() {
-        if (!store.isPaired) return
+        if (!store.isSignedIn) return
         if (_state.value.isUnlocked) {
             refreshLiveSnapshot(includeCatalog = itemsOnScreen)
         }
@@ -408,9 +487,10 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onTabSelected(tabIndex: Int) {
-        if (!store.isPaired || !_state.value.isUnlocked) return
+        if (!store.isSignedIn || !_state.value.isUnlocked) return
         // Selling and the stock list open with every item in the shop, whatever was searched last time
         itemsOnScreen = tabIndex == 0 || tabIndex == 2
+        homeOnScreen = tabIndex == 1
         if (itemsOnScreen) browseCatalog("", "")
         refreshLiveSnapshot(includeCatalog = false)
     }
@@ -431,29 +511,35 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     private fun refreshLiveSnapshot(
         includeCatalog: Boolean = true,
     ) {
-        if (!store.isPaired) return
+        if (!store.isSignedIn) return
         viewModelScope.launch {
             if (snapshotLock.isLocked) return@launch
             snapshotLock.withLock {
+                val session = _state.value.session
                 val ovDeferred = async { runCatching { api.fetchOverview() } }
                 val catDeferred = if (includeCatalog) async { reloadCatalog() } else null
+                val customersDeferred = if (homeOnScreen && _state.value.access.seeDebts) async { runCatching { api.fetchCustomers() }.getOrNull() } else null
                 val inCart = _state.value.cart.map { it.productId }.distinct()
                 val cartDeferred = if (inCart.isNotEmpty()) async { runCatching { api.fetchItems(inCart) }.getOrNull() } else null
                 val ovResult = ovDeferred.await()
                 val err = ovResult.exceptionOrNull()
                 if (err is UnauthorizedException) {
-                    handleRevoked(err.message ?: "تم إلغاء الجلسة")
+                    handleRevoked(err.message)
                     return@withLock
                 }
 
                 val ov = ovResult.getOrNull()
                 val withFreshCatalog = catDeferred?.await()
-                cartDeferred?.await()?.let { items -> _state.update { it.withFreshCartPrices(items) } }
+                val customersNow = customersDeferred?.await()
+                val cartItems = cartDeferred?.await()
+                if (_state.value.session != session) return@withLock
+                customersNow?.let { list -> _state.update { it.copy(customers = list) } }
+                cartItems?.let { items -> _state.update { it.withFreshCartPrices(items) } }
 
                 if (ov != null || withFreshCatalog != null) {
                     _state.update { cur ->
                         val mergedEvents = if (ov != null) {
-                            (ov.recentEvents + cur.liveEvents)
+                            (ov.recentEvents + if (cur.access == ov.access) cur.liveEvents else emptyList())
                                 .distinctBy { "${it.id}-${it.type}-${it.timestamp}" }
                                 .sortedByDescending { it.id }
                                 .take(60)
@@ -464,11 +550,13 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                             connectionMode = api.activeMode,
                             activeBaseUrl = api.activeBaseUrl,
                             shopName = ov?.shopName ?: cur.shopName,
-                            deviceRole = if (ov != null) (if (ov.isOwner) "admin" else store.role) else cur.deviceRole,
+                            username = ov?.username?.ifBlank { null } ?: cur.username,
+                            access = ov?.access ?: cur.access,
                             overview = ov ?: cur.overview,
                             liveEvents = mergedEvents,
                         ).let { next -> withFreshCatalog?.invoke(next) ?: next }
                     }
+                    loadHomeReport()
                 }
             }
         }
@@ -508,7 +596,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
             } catch (e: UnauthorizedException) {
-                handleRevoked(e.message ?: "")
+                handleRevoked(e.message)
             } catch (e: Exception) {
                 _state.update { it.copy(isSearchingCatalog = false, errorMessage = e.message) }
             }
@@ -532,7 +620,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: UnauthorizedException) {
-                handleRevoked(e.message ?: "")
+                handleRevoked(e.message)
             } catch (e: Exception) {
                 _state.update {
                     it.copy(isSearchingCatalog = false, errorMessage = if (it.catalogProducts.isEmpty()) e.message else it.errorMessage)
@@ -552,7 +640,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: UnauthorizedException) {
-                handleRevoked(e.message ?: "")
+                handleRevoked(e.message)
             } catch (e: Exception) {
                 _state.update { it.copy(isLoadingMoreItems = false, errorMessage = e.message) }
             }
@@ -815,7 +903,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 refreshAll()
             } catch (e: UnauthorizedException) {
-                handleRevoked(e.message ?: "")
+                handleRevoked(e.message)
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
@@ -989,7 +1077,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 refreshLiveSnapshot(includeCatalog = itemsOnScreen)
             } catch (e: UnauthorizedException) {
-                handleRevoked(e.message ?: "تم إلغاء الجلسة")
+                handleRevoked(e.message)
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
@@ -1014,7 +1102,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
 
     fun unlockApp() {
         _state.update { it.copy(isUnlocked = true) }
-        if (store.isPaired) {
+        if (store.isSignedIn) {
             refreshAll()
             if (!_state.value.sseConnected) {
                 startLiveStream()
@@ -1022,8 +1110,9 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun disconnectDevice() {
-        handleRevoked("تم فصل الهاتف عن المحل. يمكنك تسجيل الدخول باسم المستخدم أو مسح رمز QR.")
+    fun signOut() {
+        api.signOutOnServer(store.authToken)
+        handleRevoked(null)
     }
 
     override fun onCleared() {
@@ -1033,4 +1122,7 @@ class AmjaadViewModel(application: Application) : AndroidViewModel(application) 
     }
 }
 
-fun formatLyd(v: Double): String = "${String.format(Locale.US, "%.2f", v)} د.ل"
+/** "24,350.75 د.ل" */
+fun formatLyd(v: Double): String = "${formatMoney(v)} د.ل"
+
+fun formatMoney(v: Double): String = String.format(Locale.US, "%,.2f", v)

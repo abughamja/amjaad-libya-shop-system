@@ -29,6 +29,34 @@ class ApiContractTest {
     }
 
     @Test
+    fun signIn_saysWhoItIsAndWhatTheyMayDo() {
+        val res = fixture<PairRedeemResponse>("sign_in")
+        assertEquals("fixture-token", res.token)
+        assertEquals("salem", res.username)
+        assertEquals("user", res.device.role)
+        assertEquals(listOf("sales", "inventory", "customers", "dashboard"), res.device.permissions)
+    }
+
+    @Test
+    fun overview_followsThePermissions() {
+        val salem = fixture<MobileOverviewResponse>("overview_salesman")
+        assertEquals("salem", salem.username)
+        assertTrue(salem.access.run { sell && collect && countStock && seeToday && seeDebts && !seePeriods && !changeRate && !isOwner })
+        assertTrue(salem.vaults.isEmpty())
+        val owner = fixture<MobileOverviewResponse>("overview_owner")
+        assertTrue(owner.access.isOwner)
+        assertTrue(owner.vaults.isNotEmpty())
+    }
+
+    @Test
+    fun qrCode_holdsTheAddressOnly() {
+        val text = javaClass.classLoader!!.getResource("api-fixtures/link_qr.txt")!!.readText().trim()
+        val qr = json.decodeFromString<ShopLinkQr>(text)
+        assertTrue(qr.remoteUrl.startsWith("https://"))
+        assertTrue(qr.shopName.isNotBlank())
+    }
+
+    @Test
     fun invoiceDetail_linesKnowHowMuchCanStillBeReturned() {
         val invoice = fixture<InvoiceDetail>("invoice_detail")
         assertEquals(60.0, invoice.totalLyd, 0.001)
@@ -118,8 +146,8 @@ class ApiContractTest {
 
         val salesman = fixture<MobileReport>("report_salesman")
         assertFalse(salesman.isOwner)
-        assertNull(salesman.grossProfitLyd)
-        assertNull(salesman.expensesLyd)
+        assertNull("profit needs the permission to see costs", salesman.grossProfitLyd)
+        assertNull(salesman.netAfterExpensesLyd)
     }
 
     @Test

@@ -24,7 +24,10 @@ fun InvoicesInventoryScreen(
     onSearchCatalog: (String) -> Unit,
     onLoadMoreItems: () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableStateOf("invoices") }
+    val access = state.access
+    var picked by rememberSaveable { mutableStateOf("invoices") }
+    // Somebody may be allowed to see only one of the two
+    val tab = if (!access.seeInvoices) "products" else if (!access.seeItems) "invoices" else picked
 
     val page by history.page.collectAsStateWithLifecycle()
     DisposableEffect(tab) {
@@ -44,14 +47,14 @@ fun InvoicesInventoryScreen(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
+        if (access.seeInvoices && access.seeItems) item {
             ChoiceGrid(
                 options = listOf("invoices" to "الفواتير", "products" to "الأصناف والمخزون"),
                 selected = tab,
-                onSelect = { tab = it },
+                onSelect = { picked = it },
             )
         }
         if (tab == "invoices") {

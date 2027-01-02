@@ -1,6 +1,6 @@
 {
   "id": 1,
-  "createdAt": "2026-12-15T00:35:15.324Z",
+  "createdAt": "2027-01-02T00:47:35.538Z",
   "customerId": 2,
   "customerName": "محل النور",
   "totalLyd": 60,
@@ -34,8 +34,6 @@
       "quantity": 3,
       "unitPriceLyd": 20,
       "unitPriceUsd": 2.857142857142857,
-      "unitCostLyd": 10,
-      "unitCostUsd": 1.4285714285714286,
       "returnedQuantity": 0,
       "exchangeRate": 7,
       "listPriceLyd": 20,

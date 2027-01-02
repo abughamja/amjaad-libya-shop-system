@@ -4,7 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
@@ -23,12 +23,11 @@ import com.amjaad.pos.ui.theme.Shop
 import kotlin.math.abs
 
 @Composable
-fun StockCountScreen(vm: StockCountViewModel, isOwner: Boolean, onHome: () -> Unit, onChanged: () -> Unit) {
+fun StockCountScreen(vm: StockCountViewModel, onHome: () -> Unit, onChanged: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
     StockCountContent(
         state = state,
-        isOwner = isOwner,
         onStart = vm::startNew,
         onOpen = vm::openSession,
         onClose = vm::closeSession,
@@ -50,7 +49,6 @@ fun StockCountScreen(vm: StockCountViewModel, isOwner: Boolean, onHome: () -> Un
 @Composable
 fun StockCountContent(
     state: StockCountUiState,
-    isOwner: Boolean,
     onStart: (Int) -> Unit,
     onOpen: (Int) -> Unit,
     onClose: () -> Unit,
@@ -70,7 +68,7 @@ fun StockCountContent(
     val session = state.session
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         state.error?.let { msg -> item { ErrorBanner(msg, onDismissError) } }
@@ -135,7 +133,7 @@ fun StockCountContent(
                 Text(session.title, style = MaterialTheme.typography.titleMedium)
                 Text(session.warehouseName, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val total = session.totalItemsCount.coerceAtLeast(1)
-                SimpleBar(fraction = session.countedItemsCount.toFloat() / total, color = Shop.tones.action, height = 14.dp)
+                SimpleBar(fraction = session.countedItemsCount.toFloat() / total, color = Shop.tones.accent, height = 14.dp)
                 Text(
                     "عُدّ ${session.countedItemsCount} من ${session.totalItemsCount} صنف",
                     style = MaterialTheme.typography.titleSmall,
@@ -153,7 +151,7 @@ fun StockCountContent(
         val current = state.current
         if (current != null) {
             item {
-                SectionCard(borderColor = Shop.tones.action) {
+                SectionCard(ring = Shop.tones.accent) {
                     Text(current.productName, style = MaterialTheme.typography.headlineSmall)
                     current.barcode?.takeIf { it.isNotBlank() }?.let {
                         Text("باركود: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -168,19 +166,18 @@ fun StockCountContent(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         listOf(-1.0 to "−1", 1.0 to "+1", 10.0 to "+10").forEach { (delta, label) ->
-                            OutlinedButton(
+                            Button(
                                 onClick = { onBump(delta) },
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(containerColor = Shop.field, contentColor = Shop.tones.accent),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(56.dp),
+                                    .height(54.dp),
                             ) {
                                 // "+10" not "10+": signed numbers read left to right even in Arabic
                                 Text(
                                     label,
                                     style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
-                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
                         }
@@ -188,7 +185,6 @@ fun StockCountContent(
                     BigButton(
                         text = "احفظ العدد",
                         onClick = onSave,
-                        color = Shop.tones.good,
                         loading = state.isSaving,
                         enabled = state.countText.isNotBlank(),
                     )
@@ -204,40 +200,23 @@ fun StockCountContent(
                 }
             }
             items(state.searchResults, key = { "it${it.id}" }) {
-                Surface(
-                    onClick = { onSelect(it) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(it.productName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        val counted = it.countedStock
-                        if (it.counted && counted != null) StatusPill("عُدّ: ${formatQty(counted)}", Tone.Info)
-                        else StatusPill("لم يُعدّ", Tone.Neutral)
-                    }
+                ListRow(onClick = { onSelect(it) }) {
+                    Text(it.productName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    val counted = it.countedStock
+                    if (it.counted && counted != null) StatusPill("عُدّ: ${formatQty(counted)}", Tone.Info)
+                    else StatusPill("لم يُعدّ", Tone.Neutral)
                 }
             }
         }
 
         item {
             SectionCard {
-                if (isOwner) {
-                    BigButton(
-                        text = "انتهيت — اعتمد الجرد",
-                        onClick = onRequestApply,
-                        enabled = session.countedItemsCount > 0 && current == null,
-                        loading = state.isSaving && current == null,
-                        color = Shop.tones.good,
-                    )
-                } else {
-                    Text(
-                        "عند الانتهاء يعتمد المدير الجرد من الكمبيوتر أو من هاتفه، وعندها يتعدّل المخزون.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                BigButton(
+                    text = "انتهيت، اعتمد الجرد",
+                    onClick = onRequestApply,
+                    enabled = session.countedItemsCount > 0 && current == null,
+                    loading = state.isSaving && current == null,
+                )
                 BigOutlineButton(text = "رجوع لقائمة الجرد", onClick = onClose)
             }
         }
@@ -245,36 +224,26 @@ fun StockCountContent(
 
     if (state.showApplyConfirm && session != null) {
         val notCounted = session.totalItemsCount - session.countedItemsCount
-        AlertDialog(
-            onDismissRequest = onDismissApply,
-            title = { Text("اعتماد الجرد", style = MaterialTheme.typography.headlineSmall) },
-            text = {
-                Text(
-                    "سيتغيّر المخزون لـ ${session.changedItemsCount} صنف ليطابق ما عددته." +
-                        (if (notCounted > 0) "\nالأصناف التي لم تُعدّ ($notCounted) تبقى كما هي." else "") +
-                        "\nلا يمكن التراجع بعد الاعتماد.",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = onConfirmApply,
-                    colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.good),
-                    modifier = Modifier.height(52.dp),
-                ) { Text("نعم، اعتمد", style = MaterialTheme.typography.titleSmall, color = Color.White) }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissApply, modifier = Modifier.height(52.dp)) {
-                    Text("ليس الآن", style = MaterialTheme.typography.titleSmall)
-                }
-            },
-        )
+        AskDialog(
+            title = "اعتماد الجرد",
+            confirm = "نعم، اعتمد",
+            dismiss = "ليس الآن",
+            onConfirm = onConfirmApply,
+            onDismiss = onDismissApply,
+        ) {
+            Text(
+                "سيتغيّر المخزون لـ ${session.changedItemsCount} صنف ليطابق ما عددته." +
+                    (if (notCounted > 0) "\nالأصناف التي لم تُعدّ ($notCounted) تبقى كما هي." else "") +
+                    "\nلا يمكن التراجع بعد الاعتماد.",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
     }
 }
 
 @Composable
 private fun SavedCountCard(saved: StocktakeItem) {
-    SectionCard(borderColor = Shop.tones.good.copy(alpha = 0.5f)) {
+    SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Shop.tones.good, modifier = Modifier.size(34.dp))
             Spacer(Modifier.width(10.dp))

@@ -43,7 +43,7 @@ fun friendlyError(e: Throwable): String = when (e) {
 
 /**
  * Runs a server call for a task screen. A rejected login is reported once to the app (which
- * returns to the pairing screen); other failures become a friendly message.
+ * returns to the sign-in screen); other failures become a friendly message.
  */
 suspend fun <T> callServer(onError: (String) -> Unit, block: suspend () -> T): T? =
     try {

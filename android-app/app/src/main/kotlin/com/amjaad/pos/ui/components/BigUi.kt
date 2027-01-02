@@ -1,5 +1,20 @@
 package com.amjaad.pos.ui.components
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -17,6 +32,7 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -27,8 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.amjaad.pos.ui.theme.LocalOnCard
 import com.amjaad.pos.ui.theme.Shop
 import java.util.Locale
 
@@ -40,45 +58,45 @@ fun toneColor(tone: Tone): Color = when (tone) {
     Tone.Good -> Shop.tones.good
     Tone.Bad -> Shop.tones.bad
     Tone.Warn -> Shop.tones.warn
-    Tone.Info -> Shop.tones.action
+    Tone.Info -> Shop.tones.accent
     Tone.Neutral -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-/** Top of every task screen: a large "الرئيسية" button and the screen name. */
+/** Top of every task screen: a round button back to the home page, and the screen's name. */
 @Composable
 fun ScreenHeader(
     title: String,
     onHome: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.statusBarsPadding()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onHome,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    modifier = Modifier.height(52.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("الرئيسية", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "الرئيسية", onHome)
+        Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    }
+}
+
+/** A finger-sized round button with a picture only; [description] says it aloud. */
+@Composable
+fun RoundButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = Shop.field,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    size: Dp = 52.dp,
+    enabled: Boolean = true,
+) {
+    Surface(onClick = onClick, enabled = enabled, shape = CircleShape, color = color, modifier = modifier.size(size)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = description, tint = if (enabled) tint else tint.copy(alpha = 0.35f), modifier = Modifier.size(size * 0.5f))
         }
     }
 }
@@ -93,19 +111,22 @@ fun BigButton(
     enabled: Boolean = true,
     loading: Boolean = false,
     icon: ImageVector? = null,
-    height: Dp = 64.dp,
+    height: Dp = 60.dp,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = color, contentColor = Color.White,
+            disabledContainerColor = Shop.field, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
         modifier = modifier
             .fillMaxWidth()
             .height(height),
     ) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 3.dp, color = Color.White)
+            CircularProgressIndicator(modifier = Modifier.size(26.dp), strokeWidth = 3.dp, color = Shop.tones.accent)
         } else {
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp))
@@ -124,22 +145,25 @@ fun BigOutlineButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
-    height: Dp = 58.dp,
+    height: Dp = 56.dp,
 ) {
-    OutlinedButton(
+    Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Shop.field, contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = Shop.field, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        ),
         modifier = modifier
             .fillMaxWidth()
-            .height(height),
+            .heightIn(min = height),
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = null, tint = Shop.tones.accent, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
     }
 }
 
@@ -162,20 +186,144 @@ fun StatusPill(text: String, tone: Tone, modifier: Modifier = Modifier) {
 @Composable
 fun SectionCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
+    /** Draws a ring around the card that needs attention. */
+    ring: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
+        border = ring?.let { BorderStroke(2.dp, it) },
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        CompositionLocalProvider(LocalOnCard provides true) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+/** One line of a list that can be pressed: a customer, an invoice, an item. */
+@Composable
+fun ListRow(onClick: (() -> Unit)?, modifier: Modifier = Modifier, ring: Color? = null, content: @Composable RowScope.() -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    val color = Shop.field
+    val ink = MaterialTheme.colorScheme.onSurface
+    val inside: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier.heightIn(min = 60.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             content = content,
         )
+    }
+    val border = ring?.let { BorderStroke(2.dp, it) }
+    if (onClick == null) Surface(shape = shape, color = color, contentColor = ink, border = border, modifier = modifier.fillMaxWidth(), content = inside)
+    else Surface(onClick = onClick, shape = shape, color = color, contentColor = ink, border = border, modifier = modifier.fillMaxWidth(), content = inside)
+}
+
+/** A filled box to type in, with its name inside. The one being typed in gets an orange ring. */
+@Composable
+fun ShopField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    textStyle: TextStyle = MaterialTheme.typography.titleMedium,
+    shape: Shape = RoundedCornerShape(22.dp),
+    isError: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    suffix: String? = null,
+    supportingText: String? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val touch = remember { MutableInteractionSource() }
+    val typing by touch.collectIsFocusedAsState()
+    val ring = if (isError) Shop.tones.bad else if (typing) Shop.tones.accent else Color.Transparent
+    Column(modifier = modifier.fillMaxWidth()) {
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = label?.let { { Text(it) } },
+            placeholder = placeholder?.let { { Text(it, style = MaterialTheme.typography.bodyLarge, maxLines = 1) } },
+            textStyle = textStyle,
+            leadingIcon = leading,
+            trailingIcon = trailing,
+            suffix = suffix?.takeIf { it.isNotEmpty() }?.let { { Text(it, style = MaterialTheme.typography.titleMedium) } },
+            isError = isError,
+            singleLine = true,
+            visualTransformation = visualTransformation,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            interactionSource = touch,
+            shape = shape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Shop.field,
+                unfocusedContainerColor = Shop.field,
+                errorContainerColor = Shop.field,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                errorIndicatorColor = Color.Transparent,
+                focusedLabelColor = Shop.tones.accent,
+                cursorColor = Shop.tones.accent,
+            ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 62.dp).border(2.dp, ring, shape),
+        )
+        if (supportingText != null) {
+            Text(
+                supportingText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 18.dp, top = 4.dp),
+            )
+        }
+    }
+}
+
+/** One line that gets smaller when it does not fit. An amount must never lose its last digits. */
+@Composable
+fun FitText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = LocalContentColor.current,
+    textAlign: TextAlign = TextAlign.Unspecified,
+) = FitText(AnnotatedString(text), style, modifier, color, textAlign)
+
+@Composable
+fun FitText(
+    text: AnnotatedString,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = LocalContentColor.current,
+    textAlign: TextAlign = TextAlign.Unspecified,
+) {
+    BasicText(
+        text = text,
+        style = style.copy(color = color, textAlign = textAlign, lineHeight = TextUnit.Unspecified),
+        maxLines = 1,
+        softWrap = false,
+        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+        modifier = modifier,
+    )
+}
+
+/** What stands in for a covered amount. */
+@Composable
+fun CoveredAmount(size: Dp, modifier: Modifier = Modifier, count: Int = 4, color: Color = LocalContentColor.current) {
+    Row(
+        modifier = modifier.semantics { contentDescription = "المبلغ مخفي" },
+        horizontalArrangement = Arrangement.spacedBy(size * 0.6f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(count) { Box(Modifier.size(size).background(color, CircleShape)) }
     }
 }
 
@@ -234,20 +382,16 @@ fun BigAmountField(
     isError: Boolean = false,
     supportingText: String? = null,
 ) {
-    OutlinedTextField(
+    ShopField(
         value = value,
         onValueChange = { onValueChange(sanitizeAmountInput(it, maxDecimals)) },
-        label = { Text(label, style = MaterialTheme.typography.bodyLarge) },
+        label = label,
         textStyle = MaterialTheme.typography.headlineMedium,
-        suffix = if (suffix.isNotEmpty()) {
-            { Text(suffix, style = MaterialTheme.typography.titleMedium) }
-        } else null,
-        supportingText = supportingText?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
+        suffix = suffix,
+        supportingText = supportingText,
         isError = isError,
-        singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
     )
 }
 
@@ -259,12 +403,12 @@ fun BigSearchField(
     modifier: Modifier = Modifier,
 ) {
     val focus = LocalFocusManager.current
-    OutlinedTextField(
+    ShopField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder, style = MaterialTheme.typography.bodyLarge, maxLines = 1) },
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(26.dp)) },
-        trailingIcon = if (value.isEmpty()) null else {
+        placeholder = placeholder,
+        leading = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(26.dp)) },
+        trailing = if (value.isEmpty()) null else {
             {
                 IconButton(onClick = { onValueChange("") }) {
                     Icon(Icons.Default.Close, contentDescription = "مسح البحث", modifier = Modifier.size(26.dp))
@@ -272,13 +416,10 @@ fun BigSearchField(
             }
         },
         textStyle = MaterialTheme.typography.bodyLarge,
-        singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 60.dp),
+        shape = CircleShape,
+        modifier = modifier,
     )
 }
 
@@ -302,9 +443,8 @@ fun ChoiceGrid(
                     val isOn = value == selected
                     Surface(
                         onClick = { onSelect(value) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isOn) Shop.tones.action else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(if (isOn) 0.dp else 1.5.dp, MaterialTheme.colorScheme.outline),
+                        shape = CircleShape,
+                        color = if (isOn) Shop.tones.action else Shop.field,
                         modifier = Modifier
                             .weight(1f)
                             .height(height),
@@ -357,14 +497,7 @@ fun QuantityStepper(
 
 @Composable
 private fun StepButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalIconButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        modifier = Modifier.size(52.dp),
-    ) {
-        Icon(icon, contentDescription = description, modifier = Modifier.size(28.dp))
-    }
+    RoundButton(icon, description, onClick, tint = Shop.tones.accent, enabled = enabled)
 }
 
 /** "المطلوب ....... 125.00 د.ل" */
@@ -408,7 +541,7 @@ fun DonePanel(
     lines: List<Pair<String, Tone>> = emptyList(),
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    SectionCard(modifier = modifier, borderColor = Shop.tones.good.copy(alpha = 0.5f)) {
+    SectionCard(modifier = modifier) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Icon(
                 Icons.Default.CheckCircle,
@@ -436,9 +569,8 @@ fun DonePanel(
 fun ErrorBanner(text: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val c = Shop.tones.bad
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = c.copy(alpha = 0.12f),
-        border = BorderStroke(1.5.dp, c),
+        shape = RoundedCornerShape(22.dp),
+        color = c.copy(alpha = 0.14f),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -502,39 +634,64 @@ fun shortDateTime(iso: String): String = runCatching {
 /** One invoice in a list: number, customer, time, amount and its status as a coloured word. */
 @Composable
 fun InvoiceRow(inv: com.amjaad.pos.data.InvoiceSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("فاتورة رقم ${inv.id}", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    inv.customerName?.takeIf { it.isNotBlank() } ?: "زبون عام",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Text(
-                    "${shortDateTime(inv.createdAt)} — ${paymentMethodWord(inv.paymentMethod)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "${String.format(Locale.US, "%.2f", inv.totalLyd)} د.ل",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                val (word, tone) = invoiceStatusWord(inv.status, inv.type)
-                StatusPill(word, tone)
-            }
+    ListRow(onClick = onClick, modifier = modifier) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("فاتورة رقم ${inv.id}", style = MaterialTheme.typography.titleMedium)
+            Text(inv.customerName?.takeIf { it.isNotBlank() } ?: "زبون عام", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${shortDateTime(inv.createdAt)} — ${paymentMethodWord(inv.paymentMethod)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("${String.format(Locale.US, "%.2f", inv.totalLyd)} د.ل", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            val (word, tone) = invoiceStatusWord(inv.status, inv.type)
+            StatusPill(word, tone)
         }
     }
+}
+
+/** A window over the page with one question or one box to fill in. */
+@Composable
+fun AskDialog(
+    title: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    dismiss: String = "إلغاء",
+    enabled: Boolean = true,
+    busy: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(30.dp),
+        title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
+        text = {
+            CompositionLocalProvider(LocalOnCard provides true) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = enabled && !busy,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = Shop.tones.action, contentColor = Color.White),
+                modifier = Modifier.height(52.dp),
+            ) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 3.dp, color = Shop.tones.accent)
+                else Text(confirm, style = MaterialTheme.typography.titleSmall)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.height(52.dp)) {
+                Text(dismiss, style = MaterialTheme.typography.titleSmall)
+            }
+        },
+    )
 }
 
 /** A plain filled bar (0..1) that starts from the reading side. */

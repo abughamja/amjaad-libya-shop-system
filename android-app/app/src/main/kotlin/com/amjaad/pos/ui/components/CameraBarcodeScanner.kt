@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.amjaad.pos.ui.theme.EmeraldVibrant
+import com.amjaad.pos.ui.theme.BrandOnDark
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
@@ -52,7 +52,7 @@ fun CameraBarcodeScanner(
             modifier = modifier
                 .fillMaxWidth()
                 .height(185.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(Color.Black),
             contentAlignment = Alignment.Center,
         ) {
@@ -88,7 +88,7 @@ fun CameraBarcodeScanner(
             modifier = modifier
                 .fillMaxWidth()
                 .height(170.dp),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) {
@@ -99,7 +99,7 @@ fun CameraBarcodeScanner(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = EmeraldVibrant)
+                Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = BrandOnDark)
                 Spacer(Modifier.height(8.dp))
                 Text("نحتاج صلاحية الكاميرا لمسح الباركود", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
@@ -119,7 +119,7 @@ fun CameraBarcodeScanner(
         modifier = modifier
             .fillMaxWidth()
             .height(185.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(Color.Black),
     ) {
         val executor = remember { Executors.newSingleThreadExecutor() }
@@ -201,14 +201,14 @@ fun CameraBarcodeScanner(
                 modifier = Modifier.fillMaxSize(),
                 color = Color.Transparent,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(2.dp, EmeraldVibrant),
+                border = BorderStroke(2.dp, BrandOnDark),
             ) {}
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .fillMaxWidth(0.92f)
                     .height(2.dp)
-                    .background(EmeraldVibrant),
+                    .background(BrandOnDark),
             )
         }
 
@@ -238,7 +238,7 @@ fun CameraBarcodeScanner(
                 Icon(
                     imageVector = if (torchOn) Icons.Default.FlashlightOn else Icons.Default.FlashlightOff,
                     contentDescription = "إضاءة",
-                    tint = if (torchOn) EmeraldVibrant else Color.White,
+                    tint = if (torchOn) BrandOnDark else Color.White,
                 )
             }
         }
