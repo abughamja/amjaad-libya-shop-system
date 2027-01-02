@@ -54977,6 +54977,45 @@ router.get("/healthz", (_req, res) => {
 });
 var health_default = router;
 
+// src/lib/liveBus.ts
+import { EventEmitter } from "events";
+var LiveEventBus = class extends EventEmitter {
+  seq = 1;
+  recent = [];
+  maxRecent = 50;
+  publish(input2) {
+    const evt = {
+      id: this.seq++,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+      ...input2
+    };
+    this.recent.unshift(evt);
+    if (this.recent.length > this.maxRecent) {
+      this.recent.length = this.maxRecent;
+    }
+    this.emit("event", evt);
+    return evt;
+  }
+  /** A user, a password or a phone changed: every open phone stream checks at once whether it may go on. */
+  accountsChanged() {
+    this.emit("accounts");
+  }
+  /** The newest events first, each as `read` lets the user see it (null leaves it out). */
+  getRecent(limit, read) {
+    const out = [];
+    for (const evt of this.recent) {
+      const seen = read(evt);
+      if (seen && out.push(seen) >= limit) break;
+    }
+    return out;
+  }
+};
+var liveBus = new LiveEventBus();
+liveBus.setMaxListeners(100);
+function emitLiveEvent(input2) {
+  return liveBus.publish(input2);
+}
+
 // src/routes/auth.ts
 var import_express2 = __toESM(require_express2(), 1);
 init_bcryptjs();
@@ -61701,10 +61740,13 @@ var stockTransferItemsTable = sqliteTable("stock_transfer_items", {
 var mobileDevicesTable = sqliteTable("mobile_devices", {
   id: integer2("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   deviceName: text("device_name").notNull(),
-  role: text("role").notNull().default("salesman"),
+  role: text("role").notNull().default("user"),
   userId: integer2("user_id", { mode: "number" }).notNull().references(() => usersTable.id, { onDelete: "cascade" }),
   tokenId: text("token_id").notNull().unique(),
+  /** Not read since 1.3.0: a phone follows its account. Kept for older backups. */
   permissionsJson: text("permissions_json").notNull().default("[]"),
+  /** Of the password the phone signed in with; another password or none signs the phone out. */
+  passwordMark: text("password_mark").notNull().default(""),
   lastSeenAt: text("last_seen_at"),
   lastIp: text("last_ip").notNull().default(""),
   revokedAt: text("revoked_at"),
@@ -62634,7 +62676,9 @@ var MIGRATIONS = [
   "ALTER TABLE transactions ADD COLUMN vault_id INTEGER;",
   "ALTER TABLE pos_cash_moves ADD COLUMN source_kind TEXT;",
   "ALTER TABLE supplier_payments ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 0;",
-  "ALTER TABLE salary_advances ADD COLUMN linked_expense_id INTEGER;"
+  "ALTER TABLE salary_advances ADD COLUMN linked_expense_id INTEGER;",
+  // A phone is signed in with somebody's password; the mark ties it to that password (see passwordMark)
+  "ALTER TABLE mobile_devices ADD COLUMN password_mark TEXT NOT NULL DEFAULT '';"
 ];
 async function backfillLegacyReturns() {
   const legacy = await sqliteClient.execute(`
@@ -62896,62 +62940,62 @@ function parsePermissions(raw) {
     return [];
   }
 }
-async function requireAuth(req, res, next) {
+function passwordMark(passwordHash) {
+  return crypto2.createHash("sha256").update(`phone:${passwordHash}`).digest("hex").slice(0, 32);
+}
+async function identify(req) {
+  const refuse = (error62, code, status2 = 401) => ({ status: status2, body: { error: error62, ...code ? { code } : {} } });
   const authHeader = req.headers.authorization;
-  if (!authHeader?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "\u064A\u062C\u0628 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644" });
-    return;
-  }
+  if (!authHeader?.startsWith("Bearer ")) return refuse("\u064A\u062C\u0628 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644");
   let payload;
   try {
     payload = import_jsonwebtoken.default.verify(authHeader.slice(7), JWT_SECRET);
   } catch {
-    res.status(401).json({ error: "\u0627\u0646\u062A\u0647\u062A \u0627\u0644\u062C\u0644\u0633\u0629\u060C \u064A\u0631\u062C\u0649 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0645\u062C\u062F\u062F\u0627\u064B" });
-    return;
+    return refuse("\u0627\u0646\u062A\u0647\u062A \u0627\u0644\u062C\u0644\u0633\u0629\u060C \u064A\u0631\u062C\u0649 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0645\u062C\u062F\u062F\u0627\u064B");
   }
-  try {
-    const [user] = await db.select().from(usersTable).where(eq(usersTable.id, Number(payload.userId)));
-    if (!user) {
-      res.status(401).json({ error: "\u0627\u0644\u062D\u0633\u0627\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
-      return;
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, Number(payload.userId)));
+  if (!user) return refuse("\u0627\u0644\u062D\u0633\u0627\u0628 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F");
+  if (payload.tokenId) {
+    const [device] = await db.select().from(mobileDevicesTable).where(eq(mobileDevicesTable.tokenId, String(payload.tokenId)));
+    if (!device || device.revokedAt) return refuse("\u062A\u0645 \u0625\u0644\u063A\u0627\u0621 \u0635\u0644\u0627\u062D\u064A\u0629 \u0647\u0630\u0627 \u0627\u0644\u0647\u0627\u062A\u0641 \u0645\u0646 \u0627\u0644\u0625\u062F\u0627\u0631\u0629");
+    if (device.passwordMark !== passwordMark(user.passwordHash)) {
+      return refuse(
+        device.passwordMark ? "\u062A\u063A\u064A\u0651\u0631\u062A \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631. \u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0645\u0646 \u062C\u062F\u064A\u062F." : "\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u062E\u0627\u0635\u064A\u0646 \u0628\u0643 \u0641\u064A \u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0627\u0644\u0645\u062D\u0644.",
+        "SIGN_IN_AGAIN"
+      );
     }
-    let effectiveRole = user.role;
-    let effectivePermissions = parsePermissions(user.permissions);
-    if (payload.tokenId) {
-      const [device] = await db.select().from(mobileDevicesTable).where(eq(mobileDevicesTable.tokenId, String(payload.tokenId)));
-      if (!device || device.revokedAt) {
-        res.status(401).json({ error: "\u062A\u0645 \u0625\u0644\u063A\u0627\u0621 \u0635\u0644\u0627\u062D\u064A\u0629 \u0647\u0630\u0627 \u0627\u0644\u0647\u0627\u062A\u0641 \u0645\u0646 \u0627\u0644\u0625\u062F\u0627\u0631\u0629" });
-        return;
-      }
-      effectiveRole = device.role === "admin" ? user.role : "user";
-      effectivePermissions = device.role !== "admin" && user.role === "admin" ? parsePermissions(device.permissionsJson) : parsePermissions(user.permissions);
-      const clientIp = req.ip || "";
-      void db.update(mobileDevicesTable).set({
-        lastSeenAt: (/* @__PURE__ */ new Date()).toISOString(),
-        lastIp: clientIp.slice(0, 64)
-      }).where(eq(mobileDevicesTable.id, device.id)).catch(() => {
-      });
-    }
-    if (user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED_PATHS.has(req.originalUrl.split("?")[0])) {
-      res.status(403).json({
-        error: "\u064A\u062C\u0628 \u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629 \u0642\u0628\u0644 \u0627\u0644\u0645\u062A\u0627\u0628\u0639\u0629",
-        code: "PASSWORD_CHANGE_REQUIRED"
-      });
-      return;
-    }
-    if (payload.mustChangePassword && !user.mustChangePassword) {
-      res.status(401).json({ error: "\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631\u060C \u064A\u0631\u062C\u0649 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0645\u062C\u062F\u062F\u0627\u064B" });
-      return;
-    }
-    req.user = {
+    void db.update(mobileDevicesTable).set({
+      lastSeenAt: (/* @__PURE__ */ new Date()).toISOString(),
+      lastIp: (req.ip || "").slice(0, 64)
+    }).where(eq(mobileDevicesTable.id, device.id)).catch(() => {
+    });
+  }
+  if (user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED_PATHS.has(req.originalUrl.split("?")[0])) {
+    return refuse("\u064A\u062C\u0628 \u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629 \u0642\u0628\u0644 \u0627\u0644\u0645\u062A\u0627\u0628\u0639\u0629", "PASSWORD_CHANGE_REQUIRED", 403);
+  }
+  if (payload.mustChangePassword && !user.mustChangePassword) {
+    return refuse("\u062A\u0645 \u062A\u063A\u064A\u064A\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631\u060C \u064A\u0631\u062C\u0649 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0645\u062C\u062F\u062F\u0627\u064B");
+  }
+  return {
+    user: {
       userId: user.id,
       username: user.username,
-      role: effectiveRole,
-      permissions: effectivePermissions,
+      role: user.role,
+      permissions: parsePermissions(user.permissions),
       deviceId: payload.deviceId,
       tokenId: payload.tokenId,
       deviceName: payload.deviceName
-    };
+    }
+  };
+}
+async function requireAuth(req, res, next) {
+  try {
+    const who = await identify(req);
+    if (!("user" in who)) {
+      res.status(who.status).json(who.body);
+      return;
+    }
+    req.user = who.user;
     if (!canSeeCosts(req.user)) {
       const sendJson = res.json.bind(res);
       res.json = (body) => sendJson(hideCosts(body));
@@ -63048,11 +63092,11 @@ function count(key, max, now) {
   b.attempts += 1;
   if (b.attempts >= max) b.lockedUntilMs = now + LOCK_MS;
 }
-function startSignIn(req, kind, usesPassword) {
+function startSignIn(req, kind) {
   const now = Date.now();
   const { from, client } = requestSource(req);
   const own2 = `${kind}:${from}:${client}`;
-  const shared = from === "internet" && usesPassword ? "internet-passwords" : null;
+  const shared = from === "internet" ? "internet-passwords" : null;
   const wait = Math.max(lockedFor(own2, now), shared ? lockedFor(shared, now) : 0);
   if (wait > 0) {
     return { allowed: false, error: `\u062A\u0645 \u062A\u062C\u0627\u0648\u0632 \u0639\u062F\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0627\u0644\u062E\u0627\u0637\u0626\u0629\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631 ${Math.ceil(wait / 6e4)} \u062F\u0642\u064A\u0642\u0629` };
@@ -63070,36 +63114,6 @@ function startSignIn(req, kind, usesPassword) {
       }
     }
   };
-}
-
-// src/lib/liveBus.ts
-import { EventEmitter } from "events";
-var LiveEventBus = class extends EventEmitter {
-  seq = 1;
-  recent = [];
-  maxRecent = 50;
-  publish(input2) {
-    const evt = {
-      id: this.seq++,
-      timestamp: (/* @__PURE__ */ new Date()).toISOString(),
-      ...input2
-    };
-    this.recent.unshift(evt);
-    if (this.recent.length > this.maxRecent) {
-      this.recent.length = this.maxRecent;
-    }
-    this.emit("event", evt);
-    return evt;
-  }
-  getRecent(limit = 30, includeOwnerOnly = true) {
-    const filtered = includeOwnerOnly ? this.recent : this.recent.filter((e) => !e.ownerOnly);
-    return filtered.slice(0, limit);
-  }
-};
-var liveBus = new LiveEventBus();
-liveBus.setMaxListeners(100);
-function emitLiveEvent(input2) {
-  return liveBus.publish(input2);
 }
 
 // src/audit.ts
@@ -63133,8 +63147,7 @@ async function logAudit(entry) {
       actor: entry.username || "\u0627\u0644\u0646\u0638\u0627\u0645",
       sourceDevice: entry.metadata?.sourceDevice === "mobile" ? "mobile" : "pc",
       entityType: entry.entityType,
-      entityId: entry.entityId,
-      ownerOnly: entry.entityType === "finance" || entry.entityType === "vault" || entry.entityType === "salary"
+      entityId: entry.entityId
     });
   } catch {
   }
@@ -63164,7 +63177,7 @@ router2.post("/auth/login", async (req, res) => {
     res.status(400).json({ error: "Invalid input" });
     return;
   }
-  const attempt = startSignIn(req, "login", true);
+  const attempt = startSignIn(req, "login");
   if (!attempt.allowed) {
     res.status(429).json({ error: attempt.error });
     return;
@@ -63251,6 +63264,7 @@ router2.post("/auth/change-password", requireAuth, async (req, res) => {
     }
     const passwordHash = await bcryptjs_default.hash(newPassword, 10);
     await db.update(usersTable).set({ passwordHash, mustChangePassword: 0 }).where(eq(usersTable.id, user.id));
+    liveBus.accountsChanged();
     await logAudit({
       userId: user.id,
       username: user.username,
@@ -70664,6 +70678,7 @@ router11.put("/users/:id", requireAuth, requirePermission("users"), async (req, 
       res.status(404).json({ error: "Not found" });
       return;
     }
+    liveBus.accountsChanged();
     res.json(serialize(user));
   } catch (err) {
     const ce = saveUserError(err);
@@ -70704,6 +70719,7 @@ router11.delete("/users/:id", requireAuth, requirePermission("users"), async (re
       }
     }
     await db.delete(usersTable).where(eq(usersTable.id, id));
+    liveBus.accountsChanged();
     res.json({ success: true });
   } catch (err) {
     req.log.error({ err }, "Delete user error");
@@ -77349,6 +77365,48 @@ var import_express25 = __toESM(require_express2(), 1);
 init_bcryptjs();
 import crypto4 from "crypto";
 
+// src/lib/phoneAccess.ts
+var canSeeToday = (user) => canView(user, "dashboard") || canView(user, "reports") || canView(user, "finance");
+var canSeePeriods = (user) => canView(user, "reports") || canView(user, "finance");
+var canSeeDebtors = (user) => canView(user, "customers") || canView(user, "finance") || canView(user, "reports");
+var canSeeLowStock = (user) => canView(user, "inventory") || canView(user, "purchases") || canView(user, "reports") || canView(user, "dashboard");
+var canSeeVaults = (user) => canView(user, "finance") || canView(user, "can_manage_vaults");
+var SHOP_FLOOR = /* @__PURE__ */ new Set([
+  "invoice",
+  "customer",
+  "customer_payment",
+  "product",
+  "product_packaging",
+  "unit",
+  "warehouse",
+  "stock_transfer",
+  "stocktaking",
+  "pos_session",
+  "requisition"
+]);
+function readableEvent(user, evt) {
+  const floor = SHOP_FLOOR.has(String(evt.entityType ?? "").toLowerCase());
+  if (!canView(user, "reports") && !(floor && canView(user, "dashboard"))) return null;
+  return floor || canSeeCosts(user) ? evt : { ...evt, amountLyd: void 0 };
+}
+function streamedEvent(user, evt) {
+  const readable = readableEvent(user, evt);
+  if (readable) return readable;
+  const rate = evt.newUsdRate;
+  return {
+    id: evt.id,
+    timestamp: evt.timestamp,
+    type: rate ? evt.type : "shop_changed",
+    severity: "info",
+    title: rate ? `\u0633\u0639\u0631 \u0627\u0644\u062F\u0648\u0644\u0627\u0631 \u0627\u0644\u0622\u0646 ${rate} \u062F.\u0644` : "\u062A\u062D\u062F\u064A\u062B \u0641\u064A \u0627\u0644\u0645\u062D\u0644",
+    description: "",
+    actor: "",
+    sourceDevice: evt.sourceDevice,
+    newUsdRate: rate,
+    quiet: true
+  };
+}
+
 // src/lib/companionNetwork.ts
 import http from "http";
 import os2 from "os";
@@ -77895,24 +77953,16 @@ function getCompanionNetworkSnapshot() {
 
 // src/routes/mobile.ts
 var router25 = (0, import_express25.Router)();
-var pairingTickets = /* @__PURE__ */ new Map();
-function cleanExpiredTickets() {
-  const now = Date.now();
-  for (const [key, t] of pairingTickets.entries()) {
-    if (t.expiresAt <= now) pairingTickets.delete(key);
-  }
-}
-function defaultPermissionsForRole(role, userPerms) {
-  if (role === "admin") return userPerms;
-  if (role === "cashier") return ["sales", "inventory", "customers", "can_create_proforma"];
-  return ["sales", "inventory", "customers"];
-}
 function isDesktopApp(req) {
   const key = process.env.AMJAAD_DESKTOP_KEY ?? "";
   const sent = req.headers["x-desktop-key"];
   if (key.length < 32 || typeof sent !== "string" || requestSource(req).from !== "pc") return false;
   const digest = (s) => crypto4.createHash("sha256").update(s).digest();
   return crypto4.timingSafeEqual(digest(sent), digest(key));
+}
+function linkQr(shopName, lanUrls, remoteUrl) {
+  if (!lanUrls.length && !remoteUrl) return "";
+  return JSON.stringify({ v: 2, shopName: shopName || "\u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A", lanUrls, remoteUrl, code: "LINK", secret: "LINK" });
 }
 router25.get("/mobile/network-status", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
@@ -77933,7 +77983,8 @@ router25.get("/mobile/network-status", requireAuth, requirePermission("settings"
       remoteUrl: configuredRemote || snap.tunnelUrl || "",
       hasTunnelToken: Boolean(settings?.mobile_tunnel_token),
       signpostUrl: settings?.mobile_signpost_url || "",
-      signpost: getSignpostStatus()
+      signpost: getSignpostStatus(),
+      linkQr: linkQr(settings?.name || "", snap.lanUrls, configuredRemote || snap.tunnelUrl || "")
     });
   } catch (err) {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u062D\u0627\u0644\u0629 \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0647\u0627\u062A\u0641" });
@@ -78052,159 +78103,62 @@ router25.post("/mobile/tunnel/stop", requireAuth, requirePermission("settings"),
   await db.update(companySettingsTable).set({ mobile_tunnel_enabled: 0, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq(companySettingsTable.id, 1));
   res.json({ tunnelStatus: "stopped", tunnelUrl: "" });
 });
-router25.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, res) => {
-  try {
-    cleanExpiredTickets();
-    const rawRole = String(req.body?.role || "admin");
-    const role = rawRole === "cashier" ? "cashier" : rawRole === "salesman" ? "salesman" : "admin";
-    const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
-    const snap = getCompanionNetworkSnapshot();
-    const configuredRemote = String(settings?.mobile_remote_url || "").trim().replace(/\/+$/, "");
-    const remoteUrl = configuredRemote || snap.tunnelUrl || "";
-    const code = crypto4.randomBytes(3).toString("hex").toUpperCase();
-    const secret = crypto4.randomBytes(24).toString("hex");
-    const expiresAt = Date.now() + 5 * 60 * 1e3;
-    pairingTickets.set(code, {
-      code,
-      secret,
-      role,
-      userId: req.user.userId,
-      username: req.user.username,
-      expiresAt
-    });
-    const qrObject = {
-      v: 1,
-      shopName: settings?.name || "\u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A",
-      lanUrls: snap.lanUrls,
-      remoteUrl,
-      code,
-      secret,
-      role
-    };
-    res.json({
-      code,
-      secret,
-      role,
-      expiresAt: new Date(expiresAt).toISOString(),
-      lanUrls: snap.lanUrls,
-      remoteUrl,
-      qrPayload: JSON.stringify(qrObject)
-    });
-  } catch (err) {
-    res.status(500).json({ error: "\u0641\u0634\u0644 \u0625\u0646\u0634\u0627\u0621 \u0631\u0645\u0632 \u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641" });
-  }
-});
 router25.post("/mobile/pair/redeem", async (req, res) => {
   try {
-    cleanExpiredTickets();
     const deviceName = String(req.body?.deviceName || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F").trim().slice(0, 80) || "\u0647\u0627\u062A\u0641 \u0623\u0646\u062F\u0631\u0648\u064A\u062F";
-    const code = String(req.body?.code || "").trim().toUpperCase();
-    const secret = String(req.body?.secret || "").trim();
     const username = String(req.body?.username || "").trim();
     const password = String(req.body?.password || "");
-    if (!(code && secret) && !(username && password)) {
-      res.status(400).json({ error: "\u064A\u0631\u062C\u0649 \u0645\u0633\u062D \u0631\u0645\u0632 QR \u0623\u0648 \u0625\u062F\u062E\u0627\u0644 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062F\u062E\u0648\u0644" });
+    if (!username || !password) {
+      res.status(400).json({
+        error: req.body?.code ? "\u0631\u0645\u0632 QR \u064A\u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641 \u0628\u0627\u0644\u0645\u062D\u0644 \u0641\u0642\u0637. \u062D\u062F\u0651\u062B \u062A\u0637\u0628\u064A\u0642 \u0627\u0644\u0647\u0627\u062A\u0641\u060C \u0623\u0648 \u0627\u062F\u062E\u0644 \u0628\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631." : "\u0627\u0643\u062A\u0628 \u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0648\u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631"
+      });
       return;
     }
-    const attempt = startSignIn(req, "pair", !(code && secret));
+    const attempt = startSignIn(req, "pair");
     if (!attempt.allowed) {
       res.status(429).json({ error: attempt.error });
       return;
     }
-    let targetUserId;
-    let targetUsername;
-    let deviceRole = "salesman";
-    let userPerms = [];
-    if (code && secret) {
-      const ticket = pairingTickets.get(code);
-      if (!ticket || ticket.expiresAt <= Date.now()) {
-        res.status(401).json({ error: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637\u060C \u0623\u0646\u0634\u0626 \u0631\u0645\u0632\u0627\u064B \u062C\u062F\u064A\u062F\u0627\u064B \u0645\u0646 \u0627\u0644\u0643\u0645\u0628\u064A\u0648\u062A\u0631" });
-        return;
-      }
-      const secBufA = Buffer.from(ticket.secret);
-      const secBufB = Buffer.from(secret);
-      if (secBufA.length !== secBufB.length || !crypto4.timingSafeEqual(secBufA, secBufB)) {
-        res.status(401).json({ error: "\u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" });
-        return;
-      }
-      attempt.succeeded();
-      pairingTickets.delete(code);
-      const [u] = await db.select().from(usersTable).where(eq(usersTable.id, ticket.userId));
-      if (!u) {
-        res.status(401).json({ error: "\u0627\u0644\u062D\u0633\u0627\u0628 \u0627\u0644\u0645\u0631\u062A\u0628\u0637 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
-        return;
-      }
-      targetUserId = u.id;
-      targetUsername = u.username;
-      deviceRole = ticket.role;
-      try {
-        userPerms = JSON.parse(u.permissions || "[]");
-      } catch {
-        userPerms = [];
-      }
-    } else {
-      const [u] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
-      if (!u) {
-        res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
-        return;
-      }
-      const valid = await bcryptjs_default.compare(password, u.passwordHash);
-      if (!valid) {
-        res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
-        return;
-      }
-      attempt.succeeded();
-      if (u.mustChangePassword) {
-        res.status(403).json({
-          error: "\u063A\u064A\u0651\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629 \u0645\u0646 \u0627\u0644\u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0623\u0648\u0644\u0627\u064B\u060C \u062B\u0645 \u0627\u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641",
-          code: "PASSWORD_CHANGE_REQUIRED"
-        });
-        return;
-      }
-      targetUserId = u.id;
-      targetUsername = u.username;
-      try {
-        userPerms = JSON.parse(u.permissions || "[]");
-      } catch {
-        userPerms = [];
-      }
-      deviceRole = u.role === "admin" ? "admin" : userPerms.includes("can_create_proforma") ? "cashier" : "salesman";
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
+    if (!user || !await bcryptjs_default.compare(password, user.passwordHash)) {
+      res.status(401).json({ error: "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0623\u0648 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D\u0629" });
+      return;
+    }
+    attempt.succeeded();
+    if (user.mustChangePassword) {
+      res.status(403).json({
+        error: "\u063A\u064A\u0651\u0631 \u0643\u0644\u0645\u0629 \u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629 \u0645\u0646 \u0627\u0644\u0643\u0645\u0628\u064A\u0648\u062A\u0631 \u0623\u0648\u0644\u0627\u064B\u060C \u062B\u0645 \u0627\u062F\u062E\u0644 \u0645\u0646 \u0627\u0644\u0647\u0627\u062A\u0641",
+        code: "PASSWORD_CHANGE_REQUIRED"
+      });
+      return;
     }
     const tokenId = crypto4.randomBytes(16).toString("hex");
-    const effectivePerms = defaultPermissionsForRole(deviceRole, userPerms);
+    const role = user.role === "admin" ? "admin" : "user";
     const clientIp = (req.ip || "").replace("::ffff:", "").slice(0, 64);
     const [created] = await db.insert(mobileDevicesTable).values({
       deviceName,
-      role: deviceRole,
-      userId: targetUserId,
+      role,
+      userId: user.id,
       tokenId,
-      permissionsJson: JSON.stringify(effectivePerms),
+      passwordMark: passwordMark(user.passwordHash),
       lastSeenAt: (/* @__PURE__ */ new Date()).toISOString(),
       lastIp: clientIp
     }).returning();
     const token = signToken(
-      {
-        userId: targetUserId,
-        username: targetUsername,
-        role: deviceRole === "admin" ? "admin" : "user",
-        permissions: effectivePerms,
-        deviceId: created.id,
-        tokenId,
-        deviceName
-      },
+      { userId: user.id, username: user.username, role, permissions: [], deviceId: created.id, tokenId, deviceName },
       "365d"
     );
     const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
     const snap = getCompanionNetworkSnapshot();
     const configuredRemote = String(settings?.mobile_remote_url || "").trim().replace(/\/+$/, "");
     void logAudit({
-      userId: targetUserId,
-      username: targetUsername,
+      userId: user.id,
+      username: user.username,
       action: "mobile_device_paired",
       entityType: "settings",
       entityId: created.id,
-      description: `\u062A\u0645 \u0631\u0628\u0637 \u0647\u0627\u062A\u0641 \u062C\u062F\u064A\u062F: ${deviceName} (${deviceRole})`,
-      metadata: { sourceDevice: "mobile", deviceId: created.id, role: deviceRole }
+      description: `\u062F\u062E\u0648\u0644 \u0645\u0646 \u0647\u0627\u062A\u0641: ${user.username} (${deviceName})`,
+      metadata: { sourceDevice: "mobile", deviceId: created.id, role }
     });
     res.json({
       token,
@@ -78212,8 +78166,9 @@ router25.post("/mobile/pair/redeem", async (req, res) => {
         id: created.id,
         deviceName: created.deviceName,
         role: created.role,
-        permissions: effectivePerms
+        permissions: parsePermissions(user.permissions)
       },
+      username: user.username,
       shop: {
         name: settings?.name || "\u0623\u0645\u062C\u0627\u062F \u0644\u0644\u0645\u0628\u064A\u0639\u0627\u062A",
         phone: settings?.phone || "",
@@ -78228,13 +78183,25 @@ router25.post("/mobile/pair/redeem", async (req, res) => {
       }
     });
   } catch (err) {
-    res.status(500).json({ error: "\u0641\u0634\u0644 \u0631\u0628\u0637 \u0627\u0644\u0647\u0627\u062A\u0641" });
+    res.status(500).json({ error: "\u062A\u0639\u0630\u0631 \u0627\u0644\u062F\u062E\u0648\u0644 \u0645\u0646 \u0627\u0644\u0647\u0627\u062A\u0641" });
   }
+});
+router25.post("/mobile/sign-out", requireAuth, async (req, res) => {
+  if (req.user?.tokenId) {
+    await db.update(mobileDevicesTable).set({ revokedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq(mobileDevicesTable.tokenId, req.user.tokenId));
+  }
+  res.json({ success: true });
 });
 router25.get("/mobile/devices", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
-    const rows = await db.select().from(mobileDevicesTable).orderBy(desc(mobileDevicesTable.id));
-    res.json({ devices: rows });
+    const rows = await db.select({ device: mobileDevicesTable, username: usersTable.username, passwordHash: usersTable.passwordHash }).from(mobileDevicesTable).innerJoin(usersTable, eq(usersTable.id, mobileDevicesTable.userId)).orderBy(desc(mobileDevicesTable.id));
+    res.json({
+      devices: rows.map(({ device: { passwordMark: mark, tokenId: _token, permissionsJson: _old, ...device }, username, passwordHash }) => ({
+        ...device,
+        username,
+        signedIn: !device.revokedAt && mark === passwordMark(passwordHash)
+      }))
+    });
   } catch {
     res.status(500).json({ error: "\u0641\u0634\u0644 \u062A\u062D\u0645\u064A\u0644 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0623\u062C\u0647\u0632\u0629 \u0627\u0644\u0645\u0631\u062A\u0628\u0637\u0629" });
   }
@@ -78247,6 +78214,7 @@ router25.post("/mobile/devices/:id/revoke", requireAuth, requireAdmin, async (re
   }
   try {
     const [updated] = await db.update(mobileDevicesTable).set({ revokedAt: (/* @__PURE__ */ new Date()).toISOString() }).where(eq(mobileDevicesTable.id, id)).returning();
+    liveBus.accountsChanged();
     if (!updated) {
       res.status(404).json({ error: "\u0627\u0644\u062C\u0647\u0627\u0632 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F" });
       return;
@@ -78265,7 +78233,7 @@ router25.post("/mobile/devices/:id/revoke", requireAuth, requireAdmin, async (re
   }
 });
 router25.get("/mobile/stream", requireAuth, (req, res) => {
-  const isOwner = req.user?.role === "admin";
+  let user = req.user;
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -78273,15 +78241,7 @@ router25.get("/mobile/stream", requireAuth, (req, res) => {
   res.flushHeaders?.();
   res.write("retry: 3000\n\n");
   res.write(": connected\n\n");
-  for (const evt of liveBus.getRecent(15, isOwner).reverse()) {
-    res.write(`id: ${evt.id}
-event: shop_event
-data: ${JSON.stringify(evt)}
-
-`);
-  }
-  const onEvent = (evt) => {
-    if (evt?.ownerOnly && !isOwner) return;
+  const send = (evt) => {
     try {
       res.write(`id: ${evt.id}
 event: shop_event
@@ -78291,17 +78251,30 @@ data: ${JSON.stringify(evt)}
     } catch {
     }
   };
+  for (const evt of liveBus.getRecent(15, (e) => readableEvent(user, e)).reverse()) send(evt);
+  const onEvent = (evt) => send(streamedEvent(user, evt));
   liveBus.on("event", onEvent);
-  const keepAlive = setInterval(() => {
+  const checkAccount = async () => {
     try {
-      res.write(": ping\n\n");
+      const who = await identify(req);
+      if (!("user" in who)) {
+        res.end();
+        return;
+      }
+      const may = (u) => JSON.stringify([u?.role, u?.permissions]);
+      const changed = may(user) !== may(who.user);
+      user = who.user;
+      if (changed) send({ id: 0, timestamp: (/* @__PURE__ */ new Date()).toISOString(), type: "shop_changed", severity: "info", title: "\u062A\u063A\u064A\u0651\u0631\u062A \u0635\u0644\u0627\u062D\u064A\u0627\u062A \u062D\u0633\u0627\u0628\u0643", description: "", actor: "", sourceDevice: "system", quiet: true });
+      else res.write(": ping\n\n");
     } catch {
-      clearInterval(keepAlive);
     }
-  }, 15e3);
+  };
+  const keepAlive = setInterval(checkAccount, 15e3);
+  liveBus.on("accounts", checkAccount);
   req.on("close", () => {
     clearInterval(keepAlive);
     liveBus.off("event", onEvent);
+    liveBus.off("accounts", checkAccount);
     try {
       res.end();
     } catch {
@@ -78310,7 +78283,8 @@ data: ${JSON.stringify(evt)}
 });
 router25.get("/mobile/overview", requireAuth, async (req, res) => {
   try {
-    const isOwner = req.user?.role === "admin";
+    const user = req.user;
+    const isOwner = user?.role === "admin";
     const dayStr = today();
     const invDate = localDate("created_at");
     const usdRate = await getCurrentRate();
@@ -78332,12 +78306,12 @@ router25.get("/mobile/overview", requireAuth, async (req, res) => {
         args: [dayStr]
       }),
       db.select().from(posSessionsTable).where(eq(posSessionsTable.status, "opened")).orderBy(desc(posSessionsTable.id)).limit(1),
-      isOwner ? db.select().from(vaultsTable).orderBy(asc(vaultsTable.id)) : Promise.resolve([]),
-      isOwner ? sqliteClient.execute({
+      canSeeVaults(user) ? db.select().from(vaultsTable).orderBy(asc(vaultsTable.id)) : Promise.resolve([]),
+      canSeeToday(user) ? sqliteClient.execute({
         sql: `SELECT COALESCE(SUM(amount_lyd), 0) AS exp_lyd FROM expenses WHERE ${localDate("created_at")} = ?`,
         args: [dayStr]
       }) : Promise.resolve({ rows: [{ exp_lyd: 0 }] }),
-      isOwner ? sqliteClient.execute(
+      canSeeLowStock(user) ? sqliteClient.execute(
         `SELECT id, name, barcode, stock, min_stock, unit, sell_price_lyd
              FROM products
              WHERE stock <= min_stock
@@ -78351,10 +78325,10 @@ router25.get("/mobile/overview", requireAuth, async (req, res) => {
     const rRow = returnsRes.rows[0] || {};
     const netSalesLyd = Number(tRow.gross_sales_lyd || 0) - Number(rRow.ret_lyd || 0);
     const netCashSalesLyd = Number(tRow.gross_cash_lyd || 0) - Number(rRow.ref_lyd || 0);
-    let events = liveBus.getRecent(30, isOwner);
+    let events = liveBus.getRecent(30, (e) => readableEvent(user, e));
     if (events.length === 0) {
       const auditFallback = await db.select().from(auditLogsTable).orderBy(desc(auditLogsTable.id)).limit(20);
-      events = auditFallback.filter((a) => isOwner || a.entityType !== "finance" && a.entityType !== "salary").map((a) => ({
+      events = auditFallback.map((a) => ({
         id: a.id,
         timestamp: a.createdAt || (/* @__PURE__ */ new Date()).toISOString(),
         type: a.action,
@@ -78365,7 +78339,7 @@ router25.get("/mobile/overview", requireAuth, async (req, res) => {
         sourceDevice: "pc",
         entityType: a.entityType,
         entityId: a.entityId ?? void 0
-      }));
+      })).filter((e) => readableEvent(user, e));
     }
     const activeShift = activeShiftRows[0] ? {
       id: activeShiftRows[0].id,
@@ -78381,26 +78355,28 @@ router25.get("/mobile/overview", requireAuth, async (req, res) => {
       footerNote: settings?.footer_note || "",
       usdExchangeRate: usdRate,
       serverTime: (/* @__PURE__ */ new Date()).toISOString(),
+      username: user?.username ?? "",
       isOwner,
-      permissions: req.user?.permissions || [],
+      permissions: user?.permissions || [],
       maxDiscountPct,
       activeShift,
-      today: {
+      // Left out for users who may not see the day; the phone then shows neither the numbers nor their screens
+      today: !canSeeToday(user) ? void 0 : {
         invoiceCount: Number(tRow.invoice_count || 0),
         totalSalesLyd: Number(netSalesLyd.toFixed(2)),
         totalSalesUsd: Number((usdRate > 0 ? netSalesLyd / usdRate : 0).toFixed(2)),
         cashSalesLyd: Number(netCashSalesLyd.toFixed(2)),
         returnsLyd: Number(Number(rRow.ret_lyd || 0).toFixed(2)),
-        ...isOwner ? { expensesLyd: Number(Number(expensesRes.rows?.[0]?.exp_lyd || 0).toFixed(2)) } : {}
+        expensesLyd: Number(Number(expensesRes.rows?.[0]?.exp_lyd || 0).toFixed(2))
       },
-      vaults: isOwner ? vaultsRows.map((v) => ({
+      vaults: vaultsRows.map((v) => ({
         id: v.id,
         name: v.name,
         type: v.type,
         currency: v.currency,
         balance: Number(v.balance || 0)
-      })) : [],
-      lowStockItems: isOwner ? (lowStockRows.rows || []).map((p) => ({
+      })),
+      lowStockItems: (lowStockRows.rows || []).map((p) => ({
         id: Number(p.id),
         name: String(p.name || ""),
         barcode: String(p.barcode || ""),
@@ -78408,7 +78384,7 @@ router25.get("/mobile/overview", requireAuth, async (req, res) => {
         minStock: Number(p.min_stock || 0),
         unit: String(p.unit || "\u0642\u0637\u0639\u0629"),
         sellPriceLyd: Number(p.sell_price_lyd || 0)
-      })) : [],
+      })),
       recentEvents: events
     });
   } catch (err) {
@@ -78420,12 +78396,16 @@ var REPORT_PERIODS = /* @__PURE__ */ new Set(["today", "week", "month"]);
 router25.get("/mobile/report", requireAuth, async (req, res) => {
   try {
     const period = REPORT_PERIODS.has(String(req.query.period)) ? String(req.query.period) : "today";
+    if (!(period === "today" ? canSeeToday(req.user) : canSeePeriods(req.user))) {
+      res.status(403).json({ error: "\u0644\u064A\u0633 \u0644\u062F\u064A\u0643 \u0635\u0644\u0627\u062D\u064A\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u062A\u0642\u0631\u064A\u0631" });
+      return;
+    }
     const to = today();
     const from = period === "week" ? daysAgo(6) : period === "month" ? `${to.slice(0, 8)}01` : to;
     const isOwner = req.user?.role === "admin";
     const [summary, debtorRows, lowStockRows] = await Promise.all([
       buildPeriodSummary(from, to),
-      sqliteClient.execute(
+      !canSeeDebtors(req.user) ? { rows: [] } : sqliteClient.execute(
         `SELECT id, name, debt FROM (
            SELECT c.id, c.name,
              COALESCE((SELECT SUM(total_lyd - paid_lyd) FROM invoices WHERE customer_id = c.id AND type != 'Proforma'), 0)
@@ -78436,19 +78416,17 @@ router25.get("/mobile/report", requireAuth, async (req, res) => {
          ORDER BY debt DESC
          LIMIT 5`
       ),
-      sqliteClient.execute(
+      !canSeeLowStock(req.user) ? { rows: [] } : sqliteClient.execute(
         `SELECT id, name, stock, min_stock, unit FROM products
          WHERE stock <= min_stock
          ORDER BY stock ASC, name ASC
          LIMIT 8`
       )
     ]);
-    const { grossProfitLyd, expensesLyd, netAfterExpensesLyd, ...shared } = summary;
     res.json({
       period,
       isOwner,
-      ...shared,
-      ...isOwner ? { grossProfitLyd, expensesLyd, netAfterExpensesLyd } : {},
+      ...summary,
       topDebtors: debtorRows.rows.map((r) => ({
         id: Number(r.id),
         name: String(r.name ?? ""),
