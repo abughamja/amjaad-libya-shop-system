@@ -20,11 +20,12 @@ import {
   mobilePrintJobsTable,
 } from "@workspace/db";
 import { and, eq, desc, asc, inArray, or, like, sql } from "drizzle-orm";
-import { requireAuth, requireAdmin, requirePermission, signToken } from "../middlewares/auth.js";
+import { identify, parsePermissions, passwordMark, requireAuth, requireAdmin, requirePermission, signToken } from "../middlewares/auth.js";
 import { getCurrentRate } from "../lib/pricing.js";
 import { localDate, today, daysAgo } from "../lib/sqlDates.js";
 import { buildPeriodSummary } from "./insights.js";
-import { liveBus, emitLiveEvent } from "../lib/liveBus.js";
+import { liveBus, emitLiveEvent, type LiveShopEvent } from "../lib/liveBus.js";
+import { canSeeDebtors, canSeeLowStock, canSeePeriods, canSeeToday, canSeeVaults, readableEvent, streamedEvent } from "../lib/phoneAccess.js";
 import {
   syncCompanionNetwork,
   getCompanionNetworkSnapshot,
@@ -46,30 +47,6 @@ import { requestSource } from "../lib/requestSource.js";
 
 const router = Router();
 
-interface PairingTicket {
-  code: string;
-  secret: string;
-  role: "admin" | "cashier" | "salesman";
-  userId: number;
-  username: string;
-  expiresAt: number;
-}
-
-const pairingTickets = new Map<string, PairingTicket>();
-
-function cleanExpiredTickets() {
-  const now = Date.now();
-  for (const [key, t] of pairingTickets.entries()) {
-    if (t.expiresAt <= now) pairingTickets.delete(key);
-  }
-}
-
-function defaultPermissionsForRole(role: "admin" | "cashier" | "salesman", userPerms: string[]): string[] {
-  if (role === "admin") return userPerms;
-  if (role === "cashier") return ["sales", "inventory", "customers", "can_create_proforma"];
-  return ["sales", "inventory", "customers"];
-}
-
 /**
  * The desktop app on this PC, which prints the receipts that phones send. It proves itself with the key it
  * gave this server when it started it (desktop-app/main.js). Without a key nobody is let in.
@@ -85,6 +62,15 @@ function isDesktopApp(req: Request): boolean {
 // ---------------------------------------------------------------------------
 // 1. Network, Tunnel & Pairing Configuration (Desktop Settings)
 // ---------------------------------------------------------------------------
+
+/**
+ * What the QR code in the settings holds: where the shop's computer is, and nothing that lets anyone in. Phone
+ * apps before 2.4.0 expect a code to sign in with; the words in its place get them a clear answer.
+ */
+function linkQr(shopName: string, lanUrls: string[], remoteUrl: string): string {
+  if (!lanUrls.length && !remoteUrl) return "";
+  return JSON.stringify({ v: 2, shopName: shopName || "أمجاد للمبيعات", lanUrls, remoteUrl, code: "LINK", secret: "LINK" });
+}
 
 router.get("/mobile/network-status", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
@@ -106,6 +92,7 @@ router.get("/mobile/network-status", requireAuth, requirePermission("settings"),
       hasTunnelToken: Boolean((settings as any)?.mobile_tunnel_token),
       signpostUrl: settings?.mobile_signpost_url || "",
       signpost: getSignpostStatus(),
+      linkQr: linkQr(settings?.name || "", snap.lanUrls, configuredRemote || snap.tunnelUrl || ""),
     });
   } catch (err) {
     res.status(500).json({ error: "فشل تحميل حالة الاتصال بالهاتف" });
@@ -259,165 +246,60 @@ router.post("/mobile/tunnel/stop", requireAuth, requirePermission("settings"), a
   res.json({ tunnelStatus: "stopped", tunnelUrl: "" });
 });
 
-router.post("/mobile/pair/create-qr", requireAuth, requireAdmin, async (req, res) => {
-  try {
-    cleanExpiredTickets();
-    const rawRole = String(req.body?.role || "admin");
-    const role: "admin" | "cashier" | "salesman" =
-      rawRole === "cashier" ? "cashier" : rawRole === "salesman" ? "salesman" : "admin";
-
-    const [settings] = await db.select().from(companySettingsTable).where(eq(companySettingsTable.id, 1));
-    const snap = getCompanionNetworkSnapshot();
-    const configuredRemote = String((settings as any)?.mobile_remote_url || "").trim().replace(/\/+$/, "");
-    const remoteUrl = configuredRemote || snap.tunnelUrl || "";
-
-    const code = crypto.randomBytes(3).toString("hex").toUpperCase();
-    const secret = crypto.randomBytes(24).toString("hex");
-    const expiresAt = Date.now() + 5 * 60 * 1000;
-
-    pairingTickets.set(code, {
-      code,
-      secret,
-      role,
-      userId: req.user!.userId,
-      username: req.user!.username,
-      expiresAt,
-    });
-
-    const qrObject = {
-      v: 1,
-      shopName: settings?.name || "أمجاد للمبيعات",
-      lanUrls: snap.lanUrls,
-      remoteUrl,
-      code,
-      secret,
-      role,
-    };
-
-    res.json({
-      code,
-      secret,
-      role,
-      expiresAt: new Date(expiresAt).toISOString(),
-      lanUrls: snap.lanUrls,
-      remoteUrl,
-      qrPayload: JSON.stringify(qrObject),
-    });
-  } catch (err) {
-    res.status(500).json({ error: "فشل إنشاء رمز ربط الهاتف" });
-  }
-});
-
+// A phone signs in with the username and password of one of the shop's users, like the PC itself
 router.post("/mobile/pair/redeem", async (req, res) => {
   try {
-    cleanExpiredTickets();
     const deviceName = String(req.body?.deviceName || "هاتف أندرويد").trim().slice(0, 80) || "هاتف أندرويد";
-    const code = String(req.body?.code || "").trim().toUpperCase();
-    const secret = String(req.body?.secret || "").trim();
     const username = String(req.body?.username || "").trim();
     const password = String(req.body?.password || "");
 
-    if (!(code && secret) && !(username && password)) {
-      res.status(400).json({ error: "يرجى مسح رمز QR أو إدخال بيانات الدخول" });
+    if (!username || !password) {
+      res.status(400).json({
+        error: req.body?.code
+          ? "رمز QR يربط الهاتف بالمحل فقط. حدّث تطبيق الهاتف، أو ادخل باسم المستخدم وكلمة المرور."
+          : "اكتب اسم المستخدم وكلمة المرور",
+      });
       return;
     }
-    const attempt = startSignIn(req, "pair", !(code && secret));
+    const attempt = startSignIn(req, "pair");
     if (!attempt.allowed) {
       res.status(429).json({ error: attempt.error });
       return;
     }
-
-    let targetUserId: number;
-    let targetUsername: string;
-    let deviceRole: "admin" | "cashier" | "salesman" = "salesman";
-    let userPerms: string[] = [];
-
-    if (code && secret) {
-      const ticket = pairingTickets.get(code);
-      if (!ticket || ticket.expiresAt <= Date.now()) {
-        res.status(401).json({ error: "انتهت صلاحية رمز الربط، أنشئ رمزاً جديداً من الكمبيوتر" });
-        return;
-      }
-      const secBufA = Buffer.from(ticket.secret);
-      const secBufB = Buffer.from(secret);
-      if (secBufA.length !== secBufB.length || !crypto.timingSafeEqual(secBufA, secBufB)) {
-        res.status(401).json({ error: "رمز الربط غير صحيح" });
-        return;
-      }
-      attempt.succeeded();
-      pairingTickets.delete(code);
-
-      const [u] = await db.select().from(usersTable).where(eq(usersTable.id, ticket.userId));
-      if (!u) {
-        res.status(401).json({ error: "الحساب المرتبط غير موجود" });
-        return;
-      }
-      targetUserId = u.id;
-      targetUsername = u.username;
-      deviceRole = ticket.role;
-      try {
-        userPerms = JSON.parse(u.permissions || "[]");
-      } catch {
-        userPerms = [];
-      }
-    } else {
-      const [u] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
-      if (!u) {
-        res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
-        return;
-      }
-      const valid = await bcrypt.compare(password, u.passwordHash);
-      if (!valid) {
-        res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
-        return;
-      }
-      attempt.succeeded();
-      // A phone token lasts a year and survives a later password change, so never hand one out
-      // for an account that is still on its default password
-      if (u.mustChangePassword) {
-        res.status(403).json({
-          error: "غيّر كلمة المرور الافتراضية من الكمبيوتر أولاً، ثم اربط الهاتف",
-          code: "PASSWORD_CHANGE_REQUIRED",
-        });
-        return;
-      }
-      targetUserId = u.id;
-      targetUsername = u.username;
-      try {
-        userPerms = JSON.parse(u.permissions || "[]");
-      } catch {
-        userPerms = [];
-      }
-      deviceRole = u.role === "admin" ? "admin" : userPerms.includes("can_create_proforma") ? "cashier" : "salesman";
+    const [user] = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+      res.status(401).json({ error: "اسم المستخدم أو كلمة المرور غير صحيحة" });
+      return;
+    }
+    attempt.succeeded();
+    // A phone token lasts a year, so never hand one out for an account that is still on its default password
+    if (user.mustChangePassword) {
+      res.status(403).json({
+        error: "غيّر كلمة المرور الافتراضية من الكمبيوتر أولاً، ثم ادخل من الهاتف",
+        code: "PASSWORD_CHANGE_REQUIRED",
+      });
+      return;
     }
 
     const tokenId = crypto.randomBytes(16).toString("hex");
-    const effectivePerms = defaultPermissionsForRole(deviceRole, userPerms);
+    const role = user.role === "admin" ? "admin" : "user";
     const clientIp = (req.ip || "").replace("::ffff:", "").slice(0, 64);
-
     const [created] = await db
       .insert(mobileDevicesTable)
       .values({
         deviceName,
-        role: deviceRole,
-        userId: targetUserId,
+        role,
+        userId: user.id,
         tokenId,
-        permissionsJson: JSON.stringify(effectivePerms),
+        passwordMark: passwordMark(user.passwordHash),
         lastSeenAt: new Date().toISOString(),
         lastIp: clientIp,
       })
       .returning();
 
+    // Only says which phone this is: the account's role and permissions are read on every request
     const token = signToken(
-      {
-        userId: targetUserId,
-        username: targetUsername,
-        role: deviceRole === "admin" ? "admin" : "user",
-        permissions: effectivePerms,
-        deviceId: created.id,
-        tokenId,
-        deviceName,
-      },
+      { userId: user.id, username: user.username, role, permissions: [], deviceId: created.id, tokenId, deviceName },
       "365d",
     );
 
@@ -426,13 +308,13 @@ router.post("/mobile/pair/redeem", async (req, res) => {
     const configuredRemote = String((settings as any)?.mobile_remote_url || "").trim().replace(/\/+$/, "");
 
     void logAudit({
-      userId: targetUserId,
-      username: targetUsername,
+      userId: user.id,
+      username: user.username,
       action: "mobile_device_paired",
       entityType: "settings",
       entityId: created.id,
-      description: `تم ربط هاتف جديد: ${deviceName} (${deviceRole})`,
-      metadata: { sourceDevice: "mobile", deviceId: created.id, role: deviceRole },
+      description: `دخول من هاتف: ${user.username} (${deviceName})`,
+      metadata: { sourceDevice: "mobile", deviceId: created.id, role },
     });
 
     res.json({
@@ -441,8 +323,9 @@ router.post("/mobile/pair/redeem", async (req, res) => {
         id: created.id,
         deviceName: created.deviceName,
         role: created.role,
-        permissions: effectivePerms,
+        permissions: parsePermissions(user.permissions),
       },
+      username: user.username,
       shop: {
         name: settings?.name || "أمجاد للمبيعات",
         phone: settings?.phone || "",
@@ -457,17 +340,34 @@ router.post("/mobile/pair/redeem", async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ error: "فشل ربط الهاتف" });
+    res.status(500).json({ error: "تعذر الدخول من الهاتف" });
   }
+});
+
+router.post("/mobile/sign-out", requireAuth, async (req, res) => {
+  if (req.user?.tokenId) {
+    await db
+      .update(mobileDevicesTable)
+      .set({ revokedAt: new Date().toISOString() })
+      .where(eq(mobileDevicesTable.tokenId, req.user.tokenId));
+  }
+  res.json({ success: true });
 });
 
 router.get("/mobile/devices", requireAuth, requirePermission("settings"), async (_req, res) => {
   try {
     const rows = await db
-      .select()
+      .select({ device: mobileDevicesTable, username: usersTable.username, passwordHash: usersTable.passwordHash })
       .from(mobileDevicesTable)
+      .innerJoin(usersTable, eq(usersTable.id, mobileDevicesTable.userId))
       .orderBy(desc(mobileDevicesTable.id));
-    res.json({ devices: rows });
+    res.json({
+      devices: rows.map(({ device: { passwordMark: mark, tokenId: _token, permissionsJson: _old, ...device }, username, passwordHash }) => ({
+        ...device,
+        username,
+        signedIn: !device.revokedAt && mark === passwordMark(passwordHash),
+      })),
+    });
   } catch {
     res.status(500).json({ error: "فشل تحميل قائمة الأجهزة المرتبطة" });
   }
@@ -485,6 +385,7 @@ router.post("/mobile/devices/:id/revoke", requireAuth, requireAdmin, async (req,
       .set({ revokedAt: new Date().toISOString() })
       .where(eq(mobileDevicesTable.id, id))
       .returning();
+    liveBus.accountsChanged();
     if (!updated) {
       res.status(404).json({ error: "الجهاز غير موجود" });
       return;
@@ -508,7 +409,7 @@ router.post("/mobile/devices/:id/revoke", requireAuth, requireAdmin, async (req,
 // ---------------------------------------------------------------------------
 
 router.get("/mobile/stream", requireAuth, (req, res) => {
-  const isOwner = req.user?.role === "admin";
+  let user = req.user;
   res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -518,31 +419,43 @@ router.get("/mobile/stream", requireAuth, (req, res) => {
   res.write("retry: 3000\n\n");
   res.write(": connected\n\n");
 
-  for (const evt of liveBus.getRecent(15, isOwner).reverse()) {
-    res.write(`id: ${evt.id}\nevent: shop_event\ndata: ${JSON.stringify(evt)}\n\n`);
-  }
-
-  const onEvent = (evt: any) => {
-    if (evt?.ownerOnly && !isOwner) return;
+  const send = (evt: LiveShopEvent) => {
     try {
       res.write(`id: ${evt.id}\nevent: shop_event\ndata: ${JSON.stringify(evt)}\n\n`);
     } catch {
       // socket already closed
     }
   };
+  for (const evt of liveBus.getRecent(15, (e) => readableEvent(user, e)).reverse()) send(evt);
+
+  const onEvent = (evt: LiveShopEvent) => send(streamedEvent(user, evt));
 
   liveBus.on("event", onEvent);
-  const keepAlive = setInterval(() => {
+  // The stream stays open for hours: the account may lose a permission, its password or the phone meanwhile
+  const checkAccount = async () => {
     try {
-      res.write(": ping\n\n");
+      const who = await identify(req);
+      if (!("user" in who)) {
+        res.end();
+        return;
+      }
+      const may = (u: typeof user) => JSON.stringify([u?.role, u?.permissions]);
+      const changed = may(user) !== may(who.user);
+      user = who.user;
+      // The phone asks again what its user may see
+      if (changed) send({ id: 0, timestamp: new Date().toISOString(), type: "shop_changed", severity: "info", title: "تغيّرت صلاحيات حسابك", description: "", actor: "", sourceDevice: "system", quiet: true });
+      else res.write(": ping\n\n");
     } catch {
-      clearInterval(keepAlive);
+      // the database is busy, or the socket already closed
     }
-  }, 15000);
+  };
+  const keepAlive = setInterval(checkAccount, 15000);
+  liveBus.on("accounts", checkAccount);
 
   req.on("close", () => {
     clearInterval(keepAlive);
     liveBus.off("event", onEvent);
+    liveBus.off("accounts", checkAccount);
     try {
       res.end();
     } catch {
@@ -553,7 +466,8 @@ router.get("/mobile/stream", requireAuth, (req, res) => {
 
 router.get("/mobile/overview", requireAuth, async (req, res) => {
   try {
-    const isOwner = req.user?.role === "admin";
+    const user = req.user;
+    const isOwner = user?.role === "admin";
     const dayStr = today();
     const invDate = localDate("created_at");
     const usdRate = await getCurrentRate();
@@ -581,14 +495,14 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
         .where(eq(posSessionsTable.status, "opened"))
         .orderBy(desc(posSessionsTable.id))
         .limit(1),
-      isOwner ? db.select().from(vaultsTable).orderBy(asc(vaultsTable.id)) : Promise.resolve([]),
-      isOwner
+      canSeeVaults(user) ? db.select().from(vaultsTable).orderBy(asc(vaultsTable.id)) : Promise.resolve([]),
+      canSeeToday(user)
         ? sqliteClient.execute({
             sql: `SELECT COALESCE(SUM(amount_lyd), 0) AS exp_lyd FROM expenses WHERE ${localDate("created_at")} = ?`,
             args: [dayStr],
           })
         : Promise.resolve({ rows: [{ exp_lyd: 0 }] } as any),
-      isOwner
+      canSeeLowStock(user)
         ? sqliteClient.execute(
             `SELECT id, name, barcode, stock, min_stock, unit, sell_price_lyd
              FROM products
@@ -613,7 +527,7 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
     const netSalesLyd = Number(tRow.gross_sales_lyd || 0) - Number(rRow.ret_lyd || 0);
     const netCashSalesLyd = Number(tRow.gross_cash_lyd || 0) - Number(rRow.ref_lyd || 0);
 
-    let events = liveBus.getRecent(30, isOwner);
+    let events = liveBus.getRecent(30, (e) => readableEvent(user, e));
     if (events.length === 0) {
       const auditFallback = await db
         .select()
@@ -621,8 +535,7 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
         .orderBy(desc(auditLogsTable.id))
         .limit(20);
       events = auditFallback
-        .filter((a) => isOwner || (a.entityType !== "finance" && a.entityType !== "salary"))
-        .map((a) => ({
+        .map((a): LiveShopEvent => ({
           id: a.id,
           timestamp: a.createdAt || new Date().toISOString(),
           type: a.action,
@@ -633,7 +546,8 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
           sourceDevice: "pc",
           entityType: a.entityType,
           entityId: a.entityId ?? undefined,
-        }));
+        }))
+        .filter((e) => readableEvent(user, e));
     }
 
     const activeShift = activeShiftRows[0]
@@ -653,38 +567,36 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
       footerNote: settings?.footer_note || "",
       usdExchangeRate: usdRate,
       serverTime: new Date().toISOString(),
+      username: user?.username ?? "",
       isOwner,
-      permissions: req.user?.permissions || [],
+      permissions: user?.permissions || [],
       maxDiscountPct,
       activeShift,
-      today: {
+      // Left out for users who may not see the day; the phone then shows neither the numbers nor their screens
+      today: !canSeeToday(user) ? undefined : {
         invoiceCount: Number(tRow.invoice_count || 0),
         totalSalesLyd: Number(netSalesLyd.toFixed(2)),
         totalSalesUsd: Number((usdRate > 0 ? netSalesLyd / usdRate : 0).toFixed(2)),
         cashSalesLyd: Number(netCashSalesLyd.toFixed(2)),
         returnsLyd: Number(Number(rRow.ret_lyd || 0).toFixed(2)),
-        ...(isOwner ? { expensesLyd: Number(Number(expensesRes.rows?.[0]?.exp_lyd || 0).toFixed(2)) } : {}),
+        expensesLyd: Number(Number(expensesRes.rows?.[0]?.exp_lyd || 0).toFixed(2)),
       },
-      vaults: isOwner
-        ? vaultsRows.map((v) => ({
-            id: v.id,
-            name: v.name,
-            type: v.type,
-            currency: v.currency,
-            balance: Number(v.balance || 0),
-          }))
-        : [],
-      lowStockItems: isOwner
-        ? (lowStockRows.rows || []).map((p: any) => ({
-            id: Number(p.id),
-            name: String(p.name || ""),
-            barcode: String(p.barcode || ""),
-            stock: Number(p.stock || 0),
-            minStock: Number(p.min_stock || 0),
-            unit: String(p.unit || "قطعة"),
-            sellPriceLyd: Number(p.sell_price_lyd || 0),
-          }))
-        : [],
+      vaults: vaultsRows.map((v) => ({
+        id: v.id,
+        name: v.name,
+        type: v.type,
+        currency: v.currency,
+        balance: Number(v.balance || 0),
+      })),
+      lowStockItems: (lowStockRows.rows || []).map((p: any) => ({
+        id: Number(p.id),
+        name: String(p.name || ""),
+        barcode: String(p.barcode || ""),
+        stock: Number(p.stock || 0),
+        minStock: Number(p.min_stock || 0),
+        unit: String(p.unit || "قطعة"),
+        sellPriceLyd: Number(p.sell_price_lyd || 0),
+      })),
       recentEvents: events,
     });
   } catch (err) {
@@ -694,12 +606,17 @@ router.get("/mobile/overview", requireAuth, async (req, res) => {
 });
 
 // Plain-language period report for the phone ("كم بعنا؟ من عليه ديون؟ ما الذي قارب على النفاد؟").
-// Same formulas as the PC daily summary; profit and expenses are only sent to owner phones.
+// Same formulas as the PC daily summary, and the same people: today for whoever opens «ملخص اليوم», longer
+// periods for the reports and finance pages. requireAuth takes the profit out for users who may not see costs.
 const REPORT_PERIODS = new Set(["today", "week", "month"]);
 
 router.get("/mobile/report", requireAuth, async (req, res) => {
   try {
     const period = REPORT_PERIODS.has(String(req.query.period)) ? String(req.query.period) : "today";
+    if (!(period === "today" ? canSeeToday(req.user) : canSeePeriods(req.user))) {
+      res.status(403).json({ error: "ليس لديك صلاحية لهذا التقرير" });
+      return;
+    }
     const to = today();
     const from =
       period === "week"
@@ -711,7 +628,7 @@ router.get("/mobile/report", requireAuth, async (req, res) => {
 
     const [summary, debtorRows, lowStockRows] = await Promise.all([
       buildPeriodSummary(from, to),
-      sqliteClient.execute(
+      !canSeeDebtors(req.user) ? { rows: [] } : sqliteClient.execute(
         `SELECT id, name, debt FROM (
            SELECT c.id, c.name,
              COALESCE((SELECT SUM(total_lyd - paid_lyd) FROM invoices WHERE customer_id = c.id AND type != 'Proforma'), 0)
@@ -722,7 +639,7 @@ router.get("/mobile/report", requireAuth, async (req, res) => {
          ORDER BY debt DESC
          LIMIT 5`,
       ),
-      sqliteClient.execute(
+      !canSeeLowStock(req.user) ? { rows: [] } : sqliteClient.execute(
         `SELECT id, name, stock, min_stock, unit FROM products
          WHERE stock <= min_stock
          ORDER BY stock ASC, name ASC
@@ -730,12 +647,10 @@ router.get("/mobile/report", requireAuth, async (req, res) => {
       ),
     ]);
 
-    const { grossProfitLyd, expensesLyd, netAfterExpensesLyd, ...shared } = summary;
     res.json({
       period,
       isOwner,
-      ...shared,
-      ...(isOwner ? { grossProfitLyd, expensesLyd, netAfterExpensesLyd } : {}),
+      ...summary,
       topDebtors: debtorRows.rows.map((r: any) => ({
         id: Number(r.id),
         name: String(r.name ?? ""),

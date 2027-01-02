@@ -959,6 +959,8 @@ const MIGRATIONS: string[] = [
   "ALTER TABLE pos_cash_moves ADD COLUMN source_kind TEXT;",
   "ALTER TABLE supplier_payments ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 0;",
   "ALTER TABLE salary_advances ADD COLUMN linked_expense_id INTEGER;",
+  // A phone is signed in with somebody's password; the mark ties it to that password (see passwordMark)
+  "ALTER TABLE mobile_devices ADD COLUMN password_mark TEXT NOT NULL DEFAULT '';",
 ];
 
 /**

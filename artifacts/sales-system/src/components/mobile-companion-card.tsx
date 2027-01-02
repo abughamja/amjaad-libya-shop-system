@@ -12,7 +12,6 @@ import {
   Download,
   Play,
   Square,
-  Copy,
   Check,
   Loader2,
   Signpost,
@@ -39,12 +38,16 @@ interface NetworkStatus {
   hasTunnelToken: boolean;
   signpostUrl: string;
   signpost: { state: "off" | "waiting" | "ok" | "error"; error: string; savedAt: string | null };
+  /** Where the shop's computer is, for the phone's camera; empty while no connection is switched on. */
+  linkQr: string;
 }
 
 interface PairedDevice {
   id: number;
   deviceName: string;
+  username: string;
   role: string;
+  signedIn: boolean;
   lastSeenAt: string | null;
   lastIp: string;
   revokedAt: string | null;
@@ -70,12 +73,9 @@ export function MobileCompanionCard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [selectedRole, setSelectedRole] = useState<"admin" | "cashier" | "salesman">("admin");
   const [customRemoteUrl, setCustomRemoteUrl] = useState("");
   const [tunnelTokenInput, setTunnelTokenInput] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState("");
-  const [qrMeta, setQrMeta] = useState<{ code: string; lanUrls: string[]; remoteUrl: string; role: string } | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
   const [signpostInput, setSignpostInput] = useState("");
 
   const { data: netStatus, isLoading: netLoading } = useQuery<NetworkStatus>({
@@ -164,48 +164,34 @@ export function MobileCompanionCard() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["mobile-network-status"] }),
   });
 
-  const createQrMutation = useMutation({
-    mutationFn: () =>
-      apiFetch<{ code: string; lanUrls: string[]; remoteUrl: string; role: string; qrPayload: string }>(
-        "/api/mobile/pair/create-qr",
-        {
-          method: "POST",
-          body: JSON.stringify({ role: selectedRole }),
-        },
-      ),
-    onSuccess: async (data) => {
-      const pngUrl = await QRCode.toDataURL(data.qrPayload, {
-        width: 240,
-        margin: 1,
-        color: { dark: "#0F2942", light: "#FFFFFF" },
-      });
-      setQrDataUrl(pngUrl);
-      setQrMeta({
-        code: data.code,
-        lanUrls: data.lanUrls,
-        remoteUrl: data.remoteUrl,
-        role: data.role,
-      });
-      toast({ title: "رمز الربط جاهز", description: "امسح الرمز من تطبيق أمجاد على هاتفك الأندرويد" });
-    },
-    onError: (err: Error) => {
-      toast({ variant: "destructive", title: "خطأ", description: err.message });
-    },
-  });
+  const linkQr = netStatus?.linkQr ?? "";
+  useEffect(() => {
+    let current = true;
+    if (!linkQr) {
+      setQrDataUrl("");
+      return;
+    }
+    QRCode.toDataURL(linkQr, { width: 240, margin: 1, color: { dark: "#0F2942", light: "#FFFFFF" } })
+      .then((url) => current && setQrDataUrl(url))
+      .catch(() => current && setQrDataUrl(""));
+    return () => {
+      current = false;
+    };
+  }, [linkQr]);
 
   const revokeMutation = useMutation({
     mutationFn: (deviceId: number) =>
       apiFetch(`/api/mobile/devices/${deviceId}/revoke`, { method: "POST" }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["mobile-devices"] });
-      toast({ title: "تم إلغاء صلاحية الهاتف بنجاح" });
+      toast({ title: "تم إخراج الهاتف" });
     },
     onError: (err: Error) => {
       toast({ variant: "destructive", title: "خطأ", description: err.message });
     },
   });
 
-  const activeDevices = (devicesData?.devices || []).filter((d) => !d.revokedAt);
+  const activeDevices = (devicesData?.devices || []).filter((d) => d.signedIn);
 
   return (
     <Card className="shadow-xs border-border rounded-2xl overflow-hidden">
@@ -511,7 +497,7 @@ export function MobileCompanionCard() {
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  الهواتف المرتبطة ({activeDevices.length})
+                  الهواتف التي دخلت ({activeDevices.length})
                 </span>
                 <Button
                   type="button"
@@ -526,7 +512,7 @@ export function MobileCompanionCard() {
 
               {activeDevices.length === 0 ? (
                 <p className="text-xs text-muted-foreground py-2">
-                  لا توجد هواتف مرتبطة حالياً. أنشئ رمز QR وامسحه من التطبيق.
+                  لم يدخل أي هاتف بعد. يمسح الهاتف الرمز مرة واحدة، ثم يدخل كل شخص باسمه وكلمة مروره.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -537,10 +523,8 @@ export function MobileCompanionCard() {
                     >
                       <div className="space-y-0.5">
                         <div className="font-bold text-foreground flex items-center gap-2">
-                          <span>{dev.deviceName}</span>
-                          <Badge variant="secondary" className="text-xs">
-                            {dev.role === "admin" ? "مدير كامل" : dev.role === "cashier" ? "كاشير" : "بائع فقط"}
-                          </Badge>
+                          <span>{dev.username}</span>
+                          <Badge variant="secondary" className="text-xs">{dev.deviceName}</Badge>
                         </div>
                         <div className="text-muted-foreground tabular-nums">
                           آخر ظهور: {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString("ar-LY") : "جديد"}
@@ -555,7 +539,7 @@ export function MobileCompanionCard() {
                         onClick={() => revokeMutation.mutate(dev.id)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        إلغاء الوصول
+                        إخراج الهاتف
                       </Button>
                     </div>
                   ))}
@@ -564,89 +548,29 @@ export function MobileCompanionCard() {
             </div>
           </div>
 
-          {/* Right: QR Pairing Generator */}
-          <div className="lg:col-span-5 rounded-2xl border border-border bg-muted/15 p-4 flex flex-col justify-between gap-4">
-            <div className="space-y-3">
-              <div className="text-sm font-bold flex items-center gap-2">
-                <QrCode className="h-4 w-4 text-primary" />
-                إنشاء رمز QR لربط هاتف جديد
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">اختر صلاحية الهاتف:</Label>
-                <div className="grid grid-cols-3 gap-1.5 bg-muted p-1 rounded-xl">
-                  {(
-                    [
-                      { id: "admin", label: "مدير كامل" },
-                      { id: "cashier", label: "كاشير" },
-                      { id: "salesman", label: "بائع فقط" },
-                    ] as const
-                  ).map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setSelectedRole(item.id)}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        selectedRole === item.id
-                          ? "bg-card text-foreground shadow-xs border border-border"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                disabled={createQrMutation.isPending}
-                onClick={() => createQrMutation.mutate()}
-              >
-                {createQrMutation.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <QrCode className="h-4 w-4" />
-                )}
-                توليد رمز QR الآن
-              </Button>
+          {/* Right: the code that tells a phone where the shop's computer is */}
+          <div className="lg:col-span-5 rounded-2xl border border-border bg-muted/15 p-4 space-y-4">
+            <div className="text-sm font-bold flex items-center gap-2">
+              <QrCode className="h-4 w-4 text-primary" />
+              ربط هاتف جديد
             </div>
-
             {qrDataUrl ? (
-              <div className="bg-white text-slate-900 rounded-2xl border border-slate-200 p-4 text-center space-y-2.5 shadow-xs">
-                <img
-                  src={qrDataUrl}
-                  alt="QR Pairing Code"
-                  className="w-48 h-48 mx-auto rounded-lg"
-                />
-                <div className="space-y-1">
-                  <div className="text-xs font-bold text-slate-600">
-                    صالح لمدة 5 دقائق • الصلاحية:{" "}
-                    {qrMeta?.role === "admin" ? "مدير كامل" : qrMeta?.role === "cashier" ? "كاشير" : "بائع فقط"}
-                  </div>
-                  {qrMeta?.code && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(qrMeta.code);
-                        setCopiedCode(true);
-                        setTimeout(() => setCopiedCode(false), 1800);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-extrabold tabular-nums text-slate-800 cursor-pointer"
-                    >
-                      {copiedCode ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                      رمز يدوي: {qrMeta.code}
-                    </button>
-                  )}
-                </div>
+              <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+                <img src={qrDataUrl} alt="رمز ربط الهاتف بالمحل" className="w-48 h-48 mx-auto rounded-lg" />
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground space-y-1.5">
                 <QrCode className="h-10 w-10 mx-auto opacity-30" />
-                <p>اضغط &quot;توليد رمز QR الآن&quot; لعرض رمز المسح وربط هاتفك خلال ثوانٍ.</p>
+                <p>شغّل الاتصال على شبكة المحل أو الاتصال الخارجي أولاً، ثم يظهر الرمز هنا.</p>
               </div>
             )}
+            <ol className="text-sm space-y-1.5 list-decimal ps-5">
+              <li>افتح تطبيق أمجاد على الهاتف وامسح الرمز. يلزم هذا مرة واحدة فقط لكل هاتف.</li>
+              <li>ادخل باسم المستخدم وكلمة المرور نفسيهما في الكمبيوتر.</li>
+            </ol>
+            <p className="text-xs text-muted-foreground">
+              الرمز لا يُدخل أحداً. يرى كل شخص في الهاتف ما يسمح به حسابه في صفحة «المستخدمون»، وتغيير كلمة مروره يُخرج هواتفه.
+            </p>
           </div>
         </div>
       </CardContent>

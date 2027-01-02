@@ -19,14 +19,21 @@ An Arabic (right-to-left), 100% offline point-of-sale and shop management system
 | **Salaries, Payroll & Payslips (الرواتب وقسائم القبض)** | • **Dynamic Salary Rules (هيكل قواعد الرواتب)**: Configurable allowance and deduction rules (`salary_rules`, `payslip_lines`).<br>• **Official Printable Arabic Payslip (قسيمة راتب عربية رسمية)**: Dual-mode A4 and 80mm thermal receipt views with itemized gross earnings, deductions breakdown, net pay in Libyan Dinars (words and numbers), and dual signature blocks.<br>• **صرف السلف النقدية (Cash Advances)**: Atomic vault disbursement + `CASH_OUT` ledger entry (and full vault refund + `CASH_IN` if cancelled before settlement).<br>• **كشف حساب الموظف وتصدير Excel / واتساب**. |
 | **Reports (التقارير التحليلية)** | Inventory valuation (**FIFO vs AVCO**), **Tax Register** (Output vs Input tax), **Customer & Category Profitability**, **Customer & Supplier Ageing**, item profitability, cashier & peak-hour analytics, reorder suggestions, dead stock, and universal **UTF-8 BOM Excel (`.csv`)** + print exports. |
 | **Users, Security & Backups** | Mandatory JWT authentication (`app_secrets`) with login/pairing brute-force rate limiting (`429`); granular role-aware permissions (`getFirstPermittedRoute`) mirrored on the server; non-blocking Radix UI dialogs everywhere; full audit log; automatic daily `VACUUM INTO` database snapshots + emergency pre-restore snapshot with auto-rollback, plus FK-safe JSON backup export and restore across all **53 data tables** (everything except `app_secrets` and `offline_sync_queue`). |
-| **Android Mobile App (`android-app/`)** | Companion POS & Live Control APK (Kotlin + Jetpack Compose): connects over shop Wi-Fi (`38492`) or outside the shop (Cloudflare Tunnel / Tailscale) using password login or QR pairing, optional Biometric/PIN App Lock, live SSE with periodic fallback refresh, bidirectional USD rate control, mobile POS with discounts, Bluetooth ESC/POS printing, counter printing, and WhatsApp sharing. Big-button home screen with task tiles: sell (typed cash with automatic change), returns, customer debt payments, camera stock count (جرد), and plain-language reports for today / 7 days / this month (`GET /api/mobile/report`; profit and expenses only on owner phones). |
+| **Android Mobile App (`android-app/`)** | Companion POS & Live Control APK (Kotlin + Jetpack Compose): connects over shop Wi-Fi (`38492`) or outside the shop (Cloudflare Tunnel / Tailscale) where each person signs in with their own username and password of the PC, optional Biometric/PIN App Lock, live SSE with periodic fallback refresh, bidirectional USD rate control, mobile POS with discounts, Bluetooth ESC/POS printing, counter printing, and WhatsApp sharing. Every user sees only what their PC account allows. Dark and light mode; home page with the customers' debts, sales and money of today or this month, the dollar price, and round buttons: sell (typed cash with automatic change), returns, customer debt payments, camera stock count (جرد), and plain-language reports for today / 7 days / this month (`GET /api/mobile/report`; profit only for users who may see costs). |
 
 ---
 
 ## For shop staff
 
+### Connecting a phone
+1. On the PC: **الإعدادات → إعدادات الشركة → ربط تطبيق الأندرويد**. Switch the Wi-Fi or the outside connection on; the QR code then shows by itself.
+2. On the phone, scan the code. This is needed once per phone. It only tells the phone where the PC is.
+3. Sign in with the same username and password as on the PC. Anyone else can sign out and use the same phone with their own account.
+
+A permission changed on the PC applies to the phone at once. A new password or a deleted user signs the person's phones out. Phones connected before version 1.3.0 must sign in once after the update.
+
 ### Upgrading the PC and phone together
-Install the Windows update (1.1.6 or newer) first, then update the phone to 2.2.1. Keep the existing pairing. The phone checks that the PC supports saved receipts before sending a sale, collection or return. If a reply is lost, retry the same details on the same paired phone to recover the original receipt. Check the history before changing the order, disconnecting or using another device.
+Install the Windows update first, then the phone app. The phone checks that the PC supports saved receipts before sending a sale, collection or return. If a reply is lost, retry the same details on the same phone to recover the original receipt. Check the history before changing the order, signing out or using another device.
 
 The invoice and return lists show the latest 60 first. Search by invoice number or customer name, or tap **عرض فواتير أقدم** for older records. The home screen no longer downloads invoice history on a timer.
 
@@ -38,9 +45,9 @@ The phone's internet link gets a new address each time the shop PC starts. One s
 2. In the app: **الإعدادات → ربط تطبيق الأندرويد → عنوان ثابت على استضافة الشركة**. Type the address, press **حفظ العنوان**, then **تنزيل ملف الاستضافة**.
 3. Upload that file to the folder. Its name there must be exactly `index.php`.
 4. Make sure **الاتصال من خارج المحل** is on, then press **اختبار العنوان**. If something is wrong, the message says what to fix.
-5. Create a QR code and scan it once with each phone (phone app 2.2.0 or later).
+5. Sign out and in once on each phone, so it learns the address (phone app 2.2.0 or later).
 
-If the app's data is moved to another PC and the test says the file is old, download the file again, upload it over the old one and scan the QR code again.
+If the app's data is moved to another PC and the test says the file is old, download the file again, upload it over the old one, and sign in again on each phone.
 
 ### Starting the app
 - Double-click the **Amjaad Sales System** shortcut on the desktop. To install or update, run `Amjaad-Sales-System-Setup-<version>.exe`. If the app is already on the PC, the first page offers **تحديث**: it closes the app, saves a backup of the data in `%APPDATA%\Amjaad Sales System\backups\before-<version>-<date>`, updates in the same place and opens the app again.

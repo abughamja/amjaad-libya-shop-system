@@ -35,13 +35,13 @@ function count(key: string, max: number, now: number): void {
  * so sending many at the same moment gains nothing. Strangers on the internet can only lock out each
  * other: never the shop's PC, its Wi-Fi, or a phone that is already connected.
  */
-export function startSignIn(req: Request, kind: "login" | "pair", usesPassword: boolean):
+export function startSignIn(req: Request, kind: "login" | "pair"):
   | { allowed: false; error: string }
   | { allowed: true; succeeded: () => void } {
   const now = Date.now();
   const { from, client } = requestSource(req);
   const own = `${kind}:${from}:${client}`;
-  const shared = from === "internet" && usesPassword ? "internet-passwords" : null;
+  const shared = from === "internet" ? "internet-passwords" : null;
 
   const wait = Math.max(lockedFor(own, now), shared ? lockedFor(shared, now) : 0);
   if (wait > 0) {

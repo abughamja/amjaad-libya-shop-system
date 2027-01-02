@@ -1575,8 +1575,8 @@ const rowWith = (re) => `[...document.querySelectorAll('main tbody tr')].find((r
 const PAID_BOX = "[...document.querySelectorAll('main form input')].find((e) => e.inputMode === 'decimal')";
 const shows = (text) => page.eval(`document.body.innerText.includes(${JSON.stringify(text)})`);
 const cartSize = () => page.eval("Number(([...document.querySelectorAll('main button')].map((b) => b.innerText).find((t) => t.includes('إصدار وطباعة')) || '').match(/\\((\\d+)\\)\\s*$/)?.[1] || 0)");
-async function testApi(p, body) {
-  const r = await fetch(`${API_BASE}/api${p}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+async function testApi(p, body, method = body ? "POST" : "GET") {
+  const r = await fetch(`${API_BASE}/api${p}`, { method, headers: { Authorization: `Bearer ${ADMIN_TOKEN}`, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
   if (!r.ok) throw new Error(`${p} -> HTTP ${r.status}`);
   return r.json();
 }
@@ -2306,6 +2306,25 @@ const REGRESSIONS = [
       interceptApi = (_method, p) => ((asked ||= p === "/api/mobile/signpost/file"), null);
       if (!(await clickFound(button("/تنزيل ملف الاستضافة/"))) || !asked) return "the file was not requested";
       return (await shows("تم تنزيل ملف الاستضافة")) ? null : "the download was not confirmed";
+    },
+  },
+  {
+    route: "settings",
+    name: "a phone is linked with the QR code and signed in with an account: the code is there, and the list says who",
+    run: async () => {
+      // An address that answers nobody; the code only has to hold it
+      await testApi("/mobile/network-config", { mobile_remote_url: "http://127.0.0.1:10" }, "PUT");
+      await testApi("/mobile/pair/redeem", { username: CASHIER.username, password: CASHIER.password, deviceName: "هاتف الاختبار" });
+      await page.eval("location.hash = '#/dashboard'");
+      await sleep(400);
+      await page.eval("location.hash = '#/settings'");
+      let code = false;
+      for (let i = 0; i < 40 && !code; i++, await sleep(250)) code = await page.eval("document.querySelector('img[alt=\"رمز ربط الهاتف بالمحل\"]')?.naturalWidth > 100");
+      const text = await page.eval("document.querySelector('main').innerText");
+      await testApi("/mobile/network-config", { mobile_remote_url: "" }, "PUT");
+      if (!code) return "the settings show no QR code although there is an address";
+      if (!/cashier1/.test(text) || !/هاتف الاختبار/.test(text)) return "the list does not say who signed in on which phone";
+      return /مدير كامل|بائع فقط/.test(text) ? "the old choice of a phone's role is still there" : null;
     },
   },
   {

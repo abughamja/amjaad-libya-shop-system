@@ -987,28 +987,27 @@ async function runTest() {
     passedSteps++;
     console.log("  ✅ Step 17 Passed: Packaging barcodes, scrap write-offs, auto-replenish & landed costs verified.\n");
 
-    // STEP 18: Mobile Companion QR Pairing, Role Isolation, Lookup, Remote Print Queue & Revocation
-    console.log("Step 18: Verifying Mobile Companion QR pairing, live overview, print queue & revocation...");
-    const qrRes = await apiFetch("/api/mobile/pair/create-qr", token, {
+    // STEP 18: Mobile Companion Sign-in, Permissions, Lookup, Remote Print Queue & Revocation
+    console.log("Step 18: Verifying phone sign-in, live overview, print queue & revocation...");
+    const sellerRes = await apiFetch("/api/users", token, {
       method: "POST",
-      body: { role: "salesman" },
+      body: { username: "phone_salesman", password: "Seller#2026", role: "sales", permissions: ["sales", "inventory", "customers"] },
     });
-    assert(qrRes.ok && qrRes.data?.code && qrRes.data?.secret, "Generated mobile pairing QR code for salesman");
-
+    assert(sellerRes.status === 201, "Created the salesman's account on the PC");
     const redeemRes = await apiFetch("/api/mobile/pair/redeem", null, {
       method: "POST",
-      body: { code: qrRes.data.code, secret: qrRes.data.secret, deviceName: "Test-Galaxy-S24" },
+      body: { username: "phone_salesman", password: "Seller#2026", deviceName: "Test-Galaxy-S24" },
     });
-    assert(redeemRes.ok && redeemRes.data?.token && redeemRes.data?.device?.id, "Redeemed QR code into device JWT");
+    assert(redeemRes.ok && redeemRes.data?.token && redeemRes.data?.device?.id, "The phone signed in with the PC's username and password");
     const mobileToken = redeemRes.data.token;
     const mobileDeviceId = redeemRes.data.device.id;
 
-    // Reusing single-use QR ticket must fail
-    const replayQr = await apiFetch("/api/mobile/pair/redeem", null, {
+    // The QR code in the settings only says where the computer is
+    const byQr = await apiFetch("/api/mobile/pair/redeem", null, {
       method: "POST",
-      body: { code: qrRes.data.code, secret: qrRes.data.secret, deviceName: "Replay" },
+      body: { code: "LINK", secret: "LINK", deviceName: "QR only" },
     });
-    assert(replayQr.status === 401, "Single-use QR code cannot be replayed");
+    assert(byQr.status === 400, "The QR code alone does not sign a phone in");
 
     // Salesman overview omits vaults & lowStock owner data
     const salesmanOv = await apiFetch("/api/mobile/overview", mobileToken);
@@ -1041,7 +1040,7 @@ async function runTest() {
     });
     assert(doneJob.ok, "Completed remote counter print job cleanly");
 
-    // Phone period report: same formulas as the PC daily summary; profit/expenses only for owner phones
+    // Phone period report: same formulas as the PC daily summary; only for users who may open it on the PC
     const ownerReport = await apiFetch("/api/mobile/report?period=today", token);
     const pcDaily = await apiFetch("/api/reports/daily-summary", token);
     assert(ownerReport.ok && pcDaily.ok, "Owner phone report and PC daily summary loaded");
@@ -1057,13 +1056,9 @@ async function runTest() {
       "Month report starts on the 1st and covers today's sales",
     );
     const salesmanReport = await apiFetch("/api/mobile/report?period=week", mobileToken);
+    assert(salesmanReport.status === 403, "A salesman without the reports permission gets no report on the phone either");
     assert(
-      salesmanReport.ok && salesmanReport.data.isOwner === false &&
-        salesmanReport.data.grossProfitLyd === undefined && salesmanReport.data.expensesLyd === undefined,
-      "Salesman phone report hides profit and expenses",
-    );
-    assert(
-      Array.isArray(salesmanReport.data.topDebtors) && Array.isArray(salesmanReport.data.lowStockItems),
+      Array.isArray(ownerReport.data.topDebtors) && Array.isArray(ownerReport.data.lowStockItems),
       "Phone report lists top debtors and low-stock items",
     );
 
@@ -1074,7 +1069,7 @@ async function runTest() {
     assert(afterRevoke.status === 401, "Revoked mobile device rejected immediately with 401");
 
     passedSteps++;
-    console.log("  ✅ Step 18 Passed: Mobile QR pairing, role isolation, catalog lookup, counter print & revocation verified.\n");
+    console.log("  ✅ Step 18 Passed: Phone sign-in, permissions, catalog lookup, counter print & revocation verified.\n");
 
     // STEP 19: Whole-Invoice Discounts (LYD & %), Minimum Price & Cashier Cap Guards, Pro-Rata Returns & Proforma Discounts
     console.log("Step 19: Testing whole-invoice discounts (LYD/%), minPrice & maxDiscountPct guards, pro-rata returns & Proforma...");

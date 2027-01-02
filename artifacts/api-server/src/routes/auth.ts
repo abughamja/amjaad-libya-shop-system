@@ -1,3 +1,4 @@
+import { liveBus } from "../lib/liveBus.js";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { db } from "@workspace/db";
@@ -17,7 +18,7 @@ router.post("/auth/login", async (req, res) => {
     res.status(400).json({ error: "Invalid input" });
     return;
   }
-  const attempt = startSignIn(req, "login", true);
+  const attempt = startSignIn(req, "login");
   if (!attempt.allowed) {
     res.status(429).json({ error: attempt.error });
     return;
@@ -118,6 +119,7 @@ router.post("/auth/change-password", requireAuth, async (req, res) => {
       .update(usersTable)
       .set({ passwordHash, mustChangePassword: 0 })
       .where(eq(usersTable.id, user.id));
+    liveBus.accountsChanged();
     await logAudit({
       userId: user.id,
       username: user.username,

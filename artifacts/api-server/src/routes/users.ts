@@ -1,3 +1,4 @@
+import { liveBus } from "../lib/liveBus.js";
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { usersTable } from "@workspace/db";
@@ -181,6 +182,7 @@ router.put("/users/:id", requireAuth, requirePermission("users"), async (req, re
       res.status(404).json({ error: "Not found" });
       return;
     }
+    liveBus.accountsChanged();
     res.json(serialize(user));
   } catch (err) {
     const ce = saveUserError(err);
@@ -228,6 +230,7 @@ router.delete("/users/:id", requireAuth, requirePermission("users"), async (req,
       }
     }
     await db.delete(usersTable).where(eq(usersTable.id, id));
+    liveBus.accountsChanged();
     res.json({ success: true });
   } catch (err) {
     req.log.error({ err }, "Delete user error");

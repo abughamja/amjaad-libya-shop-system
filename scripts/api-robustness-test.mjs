@@ -809,9 +809,8 @@ async function partSweep() {
     FIX.expenseId = Number((await must(A.req("POST", "/api/finance/expenses", { token, body: { description: "مصروف اختبار", amountLyd: 10, category: "عام", vaultId: 1 } }), "create expense")).id);
     FIX.customerPaymentId = Number((await must(A.req("POST", `/api/customers/${FIX.customerId}/payments`, { token, body: { amountLyd: 1, paymentMethod: "CASH" } }), "customer payment")).id);
     FIX.supplierPaymentId = Number((await must(A.req("POST", `/api/suppliers/${FIX.supplierId}/payments`, { token, body: { amountLyd: 1, amountUsd: 0.14, paymentMethod: "Cash" } }), "supplier payment")).id);
-    const qr = await must(A.req("POST", "/api/mobile/pair/create-qr", { token, body: { role: "salesman" } }), "create pairing QR");
-    const redeemed = await must(A.req("POST", "/api/mobile/pair/redeem", { body: { code: qr.code, secret: qr.secret, deviceName: "robust-phone" } }), "redeem QR");
-    FIX.deviceToken = redeemed.token;
+    await createUser(A, token, "phone_seller", ["sales", "inventory", "customers"]);
+    FIX.deviceToken = (await phoneSignIn(A, "phone_seller", "robust-phone")).token;
 
     // ── A3: declared permission guards hold for a cashier and a salesman phone ──
     console.log("  A3: 403 sweep (cashier with only 'sales', salesman phone)...");
@@ -845,6 +844,10 @@ async function partSweep() {
     // ── A3c: the phone's item list ──
     console.log("  A3c: the phone's item list, page by page...");
     await phoneItemList(A, FIX);
+
+    // ── A3d: people on phones ──
+    console.log("  A3d: phones sign in with the PC's accounts and see what the account may see...");
+    await phoneAccounts(A, FIX, routes);
 
     // ── A4: strict validation probes (money inputs that must be rejected) ──
     console.log("  A4: strict validation probes...");
@@ -965,6 +968,127 @@ async function accessLevelProbes(A, FIX, routes) {
   const phoneRead = await A.req("GET", "/api/mobile/catalog-lookup", { token: phone.token });
   const phoneWrite = await A.req("POST", "/api/customers", { token: phone.token, body: { name: "يجب أن يرفض" } });
   check(phoneRead.status === 200 && phoneWrite.status === 403, G, "a phone signed in as a view-only employee can look but not change", `read ${brief(phoneRead)} / write ${brief(phoneWrite)}`);
+}
+
+// ───────────────────────────── A3d: people on phones ─────────────────────────────
+const phoneSignIn = (A, username, deviceName = "phone", password = USER_PASSWORD) =>
+  must(A.req("POST", "/api/mobile/pair/redeem", { body: { username, password, deviceName } }), `phone sign-in of ${username}`);
+
+/** Reads a phone's live stream until `stop()`; `closed` resolves when the server ends it. */
+function openPhoneStream(A, token) {
+  const events = [], abort = new AbortController();
+  const closed = (async () => {
+    const res = await fetch(`${A.baseUrl}/api/mobile/stream`, { headers: { Authorization: `Bearer ${token}` }, signal: abort.signal });
+    let text = "";
+    for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
+      text += chunk;
+      for (let i; (i = text.indexOf("\n\n")) >= 0; text = text.slice(i + 2)) {
+        const data = text.slice(0, i).match(/^data: (.*)$/m)?.[1];
+        if (data) events.push(JSON.parse(data));
+      }
+    }
+    return true;
+  })().catch(() => false);
+  return { events, closed, stop: () => abort.abort() };
+}
+
+async function phoneAccounts(A, FIX, routes) {
+  const G = "phone-accounts", token = FIX.adminToken;
+  const signIn = (body) => A.req("POST", "/api/mobile/pair/redeem", { body: { deviceName: "p", ...body } });
+  const until = async (ok, ms = 4000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (ok()) return true; return ok(); };
+
+  // Only an account's own username and password open the shop
+  const before = (await must(A.req("GET", "/api/mobile/devices", { token }), "phones")).devices.length;
+  const tries = {
+    "the QR code alone": await signIn({ code: "LINK", secret: "LINK" }),
+    "no password": await signIn({ username: "phone_seller" }),
+    "a wrong password": await signIn({ username: "phone_seller", password: "nope" }),
+    "an unknown user": await signIn({ username: "nobody", password: USER_PASSWORD }),
+    "the password as a list": await signIn({ username: "phone_seller", password: [USER_PASSWORD, "x"] }),
+  };
+  const after = (await must(A.req("GET", "/api/mobile/devices", { token }), "phones")).devices.length;
+  check(Object.values(tries).every((r) => [400, 401].includes(r.status) && !r.json?.token) && after === before, G, "PHN-01 nothing but a right username and password lets a phone in", Object.entries(tries).map(([k, r]) => `${k} -> ${r.status}`).join("; "));
+  check((await A.req("POST", "/api/mobile/pair/create-qr", { token, body: { role: "admin" } })).status === 404, G, "PHN-02 there is no code any more that signs a phone in");
+
+  // Every page answers a phone exactly as it answers the PC of the same user
+  const people = {
+    phone_boss: null,
+    phone_till: ["sales", "customers", "can_create_proforma"],
+    phone_day: ["sales", "dashboard"],
+    phone_reports: ["reports", "dashboard"],
+    phone_store: ["inventory", "requisitions"],
+    phone_books: ["finance_view", "customers_view", "purchases_view", "suppliers_view", "salaries_view", "can_view_costs"],
+  };
+  const volatile = /uptime|serverTime|lastSeen|generatedAt|exportedAt|timestamp|^device(Id|Name)$|^tokenId$/i, plain = (v) => JSON.stringify(v, (k, x) => (volatile.test(k) ? undefined : x));
+  const agg = new Agg(G), phones = {};
+  for (const [name, permissions] of Object.entries(people)) {
+    const pc = permissions ? await createUser(A, token, name, permissions) : { token };
+    const phone = permissions ? await phoneSignIn(A, name) : await phoneSignIn(A, "admin", "boss", ADMIN_PASSWORD);
+    phones[name] = { pc, phone };
+    for (const r of routes) {
+      const key = routeKey(r);
+      if (!r.auth || r.method !== "GET" || STREAM_ROUTES.has(key) || SLOW_READ_ROUTES.has(key) || /generate-barcode|unpack-info|\/backup|mobile\/devices/.test(key)) continue;
+      const url = `/api${materialize(r.path, () => "1")}`, [a, b] = await Promise.all([A.req("GET", url, { token: pc.token }), A.req("GET", url, { token: phone.token })]);
+      agg.add("PHN-03 a phone gets the same answer as the PC of the same user, on every page", a.status === b.status && plain(a.json) === plain(b.json), `${name} ${key}: PC ${brief(a)} / phone ${brief(b)}`);
+    }
+  }
+  agg.flush();
+
+  // What the phone's home page is built from
+  await must(A.req("POST", "/api/invoices", { token, body: { customerId: FIX.customerId, paidLyd: 0, items: [{ productId: FIX.productId, quantity: 1, unitPriceLyd: 10 }] } }), "sale on credit");
+  const see = async (name) => (await must(A.req("GET", "/api/mobile/overview", { token: phones[name].phone.token }), `overview ${name}`));
+  const report = (name, period) => A.req("GET", `/api/mobile/report?period=${period}`, { token: phones[name].phone.token });
+  const [boss, till, day, store, books] = await Promise.all(["phone_boss", "phone_till", "phone_day", "phone_store", "phone_books"].map(see));
+  check(boss.isOwner && boss.username === "admin" && boss.today && boss.vaults.length >= 5 && boss.recentEvents.length > 0, G, "PHN-04 the owner's phone has the day, the safes and the events", brief({ status: 200, json: { ...boss, recentEvents: boss.recentEvents.length } }));
+  check(!till.isOwner && till.username === "phone_till" && till.today === undefined && !till.vaults.length && !till.lowStockItems.length && !till.recentEvents.length && till.usdExchangeRate > 0, G, "PHN-05 a cashier's phone gets no sales total, safe, stock warning or event, but it has the dollar", JSON.stringify(till).slice(0, 300));
+  check(day.today?.invoiceCount >= 0 && !day.vaults.length && day.recentEvents.every((e) => !/salary|expense|vault|purchase|supplier|user/i.test(e.entityType)), G, "PHN-06 «ملخص اليوم» shows the day without salaries, safes and purchases", day.recentEvents.map((e) => e.entityType).join(","));
+  check(store.lowStockItems.length > 0 && store.today === undefined && books.vaults.length >= 5 && books.today, G, "PHN-07 the store keeper sees what runs low, the accountant the safes");
+  const r = { tillToday: await report("phone_till", "today"), dayToday: await report("phone_day", "today"), dayMonth: await report("phone_day", "month"), repMonth: await report("phone_reports", "month"), bookMonth: await report("phone_books", "month"), bossMonth: await report("phone_boss", "month") };
+  check(r.tillToday.status === 403 && r.dayToday.status === 200 && r.dayMonth.status === 403 && r.repMonth.status === 200 && r.bookMonth.status === 200, G, "PHN-08 reports: nothing for the cashier, today for «ملخص اليوم», every period for reports and finance", Object.entries(r).map(([k, x]) => `${k} ${x.status}`).join("; "));
+  check(r.dayToday.json.topDebtors.length === 0 && r.repMonth.json.topDebtors.length > 0, G, "PHN-09 the names of debtors need the customers, finance or reports page");
+  check(r.repMonth.json.grossProfitLyd === undefined && r.repMonth.json.netAfterExpensesLyd === undefined && Number.isFinite(r.bookMonth.json.grossProfitLyd) && r.bookMonth.json.grossProfitLyd === r.bossMonth.json.grossProfitLyd, G, "PHN-10 profit follows «يرى التكلفة والأرباح», not only the owner");
+
+  // The live stream: everyone's prices stay fresh, and nobody reads what is not theirs
+  const tillStream = openPhoneStream(A, phones.phone_till.phone.token), bossStream = openPhoneStream(A, phones.phone_boss.phone.token), dayStream = openPhoneStream(A, phones.phone_day.phone.token);
+  await until(() => bossStream.events.length > 0);
+  await sleep(300);
+  const seen = tillStream.events.length, mark = "سلفة سرية 4711";
+  await must(A.req("POST", "/api/salaries/advances", { token, body: { employeeId: FIX.employeeId, type: "advance", amountLyd: 1, payrollMonth: "2027-01", vaultId: 1, notes: mark } }), "advance");
+  await must(A.req("POST", "/api/settings/exchange-rate", { token, body: { rate: 7.01 } }), "rate");
+  await must(A.req("POST", "/api/settings/exchange-rate", { token, body: { rate: 7 } }), "rate back");
+  const gotRate = await until(() => tillStream.events.filter((e) => e.newUsdRate).length >= 2 && dayStream.events.filter((e) => e.newUsdRate).length >= 2 && bossStream.events.some((e) => /salary/.test(e.entityType ?? "")));
+  const quiet = tillStream.events.slice(seen);
+  check(gotRate && seen === 0 && quiet.every((e) => e.quiet && !e.description && !e.actor && e.amountLyd === undefined) && !dayStream.events.some((e) => /salary/.test(JSON.stringify(e))), G, "PHN-11 a cashier's stream carries the new dollar and «something changed», never a salary or a name", JSON.stringify(quiet).slice(0, 400));
+
+  // The account changes on the PC while the phone is in use
+  const id = phones.phone_till.pc.id, edit = (body) => must(A.req("PUT", `/api/users/${id}`, { token, body: { username: "phone_till", role: "sales", ...body } }), "edit user");
+  const told = tillStream.events.length;
+  await edit({ permissions: ["sales", "customers", "dashboard"] });
+  const toldNow = await until(() => tillStream.events.length > told);
+  check(toldNow && (await see("phone_till")).today !== undefined, G, "PHN-12 a permission given on the PC reaches the phone at once, without signing in again");
+  await edit({ permissions: ["customers"] });
+  const sale = await A.req("POST", "/api/invoices", { token: phones.phone_till.phone.token, body: { customerId: FIX.customerId, items: [{ productId: FIX.productId, quantity: 1, unitPriceLyd: 10 }] } });
+  check(sale.status === 403, G, "PHN-13 a permission taken away on the PC is gone on the phone", brief(sale));
+
+  const second = await phoneSignIn(A, "phone_till", "second phone"), other = phones.phone_store.phone.token;
+  const ask = (t) => A.req("GET", "/api/mobile/overview", { token: t });
+  await must(A.req("POST", "/api/mobile/sign-out", { token: second.token }), "sign out");
+  check((await ask(second.token)).status === 401 && (await ask(phones.phone_till.phone.token)).status === 200, G, "PHN-14 signing out on one phone leaves the person's other phone alone");
+  await edit({ permissions: ["sales"], password: "Another#Pass2027" });
+  const outAt = await Promise.race([tillStream.closed, sleep(4000).then(() => "still open")]);
+  const out = await ask(phones.phone_till.phone.token), oldPass = await signIn({ username: "phone_till", password: USER_PASSWORD }), newPass = await signIn({ username: "phone_till", password: "Another#Pass2027" });
+  check(outAt === true && out.status === 401 && out.json?.code === "SIGN_IN_AGAIN" && oldPass.status === 401 && newPass.status === 200 && (await ask(other)).status === 200, G, "PHN-15 a new password signs the person's phones out at once, and nobody else's", `stream ${outAt}; phone ${brief(out)}; old password ${oldPass.status}; new ${newPass.status}`);
+  const list = (await must(A.req("GET", "/api/mobile/devices", { token }), "phones")).devices.filter((d) => d.username === "phone_till");
+  check(list.filter((d) => d.signedIn).length === 1 && list.length === 3 && !JSON.stringify(list).match(/passwordMark|tokenId|permissionsJson/), G, "PHN-16 the settings list who is signed in on which phone, without keys", JSON.stringify(list).slice(0, 300));
+
+  // A phone connected by QR code before this version has no mark
+
+  await A.sql.query("UPDATE mobile_devices SET password_mark = '' WHERE device_name = 'boss'");
+  const old = await ask(phones.phone_boss.phone.token);
+  check(old.status === 401 && old.json?.code === "SIGN_IN_AGAIN", G, "PHN-17 a phone that was connected by the old QR code must sign in once", brief(old));
+  await must(A.req("DELETE", `/api/users/${id}`, { token }), "delete user");
+  check((await ask(newPass.json.token)).status === 401, G, "PHN-18 deleting the user signs the phone out");
+  bossStream.stop(); dayStream.stop(); tillStream.stop();
 }
 
 // ───────────────────────────── A3c: the phone's item list ─────────────────────────────
@@ -1381,10 +1505,9 @@ async function destructiveProbes(A, FIX) {
   const noMark = await login({ "CF-Ray": "8a0-MXP" }, ADMIN_PASSWORD);
   const pcAgain = await login(PC, ADMIN_PASSWORD);
   const phone = await A.req("GET", "/api/mobile/overview", { token: FIX.deviceToken, headers: visitor("192.0.2.3") });
-  const qr = await must(A.req("POST", "/api/mobile/pair/create-qr", { token: pcAgain.json?.token ?? t, body: { role: "salesman" } }), "QR code");
-  const byQr = await pair(visitor("192.0.2.4"), { code: qr.code, secret: qr.secret });
+  const atShop = await pair(PC, { username: "admin", password: ADMIN_PASSWORD });
   check(many.includes(429) && remote.status === 429 && remotePair.status === 429 && noMark.status === 429, "security", "SEC-11d guessing from many addresses closes password sign-in from the internet for a while", `${many.filter((s) => s === 401).length} guesses were checked; then right password -> ${remote.status}, phone by password -> ${remotePair.status}, unknown address -> ${noMark.status}`);
-  check(pcAgain.status === 200 && phone.status === 200 && byQr.status === 200, "security", "SEC-11e meanwhile the shop's PC signs in, a connected phone keeps working, and a new phone can still be added with the QR code", `PC -> ${pcAgain.status}; phone -> ${phone.status}; QR -> ${brief(byQr)}`);
+  check(pcAgain.status === 200 && phone.status === 200 && atShop.status === 200, "security", "SEC-11e meanwhile the shop's PC signs in, a connected phone keeps working, and a phone in the shop can still sign in", `PC -> ${pcAgain.status}; phone -> ${phone.status}; in the shop -> ${atShop.status}`);
 
   // The PC itself is still protected against someone standing at it
   const atPc = await codes(9, () => login(PC));
@@ -2916,8 +3039,9 @@ async function partLink() {
     check(!/fake-link|trycloudflare|http/.test(site.data) && site.data.startsWith("v1."), g, "LNK-14 the hosting only holds an unreadable address", site.data);
 
     // A phone
-    const qr = await must(C.req("POST", "/api/mobile/pair/create-qr", { token, body: { role: "salesman" } }), "QR");
-    const { shop } = await must(C.req("POST", "/api/mobile/pair/redeem", { body: { code: qr.code, secret: qr.secret, deviceName: "link phone" } }), "pair");
+    const qr = (await net()).linkQr;
+    check(JSON.parse(qr).remoteUrl === `https://fake-link-${linkCount()}.trycloudflare.com` && !Object.values(secrets).some((v) => qr.includes(v)), g, "LNK-15a the QR code holds the address now, and no secret", qr);
+    const { shop } = await must(C.req("POST", "/api/mobile/pair/redeem", { body: { username: "admin", password: ADMIN_PASSWORD, deviceName: "link phone" } }), "phone sign-in");
     const phoneSees = () => openAsPhone(site.data, shop.signpostKey);
     const link = (n) => `https://fake-link-${n}.trycloudflare.com`;
     check(shop.signpostUrl === site.url && phoneSees() === link(linkCount()), g, "LNK-15 pairing gives the phone what it needs to read the address", `${shop.signpostUrl} -> ${phoneSees()}`);

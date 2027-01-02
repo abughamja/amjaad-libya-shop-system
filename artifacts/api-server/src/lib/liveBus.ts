@@ -15,7 +15,8 @@ export interface LiveShopEvent {
   sourceDevice: "pc" | "mobile" | "system";
   entityType?: string;
   entityId?: number;
-  ownerOnly?: boolean;
+  /** Sent instead of an event the phone's user may not read: refresh, show nothing. */
+  quiet?: boolean;
 }
 
 class LiveEventBus extends EventEmitter {
@@ -37,11 +38,19 @@ class LiveEventBus extends EventEmitter {
     return evt;
   }
 
-  getRecent(limit = 30, includeOwnerOnly = true): LiveShopEvent[] {
-    const filtered = includeOwnerOnly
-      ? this.recent
-      : this.recent.filter((e) => !e.ownerOnly);
-    return filtered.slice(0, limit);
+  /** A user, a password or a phone changed: every open phone stream checks at once whether it may go on. */
+  accountsChanged(): void {
+    this.emit("accounts");
+  }
+
+  /** The newest events first, each as `read` lets the user see it (null leaves it out). */
+  getRecent(limit: number, read: (evt: LiveShopEvent) => LiveShopEvent | null): LiveShopEvent[] {
+    const out: LiveShopEvent[] = [];
+    for (const evt of this.recent) {
+      const seen = read(evt);
+      if (seen && out.push(seen) >= limit) break;
+    }
+    return out;
   }
 }
 

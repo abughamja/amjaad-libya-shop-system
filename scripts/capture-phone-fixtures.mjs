@@ -4,8 +4,8 @@
  *   node scripts/capture-phone-fixtures.mjs [--only=signpost]
  *
  * Boots artifacts/api-server/dist/index.mjs on a free port against a throwaway SQLite file
- * (never the shop's database), creates a small sale, pairs an owner phone and a salesman
- * phone, then calls exactly the endpoints the phone's returns / payments / stock count /
+ * (never the shop's database), creates a small sale, signs an owner and a salesman in on
+ * phones, then calls exactly the endpoints the phone's returns / payments / stock count /
  * reports screens use. Each response is written to
  * android-app/app/src/test/resources/api-fixtures/<name>.json and decoded by ApiContractTest.
  */
@@ -104,16 +104,18 @@ async function main() {
       },
     });
 
-    const pair = async (role) => {
-      const qr = await call("/api/mobile/pair/create-qr", admin, { method: "POST", body: { role } });
-      const res = await call("/api/mobile/pair/redeem", null, {
-        method: "POST",
-        body: { code: qr.code, secret: qr.secret, deviceName: `fixture-${role}` },
-      });
-      return res.token;
-    };
-    const owner = await pair("admin");
-    const salesman = await pair("salesman");
+    await call("/api/users", admin, {
+      method: "POST",
+      body: { username: "salem", password: "Fixture#2026", role: "sales", permissions: ["sales", "inventory", "customers", "dashboard"] },
+    });
+    const signIn = (username) =>
+      call("/api/mobile/pair/redeem", null, { method: "POST", body: { username, password: "Fixture#2026", deviceName: `fixture-${username}` } });
+    const owner = (await signIn("admin")).token;
+    const signedIn = await signIn("salem");
+    const salesman = signedIn.token;
+    save("sign_in", { ...signedIn, token: "fixture-token" });
+    save("overview_salesman", await call("/api/mobile/overview", salesman));
+    save("overview_owner", await call("/api/mobile/overview", owner));
 
     // What a salesman phone does on the task screens
     save("invoices", (await call("/api/invoices", salesman)).slice(0, 3));
@@ -147,9 +149,9 @@ async function main() {
       method: "PUT",
       body: { countedStock: 45 },
     }));
-    save("report_salesman", await call("/api/mobile/report?period=week", salesman));
+    save("report_salesman", await call("/api/mobile/report?period=today", salesman));
 
-    // Only owner phones show "apply" and profit
+    // Profit needs the permission to see costs
     save("stocktake_apply", await call(`/api/stocktaking/${created.id}/apply`, owner, { method: "POST" }));
     save("report_owner", await call("/api/mobile/report?period=month", owner));
 
@@ -173,11 +175,8 @@ async function main() {
     for (let i = 0; !saved && i < 50; i++) await new Promise((r) => setTimeout(r, 100));
     hosting.close();
     if (!saved) fail("The server did not save its address on the hosting");
-    const qr = await call("/api/mobile/pair/create-qr", admin, { method: "POST", body: { role: "salesman" } });
-    const paired = await call("/api/mobile/pair/redeem", null, {
-      method: "POST",
-      body: { code: qr.code, secret: qr.secret, deviceName: "fixture-link" },
-    });
+    fs.writeFileSync(path.join(OUT_DIR, "link_qr.txt"), (await call("/api/mobile/network-status", admin)).linkQr + "\n");
+    const paired = await signIn("salem");
     fs.writeFileSync(path.join(OUT_DIR, "signpost_page.json"), JSON.stringify({ app: "amjaad-link", v: 1, data: saved }) + "\n");
     fs.writeFileSync(path.join(OUT_DIR, "signpost_key.txt"), paired.shop.signpostKey + "\n");
     console.log("  saved signpost_page.json and signpost_key.txt");

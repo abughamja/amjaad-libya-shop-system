@@ -6,12 +6,15 @@ import { invoicesTable } from "./invoices";
 export const mobileDevicesTable = sqliteTable("mobile_devices", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
   deviceName: text("device_name").notNull(),
-  role: text("role").notNull().default("salesman"),
+  role: text("role").notNull().default("user"),
   userId: integer("user_id", { mode: "number" })
     .notNull()
     .references(() => usersTable.id, { onDelete: "cascade" }),
   tokenId: text("token_id").notNull().unique(),
+  /** Not read since 1.3.0: a phone follows its account. Kept for older backups. */
   permissionsJson: text("permissions_json").notNull().default("[]"),
+  /** Of the password the phone signed in with; another password or none signs the phone out. */
+  passwordMark: text("password_mark").notNull().default(""),
   lastSeenAt: text("last_seen_at"),
   lastIp: text("last_ip").notNull().default(""),
   revokedAt: text("revoked_at"),

@@ -54,7 +54,6 @@ export async function logAudit(entry: AuditEntry): Promise<void> {
       sourceDevice: entry.metadata?.sourceDevice === "mobile" ? "mobile" : "pc",
       entityType: entry.entityType,
       entityId: entry.entityId,
-      ownerOnly: entry.entityType === "finance" || entry.entityType === "vault" || entry.entityType === "salary",
     });
   } catch {
     // Audit failures must never break main operations
