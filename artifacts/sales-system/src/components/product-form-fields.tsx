@@ -120,6 +120,11 @@ export function ProductFormFields({ form, categories, usdRate, canSeeCosts, barc
     />
   );
 
+  // Dinars have two decimals. The dollar price of a dinar price needs more: 0.25 LYD is $0.0357, and as $0.04 it
+  // would come back as 0.28 LYD at the next dollar change.
+  const lydDecimals = (n: number) => Math.round(n * 100) / 100;
+  const usdDecimals = (n: number) => Math.round(n * 1e4) / 1e4;
+
   /** One price in both currencies: typing in either box fills in the other at today's rate */
   const priceRow = (
     label: string,
@@ -140,7 +145,7 @@ export function ProductFormFields({ form, categories, usdRate, canSeeCosts, barc
                 value={field.value}
                 onChange={(value) => {
                   field.onChange(value);
-                  if (usdRate > 0) form.setValue(other, Math.round(convert(value) * 100) / 100);
+                  if (usdRate > 0) form.setValue(other, convert(value));
                 }}
               />
             </FormControl>
@@ -152,8 +157,8 @@ export function ProductFormFields({ form, categories, usdRate, canSeeCosts, barc
     return (
       <>
         <span className="pt-2 text-xs font-bold">{label}</span>
-        {cell(lydName, usdName, "دينار", (lyd) => lyd / usdRate)}
-        {cell(usdName, lydName, "دولار", (usd) => usd * usdRate)}
+        {cell(lydName, usdName, "دينار", (lyd) => usdDecimals(lyd / usdRate))}
+        {cell(usdName, lydName, "دولار", (usd) => lydDecimals(usd * usdRate))}
       </>
     );
   };

@@ -1,7 +1,9 @@
 import { tenders, independentCash } from "../lib/tenders.js";
 import { Router } from "express";
-import { db, sqliteClient } from "@workspace/db";
+import { db, sqliteClient, rateAtSql } from "@workspace/db";
 import {
+  vaultsTable,
+  customersTable,
   expensesTable,
   transactionsTable,
   registerClosuresTable,
@@ -49,6 +51,8 @@ const query = async (sqlText: string, params: any[] = []) => {
 import { safeIsoString } from "./customers.js";
 import { returnsByDay, sumReturns, returnedItemsByProduct } from "../lib/returnsLedger.js";
 import { localDate, today } from "../lib/sqlDates.js";
+import { shiftMoves, shiftMovesSql } from "../lib/vaults.js";
+import { cashExpense, customerDebtsUsd, drawerDay, supplierDebtsUsd } from "../lib/moneySums.js";
 
 function normalizePaymentMethod(method?: string | null): string {
   const m = String(method || "").toUpperCase();
@@ -138,6 +142,7 @@ router.post("/finance/expenses", requireAuth, requirePermission("finance", "regi
         sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
         args: [amt, chosenVaultId],
       });
+      batchStmts.push(...(await shiftMovesSql(chosenVaultId, -amt, `مصروف: ${description}`, req.user?.userId)));
       batchStmts.push({
         sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
               VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document')`,
@@ -220,6 +225,7 @@ router.delete(
           sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
           args: [expAmt, expVaultId],
         });
+        batchStmts.push(...(await shiftMovesSql(expVaultId, expAmt, `إلغاء مصروف #${id}`, req.user?.userId)));
         batchStmts.push({
           sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
                 VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document')`,
@@ -270,7 +276,10 @@ router.get("/finance/transactions", requireAuth, async (req, res) => {
 router.post("/finance/transactions", requireAuth, requirePermission("finance", "register", "can_add_transaction"), async (req, res) => {
   try {
     const rawType = String(req.body.type || "IN").toUpperCase();
-    const type = rawType.includes("OUT") || rawType.includes("EXPENSE") || rawType.includes("WITHDRAW") ? "OUT" : "IN";
+    // The screen also offers «عجز كاشير» (money missing) and «فائض كاشير» (money too much)
+    const type = rawType.includes("عجز") ? "عجز كاشير" : rawType.includes("فائض") ? "فائض كاشير"
+      : rawType.includes("OUT") || rawType.includes("EXPENSE") || rawType.includes("WITHDRAW") ? "OUT" : "IN";
+    const isOut = type === "OUT" || type === "عجز كاشير";
     const currency = String(req.body.currency || "LYD").toUpperCase() === "USD" ? "USD" : "LYD";
     const amount = Number(req.body.amount ?? req.body.amountLyd ?? req.body.amountUsd ?? 0);
     if (!Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT) {
@@ -287,19 +296,36 @@ router.post("/finance/transactions", requireAuth, requirePermission("finance", "
     const amountLyd = isUsd ? amount * usdRate : amount;
     const amountUsd = isUsd ? amount : (usdRate > 0 ? amount / usdRate : 0);
 
-    const [tx] = await db
-      .insert(transactionsTable)
-      .values({
-        type,
-        amount,
-        currency,
-        amountLyd,
-        amountUsd,
-        exchangeRate: usdRate,
-        description,
-        createdAt: new Date().toISOString(),
-      })
-      .returning();
+    // The cash goes into or comes out of a real vault: the chosen one, or the main safe (the dollar vault for dollars)
+    const vaultRows = await db.select().from(vaultsTable);
+    const vault = req.body.vaultId
+      ? vaultRows.find((v) => v.id === Number(req.body.vaultId))
+      : (isUsd ? vaultRows.find((v) => v.currency === "USD") : undefined) ?? vaultRows.find((v) => v.isDefault === 1) ?? vaultRows[0];
+    if (!vault) {
+      res.status(400).json({ error: "الخزينة غير موجودة", code: "INVALID_VAULT" });
+      return;
+    }
+    const vaultDelta = (isOut ? -1 : 1) * (vault.currency === "USD" ? amountUsd : amountLyd);
+
+    const [inserted] = await db.batch([
+      db
+        .insert(transactionsTable)
+        .values({
+          type,
+          amount,
+          currency,
+          amountLyd,
+          amountUsd,
+          exchangeRate: usdRate,
+          description,
+          vaultId: vault.id,
+          createdAt: new Date().toISOString(),
+        })
+        .returning(),
+      db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${vaultDelta}` }).where(eq(vaultsTable.id, vault.id)),
+      ...(await shiftMoves(vault.id, vaultDelta, description || (isOut ? "سحب" : "إيداع"), req.user?.userId)),
+    ] as any);
+    const tx = (inserted as (typeof transactionsTable.$inferSelect)[])[0];
     res.status(201).json({ ...tx, createdAt: safeIsoString(tx.createdAt) });
   } catch (err) {
     const ce = clientError(err);
@@ -485,7 +511,7 @@ router.get("/finance/summary", requireAuth, requirePermission("finance"), async 
         totalUsd: sql<number>`coalesce(sum(case when amount_usd > 0 then amount_usd when exchange_rate > 0 then amount_lyd / exchange_rate else 0 end), 0)`,
       })
       .from(expensesTable)
-      .where(sql`category NOT IN ('راتب', 'رواتب', 'إيجار')`);
+      .where(sql`category NOT IN ('راتب', 'رواتب', 'إيجار') AND ${sql.raw(cashExpense)}`);
     // Salary/rent expenses (راتب, رواتب, إيجار) → treated as "إجمالي الخارج"
     const [salaryRentExpRes] = await db
       .select({
@@ -499,7 +525,10 @@ router.get("/finance/summary", requireAuth, requirePermission("finance"), async 
       .from(transactionsTable)
       .where(sql`${sql.raw(independentCash)} AND type IN ('IN', 'CASH_IN', 'فائض كاشير', 'INCOME') AND (currency = 'LYD' OR currency IS NULL)`);
     const [txOut] = await db
-      .select({ total: sql<number>`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)` })
+      .select({
+        total: sql<number>`coalesce(sum(coalesce(nullif(amount, 0), amount_lyd, 0)), 0)`,
+        totalUsd: sql<number>`coalesce(sum(case when amount_usd > 0 then amount_usd else amount_lyd / coalesce(nullif(exchange_rate, 0), 7.0) end), 0)`,
+      })
       .from(transactionsTable)
       .where(sql`${sql.raw(independentCash)} AND type IN ('OUT', 'CASH_OUT', 'عجز كاشير', 'EXPENSE') AND (currency = 'LYD' OR currency IS NULL)`);
     const [txInUsd] = await db
@@ -533,22 +562,25 @@ router.get("/finance/summary", requireAuth, requirePermission("finance"), async 
     const salaryRentUsd = Number(salaryRentExpRes.totalUsd ?? (usdRate > 0 ? salaryRentLyd / usdRate : 0));
     const txOutLyd = Number(txOut.total ?? 0);
     const totalOutLyd = txOutLyd + salaryRentLyd;
-    const totalOutUsdEquiv = usdRate > 0 ? totalOutLyd / usdRate : 0;
+    // Money already paid out keeps the dollar of the day it left
+    const totalOutUsdEquiv = Number(txOut.totalUsd ?? 0) + salaryRentUsd;
     const totalInLyd = Number(txIn.total ?? 0);
     const totalInUsd = Number(txInUsd.total ?? 0);
     const totalOutUsd = Number(txOutUsd.total ?? 0);
     const totalOutstandingDebt = Number(debtRes.rows[0]?.total_debt ?? 0);
-    const totalOutstandingDebtUsd = usdRate > 0 ? totalOutstandingDebt / usdRate : 0;
+    // Debts keep the dollar of their own sale or purchase; only stock and cash are worth today's dollar
+    const generalIds = new Set((await db.select({ id: customersTable.id }).from(customersTable).where(eq(customersTable.isGeneral, 1))).map((c) => c.id));
+    const totalOutstandingDebtUsd = [...(await customerDebtsUsd())].reduce((s, [id, v]) => s + (generalIds.has(id) ? 0 : v), 0);
     const debtorCount = Number(debtRes.rows[0]?.debtor_count ?? 0);
     const totalSupplierDebt = Number(supplierDebtRes.rows[0]?.total_debt ?? 0);
-    const totalSupplierDebtUsd = usdRate > 0 ? totalSupplierDebt / usdRate : 0;
+    const totalSupplierDebtUsd = [...(await supplierDebtsUsd()).values()].reduce((s, v) => s + v, 0);
 
     const netLyd = totalCollectedLyd + totalInLyd - totalOutLyd - dailyExpensesLyd;
     const netLydUsdEquivalent = usdRate > 0 ? netLyd / usdRate : 0;
 
     // Working capital calculation: Stock at cost + Net cash + Customer debt - Supplier debt
     const totalWorkingCapitalLyd = invCostLyd + netLyd + totalOutstandingDebt - totalSupplierDebt;
-    const totalWorkingCapitalUsd = usdRate > 0 ? totalWorkingCapitalLyd / usdRate : 0;
+    const totalWorkingCapitalUsd = invCostUsd + netLydUsdEquivalent + totalOutstandingDebtUsd - totalSupplierDebtUsd;
 
     res.json({
       usdRate,
@@ -652,7 +684,7 @@ router.get(
       const itemsSold = await query(
         `
       SELECT p.name AS product_name,
-             SUM(ii.quantity)::int AS quantity,
+             SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS quantity,
              COALESCE(SUM(ii.quantity * ii.unit_price_lyd),0) AS revenue,
              COALESCE(SUM(ii.quantity * ii.unit_price_usd),0) AS revenue_usd,
              COALESCE(SUM(ii.quantity * ii.unit_cost_lyd),0) AS cost,
@@ -883,10 +915,13 @@ router.get(
       const grossProfitUsd = totalRevenueUsd - totalCostUsd;
       const netProfit = totalRevenue - totalCost - totalExpenses;
       const netProfitUsd = totalRevenueUsd - totalCostUsd - totalExpensesUsd;
+      const drawer = await drawerDay(dateStr);
 
       res.json({
         date: dateStr,
         usdRate: dailyUsdRate,
+        expectedDrawerCashLyd: round2(methodMap.CASH.totalLyd - drawer.expensesLyd + drawer.inLyd - drawer.outLyd),
+        paidFromOtherVaultsLyd: round2(drawer.paidElsewhereLyd),
         invoiceCount: Number(totals.rows[0]?.invoice_count ?? 0),
         salesByMethod: Object.values(methodMap),
         itemsSold: [
@@ -1226,7 +1261,7 @@ router.get(
       const topProducts = await query(
         `
       SELECT p.name,
-             SUM(ii.quantity)::int AS total_qty,
+             SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS total_qty,
              COALESCE(SUM(ii.quantity * ii.unit_price_lyd),0) AS revenue,
              COALESCE(SUM(ii.quantity * ii.unit_price_usd),0) AS revenue_usd,
              COALESCE(SUM(ii.quantity * ii.unit_cost_lyd),0) AS cost,
@@ -1501,9 +1536,9 @@ router.get(
       const summaryTotalLyd = Number(summary.rows[0]?.total_lyd ?? 0);
       const summaryTotalUsd = Number(summary.rows[0]?.total_usd ?? (usdRate > 0 ? summaryTotalLyd / usdRate : 0));
       const summaryPaidLyd = Number(summary.rows[0]?.paid_lyd ?? 0);
-      const summaryPaidUsd = Number(summary.rows[0]?.paid_usd ?? (usdRate > 0 ? summaryPaidLyd / usdRate : 0));
       const summaryDebtLyd = Number(summary.rows[0]?.debt_lyd ?? 0);
-      const summaryDebtUsd = Math.max(0, summaryTotalUsd - summaryPaidUsd);
+      const debtUsd = await customerDebtsUsd();
+      const summaryDebtUsd = (customers.rows as any[]).reduce((s, r) => s + (debtUsd.get(Number(r.id)) ?? 0), 0);
 
       res.json({
         usdRate,
@@ -1511,9 +1546,9 @@ router.get(
           const tLyd = Number(r.total_lyd);
           const tUsd = Number(r.total_usd || (usdRate > 0 ? tLyd / usdRate : 0));
           const pLyd = Number(r.paid_lyd) + Number(r.customer_payments_lyd);
-          const pUsd = Number(r.paid_usd || (usdRate > 0 ? pLyd / usdRate : 0));
           const dLyd = Number(r.debt_lyd);
-          const dUsd = Math.max(0, tUsd - pUsd);
+          const dUsd = debtUsd.get(Number(r.id)) ?? 0; // each open sale at the dollar of its own day
+          const pUsd = Math.max(0, tUsd - dUsd);
           return {
             id: r.id,
             name: r.name,
@@ -1533,7 +1568,7 @@ router.get(
           totalLyd: summaryTotalLyd,
           totalUsd: summaryTotalUsd,
           paidLyd: summaryPaidLyd,
-          paidUsd: summaryPaidUsd,
+          paidUsd: Math.max(0, summaryTotalUsd - summaryDebtUsd),
           debtLyd: summaryDebtLyd,
           debtUsd: summaryDebtUsd,
         },
@@ -1696,7 +1731,8 @@ router.get(
 
       const expCats = await query(
         `
-      SELECT category, COALESCE(SUM(amount_lyd),0) AS total
+      SELECT category, COALESCE(SUM(amount_lyd),0) AS total,
+             COALESCE(SUM(case when amount_usd > 0 then amount_usd when exchange_rate > 0 then amount_lyd / exchange_rate else 0 end),0) AS total_usd
       FROM expenses
       WHERE EXTRACT(YEAR FROM created_at AT TIME ZONE 'UTC') = $1
       GROUP BY category ORDER BY total DESC
@@ -1832,7 +1868,7 @@ router.get(
         expensesByCategory: (expCats.rows as any[]).map((r) => ({
           category: r.category,
           total: Number(r.total),
-          totalUsd: usdRate > 0 ? Number(r.total) / usdRate : 0,
+          totalUsd: Number(r.total_usd),
         })),
       });
     } catch (err) {
@@ -2079,6 +2115,9 @@ router.post("/finance/vaults/transfer", requireAuth, requirePermission("finance"
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [transferNum, fromId, toId, amount, currency, currentRate, notes, createdBy, nowIso],
         },
+        // Taking cash out of a drawer during its shift is not the cashier's shortage
+        ...(await shiftMovesSql(fromId, -fromAmount, `تحويل إلى خزينة أخرى ${transferNum}`, req.user?.userId)),
+        ...(await shiftMovesSql(toId, toAmount, `تحويل من خزينة أخرى ${transferNum}`, req.user?.userId)),
       ],
       "write"
     );
@@ -2124,8 +2163,8 @@ router.get("/finance/vault-transfers", requireAuth, requirePermission("finance")
 
 router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "reports", "can_view_cash_flow"), async (req, res) => {
   try {
-    const startDate = String(req.query.startDate || req.query.from || new Date().toISOString().slice(0, 10));
-    const endDate = String(req.query.endDate || req.query.to || new Date().toISOString().slice(0, 10));
+    const startDate = String(req.query.startDate || req.query.from || today());
+    const endDate = String(req.query.endDate || req.query.to || today());
     const usdRate = await getCurrentRate();
 
     // 1. Inflows from Cash Invoices
@@ -2201,16 +2240,19 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     const posMovesRes = await sqliteClient.execute({
       sql: `
         SELECT COALESCE(SUM(CASE WHEN type = 'IN' THEN amount_lyd ELSE 0 END), 0) AS cash_in,
-               COALESCE(SUM(CASE WHEN type = 'OUT' THEN amount_lyd ELSE 0 END), 0) AS cash_out
+               COALESCE(SUM(CASE WHEN type = 'OUT' THEN amount_lyd ELSE 0 END), 0) AS cash_out,
+               COALESCE(SUM(CASE WHEN type = 'IN' THEN amount_lyd / ${rateAtSql("pos_cash_moves.created_at")} ELSE 0 END), 0) AS cash_in_usd,
+               COALESCE(SUM(CASE WHEN type = 'OUT' THEN amount_lyd / ${rateAtSql("pos_cash_moves.created_at")} ELSE 0 END), 0) AS cash_out_usd
         FROM pos_cash_moves
-        WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
+        WHERE COALESCE(source_kind, '') != 'document' -- counted from the document that moved the cash
+          AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
       `,
       args: [startDate, endDate],
     });
     const posCashInLyd = Number((posMovesRes.rows[0] as any)?.cash_in || 0);
     const posCashOutLyd = Number((posMovesRes.rows[0] as any)?.cash_out || 0);
     const txInLyd = Number((txInRes.rows[0] as any)?.total_tx_in || 0) + posCashInLyd;
-    const txInUsd = Number((txInRes.rows[0] as any)?.total_tx_in_usd || 0) + (usdRate > 0 ? posCashInLyd / usdRate : 0);
+    const txInUsd = Number((txInRes.rows[0] as any)?.total_tx_in_usd || 0) + Number((posMovesRes.rows[0] as any)?.cash_in_usd || 0);
 
     // Non-cash electronic collections (Bank Cards, Transfers, Checks — single + split tenders)
     const nonCashRes = await sqliteClient.execute({
@@ -2247,6 +2289,7 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
         FROM expenses
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
           AND COALESCE(category, '') != 'خسائر وتوالف' -- scrap losses are stock written off, not cash paid
+          AND NOT EXISTS (SELECT 1 FROM salary_advances a WHERE a.linked_expense_id = expenses.id) -- shown on its own line below
       `,
       args: [startDate, endDate],
     });
@@ -2257,17 +2300,14 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     const suppPayRes = await sqliteClient.execute({
       sql: `
         SELECT COALESCE(SUM(amount_lyd), 0) AS total_supp_pay,
-               COALESCE(SUM(amount_usd), 0) AS total_supp_pay_usd
+               COALESCE(SUM(CASE WHEN amount_usd > 0 THEN amount_usd ELSE amount_lyd / ${rateAtSql("supplier_payments.created_at")} END), 0) AS total_supp_pay_usd
         FROM supplier_payments
         WHERE ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
       `,
       args: [startDate, endDate],
     });
     const suppPayLyd = Number((suppPayRes.rows[0] as any)?.total_supp_pay || 0);
-    let suppPayUsd = Number((suppPayRes.rows[0] as any)?.total_supp_pay_usd || 0);
-    if (suppPayUsd === 0 && suppPayLyd > 0 && usdRate > 0) {
-      suppPayUsd = suppPayLyd / usdRate;
-    }
+    const suppPayUsd = Number((suppPayRes.rows[0] as any)?.total_supp_pay_usd || 0);
 
     // 6. Outflows: Purchases paid at creation (reconstructed by subtracting allocated supplier_payments to prevent double-counting)
     const purchasesInRange = (await sqliteClient.execute({
@@ -2350,7 +2390,7 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     });
     const advancesRes = await sqliteClient.execute({
       sql: `
-        SELECT COALESCE(SUM(amount_lyd), 0) AS total
+        SELECT COALESCE(SUM(amount_lyd), 0) AS total, COALESCE(SUM(amount_lyd / ${rateAtSql("salary_advances.created_at")}), 0) AS total_usd
         FROM salary_advances
         WHERE type = 'advance' AND vault_id IS NOT NULL
           AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
@@ -2359,7 +2399,7 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     });
     const landedRes = await sqliteClient.execute({
       sql: `
-        SELECT COALESCE(SUM(amount_lyd), 0) AS total
+        SELECT COALESCE(SUM(amount_lyd), 0) AS total, COALESCE(SUM(amount_lyd / ${rateAtSql("purchase_landed_costs.created_at")}), 0) AS total_usd
         FROM purchase_landed_costs
         WHERE vault_id IS NOT NULL
           AND ${localDate("created_at")} >= ? AND ${localDate("created_at")} <= ?
@@ -2370,7 +2410,8 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
     const landedCostsPaidLyd = Number((landedRes.rows[0] as any)?.total || 0);
     const otherCashOutLyd = posCashOutLyd + salaryAdvancesLyd + landedCostsPaidLyd;
     const txOutLyd = Number((txOutRes.rows[0] as any)?.total_tx_out || 0) + otherCashOutLyd;
-    const txOutUsd = Number((txOutRes.rows[0] as any)?.total_tx_out_usd || 0) + (usdRate > 0 ? otherCashOutLyd / usdRate : 0);
+    const txOutUsd = Number((txOutRes.rows[0] as any)?.total_tx_out_usd || 0) + Number((posMovesRes.rows[0] as any)?.cash_out_usd || 0)
+      + Number((advancesRes.rows[0] as any)?.total_usd || 0) + Number((landedRes.rows[0] as any)?.total_usd || 0);
 
     // Total Operating Outflows (Zero double-counting of supplier payments)
     const purchasesPaidLyd = round2(initialPurchasesPaidLyd);
@@ -2442,7 +2483,7 @@ router.get("/finance/cash-flow", requireAuth, requirePermission("finance", "repo
 
 router.get("/finance/budget", requireAuth, requirePermission("finance", "can_manage_budget"), async (req, res) => {
   try {
-    const month = String(req.query.month || new Date().toISOString().slice(0, 7)).trim();
+    const month = String(req.query.month || today().slice(0, 7)).trim();
     const budgets = await db
       .select()
       .from(budgetsTable)

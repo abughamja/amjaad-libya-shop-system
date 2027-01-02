@@ -5,7 +5,7 @@ import { eq, desc, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
-import { MAX_AMOUNT } from "../lib/pricing.js";
+import { MAX_AMOUNT, getCurrentRate } from "../lib/pricing.js";
 
 const router = Router();
 
@@ -113,7 +113,8 @@ router.post(
           barcode: barcode.trim(),
           containedUnits: units,
           salePriceLyd: priceLyd,
-          salePriceUsd: Number(salePriceUsd || 0),
+          // A carton price follows the dollar like the item itself, so its dollar price is always known
+          salePriceUsd: Number(salePriceUsd) > 0 ? Number(salePriceUsd) : priceLyd / (await getCurrentRate()),
           isDefaultSale: isDefaultSale ? 1 : 0,
         })
         .returning();
@@ -214,8 +215,9 @@ router.put(
           return;
         }
         updateData.salePriceLyd = p;
+        updateData.salePriceUsd = p / (await getCurrentRate());
       }
-      if (salePriceUsd !== undefined) {
+      if (salePriceUsd !== undefined && !(salePriceLyd !== undefined && !(Number(salePriceUsd) > 0))) {
         const p = Number(salePriceUsd || 0);
         if (!Number.isFinite(p) || p < 0 || p > MAX_AMOUNT) {
           res.status(400).json({ error: "سعر بيع العبوة بالدولار غير صالح" });

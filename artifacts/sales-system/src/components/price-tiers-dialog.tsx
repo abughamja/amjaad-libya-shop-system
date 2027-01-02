@@ -51,7 +51,7 @@ export function PriceTiersDialog({ product, usdRate, onClose }: Props) {
           rows.map((r) => ({
             minQty: r.minQty,
             // A dinar-only tier on a dollar-priced product is edited in dollars
-            priceUsd: r.priceUsd > 0 ? r.priceUsd : priceInUsd && usdRate > 0 ? Math.round((r.priceLyd / usdRate) * 100) / 100 : 0,
+            priceUsd: r.priceUsd > 0 ? r.priceUsd : priceInUsd && usdRate > 0 ? Math.round((r.priceLyd / usdRate) * 1e4) / 1e4 : 0,
             priceLyd: r.priceLyd,
           })),
         ),

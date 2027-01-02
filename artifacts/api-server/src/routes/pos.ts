@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db, productPriceTiersTable, productsTable, parkedSalesTable, customersTable } from "@workspace/db";
 import { eq, desc, asc } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
-import { getCurrentRate, tierPriceLyd, round2, MAX_AMOUNT } from "../lib/pricing.js";
+import { getCurrentRate, lydFromUsd, tierPriceLyd, round2, MAX_AMOUNT } from "../lib/pricing.js";
 import { safeIsoString } from "./customers.js";
 
 const router = Router();
@@ -75,8 +75,10 @@ router.put("/products/:id/tiers", requireAuth, requirePermission("inventory"), a
     const seen = new Set<number>();
     for (const t of raw) {
       const minQty = Number(t?.minQty);
-      const priceUsd = Number(t?.priceUsd) || 0;
-      const priceLyd = priceUsd > 0 ? round2(priceUsd * rate) : Number(t?.priceLyd) || 0;
+      const typedUsd = Number(t?.priceUsd) || 0;
+      const priceLyd = typedUsd > 0 ? lydFromUsd(typedUsd, rate) : Number(t?.priceLyd) || 0;
+      // A quantity price follows the dollar when the item does; left in dinars it would end below the cost
+      const priceUsd = typedUsd > 0 ? typedUsd : Number(product.sellPriceUsd) > 0 ? priceLyd / rate : 0;
       if (!(minQty >= 2) || !(priceLyd > 0)) {
         res.status(400).json({ error: "كل شريحة تحتاج كمية دنيا (2 فأكثر) وسعراً أكبر من صفر" });
         return;
@@ -163,6 +165,8 @@ router.post("/parked-sales", requireAuth, requirePermission("sales"), async (req
       productId: Number(i.productId),
       quantity: Number(i.quantity),
       unitPriceLyd: Number(i.unitPriceLyd),
+      // A price typed by hand was agreed with the customer; the others follow today's prices when the sale comes back
+      ...(typeof i.manualPrice === "boolean" ? { manualPrice: i.manualPrice } : {}),
       // A carton must come back as a carton, not as one piece at the carton price
       ...(Number(i.packagingId) > 0 && Number(i.containedUnits) > 0
         ? { packagingId: Number(i.packagingId), packageName: String(i.packageName ?? "").slice(0, 100), containedUnits: Number(i.containedUnits) }

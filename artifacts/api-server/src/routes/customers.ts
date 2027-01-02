@@ -1,5 +1,6 @@
 import { beginWrite, replayWrite, type Operation } from "../lib/writeReceipts.js";
 import { Router } from "express";
+import { defaultVaultFor, shiftMovesSql } from "../lib/vaults.js";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
 import { settlementsByInvoice } from "../lib/settlements.js";
@@ -38,49 +39,26 @@ export function safeIsoString(val: any): string {
 }
 
 export async function reconcileCustomerInvoices(customerId: number) {
-  const invoices = await db
-    .select({
-      id: invoicesTable.id,
-      totalLyd: invoicesTable.totalLyd,
-      paidLyd: invoicesTable.paidLyd,
-    })
-    .from(invoicesTable)
-    .where(and(eq(invoicesTable.customerId, customerId), ne(invoicesTable.type, 'Proforma')))
-    .orderBy(asc(invoicesTable.createdAt), asc(invoicesTable.id));
-
-  const [payResult] = await db
-    .select({
-      total: sql<number>`coalesce(sum(amount_lyd), 0)`,
-    })
-    .from(customerPaymentsTable)
-    .where(eq(customerPaymentsTable.customerId, customerId));
-
-  let remaining = Number(payResult.total ?? 0);
-
-  for (const inv of invoices) {
-    const total = Number(inv.totalLyd ?? 0);
-    const paidAtSale = Number(inv.paidLyd ?? 0);
-    const unpaid = Math.max(0, total - paidAtSale);
-
-    let newStatus: string;
-    if (unpaid <= 0) {
-      newStatus = "PAID";
-    } else if (remaining >= unpaid) {
-      newStatus = "PAID";
-      remaining -= unpaid;
-    } else if (remaining > 0) {
-      newStatus = "PARTIAL";
-      remaining = 0;
-    } else {
-      // Still PARTIAL if something was paid at the point of sale
-      newStatus = paidAtSale > 0 ? "PARTIAL" : "UNPAID";
-    }
-
-    await db
-      .update(invoicesTable)
-      .set({ status: newStatus })
-      .where(eq(invoicesTable.id, inv.id));
-  }
+  // The customer's payments settle the oldest invoices first. One statement that writes only the invoices whose
+  // status really changed: the walk-in customer has thousands, and this runs after every sale.
+  await sqliteClient.execute({
+    sql: `UPDATE invoices AS i SET status = n.status
+          FROM (
+            SELECT id, CASE
+                WHEN unpaid <= 0.005 OR pool + 0.005 >= until_here THEN 'PAID'
+                WHEN pool > until_here - unpaid + 0.005 OR paid_lyd > 0 THEN 'PARTIAL'
+                ELSE 'UNPAID' END AS status
+            FROM (
+              SELECT id, paid_lyd, MAX(0, total_lyd - paid_lyd) AS unpaid,
+                     SUM(MAX(0, total_lyd - paid_lyd)) OVER (ORDER BY created_at, id ROWS UNBOUNDED PRECEDING) AS until_here,
+                     (SELECT COALESCE(SUM(amount_lyd), 0) FROM customer_payments WHERE customer_id = ?) AS pool
+              FROM invoices
+              WHERE customer_id = ? AND type != 'Proforma' AND (status <> 'PAID' OR total_lyd - paid_lyd > 0.005)
+            )
+          ) AS n
+          WHERE i.id = n.id AND i.status <> n.status`,
+    args: [customerId, customerId],
+  });
 }
 
 /** Credit limit from a request body: undefined when absent, 0 (= no limit) when blank. */
@@ -549,10 +527,8 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
       : (currentRate > 0 ? round2(parsed.data.amountLyd / currentRate) : 0);
 
     let chosenVaultId: number | null = req.body.vaultId ? Number(req.body.vaultId) : null;
-    if (!chosenVaultId) {
-      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
-      chosenVaultId = defRes.rows.length ? Number((defRes.rows[0] as any).id) : 1;
-    }
+    // A debt paid by card or transfer goes to its bank account, cash to the main safe
+    if (!chosenVaultId) chosenVaultId = await defaultVaultFor(parsed.data.paymentMethod);
 
     // Query unpaid invoices for persistent FIFO allocation: what is still open after the sale's own
     // payment and after earlier debt payments already allocated to each invoice
@@ -590,6 +566,7 @@ router.post("/customers/:id/payments", requireAuth, requirePermission("customers
         sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
         args: [parsed.data.amountLyd, chosenVaultId],
       });
+      batchStmts.push(...(await shiftMovesSql(chosenVaultId, parsed.data.amountLyd, `تحصيل دين: ${customer.name}`, req.user?.userId)));
       batchStmts.push({
         sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
               VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document')`,
@@ -715,6 +692,7 @@ router.delete("/customers/:id/payments/:paymentId", requireAuth, requirePermissi
         sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
         args: [amtLyd, vaultId],
       });
+      batchStmts.push(...(await shiftMovesSql(vaultId, -amtLyd, `إلغاء دفعة عميل #${paymentId}`, req.user?.userId)));
       batchStmts.push({
         sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind)
               VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document')`,

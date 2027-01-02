@@ -29,6 +29,7 @@ export const transactionsTable = sqliteTable("transactions", {
   amountUsd: real("amount_usd").notNull().default(0),
   exchangeRate: real("exchange_rate").notNull().default(7.0),
   description: text("description"),
+  vaultId: integer("vault_id"), // the vault this cash went into or came out of
 });
 
 export const registerClosuresTable = sqliteTable("register_closures", {

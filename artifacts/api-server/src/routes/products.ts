@@ -31,6 +31,9 @@ import { clientError } from "../lib/clientErrors.js";
 import { MAX_AMOUNT } from "../lib/pricing.js";
 import { resolveUnit } from "../lib/units.js";
 
+/** Dollar prices keep six decimals: a cheap piece in whole cents would drift away from its dinar price when the dollar moves. */
+const exactUsd = (n: number) => Math.round(n * 1e6) / 1e6;
+
 const router = Router();
 
 /** Prices, costs and quantities on a product card: from 0 up to MAX_AMOUNT. */
@@ -648,10 +651,10 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
           unit: childUnit,
           barcode: childBarcode,
           costLyd: Math.round(pieceCostLyd * 100) / 100,
-          costUsd: Math.round(pieceCostUsd * 100) / 100,
+          costUsd: exactUsd(pieceCostUsd),
           costCurrency: parent.costCurrency || "USD",
           sellPriceLyd: Math.round(piecePriceLyd * 100) / 100,
-          sellPriceUsd: Math.round(piecePriceUsd * 100) / 100,
+          sellPriceUsd: exactUsd(piecePriceUsd),
           minSellPriceLyd: 0,
           minSellPriceUsd: 0,
           stock: 0,
@@ -694,9 +697,9 @@ router.post("/products/:id/unpack", requireAuth, requirePermission("inventory", 
         delta: totalPieces,
         extraProductFields: {
           sellPriceLyd: Math.round(piecePriceLyd * 100) / 100,
-          sellPriceUsd: Math.round(piecePriceUsd * 100) / 100,
+          sellPriceUsd: exactUsd(piecePriceUsd),
           costLyd: Math.round(pieceCostLyd * 100) / 100,
-          costUsd: Math.round(pieceCostUsd * 100) / 100,
+          costUsd: exactUsd(pieceCostUsd),
         },
         reason: "unpack",
         refType: "product",

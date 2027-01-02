@@ -15,6 +15,7 @@ import {
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
+import { getCurrentRate, round2 } from "../lib/pricing.js";
 
 const router = Router();
 
@@ -173,6 +174,7 @@ router.post(
       const unitCost = Number(product.costLyd || 0);
       const totalLossLyd = Math.round(scrapQty * unitCost * 100) / 100;
       const approvedBy = req.user?.username || "مدير النظام";
+      const rate = await getCurrentRate();
 
       const scrapSeq = Date.now().toString().slice(-6);
       const scrapNumber = `SCRAP-${new Date().getFullYear()}-${scrapSeq}`;
@@ -188,8 +190,8 @@ router.post(
           createdAt: new Date().toISOString(),
           description: `خسائر إتلاف مخزون (${targetWarehouseName}): ${product.name} (${scrapQty} ${product.unit}) - ${cleanReason}`,
           amountLyd: totalLossLyd,
-          amountUsd: 0,
-          exchangeRate: 1,
+          amountUsd: round2(totalLossLyd / rate),
+          exchangeRate: rate,
           category: "خسائر وتوالف",
         }),
 

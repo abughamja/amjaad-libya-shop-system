@@ -103,13 +103,14 @@ export async function returnedItemsByProduct(from: string, to: string) {
   const rows = (
     await sqliteClient.execute({
       sql: `SELECT COALESCE(p.name, 'منتج محذوف') AS product_name,
-                   SUM(ri.quantity) AS qty,
+                   SUM(ri.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS qty,
                    SUM(ri.quantity * ri.unit_price_lyd) AS revenue,
                    SUM(ri.quantity * ri.unit_price_usd) AS revenue_usd,
                    SUM(ri.quantity * ri.unit_cost_lyd) AS cost,
                    SUM(ri.quantity * ri.unit_cost_usd) AS cost_usd
             FROM invoice_return_items ri
             JOIN invoice_returns r ON r.id = ri.return_id
+            LEFT JOIN invoice_items ii ON ii.id = ri.invoice_item_id
             LEFT JOIN products p ON p.id = ri.product_id
             WHERE ${localDate("r.created_at")} BETWEEN ? AND ?
             GROUP BY ri.product_id`,

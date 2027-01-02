@@ -1348,6 +1348,10 @@ async function destructiveProbes(A, FIX) {
   const imp = await A.req("POST", "/api/backup/import", { token: t, body: { version: "1.0", note: "not a backup" } });
   const after = await count();
   check(is4xx(imp) && after === before, "security", "SEC-07 importing a JSON file that contains no backup data is rejected and wipes nothing", `POST /api/backup/import {"version":"1.0","note":"not a backup"} -> ${brief(imp)}; products+invoices+customers ${before} -> ${after}`);
+  // A backup of a year is about 25 MB: the size must not be the reason for a refusal, and only an owner gets to send one
+  const big = { version: "1.1", data: {}, counts: {}, filler: "x".repeat(26e6) };
+  const large = await A.req("POST", "/api/backup/import", { token: t, body: big }), stranger = await A.req("POST", "/api/backup/import", { body: big }).catch(() => ({ status: 401 })), other = await A.req("POST", "/api/customers", { token: t, body: big }).catch(() => ({ status: 413 }));
+  check(large.status === 400 && large.json?.code === "INVALID_BACKUP" && stranger.status === 401 && other.status === 413, "security", "SEC-07b a large backup file is read, for an owner only, and other requests keep their limit", `owner ${brief(large)}; no login ${stranger.status}; another request ${other.status}`);
 
   // SEC-11: the phone link brings the whole internet in from 127.0.0.1. Wrong passwords from there must not
   // lock the shop's PC out, and guessing must stay hopeless.
@@ -1710,16 +1714,17 @@ async function scenarios(B, ctx) {
     }
   }
 
-  // SCN-13: shift shortage expense deleted from the expenses screen
+  // SCN-13: a shift closed 30 short takes the missing cash out of its drawer, and deleting that expense puts it back
   {
     const cashier = await createUser(B, t, "ledger_shift", ["sales", "register"]);
+    const v0 = await lyd();
     const s = await must(B.req("POST", "/api/register/sessions/open", { token: cashier.token, body: { openingFloatLyd: 100 } }), "open");
     await must(B.req("POST", `/api/register/sessions/${s.session.id}/close`, { token: cashier.token, body: { countedCashLyd: 70 } }), "close short");
-    const exp = (await B.q("SELECT id, amount_lyd FROM expenses WHERE category = 'عجز كاشير' ORDER BY id DESC LIMIT 1"))[0];
-    const v0 = await lyd();
-    const del = await B.req("DELETE", `/api/finance/expenses/${exp.id}`, { token: t });
+    const exp = (await B.q("SELECT id, amount_lyd, vault_id FROM expenses WHERE category = 'عجز كاشير' ORDER BY id DESC LIMIT 1"))[0];
     const v1 = await lyd();
-    check(is4xx(del) || approx(v1 - v0, 0), g, "SCN-13 deleting a shift-shortage expense does not put cash into a vault that never paid it", `shift closed 30 short -> expense #${exp.id} (${exp.amount_lyd}, no vault). DELETE /finance/expenses/${exp.id} -> ${del.status}; LYD vaults +${round2(v1 - v0)}`);
+    const del = await B.req("DELETE", `/api/finance/expenses/${exp.id}`, { token: t });
+    const v2 = await lyd();
+    check(approx(v1 - v0, -30) && del.status === 200 && approx(v2, v0), g, "SCN-13 a cashier's shortage leaves the drawer, and deleting its expense puts exactly that back", `closed 30 short: vaults ${round2(v1 - v0)}; expense #${exp.id} deleted -> ${del.status}, vaults ${round2(v2 - v0)} from the start`);
   }
 
   // SCN-14: scrap loss expense — linked correctly, and deleting it moves no cash
@@ -1956,6 +1961,173 @@ async function scenarios(B, ctx) {
     await must(put(kilo.id, { name: "كيلو جرام" }), "the usual name back");
     await B.req("DELETE", `/api/stocktaking/${count.id}`, { token: t });
   }
+
+  // ── The dollar: stock and new sales follow it, everything already recorded keeps its own day ──
+  const rateNow = async () => Number((await B.q("SELECT usd_exchange_rate AS r FROM company_settings WHERE id = 1"))[0].r);
+  const setRate = (rate) => must(B.req("POST", "/api/settings/exchange-rate", { token: t, body: { rate, syncProducts: true } }), `dollar ${rate}`);
+  const row = async (sql, args) => (await B.q(sql, args))[0];
+  const get = (url) => must(B.req("GET", url, { token: t }), url);
+
+  // SCN-23: many changes in one day
+  {
+    const start = await rateNow();
+    const pid = await fresh("صنف بالدولار", { costUsd: 1.37, costLyd: round2(1.37 * start), sellPriceUsd: 2.11, sellPriceLyd: round2(2.11 * start), stock: 100 });
+    const pack = await must(B.req("POST", `/api/products/${pid}/packagings`, { token: t, body: { packageName: "كرتونة 12", barcode: "6299000000413", containedUnits: 12, salePriceLyd: round2(24 * start) } }), "carton");
+    const cid = await freshCustomer("عميل آجل بالدولار"), sid = await freshSupplier("مورد آجل بالدولار");
+    await must(B.req("POST", "/api/invoices", { token: t, body: { customerId: cid, paidLyd: 0, items: [{ productId: pid, quantity: 10, unitPriceLyd: round2(2.11 * start) }] } }), "sale on credit");
+    await must(B.req("POST", "/api/purchases", { token: t, body: { supplierId: sid, paidLyd: 0, items: [{ productId: pid, quantity: 10, unitCost: 1.37, costCurrency: "USD" }] } }), "purchase on credit");
+    await must(B.req("POST", `/api/customers/${cid}/payments`, { token: t, body: { amountLyd: 40, paymentMethod: "CASH" } }), "part of the debt");
+    const OLD = ["invoices", "invoice_items", "invoice_payments", "invoice_returns", "purchases", "purchase_items", "customer_payments", "supplier_payments", "expenses", "transactions", "stock_movements"];
+    const old = async () => JSON.stringify(await Promise.all(OLD.map((x) => B.q(`SELECT * FROM ${x} ORDER BY id`))));
+    const strip = (v) => JSON.stringify(v, (k, x) => (k === "usdRate" ? undefined : x));
+    const year = `startDate=2000-01-01&endDate=2099-12-31&from=2000-01-01&to=2099-12-31`;
+    const asked = ["/api/customers", "/api/suppliers", "/api/reports/debt-ageing", "/api/reports/supplier-ageing", "/api/finance/customer-debts", `/api/customers/${cid}/statement`, `/api/suppliers/${sid}/statement`, `/api/reports/pnl?${year}`, `/api/reports/tax-register?${year}`, `/api/finance/cash-flow?${year}`, "/api/finance/yearly-report", "/api/finance/monthly-report", `/api/finance/profit-report?${year}`, "/api/register/preview", "/api/dashboard/stats"];
+    const answers = async () => Promise.all(asked.map(async (u) => strip(await get(u))));
+    const rows0 = await old(), said0 = await answers();
+    const bad = [];
+    for (const rate of [7.05, 7.4, 6.93, 8.18, 8.17, 9.99, 7.31, 10.45, start]) {
+      await setRate(rate);
+      const p = await row("SELECT sell_price_lyd s, cost_lyd c FROM products WHERE id = ?", [pid]), k = await row("SELECT sale_price_lyd s FROM product_packagings WHERE id = ?", [pack.id]);
+      if (!approx(p.s, round2(2.11 * rate + 1e-9)) || !approx(p.c, round2(1.37 * rate + 1e-9)) || !approx(k.s, round2(24 * rate + 1e-9))) bad.push(`${rate}: price ${p.s}, cost ${p.c}, carton ${k.s}`);
+      if ((await old()) !== rows0) bad.push(`${rate}: an old row changed`);
+      const said = await answers(); said.forEach((x, i) => x !== said0[i] && bad.push(`${rate}: ${asked[i]} answers differently`));
+    }
+    check(!bad.length, g, "SCN-23 nine dollar changes in a day: prices, costs and cartons follow each one, old sales, debts and reports do not move", bad.slice(0, 6).join(" || "));
+    const ageing = (await get("/api/reports/debt-ageing")).customers.find((c) => c.customerId === cid), page = (await get("/api/finance/customer-debts")).customers.find((c) => c.id === cid);
+    const owed = round2(10 * round2(2.11 * start)) - 40;
+    check(approx(ageing.totalLyd, owed) && approx(ageing.totalUsd, owed / start, 0.011) && approx(page.debtUsd, owed / start, 0.011), g, "SCN-23b what a customer owes in dollars counts what was paid since, at the dollar of the sale", `owes ${owed} LYD at ${start}: ageing $${ageing.totalUsd}, debts page $${page.debtUsd}`);
+    const sale = async (rate) => { await setRate(rate); const s = await must(B.req("POST", "/api/invoices", { token: t, body: { customerId: ctx.walkinId, paidLyd: round2(2.11 * rate), items: [{ productId: pid, quantity: 1, unitPriceLyd: round2(2.11 * rate) }] } }), "sale"); return row("SELECT i.exchange_rate r, ii.unit_price_usd u, ii.unit_cost_lyd c FROM invoices i JOIN invoice_items ii ON ii.invoice_id = i.id WHERE i.id = ?", [s.id]); };
+    const a = await sale(8.2), b = await sale(8.6);
+    check(a.r === 8.2 && b.r === 8.6 && approx(a.u, 2.11, 0.001) && approx(b.u, 2.11, 0.001) && approx(a.c, round2(1.37 * 8.2)) && approx(b.c, round2(1.37 * 8.6)), g, "SCN-23c two sales on the same day keep the two different dollars of their moments", JSON.stringify([a, b]));
+    await setRate(start);
+  }
+
+  // SCN-23d: a sale priced with the dollar of a moment ago is not issued; quantity prices typed in dinars follow too
+  {
+    const start = await rateNow(), pid = await fresh("صنف سلة مفتوحة", { costUsd: 1, costLyd: start, sellPriceUsd: 2, sellPriceLyd: round2(2 * start) }), n0 = (await B.q("SELECT COUNT(*) n FROM invoices"))[0].n;
+    await must(B.req("PUT", `/api/products/${pid}/tiers`, { token: t, body: { tiers: [{ minQty: 10, priceLyd: round2(1.8 * start) }] } }), "quantity price");
+    const body = (rate, price) => ({ customerId: ctx.walkinId, paidLyd: price, exchangeRate: rate, items: [{ productId: pid, quantity: 1, unitPriceLyd: price }] });
+    await setRate(9.5);
+    const late = await B.req("POST", "/api/invoices", { token: t, body: body(start, round2(2 * start)) }), n1 = (await B.q("SELECT COUNT(*) n FROM invoices"))[0].n, now = await B.req("POST", "/api/invoices", { token: t, body: body(9.5, 19) });
+    const tier = (await row("SELECT price_lyd p FROM product_price_tiers WHERE product_id = ?", [pid])).p, phone = (await get(`/api/mobile/catalog-lookup?q=&limit=1&ids=${pid},999999`)).products;
+    await setRate(start);
+    check(late.status === 409 && late.json?.code === "RATE_CHANGED" && n1 === n0 && now.status === 201 && approx(tier, 17.1) && phone.length === 1 && phone[0].sellPriceLyd === 19, g, "SCN-23d a sale with the old dollar is refused and saved nowhere, with the new one it goes through", `old dollar ${brief(late)}; new ${now.status}; price from 10 pieces ${tier}; phone ${JSON.stringify(phone.map((p) => [p.id, p.sellPriceLyd]))}`);
+  }
+
+  // SCN-23e: rounding 371.01 off to 371 works, whatever the lines add up to one by one
+  {
+    const a = await fresh("صنف كسور", { unit: "متر", sellPriceLyd: 8.53, stock: 300 }), b = await fresh("صنف كسور 2", { unit: "متر", sellPriceLyd: 4.11, stock: 300 }), bad = [];
+    for (const [x, y] of [[7.5, 2.5], [0.5, 1.5], [3.5, 0.5], [1.5, 4.5], [9.5, 6.5]]) {
+      const items = [{ productId: a, quantity: x, unitPriceLyd: 8.53 }, { productId: b, quantity: y, unitPriceLyd: 4.11 }], sub = round2(x * 8.53 + y * 4.11);
+      for (const off of [0.01, 0.02, 0.5]) { const due = round2(sub - off), r = await B.req("POST", "/api/invoices", { token: t, body: { customerId: ctx.walkinId, paidLyd: due, discountMode: "lyd", invoiceDiscountLyd: off, items } }); if (r.status !== 201 || !approx(r.json.totalLyd, due, 0.0001)) bad.push(`${sub} less ${off}: ${r.status} ${r.json?.totalLyd ?? r.json?.error}`); }
+    }
+    check(!bad.length, g, "SCN-23e a discount of one piastre is given", bad.slice(0, 3).join(" || "));
+  }
+
+  // SCN-24: shipping stays in the cost when the dollar moves
+  {
+    const start = await rateNow(), sid = await freshSupplier("مورد شحن"), pid = await fresh("صنف بشحن", { stock: 0, costUsd: 10, costLyd: 10 * start, sellPriceUsd: 15, sellPriceLyd: 15 * start });
+    const p = await must(B.req("POST", "/api/purchases", { token: t, body: { supplierId: sid, paidLyd: 0, items: [{ productId: pid, quantity: 10, unitCost: 10, costCurrency: "USD" }] } }), "purchase");
+    await must(B.req("POST", `/api/purchases/${p.id}/landed-costs`, { token: t, body: { amountLyd: 20 * start, allocationMethod: "by_value", vaultId: 1, costType: "شحن" } }), "shipping");
+    const before = (await row("SELECT cost_lyd c FROM products WHERE id = ?", [pid])).c;
+    await setRate(round2(start * 1.5));
+    const after = (await row("SELECT cost_lyd c FROM products WHERE id = ?", [pid])).c;
+    await setRate(start);
+    const tx = await row("SELECT amount_usd u, exchange_rate r FROM transactions WHERE description LIKE '%Landed Cost%' ORDER BY id DESC LIMIT 1", []);
+    check(approx(before, 12 * start) && approx(after, 12 * round2(start * 1.5), 0.02) && approx(tx.u, 20, 0.01) && tx.r === start, g, "SCN-24 shipping added to a purchase stays in the item's cost after a dollar change", `10 $ + 2 $ shipping: ${before} at ${start}, ${after} at ${round2(start * 1.5)}; paid $${tx.u} at ${tx.r}`);
+  }
+
+  // SCN-25: a payment to an importer keeps the dollar of its day, although the screen sends no dollars
+  {
+    const start = await rateNow(), sid = await freshSupplier("مورد سعر اليوم");
+    await setRate(9.72);
+    await must(B.req("POST", `/api/suppliers/${sid}/payments`, { token: t, body: { amountLyd: 972, amountUsd: 0, paymentMethod: "CASH", description: "" } }), "payment");
+    const pay = await row("SELECT amount_usd u, exchange_rate r FROM supplier_payments WHERE supplier_id = ?", [sid]), tx = await row("SELECT amount_usd u, exchange_rate r FROM transactions ORDER BY id DESC LIMIT 1", []);
+    const pid = await fresh("صنف دفع زائد", { stock: 0 });
+    await must(B.req("POST", "/api/purchases", { token: t, body: { supplierId: sid, paidLyd: 197.2, items: [{ productId: pid, quantity: 10, unitCost: 10, costCurrency: "LYD" }] } }), "purchase paid 97.2 too much");
+    const extra = await row("SELECT amount_usd u, exchange_rate r FROM supplier_payments WHERE supplier_id = ? ORDER BY id DESC LIMIT 1", [sid]);
+    await setRate(start);
+    check(approx(extra.u, 10) && extra.r === 9.72, g, "SCN-25b money paid above a purchase keeps the dollar of its day too", JSON.stringify(extra));
+    check(approx(pay.u, 100) && pay.r === 9.72 && approx(tx.u, 100) && tx.r === 9.72, g, "SCN-25 972 LYD paid to an importer at 9.72 is saved as 100 $ at 9.72", JSON.stringify({ pay, tx }));
+  }
+
+  // SCN-26: a salary advance is a salary expense, once, and cancelling it takes the expense away
+  {
+    const e = Number((await must(B.req("POST", "/api/salaries/employees", { token: t, body: { name: "موظف سلفة", position: "-", monthlySalaryLyd: 1000 } }), "employee")).id), today = new Date().toLocaleDateString("en-CA"), month = today.slice(0, 7);
+    const sums = async () => { const p = (await get(`/api/reports/pnl?startDate=${today}&endDate=${today}`)).current, c = await get(`/api/finance/cash-flow?startDate=${today}&endDate=${today}`), f = await get("/api/finance/summary"); return { salaries: p.expensesByCategory.find((x) => x.category === "رواتب")?.totalLyd ?? 0, flow: c.netCashFlowLyd, cash: f.netLyd, vaults: await lyd() }; };
+    const s0 = await sums(), adv = await must(B.req("POST", "/api/salaries/advances", { token: t, body: { employeeId: e, type: "advance", amountLyd: 300, payrollMonth: month, vaultId: 1 } }), "advance"), s1 = await sums();
+    await must(B.req("DELETE", `/api/salaries/advances/${adv.id}`, { token: t }), "cancel"); const s2 = await sums();
+    await must(B.req("POST", "/api/salaries/advances", { token: t, body: { employeeId: e, type: "advance", amountLyd: 300, payrollMonth: month, vaultId: 1 } }), "advance again"); await must(B.req("POST", "/api/salaries/pay", { token: t, body: { employeeId: e, paymentMonth: month, vaultId: 1 } }), "payday"); const s3 = await sums();
+    const d = (a, b) => Object.keys(a).map((k) => round2(b[k] - a[k])).join("/");
+    check(d(s0, s1) === "300/-300/-300/-300" && d(s0, s2) === "0/0/0/0" && d(s0, s3) === "1000/-1000/-1000/-1000", g, "SCN-26 a 1000 salary with a 300 advance costs 1000 in the profit, and the cash counts it once", `salary expense/cash flow/net cash/vaults after the advance ${d(s0, s1)}, cancelled ${d(s0, s2)}, after payday ${d(s0, s3)}`);
+    const left = await get("/api/salaries/summary"); const unpaid = (await B.q("SELECT COUNT(*) n FROM employees e WHERE is_active = 1 AND NOT EXISTS (SELECT 1 FROM salary_payments p WHERE p.employee_id = e.id AND p.payment_month = ?)", [month]))[0].n;
+    check(unpaid > 0 || approx(left.remainingThisMonth, 0), g, "SCN-26b nothing is left to pay once every salary is paid", `remaining ${left.remainingThisMonth}, unpaid employees ${unpaid}`);
+  }
+
+  // SCN-27: card and transfer money is in its bank account, not in the drawer or the safe
+  {
+    const pid = await fresh("صنف بطاقة"), cid = await freshCustomer("عميل حوالة"), v = async () => [await vault(1), await vault(3), await vault(4)], d = (a, b) => a.map((x, i) => round2(b[i] - x)).join("/");
+    const v0 = await v(), card = await must(B.req("POST", "/api/invoices", { token: t, body: { customerId: ctx.walkinId, paidLyd: 20, paymentMethod: "BANK_CARD", items: [{ productId: pid, quantity: 2, unitPriceLyd: 10 }] } }), "card sale"), v1 = await v();
+    await must(B.req("POST", "/api/invoices", { token: t, body: { customerId: cid, paidLyd: 0, items: [{ productId: pid, quantity: 3, unitPriceLyd: 10 }] } }), "credit"); await must(B.req("POST", `/api/customers/${cid}/payments`, { token: t, body: { amountLyd: 30, paymentMethod: "BANK_TRANSFER" } }), "transfer"); const v2 = await v();
+    await must(B.req("DELETE", `/api/invoices/${card.id}`, { token: t }), "delete the card sale"); const v3 = await v();
+    check(d(v0, v1) === "0/20/0" && d(v1, v2) === "0/0/30" && d(v2, v3) === "0/-20/0", g, "SCN-27 a card sale fills the card account, a transferred debt the transfer account, and deleting the sale takes it back", `safe/cards/transfers: card sale ${d(v0, v1)}, transfer ${d(v1, v2)}, sale deleted ${d(v2, v3)}`);
+  }
+
+  // SCN-28: cash typed by hand moves the chosen safe; «عجز كاشير» is money out
+  {
+    const v0 = await vault(1), c0 = (await get("/api/finance/summary")).netLyd;
+    for (const [type, amount] of [["IN", 500], ["OUT", 120], ["عجز كاشير", 30]]) await must(B.req("POST", "/api/finance/transactions", { token: t, body: { type, amount, currency: "LYD", description: "حركة يدوية" } }), type);
+    check(approx((await vault(1)) - v0, 350) && approx((await get("/api/finance/summary")).netLyd - c0, 350), g, "SCN-28 500 in, 120 out and 30 missing change the main safe and the net cash by 350", `safe ${round2((await vault(1)) - v0)}`);
+    const bad = await B.req("POST", "/api/finance/transactions", { token: t, body: { type: "IN", amount: 5, currency: "LYD", vaultId: 9999 } }); check(bad.status === 400, g, "SCN-28b an unknown safe is refused", brief(bad));
+  }
+
+  // SCN-29: what other documents do to the drawer during a shift is not the cashier's shortage
+  {
+    const cashier = await createUser(B, t, "drawer_shift", ["sales", "register", "can_delete_invoice"]), owner = (await createUser(B, t, "drawer_owner", [], { role: "admin" })).token, pid = await fresh("صنف درج", { stock: 200 }); // an owner without a shift of their own
+    const open = async (f) => (await must(B.req("POST", "/api/register/sessions/open", { token: cashier.token, body: { openingFloatLyd: f } }), "open")).session.id;
+    const sell = (n) => must(B.req("POST", "/api/invoices", { token: cashier.token, body: { customerId: ctx.walkinId, paidLyd: n * 10, items: [{ productId: pid, quantity: n, unitPriceLyd: 10 }] } }), "sale");
+    const first = await open(0), old = await sell(7); await must(B.req("POST", `/api/register/sessions/${first}/close`, { token: cashier.token, body: { countedCashLyd: 70 } }), "close");
+    const v0 = await vault(2), second = await open(100); await sell(9); const today = await sell(4); const day = new Date().toLocaleDateString("en-CA"), flow0 = (await get(`/api/finance/cash-flow?startDate=${day}&endDate=${day}`)).netCashFlowLyd;
+    await must(B.req("DELETE", `/api/invoices/${old.id}`, { token: owner }), "delete yesterday's sale"); await must(B.req("DELETE", `/api/invoices/${today.id}`, { token: owner }), "delete today's sale");
+    await must(B.req("POST", "/api/finance/expenses", { token: owner, body: { description: "قهوة", amountLyd: 6, category: "ضيافة", vaultId: 2 } }), "coffee from the drawer"); await must(B.req("POST", "/api/finance/vaults/transfer", { token: owner, body: { fromVaultId: 2, toVaultId: 1, amount: 15, currency: "LYD" } }), "cash to the safe");
+    const flow1 = (await get(`/api/finance/cash-flow?startDate=${day}&endDate=${day}`)).netCashFlowLyd, moved = (await vault(2)) - v0, closed = await must(B.req("POST", `/api/register/sessions/${second}/close`, { token: cashier.token, body: { countedCashLyd: round2(100 + moved) } }), "close");
+    check(approx(moved, 90 - 70 - 6 - 15) && approx(closed.session.differenceLyd, 0) && approx(flow1 - flow0, -70 - 40 - 6), g, "SCN-29 deleting an older cash sale, an expense and a transfer out of the drawer leave the cashier exactly right", `drawer moved ${round2(moved)}, expected ${closed.session.expectedCashLyd}, difference ${closed.session.differenceLyd}; cash flow ${round2(flow1 - flow0)}`);
+  }
+
+  // SCN-30: a carton counts as the pieces inside it
+  {
+    const pid = await fresh("صنف كرتون تقرير", { stock: 300 }), pk = await must(B.req("POST", `/api/products/${pid}/packagings`, { token: t, body: { packageName: "كرتونة 24", barcode: "6299000000420", containedUnits: 24, salePriceLyd: 200 } }), "carton");
+    const inv = await must(B.req("POST", "/api/invoices", { token: t, body: { customerId: ctx.walkinId, paidLyd: 630, items: [{ productId: pid, quantity: 3, unitPriceLyd: 200, packagingId: pk.id }, { productId: pid, quantity: 3, unitPriceLyd: 10 }] } }), "sale"), line = (await get(`/api/invoices/${inv.id}`)).items.find((x) => x.packagingId);
+    await must(B.req("POST", `/api/invoices/${inv.id}/returns`, { token: t, body: { items: [{ itemId: line.id, returnQty: 1 }] } }), "return a carton"); const day = new Date().toLocaleDateString("en-CA"), item = (await get(`/api/reports/profit-by-item?from=${day}&to=${day}`)).items.find((x) => x.productId === pid), list = (await get(`/api/finance/daily-report?date=${day}`)).itemsSold.find((x) => x.productName === "صنف كرتون تقرير");
+    await must(B.req("PUT", `/api/products/${pid}`, { token: t, body: { minStock: 1000 } }), "needs ordering"); const order = (await get("/api/reports/reorder?days=30")).suggestions.find((x) => x.productId === pid);
+    check(approx(item.quantity, 51) && approx(list.quantity, 51) && approx(order.soldInPeriod, 51), g, "SCN-30 3 cartons of 24 and 3 pieces, one carton back, are 51 pieces in every report", `item report ${item.quantity}, day ${list.quantity}, to order ${order.soldInPeriod}`);
+  }
+
+  // SCN-31: scrapped goods in dollars, and no cash leaves for them
+  {
+    const start = await rateNow(), pid = await fresh("صنف تالف", { costUsd: 10, costLyd: 10 * start }), c0 = (await get("/api/finance/summary")).netLyd;
+    await must(B.req("POST", "/api/scraps", { token: t, body: { productId: pid, warehouseId: 1, quantity: 2, reason: "DAMAGED" } }), "scrap"); const e = await row("SELECT amount_usd u, exchange_rate r FROM expenses WHERE category = 'خسائر وتوالف' ORDER BY id DESC LIMIT 1", []);
+    check(approx(e.u, 20) && e.r === start && approx((await get("/api/finance/summary")).netLyd, c0), g, "SCN-31 two items of 10 $ thrown away are a loss of 20 $ and no cash", JSON.stringify(e));
+  }
+
+  // SCN-32: the profit statement answers for the dates it was asked, and compares with a time of the same length
+  {
+    const day = new Date().toLocaleDateString("en-CA"), a = await get(`/api/reports/pnl?from=${day}&to=${day}`), b = await get("/api/reports/pnl?from=2001-03-01&to=2001-03-31");
+    check(a.current.startDate === day && a.current.endDate === day && a.current.netRevenueLyd > 0 && b.current.netRevenueLyd === 0 && b.prior.startDate === "2001-01-29" && b.prior.endDate === "2001-02-28", g, "SCN-32 the dates chosen on the profit page reach the server", `${a.current.startDate}..${a.current.endDate}; before March 2001: ${b.prior.startDate}..${b.prior.endDate}`);
+  }
+
+  // SCN-33: thousands of old sales must not slow the next one: a sale writes its own rows, not all older ones
+  {
+    const pid = await fresh("صنف سرعة", { stock: 500 });
+    await B.q("PRAGMA busy_timeout = 8000");
+    await B.q(`WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 4000) INSERT INTO invoices (created_at, customer_id, total_lyd, total_usd, paid_lyd, paid_usd, exchange_rate, payment_method, status, type) SELECT '2020-06-01T10:00:00.000Z', ${ctx.walkinId}, 20, 2, 20, 2, 10, 'CASH', 'PAID', 'Standard' FROM k`);
+    const ms = []; for (let i = 0; i < 9; i++) { const t0 = performance.now(); await must(B.req("POST", "/api/invoices", { token: t, body: { customerId: ctx.walkinId, paidLyd: 10, items: [{ productId: pid, quantity: 1, unitPriceLyd: 10 }] } }), "sale"); ms.push(performance.now() - t0); }
+    await B.q("DELETE FROM invoices WHERE created_at = '2020-06-01T10:00:00.000Z'"); ms.sort((x, y) => x - y);
+    check(ms[4] < 120, g, "SCN-33 a sale stays fast with 4,000 old sales behind it", `half of the sales took more than ${Math.round(ms[4])} ms`);
+    const cid = await freshCustomer("عميل حالات"), ids = []; for (const paid of [0, 4, 0, 10]) ids.push((await must(B.req("POST", "/api/invoices", { token: t, body: { customerId: cid, paidLyd: paid, items: [{ productId: pid, quantity: 1, unitPriceLyd: 10 }] } }), "sale")).id);
+    const state = async () => (await B.q(`SELECT status FROM invoices WHERE id IN (${ids.join(",")}) ORDER BY id`)).map((x) => x.status).join(); const a = await state(); await must(B.req("POST", `/api/customers/${cid}/payments`, { token: t, body: { amountLyd: 13, paymentMethod: "CASH" } }), "pays 13"); const b = await state(); await must(B.req("POST", `/api/customers/${cid}/payments`, { token: t, body: { amountLyd: 13, paymentMethod: "CASH" } }), "pays the rest"); const c = await state();
+    check(a === "UNPAID,PARTIAL,UNPAID,PAID" && b === "PAID,PARTIAL,UNPAID,PAID" && c === "PAID,PAID,PAID,PAID", g, "SCN-33b payments still mark the oldest sales as paid first", `${a} -> ${b} -> ${c}`);
+  }
 }
 
 // ───────────────────────────── B2: seeded random sequence ─────────────────────────────
@@ -2060,8 +2232,8 @@ async function randomSequence(B, ctx) {
       if (!lines.length) return { skip: true };
       const gross = round2(lines.reduce((s, l) => s + l.quantity * l.unitPriceLyd, 0));
       const res = await B.req("POST", "/api/invoices", { token: t, body: { customerId: rng() < 0.5 ? ctx.walkinId : pick(ctx.customers), paidLyd: gross, paymentMethod: pick(["BANK_CARD", "BANK_TRANSFER"]), items: strip(lines) } });
-      if (res.status === 201) ctx.cashIn.set(Number(res.json.id), 0);
-      return { res, exp: { cash: 0, ...stockExp(1, lines, -1) } };
+      if (res.status === 201) ctx.cashIn.set(Number(res.json.id), res.json.paidLyd); // into its bank account
+      return { res, exp: { cash: res.json?.paidLyd ?? 0, vaults: { 2: 0 }, ...stockExp(1, lines, -1) } };
     },
     async "sale.split"() {
       const lines = await buildLines(1, 2, false);
@@ -2070,8 +2242,8 @@ async function randomSequence(B, ctx) {
       const cash = round2(total * pick([0.25, 0.5, 0.75]));
       const card = round2(total - cash);
       const res = await B.req("POST", "/api/invoices", { token: t, body: { customerId: ctx.walkinId, items: strip(lines), payments: [{ paymentMethod: "CASH", amountLyd: cash }, { paymentMethod: "BANK_CARD", amountLyd: card, referenceNumber: "RB-1" }] } });
-      if (res.status === 201) ctx.cashIn.set(Number(res.json.id), cash);
-      return { res, exp: { cash: res.status === 201 ? cash : 0, ...stockExp(1, lines, -1) } };
+      if (res.status === 201) ctx.cashIn.set(Number(res.json.id), total); // cash in the drawer, the rest in its bank account
+      return { res, exp: { cash: res.status === 201 ? total : 0, ...stockExp(1, lines, -1) } };
     },
     async "sale.discount"() {
       const lines = await buildLines(1, 3, false);
@@ -2147,10 +2319,12 @@ async function randomSequence(B, ctx) {
     async "customer.payment"() {
       const cid = pick(ctx.customers);
       const amount = round2(pickInt(500, 30000) / 100);
-      const vaultId = rng() < 0.5 ? pick([1, 2, 3, 4]) : undefined;
-      const res = await B.req("POST", `/api/customers/${cid}/payments`, { token: t, body: { amountLyd: amount, paymentMethod: pick(["CASH", "CASH", "Card", "BANK_TRANSFER"]), vaultId } });
-      if (res.status === 201) ctx.custPayments.push({ id: Number(res.json.id), cid, amount, vaultId: vaultId ?? 1 });
-      return { res, exp: { cash: amount, vaults: { [vaultId ?? 1]: amount } } };
+      const chosen = rng() < 0.5 ? pick([1, 2, 3, 4]) : undefined;
+      const paymentMethod = pick(["CASH", "CASH", "Card", "BANK_TRANSFER"]);
+      const vaultId = chosen ?? { CASH: 1, Card: 3, BANK_TRANSFER: 4 }[paymentMethod];
+      const res = await B.req("POST", `/api/customers/${cid}/payments`, { token: t, body: { amountLyd: amount, paymentMethod, vaultId: chosen } });
+      if (res.status === 201) ctx.custPayments.push({ id: Number(res.json.id), cid, amount, vaultId });
+      return { res, exp: { cash: amount, vaults: { [vaultId]: amount } } };
     },
     async "customer.payment.delete"() {
       if (!ctx.custPayments.length) return { skip: true };

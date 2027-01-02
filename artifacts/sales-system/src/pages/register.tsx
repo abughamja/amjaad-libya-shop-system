@@ -97,6 +97,8 @@ interface Preview {
   totalTransactionsOutUsd?: number;
   netCash: number;
   netCashUsd?: number;
+  /** Paid out of another vault that day, so not expected in the drawer */
+  paidFromOtherVaultsLyd?: number;
   totalCustomerPayments?: number;
   totalCustomerPaymentsUsd?: number;
   salesByMethod: { method: string; count: number; totalLyd: number; totalUsd?: number }[];
@@ -553,6 +555,11 @@ export default function Register() {
                 <div className="text-xs font-mono font-bold text-muted-foreground mt-0.5">
                   {fmtUsd(preview.netCashUsd || (usdRate > 0 ? preview.netCash / usdRate : 0))}
                 </div>
+                {Number(preview.paidFromOtherVaultsLyd) > 0 && (
+                  <div className="text-xs text-muted-foreground mt-1.5">
+                    لا يشمل {fmt(preview.paidFromOtherVaultsLyd)} دُفعت اليوم من خزينة أخرى (رواتب، موردون...)
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

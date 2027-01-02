@@ -1198,7 +1198,7 @@ export default function StocktakingPage() {
           open={deleteSessionTarget !== null}
           onOpenChange={(open) => !open && setDeleteSessionTarget(null)}
           title="تأكيد حذف جلسة الجرد"
-          description={`هل أنت متأكد من حذف جلسة الجرد "${deleteSessionTarget?.title}"؟ لا يمكن التراجع عن هذه العملية.`}
+          description={`هل أنت متأكد من حذف جلسة الجرد "${deleteSessionTarget?.title ?? ""}"؟ لا يمكن التراجع عن هذه العملية.`}
           confirmText="حذف الجلسة"
           variant="destructive"
           onConfirm={() => {

@@ -1,7 +1,7 @@
-import { Router } from "express";
+import { Router, json } from "express";
 import fs from "fs";
 import path from "path";
-import { sqliteClient, packageCostStatements, unitStatements, localDbPath } from "@workspace/db";
+import { sqliteClient, packageCostStatements, moneyRepairStatements, unitStatements, localDbPath } from "@workspace/db";
 import { runBackup, getBackupStatus } from "../lib/backups.js";
 import { requireAuth, requireAdmin, requireCostAccess, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
@@ -308,7 +308,7 @@ router.get("/backup", requireAuth, requirePermission("settings", "can_manage_bac
   }
 });
 
-router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
+router.post("/backup/import", requireAuth, requireAdmin, json({ limit: "400mb" }), async (req, res) => {
   let preRestoreSnapshotPath: string | null = null;
   const tablesToDelete = [
     "mobile_print_jobs",
@@ -393,6 +393,7 @@ router.post("/backup/import", requireAuth, requireAdmin, async (req, res) => {
       ...tablesToDelete.map(table => `DELETE FROM "${table}"`),
       ...inserts,
       ...packageCostStatements(),
+      ...moneyRepairStatements(),
       ...unitStatements(),
     ], "write");
     void logAudit({userId: req.user?.userId, username: req.user?.username ?? "نظام",

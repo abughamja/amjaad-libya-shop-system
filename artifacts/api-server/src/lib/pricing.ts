@@ -7,9 +7,9 @@ import {
   customerPaymentsTable,
   usersTable,
   productsTable,
-  exchangeRateHistoryTable,
+  productPackagingsTable,
 } from "@workspace/db";
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql, type AnyColumn } from "drizzle-orm";
 import type { AuthPayload } from "../middlewares/auth.js";
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -34,7 +34,7 @@ export type PriceTier = typeof productPriceTiersTable.$inferSelect;
 
 /** LYD unit price of a tier at the given dollar rate. */
 export function tierPriceLyd(tier: PriceTier, rate: number): number {
-  return Number(tier.priceUsd) > 0 ? round2(Number(tier.priceUsd) * rate) : Number(tier.priceLyd);
+  return Number(tier.priceUsd) > 0 ? lydFromUsd(Number(tier.priceUsd), rate) : Number(tier.priceLyd);
 }
 
 /**
@@ -120,39 +120,52 @@ export async function maxDiscountPctFor(user: AuthPayload | undefined): Promise<
   return max > 0 ? max : Infinity;
 }
 
+/** A dollar price in dinars. The tiny addend makes an exact half piastre round up, as SQLite does below. */
+export const lydFromUsd = (usd: number, rate: number) => round2(usd * rate + 1e-9);
+
 /**
- * Re-price every product (and quantity tier) that is priced in dollars at the
- * new rate. Already-sold invoice lines are untouched: they keep the USD price,
- * rate and LYD price frozen at the moment of sale.
+ * Everything a dollar change may touch: today's prices and costs of products, quantity prices and cartons that
+ * are kept in dollars. Each row is computed from its own dollar price, so any number of changes a day adds no
+ * rounding error. Sales, purchases, payments and debts are not here: they keep the dollar of their own day.
  */
-export async function repriceProductsForRate(rate: number): Promise<number> {
-  if (!(rate > 0)) return 0;
-  const products = await db.select().from(productsTable);
-  const updates = [];
-  for (const p of products) {
-    const set: Partial<typeof productsTable.$inferInsert> = {};
-    if (Number(p.sellPriceUsd || 0) > 0) set.sellPriceLyd = round2(Number(p.sellPriceUsd) * rate);
-    if (Number(p.costUsd || 0) > 0) set.costLyd = round2(Number(p.costUsd) * rate);
-    if (Number(p.minSellPriceUsd || 0) > 0) set.minSellPriceLyd = round2(Number(p.minSellPriceUsd) * rate);
-    if (Object.keys(set).length > 0) {
-      updates.push(db.update(productsTable).set(set).where(eq(productsTable.id, p.id)));
-    }
-  }
-  const tierUpdate = db
-    .update(productPriceTiersTable)
-    .set({ priceLyd: sql`ROUND(${productPriceTiersTable.priceUsd} * ${rate}, 2)` })
-    .where(sql`${productPriceTiersTable.priceUsd} > 0`);
-  await db.batch([tierUpdate, ...updates] as any);
-  return updates.length;
+function repriceStatements(rate: number) {
+  const lyd = (usd: AnyColumn, current: AnyColumn) => sql`CASE WHEN ${usd} > 0 THEN ROUND(${usd} * ${rate} + 1e-9, 2) ELSE ${current} END`;
+  const p = productsTable;
+  return [
+    db.update(p).set({
+      sellPriceLyd: lyd(p.sellPriceUsd, p.sellPriceLyd),
+      costLyd: lyd(p.costUsd, p.costLyd),
+      minSellPriceLyd: lyd(p.minSellPriceUsd, p.minSellPriceLyd),
+    }).where(sql`${p.sellPriceUsd} > 0 OR ${p.costUsd} > 0 OR ${p.minSellPriceUsd} > 0`),
+    db.update(productPriceTiersTable)
+      .set({ priceLyd: lyd(productPriceTiersTable.priceUsd, productPriceTiersTable.priceLyd) })
+      .where(sql`${productPriceTiersTable.priceUsd} > 0`),
+    db.update(productPackagingsTable)
+      .set({ salePriceLyd: lyd(productPackagingsTable.salePriceUsd, productPackagingsTable.salePriceLyd) })
+      .where(sql`${productPackagingsTable.salePriceUsd} > 0`),
+  ] as const;
 }
 
-/** Keep a history of dollar rate changes so past pricing can be explained. */
-export async function recordRateChange(rate: number, changedBy: string): Promise<void> {
-  const [last] = await db
-    .select({ rate: exchangeRateHistoryTable.rate })
-    .from(exchangeRateHistoryTable)
-    .orderBy(desc(exchangeRateHistoryTable.id))
-    .limit(1);
-  if (last && Number(last.rate) === rate) return;
-  await db.insert(exchangeRateHistoryTable).values({ rate, changedBy, createdAt: new Date().toISOString() });
+/** Re-price the stock at a rate without changing the rate itself. */
+export async function repriceProductsForRate(rate: number): Promise<number> {
+  if (!(rate > 0)) return 0;
+  const [products] = await db.batch(repriceStatements(rate) as any);
+  return Number((products as any)?.rowsAffected ?? 0);
+}
+
+/**
+ * Save a new dollar rate, its history and the new stock prices in one step, so a sale made at the same moment
+ * sees either the old dollar with the old prices or the new one with the new prices, never a mix.
+ */
+export async function changeDollarRate(rate: number, changedBy: string, { syncProducts = true } = {}): Promise<number> {
+  const now = new Date().toISOString();
+  const [, , products] = await db.batch([
+    db.update(companySettingsTable).set({ usd_exchange_rate: rate, updatedAt: now }).where(eq(companySettingsTable.id, 1)),
+    // Keep a history of the changes, so past pricing can be explained; saving the same rate again adds nothing
+    db.run(sql`INSERT INTO exchange_rate_history (rate, changed_by, created_at)
+      SELECT ${rate}, ${changedBy}, ${now}
+      WHERE COALESCE((SELECT rate FROM exchange_rate_history ORDER BY id DESC LIMIT 1), 0) <> ${rate}`),
+    ...(syncProducts ? repriceStatements(rate) : []),
+  ] as any);
+  return Number((products as any)?.rowsAffected ?? 0);
 }

@@ -769,6 +769,8 @@ router.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "in
     const whole = (value: unknown, fallback: number) => (Number.isFinite(Number(value)) ? Math.trunc(Number(value)) : fallback);
     const limit = paged ? Math.min(500, Math.max(1, whole(req.query.limit, 40))) : 30;
     const offset = paged ? Math.max(0, whole(req.query.offset, 0)) : 0;
+    // ?ids=3,7: these items only, so an open sale on the phone follows a new dollar or a new price
+    const ids = String(req.query.ids ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 500);
     if (!q && !paged) {
       const top = await db.select().from(productsTable).orderBy(desc(productsTable.id)).limit(30);
       res.json({ matchedPackaging: null, products: top });
@@ -808,7 +810,9 @@ router.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "in
     }
 
     // 2. Exact product barcode match or fuzzy name/barcode search
-    const exactBarcode = q
+    const exactBarcode = ids.length
+      ? await db.select().from(productsTable).where(inArray(productsTable.id, ids))
+      : q
       ? await db
           .select()
           .from(productsTable)
@@ -837,12 +841,12 @@ router.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "in
           .orderBy(sql`${productsTable.stock} <= 0`, asc(productsTable.name), asc(productsTable.id))
           .limit(limit + 1)
           .offset(offset);
-    const rows = found.slice(0, limit);
-    const ids = rows.length > 0 ? rows.map((p) => p.id) : [0];
+    const rows = found.slice(0, ids.length || limit);
+    const shown = rows.length > 0 ? rows.map((p) => p.id) : [0];
     const [packagings, tiers, categories] = await Promise.all([
-      db.select().from(productPackagingsTable).where(inArray(productPackagingsTable.productId, ids)),
-      db.select().from(productPriceTiersTable).where(inArray(productPriceTiersTable.productId, ids)),
-      paged && !q && offset === 0
+      db.select().from(productPackagingsTable).where(inArray(productPackagingsTable.productId, shown)),
+      db.select().from(productPriceTiersTable).where(inArray(productPriceTiersTable.productId, shown)),
+      paged && !q && !ids.length && offset === 0
         ? db.selectDistinct({ name: productsTable.category }).from(productsTable).where(sql`${productsTable.category} <> ''`).orderBy(asc(productsTable.category))
         : [],
     ]);
@@ -854,7 +858,7 @@ router.get("/mobile/catalog-lookup", requireAuth, requirePermission("sales", "in
         packagings: packagings.filter((x) => x.productId === p.id),
         tiers: tiers.filter((x) => x.productId === p.id),
       })),
-      hasMore: found.length > limit,
+      hasMore: !ids.length && found.length > limit,
       categories: categories.map((c) => c.name),
     });
   } catch (err) {

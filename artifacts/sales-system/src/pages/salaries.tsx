@@ -1197,7 +1197,7 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-black text-blue-600">
-              {fmt(sheetSummary?.totalNetRemaining || summary?.remainingThisMonth)}
+              {fmt(sheetSummary?.totalNetRemaining ?? summary?.remainingThisMonth)}
             </div>
             <p className="text-[11px] text-muted-foreground mt-1">
               متبقي: <b>{sheetSummary?.pendingCount || 0}</b> موظف بانتظار الصرف
@@ -1659,7 +1659,7 @@ ${row.paymentDate ? `تاريخ الصرف: ${row.paymentDate.slice(0, 10)}\n` :
         open={deleteEmpTarget !== null}
         onOpenChange={(open) => !open && setDeleteEmpTarget(null)}
         title="تأكيد حذف الموظف"
-        description={`هل أنت متأكد من حذف الموظف "${deleteEmpTarget?.name}"؟`}
+        description={`هل أنت متأكد من حذف الموظف "${deleteEmpTarget?.name ?? ""}"؟`}
         confirmText="حذف الموظف"
         variant="destructive"
         onConfirm={() => {

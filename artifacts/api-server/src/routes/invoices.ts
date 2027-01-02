@@ -22,6 +22,7 @@ import { requireAuth, requirePermission, type AuthPayload } from "../middlewares
 import {
   round2,
   getCurrentRate,
+  lydFromUsd,
   listPriceLyd,
   loadTiers,
   creditLimitError,
@@ -47,6 +48,7 @@ const ReturnItemsBody = z.object({
 
 import { safeIsoString, reconcileCustomerInvoices } from "./customers.js";
 import { fractionalUnits } from "../lib/units.js";
+import { bankVaultFor, isBankVault, openShiftOn, shiftMoves } from "../lib/vaults.js";
 
 // Rule 13: only units the shop marked for it are sold and returned in fractions (the POS uses the same list).
 // Everything else must move whole base units (a 12-piece carton may still be split into whole pieces).
@@ -354,7 +356,9 @@ async function checkSaleLines(
     const grossPennies = enriched.map((l) => Math.max(0, Math.round(l.quantity * l.unitPriceLyd * 100)));
     const sumPennies = grossPennies.reduce((a, b) => a + b, 0);
     const targetTotalPennies = Math.max(0, Math.round((preBillSubtotal - extraDiscountLyd) * 100));
-    if (sumPennies > 0 && targetTotalPennies < sumPennies) {
+    // Also when the lines, rounded one by one, already add up to the new total: a sale of 371.01 rounded off to
+    // 371 must come out at 371, or the cash handed over is refused as one piastre short
+    if (sumPennies > 0) {
       const shares = grossPennies.map((p, idx) => {
         const exact = (p / sumPennies) * targetTotalPennies;
         const floored = Math.floor(exact);
@@ -399,6 +403,22 @@ async function checkSaleLines(
   }
 
   return { lines: enriched };
+}
+
+/**
+ * Checks the lines against one single dollar. When the owner changes the dollar while the prices are being read,
+ * they are read again, so a sale never mixes the old dollar with new costs.
+ */
+async function checkAtCurrentRate(
+  lines: SaleLine[] | ((rate: number) => SaleLine[]),
+  user: AuthPayload | undefined,
+  opts: Parameters<typeof checkSaleLines>[3],
+) {
+  for (let attempt = 1; ; attempt++) {
+    const rate = await getCurrentRate();
+    const result = await checkSaleLines(typeof lines === "function" ? lines(rate) : lines, user, rate, opts);
+    if (attempt === 4 || (await getCurrentRate()) === rate) return { rate, result };
+  }
 }
 
 /** Build the insert for one sale line with its USD price, rate and LYD price frozen at sale time. */
@@ -472,7 +492,6 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
     const isProforma = type === "Proforma";
     // The server's current rate is the one frozen into the sale, so every line's
     // USD price, rate and LYD price are consistent with the products' pricing.
-    const usdRate = await getCurrentRate();
     const whResolved = await resolveWarehouse(req.body.warehouseId, { requireActive: !isProforma });
     if ("error" in whResolved) {
       res.status(whResolved.status).json({ error: whResolved.error });
@@ -487,7 +506,7 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       req.body.discountMode === "pct" ||
       (req.body.discountPct !== undefined && req.body.invoiceDiscountLyd === undefined && req.body.discountLyd === undefined);
 
-    const checkedResult = await checkSaleLines(lines, req.user, usdRate, {
+    const { rate: usdRate, result: checkedResult } = await checkAtCurrentRate(lines, req.user, {
       proforma: isProforma,
       warehouseId: targetWarehouseId,
       warehouseName: targetWarehouseName,
@@ -495,6 +514,13 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       discountPct: rawDiscountPct,
       discountMode: hasExplicitPct ? "pct" : "lyd",
     });
+    // The sell screen and the phone say which dollar their prices belong to. When the owner changed it a moment
+    // ago, the seller gets the new prices first: a sale never goes out at the old price with the new dollar.
+    const pricedAt = Number(req.body.exchangeRate ?? 0);
+    if (pricedAt > 0 && Math.abs(pricedAt - usdRate) > 1e-6) {
+      res.status(409).json({ error: `تغيّر سعر الدولار إلى ${usdRate} د.ل. تم تحديث الأسعار، راجع الفاتورة ثم أعد الإصدار.`, code: "RATE_CHANGED" });
+      return;
+    }
     if ("error" in checkedResult) {
       res.status(400).json({ error: checkedResult.error, code: checkedResult.code });
       return;
@@ -609,6 +635,11 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       }
     }
 
+    // Card, transfer and cheque money lands in its bank account, never in the drawer
+    for (const p of paymentLines) {
+      if (!isCashMethod(p.paymentMethod) && !(await isBankVault(p.vaultId))) p.vaultId = (await bankVaultFor(p.paymentMethod)) ?? p.vaultId;
+    }
+
     const effectivePaid = paymentLines.length > 0
       ? round2(paymentLines.reduce((s, p) => s + p.amountLyd, 0))
       : Math.max(0, Math.min(Number.isFinite(paidLyd) ? paidLyd : 0, totalLyd));
@@ -620,7 +651,7 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
         paymentMethod: String(paymentMethod || "CASH").toUpperCase(),
         amountLyd: cappedPaid,
         referenceNumber: null,
-        vaultId: activeVaultId || 1,
+        vaultId: (await bankVaultFor(paymentMethod)) ?? (activeVaultId || 1),
       }];
     }
 
@@ -649,6 +680,7 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
     }
     const dueDate = req.body.dueDate ?? req.body.due_date ?? null;
     const newInvoiceId = sql`(SELECT MAX(id) FROM invoices)`;
+    const bankVaultIds = new Set((await db.select({ id: vaultsTable.id }).from(vaultsTable).where(eq(vaultsTable.type, "BANK"))).map((v) => v.id));
 
     const finalPaymentMethod = paymentLines.length > 1
       ? "MULTI"
@@ -719,12 +751,7 @@ router.post("/invoices", requireAuth, requirePermission("sales"), async (req, re
       ...(isProforma
         ? []
         : paymentLines
-            .filter(
-              (p) =>
-                p.paymentMethod === "CASH" ||
-                p.paymentMethod.includes("CASH") ||
-                p.paymentMethod === "نقدي",
-            )
+            .filter((p) => isCashMethod(p.paymentMethod) || bankVaultIds.has(p.vaultId))
             .map((p) =>
               db
                 .update(vaultsTable)
@@ -821,7 +848,6 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
       res.status(400).json({ error: "عرض السعر لا يحتوي على أصناف" });
       return;
     }
-    const usdRate = await getCurrentRate();
     const whResolved = await resolveWarehouse(req.body?.warehouseId ?? quote.warehouseId ?? 1, { requireActive: true });
     if ("error" in whResolved) {
       res.status(whResolved.status).json({ error: whResolved.error });
@@ -833,17 +859,17 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
     // "quoted": keep the LYD prices the customer was quoted.
     // "current": re-price from each line's USD price at today's dollar rate.
     const pricing = req.body?.pricing === "current" ? "current" : "quoted";
-    const lines: SaleLine[] = quoteItems.map((it) => ({
+    const linesAt = (rate: number): SaleLine[] => quoteItems.map((it) => ({
       productId: it.productId,
       quantity: it.quantity,
       unitPriceLyd:
         pricing === "current" && Number(it.unitPriceUsd) > 0
-          ? round2(Number(it.unitPriceUsd) * usdRate)
+          ? lydFromUsd(Number(it.unitPriceUsd), rate)
           : Number(it.unitPriceLyd),
       packagingId: it.packagingId ?? undefined,
       containedUnits: it.containedUnits && Number(it.containedUnits) > 0 ? Number(it.containedUnits) : 1,
     }));
-    const checkedResult = await checkSaleLines(lines, req.user, usdRate, {
+    const { rate: usdRate, result: checkedResult } = await checkAtCurrentRate(linesAt, req.user, {
       proforma: false,
       warehouseId: targetWarehouseId,
       warehouseName: targetWarehouseName,
@@ -899,6 +925,9 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
       return;
     }
     const payMethod = paymentMethod.toUpperCase();
+    // Card and transfer money goes to its bank account, cash into the drawer
+    const bankVaultId = isCashMethod(payMethod) ? null : await bankVaultFor(payMethod);
+    const moneyVaultId = bankVaultId ?? payVaultId;
 
     await db.batch([
       db
@@ -946,16 +975,16 @@ router.post("/invoices/:id/convert", requireAuth, requirePermission("sales", "ca
               invoiceId: id,
               paymentMethod: payMethod,
               amountLyd: cappedPaid,
-              vaultId: payVaultId,
+              vaultId: moneyVaultId,
               referenceNumber: null,
               createdAt: new Date().toISOString(),
             }),
-            ...(isCashMethod(payMethod)
+            ...(isCashMethod(payMethod) || bankVaultId
               ? [
                   db
                     .update(vaultsTable)
                     .set({ balance: sql`${vaultsTable.balance} + ${cappedPaid}` })
-                    .where(eq(vaultsTable.id, payVaultId)),
+                    .where(eq(vaultsTable.id, moneyVaultId)),
                 ]
               : []),
             db.insert(invoicePaymentAllocationsTable).values({
@@ -1158,25 +1187,34 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
       .from(invoicePaymentsTable)
       .where(eq(invoicePaymentsTable.invoiceId, id));
 
-    // Undo the invoice's whole effect on the drawers (rule 17): take back the cash each CASH payment
-    // put in (card/transfer never entered a vault) and give back what its returns refunded, because
-    // returns always pay refunds out of the drawer. Cash-only invoices net out to -paid_lyd as before.
+    // Undo the invoice's whole effect on the vaults (rule 17): take back the cash each payment put in, and the
+    // card and transfer money from its bank account, and give back what its returns refunded, because returns
+    // always pay refunds out of the drawer. Sales from before bank accounts were filled never put money in one.
     const vaultDeltas = new Map<number, number>();
-    const addVaultDelta = (vid: number, amt: number) => vaultDeltas.set(vid, round2((vaultDeltas.get(vid) ?? 0) + amt));
+    // Cash counted by a shift that is not open any more must leave the drawer of today's shift, or its cashier
+    // would look short. What the open shift itself took or refunded drops out of its own totals.
+    const shiftDeltas = new Map<number, number>();
+    const addVaultDelta = async (vid: number, amt: number, sessionId: number | null) => {
+      vaultDeltas.set(vid, round2((vaultDeltas.get(vid) ?? 0) + amt));
+      const open = await openShiftOn(vid, req.user?.userId);
+      if (open && open !== sessionId) shiftDeltas.set(vid, round2((shiftDeltas.get(vid) ?? 0) + amt));
+    };
     if (inv.type !== "Proforma") {
       const refunded = Number(inv.refundedLyd || 0);
       if (splitPayments.length > 0) {
         for (const sp of splitPayments) {
-          if (isCashMethod(sp.paymentMethod)) addVaultDelta(Number(sp.vaultId || inv.vaultId || 1), -Number(sp.amountLyd || 0));
+          const vid = Number(sp.vaultId || inv.vaultId || 1);
+          if (isCashMethod(sp.paymentMethod) || (await isBankVault(vid))) await addVaultDelta(vid, -Number(sp.amountLyd || 0), inv.sessionId);
         }
       } else if (isCashMethod(inv.paymentMethod)) {
-        addVaultDelta(Number(inv.vaultId || 1), -(Number(inv.paidLyd || 0) + refunded));
+        await addVaultDelta(Number(inv.vaultId || 1), -(Number(inv.paidLyd || 0) + refunded), inv.sessionId);
       }
       for (const refund of refunds) {
-        addVaultDelta(Number(refund.vaultId || inv.vaultId || 1), Number(refund.refundLyd));
+        await addVaultDelta(Number(refund.vaultId || inv.vaultId || 1), Number(refund.refundLyd), refund.sessionId);
       }
-      if (!refunds.length && refunded > 0.005) addVaultDelta(Number(inv.vaultId || 1), refunded);
+      if (!refunds.length && refunded > 0.005) await addVaultDelta(Number(inv.vaultId || 1), refunded, inv.sessionId);
     }
+    const drawerMoves = (await Promise.all([...shiftDeltas].map(([vid, amt]) => shiftMoves(vid, amt, `حذف الفاتورة #${id}`, req.user?.userId)))).flat();
     // Positive: cash leaves the vaults (CASH_OUT); negative: refunded cash comes back (CASH_IN)
     const totalCashRemaining = round2(-[...vaultDeltas.values()].reduce((s, d) => s + d, 0));
 
@@ -1212,6 +1250,7 @@ router.delete("/invoices/:id", requireAuth, requirePermission("can_delete_invoic
             .set({ balance: sql`${vaultsTable.balance} + ${amt}` })
             .where(eq(vaultsTable.id, vid)),
         ),
+      ...drawerMoves,
       ...(Math.abs(totalCashRemaining) > 0.005
         ? [
             db.insert(transactionsTable).values({

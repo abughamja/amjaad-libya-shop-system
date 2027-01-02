@@ -4,6 +4,8 @@ import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
 import { MAX_AMOUNT } from "../lib/pricing.js";
+import { today } from "../lib/sqlDates.js";
+import { shiftMovesSql } from "../lib/vaults.js";
 
 const router = Router();
 
@@ -124,7 +126,7 @@ router.post(
           (position ?? "موظف").trim(),
           phone?.trim() || null,
           Number(monthlySalaryLyd),
-          hireDate || new Date().toISOString().slice(0, 10),
+          hireDate || today(),
           linkedUserId || null,
           notes?.trim() || null,
         ],
@@ -187,7 +189,7 @@ router.put(
           (position ?? "موظف").trim(),
           phone?.trim() || null,
           salary,
-          hireDate || new Date().toISOString().slice(0, 10),
+          hireDate || today(),
           isActive !== false,
           linkedUserId || null,
           notes?.trim() || null,
@@ -384,11 +386,12 @@ router.post(
           sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
           args: [amtLyd, chosenVaultId],
         });
+        batchStmts.push(...(await shiftMovesSql(chosenVaultId, -amtLyd, expDesc, req.user?.userId)));
       }
       batchStmts.push({
-        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category)
-              VALUES (?, ?, ?, ?, 'رواتب')`,
-        args: [expDesc, amtLyd, amtUsd, usdRate],
+        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category, vault_id)
+              VALUES (?, ?, ?, ?, 'رواتب', ?)`,
+        args: [expDesc, amtLyd, amtUsd, usdRate, chosenVaultId],
       });
       batchStmts.push({
         sql: `INSERT INTO salary_payments (
@@ -401,7 +404,7 @@ router.post(
           amtLyd,
           chosenVaultId,
           paymentMonth,
-          paymentDate || new Date().toISOString().slice(0, 10),
+          paymentDate || today(),
           notes?.trim() || null,
         ],
       });
@@ -483,6 +486,7 @@ router.delete(
           sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
           args: [refundLyd, vaultId],
         });
+        batchStmts.push(...(await shiftMovesSql(vaultId, refundLyd, `إلغاء راتب #${id}`, req.user?.userId)));
       }
       // (b) Revert salary_advances settled in this payment back from 'settled' to 'pending'
       batchStmts.push({
@@ -521,8 +525,8 @@ router.delete(
 /* ── Summary (current month + totals) ── */
 router.get("/salaries/summary", requireAuth, requirePermission("salaries"), async (req, res) => {
   try {
-    const currentMonth = new Date().toISOString().slice(0, 7);
-    const [employees, thisMonth, allTime, advances] = await Promise.all([
+    const currentMonth = today().slice(0, 7);
+    const [employees, thisMonth, allTime, unpaid, advances] = await Promise.all([
       query(
         "SELECT COUNT(*)::int AS total, SUM(monthly_salary_lyd) AS monthly_payroll FROM employees WHERE is_active = TRUE",
       ),
@@ -532,6 +536,13 @@ router.get("/salaries/summary", requireAuth, requirePermission("salaries"), asyn
       ),
       query(
         "SELECT COALESCE(SUM(amount_lyd),0) AS paid FROM salary_payments",
+      ),
+      query(
+        `SELECT COALESCE(SUM(MAX(0, e.monthly_salary_lyd + COALESCE((SELECT SUM(CASE a.type WHEN 'bonus' THEN a.amount_lyd ELSE -a.amount_lyd END)
+                  FROM salary_advances a WHERE a.employee_id = e.id AND a.payroll_month = $1 AND a.status = 'pending'), 0))), 0) AS remaining
+         FROM employees e WHERE e.is_active = TRUE
+           AND NOT EXISTS (SELECT 1 FROM salary_payments p WHERE p.employee_id = e.id AND p.payment_month = $1)`,
+        [currentMonth],
       ),
       query(
         "SELECT COALESCE(SUM(amount_lyd),0) AS pending_advances FROM salary_advances WHERE payroll_month = $1 AND type = 'advance' AND status = 'pending'",
@@ -549,7 +560,7 @@ router.get("/salaries/summary", requireAuth, requirePermission("salaries"), asyn
       monthlyPayroll,
       paidThisMonth,
       pendingAdvances,
-      remainingThisMonth: Math.max(0, monthlyPayroll - paidThisMonth - pendingAdvances),
+      remainingThisMonth: Number((unpaid.rows[0] as any)?.remaining ?? 0),
       totalPaidAllTime: Number((allTime.rows[0] as any)?.paid ?? 0),
     });
   } catch (err) {
@@ -651,8 +662,8 @@ router.post(
         return;
       }
       const pType = type === "deduction" || type === "bonus" ? type : "advance";
-      const targetMonth = payrollMonth || new Date().toISOString().slice(0, 7);
-      const actionDate = date || new Date().toISOString().slice(0, 10);
+      const targetMonth = payrollMonth || today().slice(0, 7);
+      const actionDate = date || today();
 
       // Verify employee exists
       const empRes = await query("SELECT id, name FROM employees WHERE id = $1", [Number(employeeId)]);
@@ -689,15 +700,23 @@ router.post(
             sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
             args: [amount, chosenVaultId],
           });
+          batchStmts.push(...(await shiftMovesSql(chosenVaultId, -amount, `سلفة نقدية للموظف: ${empName}`, req.user?.userId)));
           batchStmts.push({
-            sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-                  VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?)`,
-            args: [amount, amount, amountUsd, usdRate, `سلفة نقدية للموظف: ${empName}`],
+            sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind, vault_id)
+                  VALUES ('CASH_OUT', ?, 'LYD', ?, ?, ?, ?, 'document', ?)`,
+            args: [amount, amount, amountUsd, usdRate, `سلفة نقدية للموظف: ${empName}`, chosenVaultId],
+          });
+          // The advance is part of the salary, paid earlier: it is a salary expense of this day, and payday
+          // records only the rest. Without it the profit looked higher by every advance.
+          batchStmts.push({
+            sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category, vault_id)
+                  VALUES (?, ?, ?, ?, 'رواتب', ?)`,
+            args: [`سلفة نقدية للموظف: ${empName}`, amount, amountUsd, usdRate, chosenVaultId],
           });
         }
         batchStmts.push({
-          sql: `INSERT INTO salary_advances (employee_id, type, amount_lyd, date, payroll_month, vault_id, status, notes, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+          sql: `INSERT INTO salary_advances (employee_id, type, amount_lyd, date, payroll_month, vault_id, status, notes, created_by, linked_expense_id)
+                VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?, ${chosenVaultId ? "(SELECT MAX(id) FROM expenses)" : "NULL"})`,
           args: [
             Number(employeeId),
             pType,
@@ -782,11 +801,13 @@ router.delete(
               sql: "UPDATE vaults SET balance = balance + ? WHERE id = ?",
               args: [refundAmt, adv.vault_id],
             },
+            ...(await shiftMovesSql(adv.vault_id, refundAmt, `إلغاء سلفة #${id}`, req.user?.userId)),
             {
-              sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-                    VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
-              args: [refundAmt, refundAmt, refundUsd, usdRate, `استرجاع سلفة ملغاة للموظف رقم: ${adv.employee_id}`],
+              sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, source_kind, vault_id)
+                    VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, 'document', ?)`,
+              args: [refundAmt, refundAmt, refundUsd, usdRate, `استرجاع سلفة ملغاة للموظف رقم: ${adv.employee_id}`, adv.vault_id],
             },
+            { sql: "DELETE FROM expenses WHERE id = ?", args: [adv.linked_expense_id ?? 0] },
             {
               sql: "DELETE FROM salary_advances WHERE id = ?",
               args: [id],
@@ -814,7 +835,7 @@ router.get(
   requirePermission("salaries"),
   async (req, res) => {
     try {
-      const month = (req.query.month as string) || new Date().toISOString().slice(0, 7);
+      const month = (req.query.month as string) || today().slice(0, 7);
 
       const employeesRes = await query(`
         SELECT e.*,
@@ -963,8 +984,8 @@ router.post(
         res.status(400).json({ error: "قيمة المكافأة أو الخصم غير صالحة", code: "INVALID_AMOUNT" });
         return;
       }
-      const month = paymentMonth || new Date().toISOString().slice(0, 7);
-      const pDate = paymentDate || new Date().toISOString().slice(0, 10);
+      const month = paymentMonth || today().slice(0, 7);
+      const pDate = paymentDate || today();
 
       // Check if already paid
       const existingPayment = await query(
@@ -1046,12 +1067,13 @@ router.post(
           sql: "UPDATE vaults SET balance = balance - ? WHERE id = ?",
           args: [netToPay, chosenVaultId],
         });
+        batchStmts.push(...(await shiftMovesSql(chosenVaultId, -netToPay, `راتب ${emp.name}`, req.user?.userId)));
       }
 
       batchStmts.push({
-        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category)
-              VALUES (?, ?, ?, ?, 'رواتب')`,
-        args: [`صافي راتب ${emp.name} — شهر ${monthLabel}`, netToPay, netToPayUsd, usdRate],
+        sql: `INSERT INTO expenses (description, amount_lyd, amount_usd, exchange_rate, category, vault_id)
+              VALUES (?, ?, ?, ?, 'رواتب', ?)`,
+        args: [`صافي راتب ${emp.name} — شهر ${monthLabel}`, netToPay, netToPayUsd, usdRate, chosenVaultId],
       });
 
       batchStmts.push({

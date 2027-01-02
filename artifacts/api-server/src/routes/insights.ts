@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, sqliteClient, companySettingsTable } from "@workspace/db";
+import { db, sqliteClient, companySettingsTable, rateAtSql } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { canSeeCosts, requireAuth, requireCostAccess, requirePermission } from "../middlewares/auth.js";
 import { localDate, localHour, today, dateParam, daysAgo } from "../lib/sqlDates.js";
@@ -27,7 +27,7 @@ router.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "re
   try {
     const rate = await getCurrentRate();
     const invoices = await q(`
-      SELECT i.id, i.customer_id, i.created_at, i.total_lyd, i.paid_lyd, i.due_date, ${localDate("i.created_at")} AS day
+      SELECT i.id, i.customer_id, i.created_at, i.total_lyd, i.paid_lyd, i.exchange_rate, i.due_date, ${localDate("i.created_at")} AS day
       FROM invoices i
       WHERE i.type != 'Proforma'
       ORDER BY i.customer_id, i.created_at ASC
@@ -95,6 +95,7 @@ router.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "re
       else if (age <= 90) row.buckets.d61_90 += remaining;
       else row.buckets.d90plus += remaining;
       row.totalLyd += remaining;
+      row.totalUsd += remaining / (num(inv.exchange_rate) || 7); // an old debt keeps the dollar of its own day
       row.oldestUnpaidDate ??= String(inv.day);
 
       const dueDateStr = inv.due_date ? String(inv.due_date) : null;
@@ -116,7 +117,7 @@ router.get("/reports/debt-ageing", requireAuth, requirePermission("finance", "re
       .map((r) => ({
         ...r,
         totalLyd: round2(r.totalLyd),
-        totalUsd: round2(r.totalLyd / rate),
+        totalUsd: round2(r.totalUsd),
         totalOverdueLyd: round2(r.totalOverdueLyd),
         buckets: {
           d0_30: round2(r.buckets.d0_30),
@@ -157,7 +158,7 @@ router.get("/reports/supplier-ageing", requireAuth, requirePermission("finance",
   try {
     const rate = await getCurrentRate();
     const rows = await q(`
-      SELECT p.id, p.supplier_id, p.total_lyd, p.paid_lyd, ${localDate("p.created_at")} AS day
+      SELECT p.id, p.supplier_id, p.total_lyd, p.paid_lyd, p.exchange_rate, ${localDate("p.created_at")} AS day
       FROM purchases p
       WHERE p.total_lyd - p.paid_lyd > 0.005
       ORDER BY p.supplier_id, p.created_at ASC
@@ -181,6 +182,7 @@ router.get("/reports/supplier-ageing", requireAuth, requirePermission("finance",
           oldestUnpaidDate: String(r.day),
           buckets: { d0_30: 0, d31_60: 0, d61_90: 0, d90plus: 0 },
           totalLyd: 0,
+          totalUsd: 0,
           unpaidPurchases: [] as any[],
         };
         map.set(sid, row);
@@ -192,13 +194,14 @@ router.get("/reports/supplier-ageing", requireAuth, requirePermission("finance",
       else if (age <= 90) row.buckets.d61_90 += remaining;
       else row.buckets.d90plus += remaining;
       row.totalLyd += remaining;
+      row.totalUsd += remaining / (num(r.exchange_rate) || 7); // at the dollar of that purchase
       row.unpaidPurchases.push({ id: num(r.id), date: String(r.day), remainingLyd: round2(remaining), ageDays: age });
     }
     const list = [...map.values()]
       .map((r) => ({
         ...r,
         totalLyd: round2(r.totalLyd),
-        totalUsd: round2(r.totalLyd / rate),
+        totalUsd: round2(r.totalUsd),
         buckets: {
           d0_30: round2(r.buckets.d0_30),
           d31_60: round2(r.buckets.d31_60),
@@ -235,7 +238,7 @@ router.get("/reports/reorder", requireAuth, requirePermission("inventory", "purc
     const from = daysAgo(days - 1);
 
     const sold = await q(
-      `SELECT ii.product_id, COALESCE(SUM(ii.quantity - ii.returned_quantity), 0) AS qty
+      `SELECT ii.product_id, COALESCE(SUM((ii.quantity - ii.returned_quantity) * COALESCE(NULLIF(ii.contained_units, 0), 1)), 0) AS qty
        FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id
        WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} >= ?
        GROUP BY ii.product_id`,
@@ -430,7 +433,7 @@ router.get("/reports/profit-by-item", requireAuth, requirePermission("finance", 
     // Sales are counted on the sale day, returns on the day they happen
     const sold = await q(
       `SELECT ii.product_id,
-              SUM(ii.quantity) AS qty,
+              SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS qty,
               SUM(ii.quantity * ii.unit_price_lyd) AS revenue,
               SUM(ii.quantity * ii.unit_price_usd) AS revenue_usd,
               SUM(ii.quantity * ii.unit_cost_lyd) AS cost,
@@ -443,12 +446,12 @@ router.get("/reports/profit-by-item", requireAuth, requirePermission("finance", 
     );
     const returned = await q(
       `SELECT ri.product_id,
-              SUM(ri.quantity) AS qty,
+              SUM(ri.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS qty,
               SUM(ri.quantity * ri.unit_price_lyd) AS revenue,
               SUM(ri.quantity * ri.unit_price_usd) AS revenue_usd,
               SUM(ri.quantity * ri.unit_cost_lyd) AS cost,
               SUM(ri.quantity * ri.unit_cost_usd) AS cost_usd
-       FROM invoice_return_items ri JOIN invoice_returns r ON r.id = ri.return_id
+       FROM invoice_return_items ri JOIN invoice_returns r ON r.id = ri.return_id LEFT JOIN invoice_items ii ON ii.id = ri.invoice_item_id
        WHERE ${localDate("r.created_at")} BETWEEN ? AND ?
        GROUP BY ri.product_id`,
       [from, to],
@@ -650,6 +653,7 @@ export async function buildPeriodSummary(from: string, to: string) {
   const [sales] = await q(
     `SELECT COUNT(*) AS cnt,
             COALESCE(SUM(total_lyd + returned_lyd), 0) AS gross,
+            COALESCE(SUM((total_lyd + returned_lyd) / COALESCE(NULLIF(exchange_rate, 0), 7.0)), 0) AS gross_usd,
             COALESCE(SUM(paid_lyd + refunded_lyd), 0) AS paid_at_sale,
             COALESCE(SUM(discount_lyd), 0) AS discount
      FROM invoices WHERE type != 'Proforma' AND ${localDate("created_at")} BETWEEN ? AND ?`,
@@ -663,6 +667,7 @@ export async function buildPeriodSummary(from: string, to: string) {
   );
   const [rets] = await q(
     `SELECT COUNT(*) AS cnt, COALESCE(SUM(value_lyd), 0) AS value, COALESCE(SUM(cost_lyd), 0) AS cost,
+            COALESCE(SUM(value_lyd / COALESCE(NULLIF(exchange_rate, 0), 7.0)), 0) AS value_usd,
             COALESCE(SUM(refund_lyd), 0) AS refund
      FROM invoice_returns WHERE ${localDate("created_at")} BETWEEN ? AND ?`,
     [from, to],
@@ -676,7 +681,7 @@ export async function buildPeriodSummary(from: string, to: string) {
     [from, to],
   );
   const top = await q(
-    `SELECT p.name, SUM(ii.quantity) AS qty, SUM(ii.quantity * ii.unit_price_lyd) AS revenue
+    `SELECT p.name, SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)) AS qty, SUM(ii.quantity * ii.unit_price_lyd) AS revenue
      FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id LEFT JOIN products p ON p.id = ii.product_id
      WHERE i.type != 'Proforma' AND ${localDate("i.created_at")} BETWEEN ? AND ?
      GROUP BY ii.product_id ORDER BY revenue DESC LIMIT 5`,
@@ -709,7 +714,7 @@ export async function buildPeriodSummary(from: string, to: string) {
     returnsLyd: round2(returnsValue),
     returnCount: num(rets?.cnt),
     netSalesLyd: round2(netSales),
-    netSalesUsd: round2(netSales / rate),
+    netSalesUsd: round2(num(sales?.gross_usd) - num(rets?.value_usd)),
     grossProfitLyd: round2(grossProfit),
     discountLyd: round2(num(sales?.discount)),
     collectedLyd: round2(cashIn),
@@ -728,6 +733,9 @@ export async function buildPeriodSummary(from: string, to: string) {
 export async function buildDailySummary(date: string, { withProfit = true } = {}) {
   const { from: _from, to: _to, ...totals } = await buildPeriodSummary(date, date);
   const summary = { date, ...totals };
+  // The dollar of that day, not of the day somebody reads the message
+  const [dayEnd] = await q(`SELECT ${rateAtSql("datetime(?, '+1 day', '-1 second', 'utc')")} AS rate`, [date]);
+  const dayRate = date < today() ? num(dayEnd?.rate) : summary.usdRate;
   const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const message = [
     `📊 ملخص يوم ${date}`,
@@ -742,7 +750,7 @@ export async function buildDailySummary(date: string, { withProfit = true } = {}
     `🏦 إجمالي ديون العملاء: ${fmt(summary.outstandingDebtLyd)} د.ل`,
     `⚠️ أصناف تحت الحد الأدنى: ${summary.lowStockCount}`,
     summary.topProducts.length ? `🔝 الأكثر مبيعاً: ${summary.topProducts.map((t) => `${t.name} (${fmt(t.quantity)})`).join("، ")}` : null,
-    `💱 سعر الدولار: ${summary.usdRate} د.ل`,
+    `💱 سعر الدولار: ${dayRate} د.ل`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -769,25 +777,23 @@ router.get("/reports/daily-summary", requireAuth, requirePermission("dashboard",
 router.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"), requireCostAccess, async (req, res) => {
   try {
     const rate = await getCurrentRate();
-    const now = new Date();
-    const defaultStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-    const defaultEnd = today();
-    const startDate = dateParam(req.query.startDate, defaultStart);
-    const endDate = dateParam(req.query.endDate, defaultEnd);
+    const defaultStart = today().slice(0, 8) + "01";
+    const startDate = dateParam(req.query.startDate ?? req.query.from, defaultStart);
+    const endDate = dateParam(req.query.endDate ?? req.query.to, today());
 
     // Calculate equivalent preceding period length
-    const startMs = new Date(startDate + "T00:00:00").getTime();
-    const endMs = new Date(endDate + "T23:59:59").getTime();
+    // Whole days, counted in UTC so the shop's time zone cannot move them
+    const startMs = Date.parse(startDate + "T00:00:00Z");
+    const endMs = Date.parse(endDate + "T00:00:00Z");
     // dateParam only checks the YYYY-MM-DD shape; a day like 2026-13-45 is not a date
     if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
       res.status(400).json({ error: "التاريخ غير صالح", code: "INVALID_DATE" });
       return;
     }
-    const durationMs = Math.max(endMs - startMs, 86400000);
-    const priorEndMs = startMs - 1000;
-    const priorStartMs = priorEndMs - durationMs;
-    const priorStartDate = new Date(priorStartMs).toISOString().slice(0, 10);
-    const priorEndDate = new Date(priorEndMs).toISOString().slice(0, 10);
+    const DAY = 86400000;
+    const days = Math.max(1, Math.round((endMs - startMs) / DAY) + 1);
+    const priorStartDate = new Date(startMs - days * DAY).toISOString().slice(0, 10);
+    const priorEndDate = new Date(startMs - DAY).toISOString().slice(0, 10);
 
     const computePeriod = async (start: string, end: string) => {
       // 1. Invoices & Gross Sales
@@ -911,7 +917,7 @@ router.get("/reports/pnl", requireAuth, requirePermission("finance", "reports"),
 
     // Compute Growth Metrics %
     const calcGrowth = (curr: number, prior: number) => {
-      if (prior === 0) return curr > 0 ? 100 : 0;
+      if (prior === 0) return null; // nothing to compare with: no percentage, rather than "+100%"
       return round2(((curr - prior) / Math.abs(prior)) * 100);
     };
 
@@ -1089,7 +1095,7 @@ router.get("/reports/category-profitability", requireAuth, requirePermission("fi
     const rows = await q(`
       SELECT COALESCE(NULLIF(p.category, ''), 'غير مصنف') AS category_name,
              COUNT(DISTINCT p.id) AS distinct_products,
-             COALESCE(SUM(ii.quantity), 0) AS total_units_sold,
+             COALESCE(SUM(ii.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)), 0) AS total_units_sold,
              COALESCE(SUM(ii.quantity * ii.unit_price_lyd), 0) AS gross_revenue_lyd,
              COALESCE(SUM(ii.quantity * ii.unit_price_usd), 0) AS gross_revenue_usd,
              COALESCE(SUM(ii.quantity * ii.unit_cost_lyd), 0) AS cogs_lyd,
@@ -1105,13 +1111,14 @@ router.get("/reports/category-profitability", requireAuth, requirePermission("fi
     // Returns by category
     const returnRows = await q(`
       SELECT COALESCE(NULLIF(p.category, ''), 'غير مصنف') AS category_name,
-             COALESCE(SUM(iri.quantity), 0) AS returned_units,
+             COALESCE(SUM(iri.quantity * COALESCE(NULLIF(ii.contained_units, 0), 1)), 0) AS returned_units,
              COALESCE(SUM(iri.quantity * iri.unit_price_lyd), 0) AS ret_val_lyd,
              COALESCE(SUM(iri.quantity * iri.unit_price_usd), 0) AS ret_val_usd,
              COALESCE(SUM(iri.quantity * iri.unit_cost_lyd), 0) AS ret_cost_lyd,
              COALESCE(SUM(iri.quantity * iri.unit_cost_usd), 0) AS ret_cost_usd
       FROM invoice_return_items iri
       JOIN invoice_returns ir ON ir.id = iri.return_id
+      LEFT JOIN invoice_items ii ON ii.id = iri.invoice_item_id
       LEFT JOIN products p ON p.id = iri.product_id
       WHERE ${localDate("ir.created_at")} >= ? AND ${localDate("ir.created_at")} <= ?
       GROUP BY COALESCE(NULLIF(p.category, ''), 'غير مصنف')

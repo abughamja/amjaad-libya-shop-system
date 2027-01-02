@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from "react";
+import { shopDate } from "@/lib/dates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useListProducts, getListProductsQueryKey } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
@@ -121,7 +122,7 @@ const paymentBadgeColor = (m: string) =>
     CERTIFIED_CHECK: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
   })[m] ?? "bg-muted text-muted-foreground";
 
-const fmt = (n: number) => `${Number(n).toLocaleString("en-US")} د.ل`;
+const fmt = (n: number) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل`;
 const fmtUsd = (n?: number) => `$ ${(n ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fmtShort = (n: number) => {
   if (Math.abs(n) >= 1000) return `${(n / 1000).toFixed(1)}k`;
@@ -150,7 +151,7 @@ function StatCard({
         <Icon className="h-4 w-4 text-muted-foreground" />
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold text-foreground">{value}</div>
+        <div className="text-xl font-bold text-foreground tabular-nums whitespace-nowrap">{value}</div>
         {sub && <div className="text-xs text-muted-foreground mt-1">{sub}</div>}
       </CardContent>
     </Card>
@@ -997,7 +998,7 @@ function CustomerInvoicesDialog({
                       #{inv.id}
                     </TableCell>
                     <TableCell className="text-xs">
-                      {new Date(inv.createdAt).toLocaleDateString("ar-LY")}
+                      {shopDate(inv.createdAt)}
                     </TableCell>
                     <TableCell>
                       <div className="font-semibold text-blue-600 font-mono">{fmt(inv.totalLyd)}</div>
@@ -1220,7 +1221,7 @@ function PurchasesReportTab() {
                   <TableRow key={purchase.id} className="hover:bg-muted/50 text-sm">
                     <TableCell className="font-bold text-primary font-mono">#{purchase.id}</TableCell>
                     <TableCell className="text-xs">
-                      {new Date(purchase.createdAt).toLocaleDateString("ar-LY")}
+                      {shopDate(purchase.createdAt)}
                     </TableCell>
                     <TableCell className="font-semibold text-foreground">{purchase.supplierName}</TableCell>
                     <TableCell>
@@ -1342,7 +1343,7 @@ function PurchaseDetailsDialog({
               </div>
               <div>
                 <span className="text-muted-foreground block">التاريخ:</span>
-                <span className="font-medium text-foreground">{new Date(purchase.createdAt).toLocaleDateString("ar-LY")}</span>
+                <span className="font-medium text-foreground">{shopDate(purchase.createdAt)}</span>
               </div>
               <div>
                 <span className="text-muted-foreground block">إجمالي الفاتورة:</span>
@@ -1542,9 +1543,7 @@ function CustomerDebtsTab() {
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {c.lastInvoiceAt
-                            ? new Date(c.lastInvoiceAt).toLocaleDateString(
-                                "ar-LY",
-                              )
+                            ? shopDate(c.lastInvoiceAt)
                             : "—"}
                         </TableCell>
                         <TableCell className="pl-4 no-print">
@@ -1797,7 +1796,7 @@ function AuditLogTab() {
                   <TableRow key={log.id} className="hover:bg-muted/40 border-b">
                     <TableCell className="pr-4 text-sm text-muted-foreground whitespace-nowrap">
                       <div>
-                        {new Date(log.createdAt).toLocaleDateString("ar-LY")}
+                        {shopDate(log.createdAt)}
                       </div>
                       <div className="text-xs opacity-70">
                         {new Date(log.createdAt).toLocaleTimeString("ar-LY", {
@@ -2425,7 +2424,7 @@ export default function Reports() {
 
           {data && (
             <>
-              <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
                 <StatCard
                   title="إجمالي الإيرادات"
                   value={fmt(data.totalRevenue)}
@@ -2634,7 +2633,7 @@ export default function Reports() {
                           return (
                             <TableRow key={d.date} className="hover:bg-muted/35 text-sm transition-colors">
                               <TableCell className="font-medium pr-4 text-xs tabular-nums">
-                                {new Date(d.date).toLocaleDateString("ar-LY")}
+                                {shopDate(d.date)}
                               </TableCell>
                               <TableCell className="text-center tabular-nums font-bold">{d.invoiceCount}</TableCell>
                               <TableCell className="tabular-nums">

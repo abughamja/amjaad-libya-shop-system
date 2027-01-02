@@ -135,13 +135,31 @@ function GrowthBadge({ value, invert = false }: { value: number | null | undefin
    1. قائمة الدخل والأرباح الشاملة (P&L Income Statement)
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/** The answer of GET /api/reports/pnl. Typed by name: this page once read names the server never sent and showed NaN. */
+interface PnlPeriod {
+  invoiceCount: number;
+  grossSalesLyd: number; grossSalesUsd: number;
+  returnsLyd: number; returnsUsd: number;
+  netRevenueLyd: number; netRevenueUsd: number;
+  netCogsLyd: number; netCogsUsd: number;
+  grossProfitLyd: number; grossProfitUsd: number; grossMarginPct: number;
+  totalExpensesLyd: number; totalExpensesUsd: number;
+  expensesByCategory: { category: string; totalLyd: number; totalUsd: number }[];
+  netProfitLyd: number; netProfitUsd: number; netMarginPct: number;
+}
+interface PnlReport {
+  current: PnlPeriod;
+  /** null when there is nothing to compare with */
+  growth: Record<"revenueGrowthPct" | "grossProfitGrowthPct" | "expensesGrowthPct" | "netProfitGrowthPct", number | null>;
+}
+
 export function PnlStatementTab() {
   const [activePreset, setActivePreset] = useState<string>("thisMonth");
   const initialDates = useMemo(() => getDatePreset("thisMonth"), []);
   const [from, setFrom] = useState(initialDates.from);
   const [to, setTo] = useState(initialDates.to);
 
-  const { data, isLoading, refetch } = useQuery<any>({
+  const { data, isLoading, refetch } = useQuery<PnlReport>({
     queryKey: ["finance-pnl", from, to],
     queryFn: () => apiFetch(`/api/reports/pnl?from=${from}&to=${to}`),
   });
@@ -166,16 +184,12 @@ export function PnlStatementTab() {
       ["إيرادات المبيعات الإجمالية (Gross Sales)", cur.grossSalesLyd, cur.grossSalesUsd],
       ["يُطرح: مردودات المبيعات (Sales Returns)", cur.returnsLyd, cur.returnsUsd],
       ["صافي إيرادات المبيعات (Net Revenue)", cur.netRevenueLyd, cur.netRevenueUsd],
-      ["يُطرح: تكلفة البضاعة المباعة (COGS)", cur.costLyd, cur.costUsd],
+      ["يُطرح: تكلفة البضاعة المباعة (COGS)", cur.netCogsLyd, cur.netCogsUsd],
       ["مجمل الربح التشغيلي (Gross Profit)", cur.grossProfitLyd, cur.grossProfitUsd],
       ["هامش مجمل الربح %", `${cur.grossMarginPct}%`, ""],
       ["المصروفات التشغيلية (Operating Expenses):", "", ""],
-      ...Object.entries(cur.expensesByCategory || {}).map(([cat, val]) => [
-        `  - مصروفات: ${cat}`,
-        val as number,
-        "",
-      ]),
-      ["إجمالي المصروفات التشغيلية", cur.operatingExpensesLyd, cur.operatingExpensesUsd],
+      ...cur.expensesByCategory.map((e) => [`  - مصروفات: ${e.category}`, e.totalLyd, e.totalUsd]),
+      ["إجمالي المصروفات التشغيلية", cur.totalExpensesLyd, cur.totalExpensesUsd],
       ["صافي الربح النهائي (Net Profit)", cur.netProfitLyd, cur.netProfitUsd],
       ["هامش صافي الربح %", `${cur.netMarginPct}%`, ""],
     ];
@@ -222,7 +236,7 @@ export function PnlStatementTab() {
               <CardHeader className="p-4 pb-2">
                 <div className="flex justify-between items-start">
                   <span className="text-xs font-medium text-muted-foreground">صافي إيرادات المبيعات</span>
-                  <GrowthBadge value={growth?.netRevenuePct} />
+                  <GrowthBadge value={growth?.revenueGrowthPct} />
                 </div>
                 <CardTitle className="text-2xl font-black font-mono text-foreground mt-1">
                   {fmt(cur.netRevenueLyd)} <span className="text-sm font-normal text-muted-foreground">د.ل</span>
@@ -231,7 +245,7 @@ export function PnlStatementTab() {
               <CardContent className="p-4 pt-0">
                 <div className="text-xs text-muted-foreground flex justify-between items-center mt-1">
                   <span>{fmtUsd(cur.netRevenueUsd)}</span>
-                  <span>{cur.invoicesCount} فاتورة</span>
+                  <span>{cur.invoiceCount} فاتورة</span>
                 </div>
               </CardContent>
             </Card>
@@ -240,7 +254,7 @@ export function PnlStatementTab() {
               <CardHeader className="p-4 pb-2">
                 <div className="flex justify-between items-start">
                   <span className="text-xs font-medium text-muted-foreground">مجمل الربح التشغيلي</span>
-                  <GrowthBadge value={growth?.grossProfitPct} />
+                  <GrowthBadge value={growth?.grossProfitGrowthPct} />
                 </div>
                 <CardTitle className="text-2xl font-black font-mono text-emerald-600 mt-1">
                   {fmt(cur.grossProfitLyd)} <span className="text-sm font-normal text-muted-foreground">د.ل</span>
@@ -258,16 +272,16 @@ export function PnlStatementTab() {
               <CardHeader className="p-4 pb-2">
                 <div className="flex justify-between items-start">
                   <span className="text-xs font-medium text-muted-foreground">المصروفات التشغيلية</span>
-                  <GrowthBadge value={growth?.operatingExpensesPct} invert />
+                  <GrowthBadge value={growth?.expensesGrowthPct} invert />
                 </div>
                 <CardTitle className="text-2xl font-black font-mono text-red-600 mt-1">
-                  {fmt(cur.operatingExpensesLyd)} <span className="text-sm font-normal text-muted-foreground">د.ل</span>
+                  {fmt(cur.totalExpensesLyd)} <span className="text-sm font-normal text-muted-foreground">د.ل</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-4 pt-0">
                 <div className="text-xs text-muted-foreground flex justify-between items-center mt-1">
-                  <span>{fmtUsd(cur.operatingExpensesUsd)}</span>
-                  <span>{Object.keys(cur.expensesByCategory || {}).length} بنود مصروفات</span>
+                  <span>{fmtUsd(cur.totalExpensesUsd)}</span>
+                  <span>{cur.expensesByCategory.length} بنود مصروفات</span>
                 </div>
               </CardContent>
             </Card>
@@ -276,7 +290,7 @@ export function PnlStatementTab() {
               <CardHeader className="p-4 pb-2">
                 <div className="flex justify-between items-start">
                   <span className="text-xs font-bold text-foreground">صافي الربح النهائي (Net Profit)</span>
-                  <GrowthBadge value={growth?.netProfitPct} />
+                  <GrowthBadge value={growth?.netProfitGrowthPct} />
                 </div>
                 <CardTitle
                   className={`text-2xl font-black font-mono mt-1 ${
@@ -383,14 +397,14 @@ export function PnlStatementTab() {
                     (-) يُطرح: تكلفة البضاعة المباعة (COGS)
                   </TableCell>
                   <TableCell className="text-center font-mono font-semibold">
-                    ({fmt(cur.costLyd)})
+                    ({fmt(cur.netCogsLyd)})
                   </TableCell>
                   <TableCell className="text-center font-mono text-xs">
-                    ({fmtUsd(cur.costUsd)})
+                    ({fmtUsd(cur.netCogsUsd)})
                   </TableCell>
                   <TableCell className="text-center font-mono text-xs">
                     {cur.netRevenueLyd > 0
-                      ? `${((cur.costLyd / cur.netRevenueLyd) * 100).toFixed(1)}%`
+                      ? `${((cur.netCogsLyd / cur.netRevenueLyd) * 100).toFixed(1)}%`
                       : "0.0%"}
                   </TableCell>
                 </TableRow>
@@ -418,27 +432,27 @@ export function PnlStatementTab() {
                   </TableCell>
                 </TableRow>
 
-                {Object.keys(cur.expensesByCategory || {}).length === 0 ? (
+                {cur.expensesByCategory.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="text-center text-xs text-muted-foreground py-2">
                       لا توجد مصروفات مسجلة في هذه الفترة
                     </TableCell>
                   </TableRow>
                 ) : (
-                  Object.entries(cur.expensesByCategory).map(([category, amount]) => (
+                  cur.expensesByCategory.map(({ category, totalLyd, totalUsd }) => (
                     <TableRow key={category} className="hover:bg-muted/10 text-red-600">
                       <TableCell className="pr-12 text-xs">
                         • مصروفات: {category}
                       </TableCell>
                       <TableCell className="text-center font-mono text-xs">
-                        ({fmt(amount as number)})
+                        ({fmt(totalLyd)})
                       </TableCell>
                       <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                        —
+                        ({fmtUsd(totalUsd)})
                       </TableCell>
                       <TableCell className="text-center font-mono text-xs">
                         {cur.netRevenueLyd > 0
-                          ? `${(((amount as number) / cur.netRevenueLyd) * 100).toFixed(1)}%`
+                          ? `${((totalLyd / cur.netRevenueLyd) * 100).toFixed(1)}%`
                           : "0.0%"}
                       </TableCell>
                     </TableRow>
@@ -451,14 +465,14 @@ export function PnlStatementTab() {
                     (-) إجمالي المصروفات التشغيلية (Total Operating Expenses)
                   </TableCell>
                   <TableCell className="text-center font-mono font-bold">
-                    ({fmt(cur.operatingExpensesLyd)})
+                    ({fmt(cur.totalExpensesLyd)})
                   </TableCell>
                   <TableCell className="text-center font-mono text-xs">
-                    ({fmtUsd(cur.operatingExpensesUsd)})
+                    ({fmtUsd(cur.totalExpensesUsd)})
                   </TableCell>
                   <TableCell className="text-center font-mono text-xs">
                     {cur.netRevenueLyd > 0
-                      ? `${((cur.operatingExpensesLyd / cur.netRevenueLyd) * 100).toFixed(1)}%`
+                      ? `${((cur.totalExpensesLyd / cur.netRevenueLyd) * 100).toFixed(1)}%`
                       : "0.0%"}
                   </TableCell>
                 </TableRow>
@@ -698,7 +712,7 @@ export function VaultsAndCashFlowTab() {
                 <CardHeader className="p-3.5 pb-2">
                   <div className="flex justify-between items-start">
                     <div className="p-1.5 bg-muted rounded-lg">{vaultIcon(v.type, v.currency)}</div>
-                    {(v.isDefault || v.is_default) && (
+                    {Boolean(v.is_default) && (
                       <Badge variant="secondary" className="text-[10px]">
                         افتراضي
                       </Badge>
@@ -1145,9 +1159,9 @@ export function ShiftClosureCalculator({
 
   const expectedCash = useMemo(() => {
     if (!dailyReport) return 0;
-    const cashRevenue = getMethodTotal("CASH");
-    const expenses = Number(dailyReport.totalExpenses || 0);
-    return Math.max(0, cashRevenue - expenses);
+    // What was taken in cash less what was paid out of the drawer; salaries and importers paid from the safe
+    // never were in the cashier's hands
+    return Math.max(0, Number(dailyReport.expectedDrawerCashLyd || 0));
   }, [dailyReport]);
 
   const cardTotal = getMethodTotal("BANK_CARD");

@@ -880,7 +880,7 @@ export default function Suppliers() {
                     className={`font-bold ${supplier.totalDebt > 0.01 ? "text-red-600" : "text-muted-foreground"}`}
                   >
                     {supplier.totalDebt > 0.01
-                      ? `${Number(supplier.totalDebt).toLocaleString("en-US")} د.ل`
+                      ? `${Number(supplier.totalDebt).toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل`
                       : "لا يوجد دين"}
                     {Number((supplier as any).creditLyd) > 0.005 && (
                       <div className="text-xs font-normal text-emerald-600">

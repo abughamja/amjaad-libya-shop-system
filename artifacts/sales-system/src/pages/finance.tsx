@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { shopDate, shopDateTime } from "@/lib/dates";
 import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VaultSelect } from "@/components/vault-select";
 import { NumericInput } from "@/components/numeric-input";
 import { Plus, Printer, Lock, RefreshCw, Coins, ArrowDownLeft, ArrowUpRight, TrendingUp, TrendingDown, DollarSign, Info, Loader2, ChevronDown, ChevronLeft, Landmark, FileText, Calculator, BadgeDollarSign, Users } from "lucide-react";
 import { PnlStatementTab, VaultsAndCashFlowTab, ShiftClosureCalculator, BudgetVsActualTab } from "@/components/finance-tabs";
@@ -272,6 +274,10 @@ export default function Finance() {
   const txCurrency = transactionForm.watch("currency");
   const txAmount = transactionForm.watch("amount");
 
+  // 0 = nobody chose a vault: the main safe, or the dollar vault for dollars
+  const [expenseVaultId, setExpenseVaultId] = useState(0);
+  const [txVaultId, setTxVaultId] = useState(0);
+
   const onExpenseSubmit = (data: z.infer<typeof expenseSchema>) => {
     const finalAmountLyd = data.currency === "USD" ? data.amount * usdRate : data.amount;
     createExpenseMutation.mutate(
@@ -280,12 +286,15 @@ export default function Finance() {
           description: data.currency === "USD" ? `${data.description} ($${data.amount})` : data.description,
           amountLyd: finalAmountLyd,
           category: data.category,
-        },
+          vaultId: expenseVaultId || undefined,
+        } as any,
       },
       {
         onSuccess: () => {
           toast({ title: "تم إضافة المصروف بنجاح" });
           setIsExpenseOpen(false);
+          setExpenseVaultId(0);
+          queryClient.invalidateQueries({ queryKey: ["finance-vaults"] });
           expenseForm.reset();
           queryClient.invalidateQueries({ queryKey: getListExpensesQueryKey() });
           queryClient.invalidateQueries({ queryKey: ["finance-summary"] });
@@ -304,11 +313,13 @@ export default function Finance() {
 
   const onTransactionSubmit = (data: z.infer<typeof transactionSchema>) => {
     createTransactionMutation.mutate(
-      { data: { ...data, currency: data.currency } },
+      { data: { ...data, vaultId: txVaultId || undefined } as any },
       {
         onSuccess: () => {
           toast({ title: "تم إضافة الحركة بنجاح" });
           setIsTransactionOpen(false);
+          setTxVaultId(0);
+          queryClient.invalidateQueries({ queryKey: ["finance-vaults"] });
           transactionForm.reset();
           queryClient.invalidateQueries({ queryKey: getListTransactionsQueryKey() });
           queryClient.invalidateQueries({ queryKey: ["finance-summary"] });
@@ -1576,6 +1587,8 @@ export default function Finance() {
                       )}
                     />
 
+                    <VaultSelect label="تُدفع من" currency="LYD" value={expenseVaultId} onChange={setExpenseVaultId} />
+
                     <div className="flex justify-end gap-2 pt-3 border-t">
                       <Button type="button" variant="outline" onClick={() => setIsExpenseOpen(false)}>
                         إلغاء
@@ -1621,7 +1634,7 @@ export default function Finance() {
                     return (
                       <TableRow key={expense.id} className="hover:bg-muted/50">
                         <TableCell className="text-muted-foreground font-mono">#{expense.id}</TableCell>
-                        <TableCell className="text-xs">{new Date(expense.createdAt).toLocaleDateString("ar-LY")}</TableCell>
+                        <TableCell className="text-xs">{shopDate(expense.createdAt)}</TableCell>
                         <TableCell className="font-semibold text-foreground">{expense.description}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className="text-xs">{expense.category}</Badge>
@@ -1753,6 +1766,8 @@ export default function Finance() {
                       <strong className="font-mono text-amber-800 dark:text-amber-300">1 $ = {usdRate} د.ل</strong>
                     </div>
 
+                    <VaultSelect label="الخزينة" currency={txCurrency} value={txVaultId} onChange={setTxVaultId} />
+
                     <FormField
                       control={transactionForm.control}
                       name="description"
@@ -1823,7 +1838,7 @@ export default function Finance() {
                             {isIn ? "قبض (دخول)" : "صرف (خروج)"}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-xs">{new Date(tx.createdAt).toLocaleString("ar-LY")}</TableCell>
+                        <TableCell className="text-xs">{shopDateTime(tx.createdAt)}</TableCell>
                         <TableCell className="font-semibold text-foreground">{tx.description || "—"}</TableCell>
                         <TableCell>
                           <Badge variant="outline" className="font-mono text-xs font-bold text-amber-700 bg-amber-50 dark:bg-amber-950 border-amber-300">

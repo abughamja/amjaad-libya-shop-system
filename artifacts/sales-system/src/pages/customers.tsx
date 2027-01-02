@@ -244,7 +244,7 @@ function CustomerDetail({
     );
 
   const hasDebt = customer && Number(customer.totalDebt) > 0.01;
-  const fmt = (n: number) => `${Number(n).toLocaleString("en-US")} د.ل`;
+  const fmt = (n: number) => `${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })} د.ل`;
 
   const handleWhatsAppStatement = () => {
     if (!customer) return;

@@ -39,7 +39,7 @@ function discountedUnitPrices(lines: DiscountLine[], amountLyd: number): number[
   const gross = lines.map((l) => Math.max(0, Math.round(l.quantity * l.unitPriceLyd * 100)));
   const sum = gross.reduce((a, b) => a + b, 0);
   const target = Math.max(0, Math.round((subtotalOf(lines) - amountLyd) * 100));
-  if (!(amountLyd > 0.005) || sum <= 0 || target >= sum) return lines.map((l) => l.unitPriceLyd);
+  if (!(amountLyd > 0.005) || sum <= 0) return lines.map((l) => l.unitPriceLyd);
   const shares = gross.map((pennies, idx) => {
     const exact = (pennies / sum) * target;
     return { idx, gross: pennies, pennies: Math.floor(exact), rem: exact - Math.floor(exact) };

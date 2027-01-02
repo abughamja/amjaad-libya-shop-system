@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db, companySettingsTable, exchangeRateHistoryTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
-import { repriceProductsForRate, recordRateChange } from "../lib/pricing.js";
+import { repriceProductsForRate, changeDollarRate } from "../lib/pricing.js";
 import { logAudit } from "../audit.js";
 import { emitLiveEvent } from "../lib/liveBus.js";
 
@@ -137,7 +137,8 @@ router.put("/settings", requireAuth, requirePermission("settings"), async (req, 
           scale_barcode_prefix: scale_barcode_prefix ?? existing.scale_barcode_prefix ?? "99",
           customer_display_enabled: customer_display_enabled != null ? Number(customer_display_enabled) : existing.customer_display_enabled,
           customer_display_message: customer_display_message ?? existing.customer_display_message ?? "أهلاً بكم في متجرنا",
-          usd_exchange_rate: rate,
+          // A new rate is saved below, together with the prices that follow it
+          usd_exchange_rate: Number(existing.usd_exchange_rate || 7.0),
           owner_phone: owner_phone ?? existing.owner_phone ?? "",
           backup_dir: backup_dir ?? existing.backup_dir ?? "",
           backup_keep_days: keepDays > 0 ? Math.round(keepDays) : existing.backup_keep_days,
@@ -166,10 +167,9 @@ router.put("/settings", requireAuth, requirePermission("settings"), async (req, 
 
     const rateChanged = Boolean(existing && rate !== Number(existing.usd_exchange_rate));
     if (rateChanged) {
-      await recordRateChange(rate, req.user?.username ?? "");
-    }
-    // If requested, synchronize all products tied to USD pricing
-    if (syncProducts && rate > 0) {
+      await changeDollarRate(rate, req.user?.username ?? "", { syncProducts: Boolean(syncProducts) });
+    } else if (syncProducts && rate > 0) {
+      // Same rate: only bring prices kept in dollars back in step with it
       await repriceProductsForRate(rate);
     }
     if (rateChanged) {
@@ -243,15 +243,7 @@ router.post("/settings/exchange-rate", requireAuth, requirePermission("settings"
       .from(companySettingsTable)
       .where(eq(companySettingsTable.id, 1));
 
-    if (existing) {
-      await db
-        .update(companySettingsTable)
-        .set({
-          usd_exchange_rate: rate,
-          updatedAt: new Date().toISOString(),
-        })
-        .where(eq(companySettingsTable.id, 1));
-    } else {
+    if (!existing) {
       await db.insert(companySettingsTable).values({
         id: 1,
         name: "",
@@ -269,8 +261,7 @@ router.post("/settings/exchange-rate", requireAuth, requirePermission("settings"
       });
     }
 
-    await recordRateChange(rate, req.user?.username ?? "");
-    const updatedCount = req.body.syncProducts !== false ? await repriceProductsForRate(rate) : 0;
+    const updatedCount = await changeDollarRate(rate, req.user?.username ?? "", { syncProducts: req.body.syncProducts !== false });
 
     void logAudit({
       userId: req.user?.userId,

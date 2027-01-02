@@ -57,6 +57,7 @@ export const salaryAdvancesTable = sqliteTable("salary_advances", {
   vaultId: integer("vault_id"), // Vault from which cash was paid (for advance)
   status: text("status").notNull().default("pending"), // "pending" | "settled" | "cancelled"
   settledInPaymentId: integer("settled_in_payment_id"),
+  linkedExpenseId: integer("linked_expense_id"), // the cash of an advance is a salary expense of its day
   notes: text("notes"),
   createdBy: text("created_by").notNull().default(""),
   createdAt: text("created_at")

@@ -953,6 +953,12 @@ const MIGRATIONS: string[] = [
    SELECT 1, p.id, p.stock, p.min_stock, COALESCE(p.max_stock, 100)
    FROM products p
    WHERE NOT EXISTS (SELECT 1 FROM warehouse_stock ws WHERE ws.product_id = p.id);`,
+
+  // Cash movements know their vault, a shift knows the cash other documents moved, and every payment its dollar
+  "ALTER TABLE transactions ADD COLUMN vault_id INTEGER;",
+  "ALTER TABLE pos_cash_moves ADD COLUMN source_kind TEXT;",
+  "ALTER TABLE supplier_payments ADD COLUMN exchange_rate REAL NOT NULL DEFAULT 0;",
+  "ALTER TABLE salary_advances ADD COLUMN linked_expense_id INTEGER;",
 ];
 
 /**
@@ -1043,8 +1049,63 @@ export function packageCostStatements(): string[] {
   ];
 }
 
+/** The dollar that was valid at the moment in `col`. Before the first recorded change it was the starting 7.00. */
+export const rateAtSql = (col: string) =>
+  `COALESCE((SELECT h.rate FROM exchange_rate_history h WHERE h.rate > 0 AND datetime(h.created_at) <= datetime(${col}) ORDER BY datetime(h.created_at) DESC, h.id DESC LIMIT 1), 7.0)`;
+
+/**
+ * Brings money rows written by versions before 1.2.4 up to date, at start-up and after an older backup is
+ * restored. Dinar amounts of sales and debts are never changed. Each statement only touches rows that still
+ * need it, so running them again does nothing.
+ */
+export function moneyRepairStatements(): string[] {
+  const rate = "COALESCE((SELECT NULLIF(usd_exchange_rate, 0) FROM company_settings WHERE id = 1), 7.0)";
+  // A price typed in dinars was kept as a dollar price in whole cents (6.50 LYD as $0.93), which came back as 6.51
+  // at the next dollar change. Where the two do not match because of that half cent, the dinar price is right.
+  const exactDollars = (table: string, lyd: string, usd: string) =>
+    `UPDATE ${table} SET ${usd} = ROUND(${lyd} / ${rate}, 6)
+      WHERE ${usd} > 0 AND ${lyd} > 0 AND ABS(${lyd} - ROUND(${usd} * ${rate} + 1e-9, 2)) > 0.004 AND ABS(${usd} - ${lyd} / ${rate}) <= 0.00501`;
+  const advance = "a.type = 'advance' AND a.vault_id IS NOT NULL AND a.amount_lyd > 0 AND a.linked_expense_id IS NULL";
+  return [
+    // A carton price follows the dollar from today's dinar price on
+    `UPDATE product_packagings
+        SET sale_price_usd = sale_price_lyd / ${rate}
+      WHERE sale_price_usd <= 0 AND sale_price_lyd > 0`,
+    // So does a quantity price typed in dinars, when its item has a dollar price
+    `UPDATE product_price_tiers SET price_usd = price_lyd / ${rate}
+      WHERE price_usd <= 0 AND price_lyd > 0 AND product_id IN (SELECT id FROM products WHERE sell_price_usd > 0)`,
+    exactDollars("products", "sell_price_lyd", "sell_price_usd"),
+    exactDollars("products", "cost_lyd", "cost_usd"),
+    exactDollars("products", "min_sell_price_lyd", "min_sell_price_usd"),
+    exactDollars("product_price_tiers", "price_lyd", "price_usd"),
+    // Payments to importers were stored without their dollar, scrapped goods with "1 dinar = 1 dollar"
+    `UPDATE supplier_payments SET exchange_rate = ${rateAtSql("supplier_payments.created_at")} WHERE exchange_rate <= 0`,
+    `UPDATE supplier_payments SET amount_usd = ROUND(amount_lyd / exchange_rate, 2) WHERE amount_usd <= 0 AND amount_lyd > 0`,
+    `UPDATE transactions SET exchange_rate = ${rateAtSql("transactions.created_at")},
+        amount_usd = ROUND(amount_lyd / ${rateAtSql("transactions.created_at")}, 2)
+      WHERE amount_usd <= 0 AND amount_lyd > 0 AND COALESCE(currency, 'LYD') = 'LYD'`,
+    `UPDATE expenses SET exchange_rate = ${rateAtSql("expenses.created_at")},
+        amount_usd = ROUND(amount_lyd / ${rateAtSql("expenses.created_at")}, 2)
+      WHERE category = 'خسائر وتوالف' AND exchange_rate = 1 AND amount_lyd > 0`,
+    // Purchases are totalled in whole piastres, so a paid purchase leaves no debt of a part of one
+    `UPDATE purchases SET total_lyd = ROUND(total_lyd, 2), paid_lyd = ROUND(paid_lyd, 2)
+      WHERE ABS(total_lyd - ROUND(total_lyd, 2)) > 1e-7 OR ABS(paid_lyd - ROUND(paid_lyd, 2)) > 1e-7`,
+    // The cash of a salary advance is a salary expense of the day it was handed over
+    `INSERT INTO expenses (created_at, description, amount_lyd, amount_usd, exchange_rate, category, vault_id)
+      SELECT a.created_at, 'سلفة نقدية للموظف: ' || COALESCE(e.name, '') || ' (سلفة #' || a.id || ')', a.amount_lyd,
+             ROUND(a.amount_lyd / ${rateAtSql("a.created_at")}, 2), ${rateAtSql("a.created_at")}, 'رواتب', a.vault_id
+        FROM salary_advances a LEFT JOIN employees e ON e.id = a.employee_id WHERE ${advance}`,
+    `UPDATE salary_advances AS a SET linked_expense_id =
+        (SELECT MAX(x.id) FROM expenses x WHERE x.category = 'رواتب' AND x.description LIKE '% (سلفة #' || a.id || ')')
+      WHERE ${advance}`,
+    `UPDATE transactions SET source_kind = 'document'
+      WHERE source_kind IS NULL AND type IN ('CASH_IN', 'CASH_OUT')
+        AND (description LIKE 'سلفة نقدية للموظف: %' OR description LIKE 'استرجاع سلفة ملغاة للموظف رقم: %')`,
+  ];
+}
+
 export async function normalizePackageCosts(): Promise<void> {
-  await sqliteClient.batch(packageCostStatements(), "write");
+  await sqliteClient.batch([...packageCostStatements(), ...moneyRepairStatements()], "write");
 }
 
 /** Bring the database schema up to date. Call once at startup before serving requests. */

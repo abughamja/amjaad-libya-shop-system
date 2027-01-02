@@ -13,6 +13,8 @@ import { eq, desc, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
+import { getCurrentRate } from "../lib/pricing.js";
+import { shiftMoves } from "../lib/vaults.js";
 
 const router = Router();
 
@@ -171,6 +173,7 @@ router.post(
         .where(sql`${productsTable.id} IN ${productIds}`);
       const productMap = new Map(productRows.map((p) => [p.id, p]));
 
+      const rate = await getCurrentRate();
       const newLandedCostId = sql`(SELECT MAX(id) FROM purchase_landed_costs)`;
 
       // 3. Prepare atomic db.batch
@@ -224,12 +227,18 @@ router.post(
           const newAvcoCost = qOnHand > 0
             ? round2((qOnHand * cOld + (alloc.allocatedLyd / alloc.qty) * unitsHere) / qOnHand)
             : alloc.adjustedUnitCostLyd;
+          // The dollar cost carries the freight too: prices are recomputed from it at the next dollar change,
+          // and the freight would be forgotten
+          const oldUsd = Number(prod.costUsd || 0) > 0 ? Number(prod.costUsd) : cOld / rate;
+          const addedUsd = qOnHand > 0 ? ((alloc.allocatedLyd / alloc.qty) * unitsHere) / qOnHand / rate : alloc.allocatedLyd / alloc.qty / rate;
+          const newCostUsd = Math.round((oldUsd + addedUsd) * 1e6) / 1e6;
           prod.costLyd = newAvcoCost; // a second line of the same product builds on this cost
+          prod.costUsd = newCostUsd;
 
           batchOps.push(
             db
               .update(productsTable)
-              .set({ costLyd: newAvcoCost })
+              .set({ costLyd: newAvcoCost, costUsd: newCostUsd })
               .where(eq(productsTable.id, alloc.productId)),
           );
         }
@@ -249,11 +258,16 @@ router.post(
             type: "CASH_OUT",
             amount: totalLandedCost,
             amountLyd: totalLandedCost,
+            amountUsd: totalLandedCost / rate,
+            exchangeRate: rate,
+            vaultId: targetVaultId,
             currency: "LYD",
             description: `تكاليف شحن/جمارك (Landed Cost) لفاتورة مشتريات #${purchaseId} - ${cleanCostType}`,
           }),
         );
       }
+
+      if (targetVaultId) batchOps.push(...(await shiftMoves(targetVaultId, -totalLandedCost, `شحن وجمارك لفاتورة مشتريات #${purchaseId}`, req.user?.userId)));
 
       // Execute batch atomically (Rule 1 & Rule 14)
       const [insertedRecord] = await db.batch(batchOps as any);

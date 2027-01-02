@@ -52,7 +52,10 @@ app.use(
     credentials: true,
   }),
 );
-app.use(express.json({ limit: "10mb" }));
+// A backup file grows with the shop (about 25 MB a year), so its route reads the body itself with a higher
+// limit, after checking that an owner sent it
+const jsonBody = express.json({ limit: "10mb" });
+app.use((req, res, next) => (req.method === "POST" && req.path === "/api/backup/import" ? next() : jsonBody(req, res, next)));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 app.use("/api", router);

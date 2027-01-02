@@ -19,6 +19,7 @@ export const supplierPaymentsTable = sqliteTable("supplier_payments", {
   supplierId: integer("supplier_id").notNull(),
   amountLyd: real("amount_lyd").notNull().default(0),
   amountUsd: real("amount_usd").notNull().default(0),
+  exchangeRate: real("exchange_rate").notNull().default(0), // the dollar of that day; 0 = not known yet, see moneyRepairStatements
   paymentMethod: text("payment_method").notNull().default("Cash"),
   description: text("description"),
   vaultId: integer("vault_id"),

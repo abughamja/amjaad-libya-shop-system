@@ -1,4 +1,4 @@
-import { independentCash, tenders } from "../lib/tenders.js";
+import { tenders } from "../lib/tenders.js";
 import { Router } from "express";
 import { db, sqliteClient } from "@workspace/db";
 import { logAudit } from "../audit.js";
@@ -17,6 +17,9 @@ import { eq, desc, and, sql } from "drizzle-orm";
 import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { returnsByDay, sumReturns } from "../lib/returnsLedger.js";
 import { safeIsoString } from "./customers.js";
+import { drawerDay } from "../lib/moneySums.js";
+import { cashierVaults } from "../lib/vaults.js";
+import { localDate } from "../lib/sqlDates.js";
 import { getCurrentRate } from "../lib/pricing.js";
 
 const router = Router();
@@ -84,7 +87,8 @@ router.get("/register/preview", requireAuth, requirePermission("register"), asyn
 
     const cpRows = await queryDate(
       `
-      SELECT payment_method, COALESCE(SUM(amount_lyd), 0) AS amount_lyd
+      SELECT payment_method, COALESCE(SUM(amount_lyd), 0) AS amount_lyd,
+             COALESCE(SUM(CASE WHEN amount_usd > 0 THEN amount_usd ELSE amount_lyd / COALESCE(NULLIF(exchange_rate, 0), 7.0) END), 0) AS amount_usd
       FROM customer_payments
       WHERE DATE(created_at AT TIME ZONE 'UTC') = $1::date
       GROUP BY payment_method
@@ -92,34 +96,7 @@ router.get("/register/preview", requireAuth, requirePermission("register"), asyn
       dateStr,
     );
 
-    const expensesRes = await queryDate(
-      `
-      SELECT COALESCE(SUM(amount_lyd), 0) AS total_expenses
-      FROM expenses
-      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-    `,
-      dateStr,
-    );
-
-    const expenseRows = await queryDate(
-      `
-      SELECT description, amount_lyd, category
-      FROM expenses
-      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-      ORDER BY id ASC
-    `,
-      dateStr,
-    );
-
-    const txRows = await queryDate(
-      `
-      SELECT id, type, COALESCE(NULLIF(amount, 0), amount_lyd, 0) AS amount, currency, COALESCE(exchange_rate, 7.0) AS exchange_rate, description, created_at
-      FROM transactions
-      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-      ORDER BY id ASC
-    `,
-      dateStr,
-    );
+    const drawer = await drawerDay(dateStr);
 
     let invoiceCount = 0;
     let totalSales = 0;
@@ -168,53 +145,29 @@ router.get("/register/preview", requireAuth, requirePermission("register"), asyn
     }
 
     let totalCustomerPayments = 0;
+    let totalCustomerPaymentsUsd = 0;
     const cpMap: Record<string, number> = { CASH: 0, BANK_TRANSFER: 0, BANK_CARD: 0, CERTIFIED_CHECK: 0 };
+    // In the dollar of the day they were paid
+    const cpUsd: Record<string, number> = { CASH: 0, BANK_TRANSFER: 0, BANK_CARD: 0, CERTIFIED_CHECK: 0 };
     for (const r of cpRows.rows as any[]) {
       const m = normalizePaymentMethod(r.payment_method);
       const amt = Number(r.amount_lyd || 0);
       totalCustomerPayments += amt;
       cpMap[m] += amt;
+      cpUsd[m] += Number(r.amount_usd || 0);
+      totalCustomerPaymentsUsd += Number(r.amount_usd || 0);
     }
 
-    let totalTransactionsIn = 0;
-    let totalTransactionsOut = 0;
-    const txProcessed = (txRows.rows as any[]).map((r) => {
-      const amt = Number(r.amount || 0);
-      const curr = r.currency || "LYD";
-      const rate = Number(r.exchange_rate || usdRate || 7.0);
-      const amtLyd = curr === "USD" ? amt * rate : amt;
-      const amtUsd = curr === "USD" ? amt : (rate > 0 ? amt / rate : 0);
-
-      if (r.type === "IN" || r.type === "CASH_IN" || r.type === "فائض كاشير" || r.type === "INCOME") {
-        totalTransactionsIn += amtLyd;
-      } else if (r.type === "OUT" || r.type === "CASH_OUT" || r.type === "عجز كاشير" || r.type === "EXPENSE") {
-        totalTransactionsOut += amtLyd;
-      }
-
-      return {
-        id: r.id,
-        type: r.type,
-        amount: amt,
-        currency: curr,
-        exchangeRate: rate,
-        amountLyd: amtLyd,
-        amountUsd: amtUsd,
-        description: r.description || (r.type === "IN" ? "قبض دخول" : "صرف خروج"),
-        createdAt: r.created_at,
-      };
-    });
-
     const cashSales = methodMap.CASH.paidLyd + cpMap.CASH;
-    const cashSalesUsd = methodMap.CASH.paidUsd + (usdRate > 0 ? cpMap.CASH / usdRate : 0);
+    const cashSalesUsd = methodMap.CASH.paidUsd + cpUsd.CASH;
     const bankTransfer = methodMap.BANK_TRANSFER.paidLyd + cpMap.BANK_TRANSFER;
-    const bankTransferUsd = methodMap.BANK_TRANSFER.paidUsd + (usdRate > 0 ? cpMap.BANK_TRANSFER / usdRate : 0);
+    const bankTransferUsd = methodMap.BANK_TRANSFER.paidUsd + cpUsd.BANK_TRANSFER;
     const bankCard = methodMap.BANK_CARD.paidLyd + cpMap.BANK_CARD;
-    const bankCardUsd = methodMap.BANK_CARD.paidUsd + (usdRate > 0 ? cpMap.BANK_CARD / usdRate : 0);
+    const bankCardUsd = methodMap.BANK_CARD.paidUsd + cpUsd.BANK_CARD;
     const certifiedCheck = methodMap.CERTIFIED_CHECK.paidLyd + cpMap.CERTIFIED_CHECK;
-    const certifiedCheckUsd = methodMap.CERTIFIED_CHECK.paidUsd + (usdRate > 0 ? cpMap.CERTIFIED_CHECK / usdRate : 0);
+    const certifiedCheckUsd = methodMap.CERTIFIED_CHECK.paidUsd + cpUsd.CERTIFIED_CHECK;
 
-    const totalExpenses = Number(expensesRes.rows[0]?.total_expenses ?? 0);
-    const netCash = cashSales - totalExpenses + totalTransactionsIn - totalTransactionsOut;
+    const netCash = cashSales - drawer.expensesLyd + drawer.inLyd - drawer.outLyd;
 
     res.json({
       date: dateStr,
@@ -232,32 +185,28 @@ router.get("/register/preview", requireAuth, requirePermission("register"), asyn
       bankCardUsd,
       certifiedCheck,
       certifiedCheckUsd,
-      totalExpenses,
-      totalExpensesUsd: usdRate > 0 ? totalExpenses / usdRate : 0,
-      totalTransactionsIn,
-      totalTransactionsInUsd: usdRate > 0 ? totalTransactionsIn / usdRate : 0,
-      totalTransactionsOut,
-      totalTransactionsOutUsd: usdRate > 0 ? totalTransactionsOut / usdRate : 0,
+      totalExpenses: drawer.expensesLyd,
+      totalExpensesUsd: drawer.expensesUsd,
+      totalTransactionsIn: drawer.inLyd,
+      totalTransactionsInUsd: drawer.inUsd,
+      totalTransactionsOut: drawer.outLyd,
+      totalTransactionsOutUsd: drawer.outUsd,
+      paidFromOtherVaultsLyd: drawer.paidElsewhereLyd,
       netCash,
-      netCashUsd: usdRate > 0 ? netCash / usdRate : 0,
+      netCashUsd: cashSalesUsd - drawer.expensesUsd + drawer.inUsd - drawer.outUsd,
       returnsLyd: dayReturns.valueLyd,
       returnsCount: dayReturns.count,
       refundsLyd: dayReturns.refundLyd,
       totalCustomerPayments,
-      totalCustomerPaymentsUsd: usdRate > 0 ? totalCustomerPayments / usdRate : 0,
+      totalCustomerPaymentsUsd,
       salesByMethod: Object.values(methodMap).map((r) => ({
         method: r.method,
         count: r.count,
         totalLyd: r.paidLyd,
         totalUsd: r.paidUsd,
       })),
-      expenses: (expenseRows.rows as any[]).map((r) => ({
-        description: r.description,
-        amountLyd: Number(r.amount_lyd),
-        amountUsd: usdRate > 0 ? Number(r.amount_lyd) / usdRate : 0,
-        category: r.category,
-      })),
-      transactions: txProcessed,
+      expenses: drawer.expenses,
+      transactions: drawer.moves,
     });
   } catch (err) {
     req.log.error({ err }, "Register preview error");
@@ -313,23 +262,7 @@ router.post(
         date,
       );
 
-      const expRes = await queryDate(
-        `
-      SELECT COALESCE(SUM(amount_lyd), 0) AS total_expenses
-      FROM expenses
-      WHERE NOT EXISTS (SELECT 1 FROM stock_scraps WHERE expense_id=expenses.id) AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-    `,
-        date,
-      );
-
-      const txRes = await queryDate(
-        `
-      SELECT type, CASE WHEN currency = 'USD' THEN amount * exchange_rate ELSE COALESCE(NULLIF(amount, 0), amount_lyd, 0) END AS amount
-      FROM transactions
-      WHERE ${independentCash} AND DATE(created_at AT TIME ZONE 'UTC') = $1::date
-    `,
-        date,
-      );
+      const drawer = await drawerDay(date);
 
       let totalSales = 0;
       let cashSalesFromInv = 0;
@@ -352,21 +285,11 @@ router.post(
         }
       }
 
-      let totalTransactionsIn = 0;
-      let totalTransactionsOut = 0;
-      for (const r of txRes.rows as any[]) {
-        const amt = Number(r.amount || 0);
-        if (r.type === "IN" || r.type === "CASH_IN" || r.type === "فائض كاشير" || r.type === "INCOME") {
-          totalTransactionsIn += amt;
-        } else if (r.type === "OUT" || r.type === "CASH_OUT" || r.type === "عجز كاشير" || r.type === "EXPENSE") {
-          totalTransactionsOut += amt;
-        }
-      }
-
       const cashSales = cashSalesFromInv + cashFromCustPay;
-      const totalExpenses = Number((expRes.rows[0] as any)?.total_expenses ?? 0);
-      const netCash = cashSales - totalExpenses + totalTransactionsIn - totalTransactionsOut;
+      const totalExpenses = drawer.expensesLyd;
+      const netCash = cashSales - totalExpenses + drawer.inLyd - drawer.outLyd;
       const difference = actualCash - netCash;
+      const drawerVaultId = (await cashierVaults(date, localDate))[0] ?? 1;
       const closureNotes = notes || `تسوية يوم ${date}`;
 
       const absDiff = Math.abs(difference);
@@ -384,6 +307,7 @@ router.post(
               amountUsd: diffUsd,
               exchangeRate: usdRate,
               category: "عجز كاشير",
+              vaultId: drawerVaultId,
               createdAt: new Date().toISOString(),
             })
             .returning(),
@@ -401,10 +325,16 @@ router.post(
               amountUsd: diffUsd,
               exchangeRate: usdRate,
               description: `فائض كاشير - ${closureNotes}`,
+              vaultId: drawerVaultId,
               createdAt: new Date().toISOString(),
             })
             .returning(),
         );
+      }
+
+      // The drawer holds what was counted, not what was expected
+      if (absDiff > 0.005) {
+        batchStmts.push(db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${difference}` }).where(eq(vaultsTable.id, drawerVaultId)));
       }
 
       const shiftName = String(req.body.shiftName || req.body.shift_name || "كامل اليوم");
@@ -488,6 +418,13 @@ router.delete(
 
       // حذف السجلات المرتبطة في المالية في دفعة ذرية واحدة
       const delOps: any[] = [];
+      const [shortage] = closure.linkedExpenseId
+        ? await db.select().from(expensesTable).where(eq(expensesTable.id, closure.linkedExpenseId)) : [];
+      const [surplus] = closure.linkedTransactionId
+        ? await db.select().from(transactionsTable).where(eq(transactionsTable.id, closure.linkedTransactionId)) : [];
+      // Closings from before 1.2.4 never changed a vault, and their rows have none
+      const undo = shortage?.vaultId ? { vault: shortage.vaultId, lyd: shortage.amountLyd } : surplus?.vaultId ? { vault: surplus.vaultId, lyd: -surplus.amountLyd } : null;
+      if (undo) delOps.push(db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${undo.lyd}` }).where(eq(vaultsTable.id, undo.vault)));
       if (closure.linkedExpenseId) {
         delOps.push(db.delete(expensesTable).where(eq(expensesTable.id, closure.linkedExpenseId)));
       }
@@ -823,6 +760,7 @@ router.post("/register/sessions/:id/cash-move", requireAuth, requirePermission("
         amountUsd: usdRate > 0 ? amt / usdRate : 0,
         exchangeRate: usdRate,
         description: desc,
+        vaultId: session.vaultId,
         createdAt: new Date().toISOString(),
       }),
       db
@@ -916,6 +854,7 @@ router.post("/register/sessions/:id/close", requireAuth, requirePermission("sale
           amountUsd: diffUsd,
           exchangeRate: usdRate,
           category: "عجز كاشير",
+          vaultId: session.vaultId,
           createdAt: new Date().toISOString(),
         }),
       );
@@ -930,9 +869,15 @@ router.post("/register/sessions/:id/close", requireAuth, requirePermission("sale
           amountUsd: diffUsd,
           exchangeRate: usdRate,
           description: `فائض كاشير - وردية ${session.sessionNumber}${closingNotes ? ` (${closingNotes})` : ""}`,
+          vaultId: session.vaultId,
           createdAt: new Date().toISOString(),
         }),
       );
+    }
+
+    // From now on the drawer holds what was counted, so its balance follows the shortage or surplus
+    if (absDiff > 0.005) {
+      batchStmts.push(db.update(vaultsTable).set({ balance: sql`${vaultsTable.balance} + ${differenceLyd}` }).where(eq(vaultsTable.id, session.vaultId)));
     }
 
     // Update pos_sessions status to closed

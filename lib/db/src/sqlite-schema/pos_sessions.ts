@@ -35,6 +35,8 @@ export const posCashMovesTable = sqliteTable("pos_cash_moves", {
   reason: text("reason").notNull(),
   userId: integer("user_id").references(() => usersTable.id),
   createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  // "document": cash another document moved (expense, cancelled sale, transfer...). The shift counts it, reports count the document
+  sourceKind: text("source_kind"),
 });
 
 export const invoicePaymentsTable = sqliteTable("invoice_payments", {

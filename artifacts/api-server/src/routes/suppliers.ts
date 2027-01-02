@@ -15,6 +15,8 @@ import { requireAuth, requirePermission } from "../middlewares/auth.js";
 import { CreateSupplierBody, AddSupplierPaymentBody } from "@workspace/api-zod";
 import { logAudit } from "../audit.js";
 import { clientError } from "../lib/clientErrors.js";
+import { getCurrentRate, round2 } from "../lib/pricing.js";
+import { defaultVaultFor, shiftMoves, shiftMovesSql } from "../lib/vaults.js";
 
 const router = Router();
 
@@ -313,10 +315,12 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
         return;
       }
     }
-    if (!chosenVaultId) {
-      const defRes = await sqliteClient.execute("SELECT id FROM vaults WHERE is_default = 1 LIMIT 1");
-      chosenVaultId = defRes.rows.length ? Number((defRes.rows[0] as any).id) : 1;
-    }
+    if (!chosenVaultId) chosenVaultId = await defaultVaultFor(parsed.data.paymentMethod);
+
+    // The payment keeps the dollar of its own day, whether or not the screen sent an amount in dollars
+    const sentUsd = Number(parsed.data.amountUsd);
+    const payRate = sentUsd > 0 && parsed.data.amountLyd > 0 ? parsed.data.amountLyd / sentUsd : await getCurrentRate();
+    const payUsd = sentUsd > 0 ? sentUsd : round2(parsed.data.amountLyd / payRate);
 
     // Distribute payment across unpaid purchase invoices (oldest first)
     const unpaidPurchases = await db
@@ -336,7 +340,8 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
         .values({
           supplierId: id,
           amountLyd: parsed.data.amountLyd,
-          amountUsd: parsed.data.amountUsd,
+          amountUsd: payUsd,
+          exchangeRate: payRate,
           paymentMethod: parsed.data.paymentMethod,
           description: parsed.data.description ?? null,
           vaultId: chosenVaultId,
@@ -357,12 +362,15 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
           amount: parsed.data.amountLyd,
           currency: "LYD",
           amountLyd: parsed.data.amountLyd,
-          amountUsd: parsed.data.amountUsd,
-          exchangeRate: parsed.data.amountUsd > 0 ? parsed.data.amountLyd / parsed.data.amountUsd : 7.0,
+          amountUsd: payUsd,
+          exchangeRate: payRate,
+          vaultId: chosenVaultId,
           description: `سداد للمورد: ${supplier.name}${parsed.data.description ? ` (${parsed.data.description})` : ""}`,
         }),
       );
     }
+
+    batchOps.push(...(await shiftMoves(chosenVaultId, -parsed.data.amountLyd, `سداد للمورد: ${supplier.name}`, req.user?.userId)));
 
     let remaining = Number(parsed.data.amountLyd);
     const newPaymentId = sql`(SELECT MAX(id) FROM supplier_payments)`;
@@ -419,7 +427,7 @@ router.post("/suppliers/:id/payments", requireAuth, requirePermission("suppliers
       metadata: {
         supplierId: id,
         amountLyd: parsed.data.amountLyd,
-        amountUsd: parsed.data.amountUsd,
+        amountUsd: payUsd,
         paymentMethod: parsed.data.paymentMethod,
         creditRemaining: remaining > 0.005 ? remaining : 0,
         vaultId: chosenVaultId,
@@ -492,10 +500,11 @@ router.delete("/suppliers/:id/payments/:paymentId", requireAuth, requirePermissi
         args: [amtLyd, vaultId],
       });
       batchStmts.push({
-        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description)
-              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?)`,
-        args: [amtLyd, amtLyd, amtUsd, 7.0, `استرداد دفعة مورد ملغاة رقم #${paymentId}`],
+        sql: `INSERT INTO transactions (type, amount, currency, amount_lyd, amount_usd, exchange_rate, description, vault_id)
+              VALUES ('CASH_IN', ?, 'LYD', ?, ?, ?, ?, ?)`,
+        args: [amtLyd, amtLyd, amtUsd, Number(payment.exchange_rate) || (await getCurrentRate()), `استرداد دفعة مورد ملغاة رقم #${paymentId}`, vaultId],
       });
+      batchStmts.push(...(await shiftMovesSql(vaultId, amtLyd, `إلغاء دفعة مورد #${paymentId}`, req.user?.userId)));
     }
 
     (allocRes.rows as any[]).forEach((alloc, i) => {
@@ -558,7 +567,12 @@ router.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
     const [supRes, purRows, retRows, payRows] = await Promise.all([
       sqliteClient.execute({ sql: "SELECT * FROM suppliers WHERE id = ?", args: [id] }),
       sqliteClient.execute({
-        sql: "SELECT id, created_at, total_lyd, paid_lyd FROM purchases WHERE supplier_id = ? ORDER BY created_at ASC, id ASC",
+        // Cash handed over with the purchase is its own 'purchase_creation' row; purchases older than those rows fall back to what is paid
+        sql: `SELECT p.id, p.created_at, p.total_lyd + p.returned_lyd AS gross_lyd,
+                     CASE WHEN EXISTS (SELECT 1 FROM purchase_payment_allocations a WHERE a.purchase_id = p.id)
+                       THEN (SELECT COALESCE(SUM(a.amount_lyd), 0) FROM purchase_payment_allocations a WHERE a.purchase_id = p.id AND a.payment_id IS NULL AND a.allocated_by = 'purchase_creation')
+                       WHEN EXISTS (SELECT 1 FROM supplier_payments s WHERE s.supplier_id = p.supplier_id) THEN 0 ELSE p.paid_lyd END AS cash_lyd
+              FROM purchases p WHERE p.supplier_id = ? ORDER BY p.created_at ASC, p.id ASC`,
         args: [id],
       }),
       sqliteClient.execute({
@@ -605,12 +619,13 @@ router.get("/suppliers/:id/statement", requireAuth, async (req, res) => {
       let docNum = "";
 
       if (ev.type === "PURCHASE") {
-        credit = Number(ev.row.total_lyd || 0); // We owe supplier
-        const cashPaidAtPurchase = Number(ev.row.paid_lyd || 0);
+        credit = Number(ev.row.gross_lyd || 0); // We owe supplier
+        debit = Number(ev.row.cash_lyd || 0); // ...less what was paid on the spot
         docNum = `PUR-${ev.row.id}`;
-        desc = `فاتورة مشتريات #${ev.row.id}`;
-        runningBalance += credit;
+        desc = `فاتورة مشتريات #${ev.row.id}${debit > 0 ? ` (مدفوع عند الشراء: ${debit.toFixed(2)} د.ل)` : ""}`;
+        runningBalance += credit - debit;
         totalPurchases += credit;
+        totalPayments += debit;
       } else if (ev.type === "RETURN") {
         debit = Number(ev.row.value_lyd || 0); // Returns reduce what we owe
         docNum = `PRET-${ev.row.id}`;

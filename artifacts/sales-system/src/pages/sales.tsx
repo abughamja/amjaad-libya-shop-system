@@ -151,7 +151,7 @@ type ParkedSale = {
   label: string;
   customerId: number | null;
   customerName: string | null;
-  cart: ({ productId: number } & Pick<CartItem, "quantity" | "unitPriceLyd" | "packagingId" | "packageName" | "containedUnits">)[];
+  cart: ({ productId: number } & Pick<CartItem, "quantity" | "unitPriceLyd" | "manualPrice" | "packagingId" | "packageName" | "containedUnits">)[];
   discount: SaleDiscount | null;
   /** After the discount */
   totalLyd: number;
@@ -776,6 +776,45 @@ export default function Sales() {
     }, 0),
   );
 
+  // Cartons in the cart, with today's prices
+  const packedIds = [...new Set(cart.filter((i) => i.packagingId).map((i) => i.product.id))].sort((a, b) => a - b);
+  const { data: cartPackagings } = useQuery<{ id: number; salePriceLyd: number }[]>({
+    queryKey: ["cart-packagings", packedIds],
+    enabled: packedIds.length > 0,
+    queryFn: async () => (await Promise.all(packedIds.map((id) => apiFetch(`/api/products/${id}/packagings`)))).flat() as { id: number; salePriceLyd: number }[],
+  });
+  // The owner may change the dollar or a price while a sale is open. The sale is not made yet, so it goes out at
+  // the new prices, like every new sale; a price typed by hand was agreed with the customer and stays.
+  const totalBeforeReprice = useRef<number | null>(null);
+  useEffect(() => {
+    if (!products || cart.length === 0) return;
+    let repriced = false;
+    const next = cart.map((i) => {
+      const product = products.find((p) => p.id === i.product.id) ?? i.product;
+      const pkg = i.packagingId ? cartPackagings?.find((p) => p.id === i.packagingId) : undefined;
+      const price = i.packagingId ? Number(pkg?.salePriceLyd) || i.packagePriceLyd || i.unitPriceLyd : listPriceFor(product, i.quantity);
+      const unitPriceLyd = i.manualPrice ? i.unitPriceLyd : price;
+      const packagePriceLyd = i.packagingId ? price : undefined;
+      if (product === i.product && unitPriceLyd === i.unitPriceLyd && packagePriceLyd === i.packagePriceLyd) return i;
+      if (Math.abs(unitPriceLyd - i.unitPriceLyd) > 0.005) repriced = true;
+      return { ...i, product, unitPriceLyd, packagePriceLyd };
+    });
+    if (next.every((i, k) => i === cart[k])) return;
+    if (repriced) {
+      totalBeforeReprice.current = totalLyd;
+      toast({ title: "تغيّرت الأسعار", description: "تم تحديث أسعار الفاتورة المفتوحة حسب سعر الدولار الجديد." });
+    }
+    setCart(next);
+    // Runs when prices change, not on every edit of the cart
+  }, [products, listPriceFor, cartPackagings]);
+  // The amount received was the whole total: it follows the new total, so a cash sale is still paid in full
+  useEffect(() => {
+    const before = totalBeforeReprice.current;
+    if (before === null || before === totalLyd) return;
+    totalBeforeReprice.current = null;
+    if (before > 0 && Math.abs(Number(form.getValues("paidLyd")) - before) < 0.005) form.setValue("paidLyd", totalLyd);
+  }, [totalLyd, form]);
+
   // A split belongs to one customer, total and amount received.
   const saleCustomer = form.watch("customerId");
   const received = form.watch("paidLyd");
@@ -1257,6 +1296,8 @@ export default function Sales() {
         },
         onError: (err: any) => {
           const code = err?.data?.code;
+          // Fresh prices for the open sale; the message below says why it was not issued yet
+          if (code === "RATE_CHANGED") void queryClient.invalidateQueries({ refetchType: "active" });
           if (code === "CREDIT_LIMIT" && isAdmin) {
             setCreditOverrideDialog({
               isOpen: true,
@@ -1303,6 +1344,7 @@ export default function Sales() {
             productId: i.product.id,
             quantity: i.quantity,
             unitPriceLyd: i.unitPriceLyd,
+            manualPrice: Boolean(i.manualPrice),
             packagingId: i.packagingId,
             packageName: i.packageName,
             containedUnits: i.containedUnits,
@@ -1336,11 +1378,13 @@ export default function Sales() {
       restored.push({
         product,
         quantity: line.quantity,
-        unitPriceLyd: line.unitPriceLyd,
+        // The dollar may have changed while the sale was waiting: it is issued at today's prices, except for
+        // prices typed by hand. Sales held before 1.2.4 do not say which ones were.
+        unitPriceLyd: line.manualPrice === false && !line.packagingId ? list : line.unitPriceLyd,
         // A package keeps its own price; the piece price list does not apply to it
         ...(line.packagingId
-          ? { packagingId: line.packagingId, packageName: line.packageName, containedUnits: line.containedUnits }
-          : { manualPrice: Math.abs(line.unitPriceLyd - list) > 0.005 }),
+          ? { packagingId: line.packagingId, packageName: line.packageName, containedUnits: line.containedUnits, manualPrice: line.manualPrice }
+          : { manualPrice: line.manualPrice ?? Math.abs(line.unitPriceLyd - list) > 0.005 }),
       });
     }
     setSplitPaymentLines(null);

@@ -19,6 +19,8 @@ import {
 } from "@workspace/db";
 import { eq, asc, desc, sql, inArray } from "drizzle-orm";
 import { clientError } from "../lib/clientErrors.js";
+import { round2 } from "../lib/pricing.js";
+import { shiftMoves } from "../lib/vaults.js";
 import {
   resolveWarehouse,
   applyWarehouseStockDelta,
@@ -130,6 +132,9 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
       };
     });
 
+    // The invoice is owed in whole piastres; item costs keep their full precision
+    calculatedTotalLyd = round2(calculatedTotalLyd + 1e-9);
+
     // Validate every line before writing anything, so a bad line can't leave a half-saved purchase
     for (const item of processedItems) {
       if (
@@ -239,6 +244,7 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
           supplierId: finalSupplierId,
           amountLyd: overpaidLyd,
           amountUsd: usdRate > 0 ? overpaidLyd / usdRate : 0,
+          exchangeRate: usdRate,
           paymentMethod: "Cash",
           description: sql`'زيادة مدفوعة مع فاتورة الشراء #' || (SELECT MAX(id) FROM purchases)` as unknown as string,
           vaultId: chosenVaultId,
@@ -358,7 +364,9 @@ router.post("/purchases", requireAuth, requirePermission("purchases", "can_creat
               amountUsd: usdRate > 0 ? actualCashPaidLyd / usdRate : 0,
               exchangeRate: usdRate,
               description: `دفعة مشتريات نقدية فورية — للمورد #${finalSupplierId}`,
+              vaultId: chosenVaultId,
             }),
+            ...(await shiftMoves(chosenVaultId, -actualCashPaidLyd, `دفعة مشتريات للمورد #${finalSupplierId}`, req.user?.userId)),
           ]
         : []),
       ...(actualCashPaidLyd - overpaidLyd > 0.005
@@ -621,7 +629,9 @@ router.delete("/purchases/:id", requireAuth, requirePermission("purchases", "can
               amountUsd: Number(purchase.exchangeRate) > 0 ? cashBack / Number(purchase.exchangeRate) : 0,
               exchangeRate: Number(purchase.exchangeRate) || 7.0,
               description: `استرداد نقدي لحذف فاتورة شراء #${id}`,
+              vaultId: purchase.vaultId || 1,
             }),
+            ...(await shiftMoves(purchase.vaultId || 1, cashBack, `حذف فاتورة شراء #${id}`, req.user?.userId)),
           ]
         : []),
       ...(Math.abs(creditDelta) > 0.005

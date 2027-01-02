@@ -9,6 +9,7 @@ import {
   invoiceItemsTable,
 } from "@workspace/db";
 import { eq, sql, desc, ne } from "drizzle-orm";
+import { netCashPosition } from "../lib/moneySums.js";
 import { requireAuth } from "../middlewares/auth.js";
 import { safeIsoString } from "./customers.js";
 import {
@@ -44,7 +45,8 @@ router.get("/dashboard/stats", requireAuth, async (req, res) => {
       .from(productsTable)
       .where(sql`stock <= min_stock`);
 
-    const netCash = (salesTotal.total ?? 0) - (expensesTotal.total ?? 0);
+    // Money really received less money really paid out; sales on credit are not cash, purchases paid are
+    const netCash = await netCashPosition();
 
     res.json({
       productsCount: Number(productCount.count),
@@ -101,12 +103,14 @@ router.get("/dashboard/recent-invoices", requireAuth, async (req, res) => {
 
 router.get("/dashboard/top-products", requireAuth, async (req, res) => {
   try {
+    const soldPieces = sql<number>`coalesce(sum((${invoiceItemsTable.quantity} - ${invoiceItemsTable.returnedQuantity}) * coalesce(nullif(${invoiceItemsTable.containedUnits}, 0), 1)), 0)`;
     const top = await db
       .select({
         id: productsTable.id,
         name: productsTable.name,
-        totalSold: sql<number>`coalesce(sum(${invoiceItemsTable.quantity}), 0)`,
-        revenue: sql<number>`coalesce(sum(${invoiceItemsTable.quantity} * ${invoiceItemsTable.unitPriceLyd}), 0)`,
+        // In pieces, a carton counts as what is inside it, and returned goods were not sold
+        totalSold: soldPieces,
+        revenue: sql<number>`coalesce(sum((${invoiceItemsTable.quantity} - ${invoiceItemsTable.returnedQuantity}) * ${invoiceItemsTable.unitPriceLyd}), 0)`,
       })
       .from(productsTable)
       .leftJoin(
@@ -119,7 +123,7 @@ router.get("/dashboard/top-products", requireAuth, async (req, res) => {
       )
       .where(sql`${invoicesTable.type} != 'Proforma' OR ${invoicesTable.id} IS NULL`)
       .groupBy(productsTable.id, productsTable.name)
-      .orderBy(desc(sql`sum(${invoiceItemsTable.quantity})`))
+      .orderBy(desc(soldPieces))
       .limit(5);
 
     res.json(

@@ -472,6 +472,17 @@ function pageInit() {
     window.__smokeLastMutation = performance.now();
   }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
 
+  // 4b) A number that could not be computed is a fault although nothing crashes: the profit page once showed
+  //     NaN and 0.00 for months because it read names the server never sent. Each text is reported once.
+  const nonsense = new Set();
+  setInterval(() => {
+    const hit = (document.body?.innerText ?? "").match(/.{0,40}(\bNaN\b|\bundefined\b|\[object |Invalid Date|\bInfinity\b).{0,20}/);
+    const text = hit && `${location.hash} shows ${hit[1]}: ${hit[0].replace(/\s+/g, " ")}`;
+    if (!text || nonsense.has(text)) return;
+    nonsense.add(text);
+    console.error(`[ui-smoke] ${text}`);
+  }, 250);
+
   // 5) Helpers the runner calls through Runtime.evaluate.
   const CAND = 'button, [role=button], [role=tab], [role=combobox], [aria-haspopup]:not([aria-haspopup=false])';
   const lib = {
@@ -1723,6 +1734,37 @@ const showsRefusal = (route, name, open, fields, save) => ({
  */
 const REGRESSIONS = [
   {
+    route: "finance",
+    name: "the profit page shows the dates that were chosen, with its costs and expenses",
+    run: async () => {
+      const day = new Date().toLocaleDateString("en-CA"), money = (n) => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const text = () => page.eval("document.querySelector('main').innerText");
+      if (!(await clickFound("[...document.querySelectorAll('[role=tab]')].find((t) => /قائمة الدخل/.test(t.innerText))")) || !(await clickFound(button("/^اليوم$/")))) return "no profit page, or no button for today";
+      const { current } = await testApi(`/reports/pnl?from=${day}&to=${day}`), today = await text();
+      if (!(current.netCogsLyd > 0) || !(current.totalExpensesLyd > 0)) return "the demo shop has no cost or expenses today, so this check proves nothing";
+      const missing = [current.netRevenueLyd, current.netCogsLyd, current.totalExpensesLyd, current.netProfitLyd].filter((n) => !today.includes(money(Math.abs(n))));
+      if (missing.length) return `not on the page: ${missing.join(", ")}`;
+      if (!current.expensesByCategory.every((e) => today.includes(`مصروفات: ${e.category}`))) return "an expense is shown without its name";
+      if (!(await clickFound(button("/^أمس$/")))) return "no button for yesterday";
+      return (await text()).includes(money(current.netRevenueLyd)) ? "yesterday shows today's sales: the dates do not reach the server" : null;
+    },
+  },
+  {
+    route: "finance",
+    name: "cash typed by hand goes into the safe that was chosen",
+    run: async () => {
+      const safe = async () => (await testApi("/finance/vaults")).find((v) => v.id === 2).balance;
+      if (!(await clickFound("[...document.querySelectorAll('[role=tab]')].find((t) => /حركة الخزينة/.test(t.innerText))")) || !(await clickFound(button("/حركة جديدة/")))) return "the window did not open";
+      const before = await safe();
+      await page.eval("window.__smokeLib.topDialog().querySelector('input').focus()");
+      await page.send("Input.insertText", { text: "25" });
+      if (!(await clickFound("window.__smokeLib.topDialog().querySelector('[aria-label=\"الخزينة\"]')")) || !(await clickFound("[...document.querySelectorAll('[role=option]')].find((o) => /درج نقطة البيع/.test(o.innerText))"))) return "no safe to choose";
+      if (!(await clickFound(button("/حفظ الحركة/")))) return "no save button";
+      const moved = (await safe()) - before;
+      return Math.abs(moved - 25) < 0.005 ? null : `the drawer moved by ${moved}`;
+    },
+  },
+  {
     route: "sales",
     name: "Enter in the paid box keeps the sale",
     run: async () => {
@@ -2284,6 +2326,32 @@ const REGRESSIONS = [
         else if (p.sheets !== 1) wrong.push(`${what}: ${p.sheets} sheets`);
       }
       return wrong.length ? wrong.join("; ") : null;
+    },
+  },
+  // Last, because it re-prices the demo shop
+  {
+    route: "sales",
+    name: "a sale that is open when the dollar changes goes out at the new price",
+    run: async () => {
+      const rate = Number((await testApi("/settings")).usd_exchange_rate), paid = () => page.eval(`Number(${PAID_BOX}.value)`);
+      const sugar = async () => (await testApi("/products")).find((p) => /سكر/.test(p.name)).sellPriceLyd;
+      await startSale();
+      const old = { price: await sugar(), paid: await paid() };
+      try {
+        for (const next of [rate + 1, rate + 2.5, rate + 0.4]) {
+          await testApi("/settings/exchange-rate", { rate: next, syncProducts: true });
+          const price = await sugar();
+          await waitFor(async () => Math.abs((await paid()) - price) < 0.005, 8000, `the open sale to follow the dollar at ${next}`).catch(() => null);
+          if (price === old.price) return "the sugar has no dollar price, so this check proves nothing";
+          if (Math.abs((await paid()) - price) > 0.005) return `at ${next} the sugar costs ${price}, the open sale still asks for ${await paid()}`;
+        }
+        await pressKey(FN_KEY(9));
+        await settle({ min: 1200 });
+        const last = (await testApi("/invoices"))[0], line = (await testApi(`/invoices/${last.id}`)).items[0];
+        return line.exchangeRate === rate + 0.4 && Math.abs(line.unitPriceLyd - (await sugar())) < 0.005 ? null : `saved ${line.unitPriceLyd} at ${line.exchangeRate}`;
+      } finally {
+        await testApi("/settings/exchange-rate", { rate, syncProducts: true });
+      }
     },
   },
 ];
